@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vpg-engine.local/schemas/creator-costume-layout.schema.json",
+  "title": "VPG — Character Creator costume layout",
+  "description": "The keys of a costume in a wrestler file: which renderer field each one sets, and which part list or colours it draws from.",
+  "type": "object",
+  "required": ["parts"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "parts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["key", "field"],
+        "additionalProperties": false,
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-z][A-Za-z]*$" },
+          "field": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "list": {
+            "description": "A file name in data/creator/parts/, without .json.",
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+          },
+          "colourFields": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }
+          },
+          "colourList": { "enum": ["skin", "hair", "costume"] }
+        },
+        "anyOf": [{ "required": ["list"] }, { "required": ["colourList"] }],
+        "dependentRequired": { "colourFields": ["list", "colourList"] }
+      }
+    }
+  }
+}

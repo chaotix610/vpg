@@ -9,6 +9,7 @@ import {
   FIGHTING_STYLE_NAMES,
   MOVES_CATEGORIES,
   PARAMETER_PARTS,
+  appearanceFieldLabel,
   clipsForMoveCategory,
   formatMoveClipName,
   moveAppearanceFocus,
@@ -76,6 +77,15 @@ describe("game-style character creator menus & D-Pad navigation", () => {
 
     expect(new Set(mapped).size).toBe(mapped.length);
     expect(new Set(mapped)).toEqual(manifestFields);
+  });
+
+  it("names each row from data/creator/menus.json", () => {
+    expect(appearanceFieldLabel("body_type")).toBe("Build");
+    expect(appearanceFieldLabel("skin_color")).toBe("Skin colour");
+    expect(appearanceFieldLabel("no_such_field")).toBeUndefined();
+    for (const field of manifest.fields) {
+      expect(appearanceFieldLabel(field.name), field.name).toMatch(/\S/);
+    }
   });
 
   it("navigates the 9-left / 8-right / top-right BACK Appearance hub deterministically with D-Pad", () => {

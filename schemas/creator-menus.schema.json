@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vpg-engine.local/schemas/creator-menus.schema.json",
+  "title": "VPG — Character Creator menus",
+  "description": "The Character Editor's APPEARANCE screen: two columns of categories, top to bottom, and the rows each category edits. Every look field in the creator manifest belongs to exactly one category. The categories with id body (which adds HEIGHT) and weapons_props (which adds the weapon rows) also get rows from code.",
+  "type": "object",
+  "required": ["appearance"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "appearance": {
+      "type": "object",
+      "required": ["left", "right"],
+      "additionalProperties": false,
+      "properties": {
+        "left": { "$ref": "#/$defs/column" },
+        "right": { "$ref": "#/$defs/column" }
+      }
+    }
+  },
+  "$defs": {
+    "column": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/category" }
+    },
+    "category": {
+      "type": "object",
+      "required": ["id", "label", "camera", "fields"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "label": { "type": "string", "pattern": "\\S" },
+        "gapBefore": { "description": "Leave a gap above this category.", "type": "boolean" },
+        "camera": {
+          "description": "Where the preview camera looks while editing.",
+          "enum": ["front", "side", "back", "head", "feet", "ring"]
+        },
+        "entrance": { "description": "Show the entrance attire while editing.", "type": "boolean" },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["field", "label"],
+            "additionalProperties": false,
+            "properties": {
+              "field": { "description": "A look field name from the creator manifest.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+              "label": { "description": "The row's name on screen.", "type": "string", "pattern": "\\S" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

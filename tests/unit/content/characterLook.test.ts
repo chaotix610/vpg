@@ -17,19 +17,15 @@ import {
   tileRgba,
   weightPounds,
   weightText,
-  type CharacterManifest,
   type PicturePayload,
-  type WrestlerDocument,
 } from "@/content/characterLook";
+import { loadWrestler, manifest } from "./creatorFiles";
 
 const CREATOR_ROOT = path.resolve(import.meta.dirname, "../../../public/assets/characters/creator");
 
-const manifest = JSON.parse(readFileSync(path.join(CREATOR_ROOT, "manifest.json"), "utf8")) as CharacterManifest;
 const palettesJson = JSON.parse(readFileSync(path.join(CREATOR_ROOT, "palettes.json"), "utf8")) as {
   palettes: Record<string, string>;
 };
-const loadWrestler = (id: string): WrestlerDocument =>
-  JSON.parse(readFileSync(path.join(CREATOR_ROOT, "wrestlers", `${id}.json`), "utf8")) as WrestlerDocument;
 
 describe("character look planning & tile composition", () => {
   it("formats heights, weights, and visual height scales", () => {

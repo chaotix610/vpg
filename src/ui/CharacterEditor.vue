@@ -436,8 +436,11 @@ import { resolveAssets } from "@/content/animationLibrary";
 import {
   CREATOR_PREVIEW_ANIMATIONS,
   loadBundledWrestler,
+  loadCreatorCatalog,
   loadCreatorManifest,
   loadCreatorRoster,
+  wrestlerFileJson,
+  wrestlerFromJson,
 } from "@/content/characterCatalog";
 import {
   CharacterLookBook,
@@ -459,6 +462,7 @@ import {
   FIGHTING_STYLE_NAMES,
   MOVES_CATEGORIES,
   PARAMETER_PARTS,
+  appearanceFieldLabel,
   clipsForMoveCategory,
   formatMoveClipName,
   moveAppearanceFocus,
@@ -563,6 +567,8 @@ const manifest = shallowRef<CharacterManifest | null>(null);
 const lookBook = shallowRef<CharacterLookBook | null>(null);
 const bundledSummaries = shallowRef<WrestlerSummary[]>([]);
 const defaultTemplate = shallowRef<WrestlerDocument | null>(null);
+/** The roster's template wrestler (data/roster/roster.json), copied by Create New Wrestler. */
+const templateId = ref("default");
 const allAnimationClips = shallowRef<string[]>([]);
 
 const selectedId = ref<string>("default");
@@ -871,7 +877,7 @@ const detailRows = computed<DetailRow[]>(() => {
     const val = lb.value(costume, fieldName);
     rows.push({
       key: `look:${fieldName}`,
-      label: field.label.toUpperCase(),
+      label: (appearanceFieldLabel(fieldName) ?? field.label).toUpperCase(),
       display: lb.label(field, val).toUpperCase(),
       adjustable: true,
       fieldName,
@@ -1053,7 +1059,7 @@ const defenseRows = computed<ParamSliderRow[]>(() => {
 
 const allyCandidates = computed(() => [
   "NONE",
-  ...allSummaries.value.filter((s) => s.id !== "default" && s.id !== selectedId.value).map((s) => s.fullName),
+  ...allSummaries.value.filter((s) => s.id !== templateId.value && s.id !== selectedId.value).map((s) => s.fullName),
 ]);
 
 const allyRows = computed(() => {
@@ -1366,12 +1372,9 @@ function adjustDetailRow(idx: number, delta: number): void {
   if (row.fieldName) {
     const field = lb.field(row.fieldName);
     if (!field) return;
-    const [first, last] = lb.range(costume, field);
-    const span = last - first + 1;
-    const cur = lb.value(costume, row.fieldName);
-    const next = first + ((cur - first + delta + span * 100) % span);
+    const next = lb.stepValue(costume, field, delta);
     lb.setValue(costume, row.fieldName, next);
-    persistCurrent(`${doc.profile.fullName}: ${field.label} -> ${lb.label(field, next)}`);
+    persistCurrent(`${doc.profile.fullName}: ${appearanceFieldLabel(field.name) ?? field.label} -> ${lb.label(field, next)}`);
     playMenuCue("move");
     void refreshFigure();
     return;
@@ -1409,19 +1412,17 @@ function activateDetailRow(idx: number): void {
   if (row.fieldName) {
     const field = lb.field(row.fieldName);
     if (!field) return;
-    const [first, last] = lb.range(costume, field);
     const currentValue = lb.value(costume, row.fieldName);
-    const items: PickerItem[] = [];
-    for (let v = first; v <= last; v += 1) {
+    const items: PickerItem[] = lb.options(costume, field).map(({ value: v, label }) => {
       let colour: string | null | undefined;
       if (field.kind === "colour") colour = v ? (lb.swatches.costume[v] ?? null) : null;
       else if (field.swatch) colour = lb.swatches[field.swatch][v] ?? null;
-      items.push({ value: v, label: lb.label(field, v).toUpperCase(), colour });
-    }
-    const cursor = Math.max(0, currentValue - first);
+      return { value: v, label: label.toUpperCase(), colour };
+    });
+    const cursor = Math.max(0, items.findIndex((item) => item.value === currentValue));
     const offset = Math.min(Math.max(0, cursor - Math.floor(PICKER_WINDOW / 2)), Math.max(0, items.length - PICKER_WINDOW));
     picker.value = {
-      title: field.label.toUpperCase(),
+      title: (appearanceFieldLabel(field.name) ?? field.label).toUpperCase(),
       fieldName: row.fieldName,
       isColour: field.kind === "colour" || Boolean(field.swatch),
       items,
@@ -1630,13 +1631,15 @@ async function activateProfileRow(idx: number): Promise<void> {
   if (row.key === "exportGlb") {
     await exportCharacterGlb();
   } else if (row.key === "downloadJson") {
-    const blob = new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" });
+    if (!lookBook.value) return;
+    const blob = new Blob([await wrestlerFileJson(doc, lookBook.value)], { type: "application/json" });
     downloadBlob(`${doc.id}.json`, blob);
     playMenuCue("confirm");
     showToast(`SAVED ${doc.id}.json`);
   } else if (row.key === "copyJson") {
     try {
-      await navigator.clipboard.writeText(JSON.stringify(doc, null, 2));
+      if (!lookBook.value) return;
+      await navigator.clipboard.writeText(await wrestlerFileJson(doc, lookBook.value));
       playMenuCue("confirm");
       showToast("COPIED WRESTLER JSON");
     } catch (err) {
@@ -1645,9 +1648,11 @@ async function activateProfileRow(idx: number): Promise<void> {
   } else if (row.key === "pasteJson") {
     try {
       const parsed: unknown = JSON.parse(await navigator.clipboard.readText());
-      if (!isValidWrestlerDocument(parsed)) throw new Error("Clipboard does not hold wrestler JSON.");
-      doc.profile = plainClone(parsed.profile);
-      doc.look = plainClone(parsed.look);
+      // A roster wrestler file (as Download JSON writes), or a full document from older versions.
+      const pasted = (await wrestlerFromJson(doc.id, parsed)) ?? (isValidWrestlerDocument(parsed) ? parsed : null);
+      if (!pasted) throw new Error("Clipboard does not hold wrestler JSON.");
+      doc.profile = plainClone(pasted.profile);
+      doc.look = plainClone(pasted.look);
       if (lookBook.value) for (const c of doc.look.costumes) lookBook.value.normalise(c);
       persistCurrent(`${doc.profile.fullName}: pasted JSON`);
       playMenuCue("confirm");
@@ -1669,7 +1674,7 @@ async function activateProfileRow(idx: number): Promise<void> {
     confirmingDelete.value = false;
     playMenuCue("back");
     showToast(`DELETED ${name}`);
-    await loadAndShowWrestler("default", 0);
+    await loadAndShowWrestler(templateId.value, 0);
     rosterCursor.value = 1;
     transitionTo("roster");
   } else if (row.key === "revert") {
@@ -2434,18 +2439,14 @@ onMounted(async () => {
   camRaf = requestAnimationFrame(tickCamera);
 
   try {
-    const [m, rosterIdx, defDoc] = await Promise.all([
-      loadCreatorManifest(),
-      loadCreatorRoster(),
-      loadBundledWrestler("default"),
-    ]);
+    const [m, rosterIdx, catalog] = await Promise.all([loadCreatorManifest(), loadCreatorRoster(), loadCreatorCatalog()]);
+    const defDoc = await loadBundledWrestler(rosterIdx.template);
     if (disposed) return;
 
     manifest.value = m;
-    const lb = new CharacterLookBook(m);
-    lb.nameBuilds(rosterIdx.summaries);
-    lookBook.value = lb;
+    lookBook.value = new CharacterLookBook(m, catalog);
     bundledSummaries.value = [...rosterIdx.summaries];
+    templateId.value = rosterIdx.template;
     defaultTemplate.value = plainClone(defDoc);
 
     await nextTick();
@@ -2462,7 +2463,7 @@ onMounted(async () => {
     stage.setOption("model", stageState.model);
     stage.setOption("skeleton", stageState.skeleton);
 
-    const startId = rosterIdx.wrestlers[0] ?? "default";
+    const startId = rosterIdx.wrestlers[0] ?? rosterIdx.template;
     await loadAndShowWrestler(startId, 0);
     if (!disposed) {
       void stage.setAnimation(CREATOR_PREVIEW_ANIMATIONS[0].clip);

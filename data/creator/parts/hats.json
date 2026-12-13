@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schemas/creator-parts.schema.json",
+  "label": "Hats",
+  "none": true,
+  "items": [
+    { "id": "hat-01", "label": "Style 1", "pack": 1 },
+    { "id": "hat-02", "label": "Style 2", "pack": 2 },
+    { "id": "hat-03", "label": "Style 3", "pack": 3 },
+    { "id": "hat-04", "label": "Style 4", "pack": 4 },
+    { "id": "hat-05", "label": "Style 5", "pack": 5 },
+    { "id": "hat-06", "label": "Style 6", "pack": 6 },
+    { "id": "hat-07", "label": "Style 7", "pack": 7 },
+    { "id": "hat-08", "label": "Style 8", "pack": 8 },
+    { "id": "hat-09", "label": "Style 9", "pack": 9 }
+  ]
+}

@@ -1,9 +1,18 @@
 import { publicAssetUrl } from "./assetPaths";
-import type { CharacterManifest, WrestlerDocument, WrestlerSummary } from "./characterLook";
+import type { CharacterLookBook, CharacterManifest, WrestlerDocument, WrestlerSummary } from "./characterLook";
+import {
+  compactWrestler,
+  expandWrestler,
+  isRosterWrestlerFile,
+  prettyJson,
+  summaryOf,
+  type CreatorCatalog,
+} from "./creatorCatalog";
 
 /**
- * Lazy asset loader for the modular Character Creator under
- * `public/assets/characters/creator/`.
+ * Lazy loader for the modular Character Creator: the engine data and models
+ * under `public/assets/characters/creator/`, and the catalog and roster in
+ * `data/creator/` and `data/roster/`.
  *
  * Nothing here is imported by the Main Menu chunk: everything loads on demand
  * when the Character Editor opens (or when Animation Viewer renders a saved
@@ -14,8 +23,11 @@ export const CREATOR_ASSET_DIR = "assets/characters/creator/";
 
 export interface CreatorRosterIndex {
   readonly version: number;
+  /** Roster order. */
   readonly wrestlers: readonly string[];
   readonly summaries: readonly WrestlerSummary[];
+  /** The wrestler copied when a player creates a new one. */
+  readonly template: string;
 }
 
 export interface PreviewAnimationPreset {
@@ -46,8 +58,9 @@ export function creatorAssetUrl(relativePath: string): string {
 }
 
 let manifestPromise: Promise<CharacterManifest> | null = null;
-let rosterPromise: Promise<CreatorRosterIndex> | null = null;
-const wrestlerCache = new Map<string, Promise<WrestlerDocument>>();
+const wrestlerCache = new Map<string, WrestlerDocument>();
+
+const creatorData = () => import("./creatorData");
 
 export function loadCreatorManifest(): Promise<CharacterManifest> {
   manifestPromise ??= (async () => {
@@ -62,32 +75,48 @@ export function loadCreatorManifest(): Promise<CharacterManifest> {
   return manifestPromise;
 }
 
-export function loadCreatorRoster(): Promise<CreatorRosterIndex> {
-  rosterPromise ??= (async () => {
-    const url = creatorAssetUrl("roster.json");
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`Character roster could not be loaded (${response.status})`);
-    return (await response.json()) as CreatorRosterIndex;
-  })().catch((err) => {
-    rosterPromise = null;
-    throw err;
-  });
-  return rosterPromise;
+/** Part lists and colours from `data/creator/`. */
+export async function loadCreatorCatalog(): Promise<CreatorCatalog> {
+  return (await creatorData()).creatorCatalog;
 }
 
-export function loadBundledWrestler(id: string): Promise<WrestlerDocument> {
-  let pending = wrestlerCache.get(id);
-  if (!pending) {
-    pending = (async () => {
-      const url = creatorAssetUrl(`wrestlers/${id}.json`);
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`Wrestler "${id}" could not be loaded (${response.status})`);
-      return (await response.json()) as WrestlerDocument;
-    })().catch((err) => {
-      wrestlerCache.delete(id);
-      throw err;
-    });
-    wrestlerCache.set(id, pending);
+export async function loadCreatorRoster(): Promise<CreatorRosterIndex> {
+  const { creatorCatalog, rosterFile, rosterWrestlers } = await creatorData();
+  const summaries = rosterFile.wrestlers.flatMap((id) => {
+    const file = rosterWrestlers.get(id);
+    return file ? [summaryOf(id, file, creatorCatalog)] : [];
+  });
+  return { version: 2, wrestlers: rosterFile.wrestlers, summaries, template: rosterFile.template };
+}
+
+/** A bundled roster wrestler as the editor's document. The same object is returned each time: clone before editing. */
+export async function loadBundledWrestler(id: string): Promise<WrestlerDocument> {
+  const cached = wrestlerCache.get(id);
+  if (cached) return cached;
+  const { creatorCatalog, rosterWrestlers } = await creatorData();
+  const file = rosterWrestlers.get(id);
+  if (!file) throw new Error(`Wrestler "${id}" is not on the roster`);
+  const doc = expandWrestler(id, file, creatorCatalog, (other) => rosterWrestlers.get(other)?.name);
+  wrestlerCache.set(id, doc);
+  return doc;
+}
+
+/** The wrestler as a `data/roster/wrestlers/<id>.json` file. */
+export async function wrestlerFileJson(doc: WrestlerDocument, look: CharacterLookBook): Promise<string> {
+  const { creatorCatalog, rosterWrestlers } = await creatorData();
+  const idOf = (name: string) => [...rosterWrestlers].find(([, file]) => file.name === name)?.[0];
+  return prettyJson(compactWrestler(doc, creatorCatalog, (costume) => look.record(costume), idOf));
+}
+
+/**
+ * Reads pasted wrestler JSON: a roster wrestler file, or a full document as
+ * older versions wrote it. Returns null for anything else; throws when a
+ * roster file names unknown parts.
+ */
+export async function wrestlerFromJson(id: string, value: unknown): Promise<WrestlerDocument | null> {
+  if (isRosterWrestlerFile(value)) {
+    const { creatorCatalog, rosterWrestlers } = await creatorData();
+    return expandWrestler(id, value, creatorCatalog, (other) => rosterWrestlers.get(other)?.name);
   }
-  return pending;
+  return null;
 }

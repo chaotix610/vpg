@@ -1,0 +1,160 @@
+{
+  "$schema": "../../schemas/creator-menus.schema.json",
+  "appearance": {
+    "left": [
+      {
+        "id": "body",
+        "label": "BODY",
+        "camera": "front",
+        "fields": [
+          { "field": "body_type", "label": "Build" },
+          { "field": "skin_color", "label": "Skin colour" }
+        ]
+      },
+      {
+        "id": "head",
+        "label": "HEAD",
+        "camera": "head",
+        "fields": [
+          { "field": "head_shape", "label": "Head shape" }
+        ]
+      },
+      {
+        "id": "face",
+        "label": "FACE",
+        "camera": "head",
+        "fields": [
+          { "field": "face_number", "label": "Face" }
+        ]
+      },
+      {
+        "id": "hair",
+        "label": "HAIR",
+        "camera": "head",
+        "fields": [
+          { "field": "hair_type", "label": "Hair style" },
+          { "field": "hair_color", "label": "Hair colour" },
+          { "field": "front_hair", "label": "Front hair" }
+        ]
+      },
+      {
+        "id": "facial_hair",
+        "label": "FACIAL HAIR",
+        "camera": "head",
+        "fields": [
+          { "field": "facial_hair", "label": "Facial hair" }
+        ]
+      },
+      {
+        "id": "masks_etc",
+        "label": "MASKS / ETC",
+        "camera": "head",
+        "fields": [
+          { "field": "masks_etc", "label": "Mask" }
+        ]
+      },
+      {
+        "id": "hats_caps",
+        "label": "HATS / CAPS",
+        "camera": "head",
+        "fields": [
+          { "field": "hats_caps", "label": "Hat" },
+          { "field": "hats_caps_color", "label": "Hat colour" }
+        ]
+      },
+      {
+        "id": "ring_attire",
+        "label": "RING ATTIRE",
+        "camera": "front",
+        "fields": [
+          { "field": "ring_attire", "label": "Ring attire" },
+          { "field": "ring_attire_color_1", "label": "Ring attire colour 1" },
+          { "field": "ring_attire_color_2", "label": "Ring attire colour 2" }
+        ]
+      },
+      {
+        "id": "upper_body",
+        "label": "UPPER BODY",
+        "camera": "front",
+        "fields": [
+          { "field": "upper_attire", "label": "Upper attire" },
+          { "field": "upper_attire_color_1", "label": "Upper attire colour 1" },
+          { "field": "upper_attire_color_2", "label": "Upper attire colour 2" }
+        ]
+      }
+    ],
+    "right": [
+      {
+        "id": "tattoo",
+        "label": "TATTOO",
+        "camera": "front",
+        "fields": [
+          { "field": "tattoo", "label": "Tattoo" }
+        ]
+      },
+      {
+        "id": "gloves",
+        "label": "GLOVES",
+        "camera": "front",
+        "fields": [
+          { "field": "gloves", "label": "Gloves" },
+          { "field": "gloves_color", "label": "Gloves colour" }
+        ]
+      },
+      {
+        "id": "wristband",
+        "label": "WRIST BAND",
+        "camera": "front",
+        "fields": [
+          { "field": "wristband", "label": "Wristbands" },
+          { "field": "wristband_color", "label": "Wristbands colour" }
+        ]
+      },
+      {
+        "id": "elbow_pad",
+        "label": "ELBOW PAD",
+        "camera": "front",
+        "fields": [
+          { "field": "left_elbow_pad", "label": "Left elbow pad" },
+          { "field": "left_elbow_pad_color", "label": "Left elbow pad colour" },
+          { "field": "right_elbow_pad", "label": "Right elbow pad" },
+          { "field": "right_elbow_pad_color", "label": "Right elbow pad colour" }
+        ]
+      },
+      {
+        "id": "knee_pad",
+        "label": "KNEE PAD",
+        "camera": "front",
+        "fields": [
+          { "field": "left_knee_pad", "label": "Left knee pad" },
+          { "field": "left_knee_pad_color", "label": "Left knee pad colour" },
+          { "field": "right_knee_pad", "label": "Right knee pad" },
+          { "field": "right_knee_pad_color", "label": "Right knee pad colour" }
+        ]
+      },
+      {
+        "id": "feet",
+        "label": "FEET",
+        "camera": "feet",
+        "fields": [
+          { "field": "boots", "label": "Boots" },
+          { "field": "boots_color_1", "label": "Boots colour 1" },
+          { "field": "boots_color_2", "label": "Boots colour 2" }
+        ]
+      },
+      {
+        "id": "entrance_attire",
+        "label": "ENTRANCE ATTIRE",
+        "gapBefore": true,
+        "camera": "front",
+        "entrance": true,
+        "fields": [
+          { "field": "entrance_attire", "label": "Entrance attire" },
+          { "field": "entrance_attire_color_1", "label": "Entrance attire colour 1" },
+          { "field": "entrance_attire_color_2", "label": "Entrance attire colour 2" }
+        ]
+      },
+      { "id": "weapons_props", "label": "WEAPONS / PROPS", "camera": "front", "fields": [] }
+    ]
+  }
+}

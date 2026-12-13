@@ -2,6 +2,8 @@
 
 `npm run validate:data` checks every JSON file under `data/` against its declared schema and verifies runtime asset references. Run this after editing domain JSON; the production build runs it automatically.
 
+`node scripts/convert-creator-roster.mjs` was the one-off conversion of the extracted Character Creator roster in `local/roster/extracted/` into `data/creator/` and `data/roster/`. Running it again overwrites those files, including any labels or order edited since. It also lists the move names it could not match to one move id in ignored `local/roster/unmatched-moves.json`. After setting `"choose"` on entries there, `node scripts/convert-creator-roster.mjs --moves` fills those empty move slots in the existing wrestler files and changes nothing else. See the Character Creator section of `docs/HANDOFF.md`.
+
 Blender scripts and the `vpg_glb_tools.py` add-on live in `scripts/blender/`. Run conversion commands from the repository root. They require Blender's Python environment.
 
 ```sh

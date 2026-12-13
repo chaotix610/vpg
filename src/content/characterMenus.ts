@@ -1,3 +1,4 @@
+import menusFile from "#data/creator/menus.json";
 import type { StageViewPreset } from "@/render/character/CharacterStage";
 
 /**
@@ -30,30 +31,14 @@ export const CHARACTER_OPTIONS_ITEMS: readonly CharacterOptionEntry[] = [
   { id: "allyEnemy", label: "ALLY / ENEMY" },
 ] as const;
 
-export type AppearanceCategoryId =
-  | "body"
-  | "head"
-  | "face"
-  | "hair"
-  | "facial_hair"
-  | "masks_etc"
-  | "hats_caps"
-  | "ring_attire"
-  | "upper_body"
-  | "tattoo"
-  | "gloves"
-  | "wristband"
-  | "elbow_pad"
-  | "knee_pad"
-  | "feet"
-  | "entrance_attire"
-  | "weapons_props";
+/** A category id from `data/creator/menus.json`. */
+export type AppearanceCategoryId = string;
 
 export interface AppearanceCategorySpec {
   readonly id: AppearanceCategoryId;
   readonly label: string;
   readonly column: "left" | "right";
-  /** Row index inside its column (0..8 left, 0..7 right). */
+  /** Row index inside its column. */
   readonly row: number;
   /** Visual spacing break above this item (right column: Entrance Attire sits below a gap). */
   readonly gapBefore?: boolean;
@@ -65,100 +50,87 @@ export interface AppearanceCategorySpec {
   readonly entrance?: boolean;
 }
 
-export const APPEARANCE_LEFT_CATEGORIES: readonly AppearanceCategorySpec[] = [
-  { id: "body", label: "BODY", column: "left", row: 0, fields: ["body_type", "skin_color"], camera: "front" },
-  { id: "head", label: "HEAD", column: "left", row: 1, fields: ["head_shape"], camera: "head" },
-  { id: "face", label: "FACE", column: "left", row: 2, fields: ["face_number"], camera: "head" },
-  { id: "hair", label: "HAIR", column: "left", row: 3, fields: ["hair_type", "hair_color", "front_hair"], camera: "head" },
-  { id: "facial_hair", label: "FACIAL HAIR", column: "left", row: 4, fields: ["facial_hair"], camera: "head" },
-  { id: "masks_etc", label: "MASKS / ETC", column: "left", row: 5, fields: ["masks_etc"], camera: "head" },
-  { id: "hats_caps", label: "HATS / CAPS", column: "left", row: 6, fields: ["hats_caps", "hats_caps_color"], camera: "head" },
-  {
-    id: "ring_attire",
-    label: "RING ATTIRE",
-    column: "left",
-    row: 7,
-    fields: ["ring_attire", "ring_attire_color_1", "ring_attire_color_2"],
-    camera: "front",
-  },
-  {
-    id: "upper_body",
-    label: "UPPER BODY",
-    column: "left",
-    row: 8,
-    fields: ["upper_attire", "upper_attire_color_1", "upper_attire_color_2"],
-    camera: "front",
-  },
-] as const;
+interface MenuCategoryFile {
+  readonly id: string;
+  readonly label: string;
+  readonly gapBefore?: boolean;
+  readonly camera: StageViewPreset;
+  readonly entrance?: boolean;
+  readonly fields: readonly { readonly field: string; readonly label: string }[];
+}
 
-export const APPEARANCE_RIGHT_CATEGORIES: readonly AppearanceCategorySpec[] = [
-  { id: "tattoo", label: "TATTOO", column: "right", row: 0, fields: ["tattoo"], camera: "front" },
-  { id: "gloves", label: "GLOVES", column: "right", row: 1, fields: ["gloves", "gloves_color"], camera: "front" },
-  { id: "wristband", label: "WRIST BAND", column: "right", row: 2, fields: ["wristband", "wristband_color"], camera: "front" },
-  {
-    id: "elbow_pad",
-    label: "ELBOW PAD",
-    column: "right",
-    row: 3,
-    fields: ["left_elbow_pad", "left_elbow_pad_color", "right_elbow_pad", "right_elbow_pad_color"],
-    camera: "front",
-  },
-  {
-    id: "knee_pad",
-    label: "KNEE PAD",
-    column: "right",
-    row: 4,
-    fields: ["left_knee_pad", "left_knee_pad_color", "right_knee_pad", "right_knee_pad_color"],
-    camera: "front",
-  },
-  {
-    id: "feet",
-    label: "FEET",
-    column: "right",
-    row: 5,
-    fields: ["boots", "boots_color_1", "boots_color_2"],
-    camera: "feet",
-  },
-  {
-    id: "entrance_attire",
-    label: "ENTRANCE ATTIRE",
-    column: "right",
-    row: 6,
-    gapBefore: true,
-    fields: ["entrance_attire", "entrance_attire_color_1", "entrance_attire_color_2"],
-    camera: "front",
-    entrance: true,
-  },
-  {
-    id: "weapons_props",
-    label: "WEAPONS / PROPS",
-    column: "right",
-    row: 7,
-    fields: [],
-    camera: "front",
-  },
-] as const;
+interface MenusFile {
+  readonly appearance: { readonly left: readonly MenuCategoryFile[]; readonly right: readonly MenuCategoryFile[] };
+}
+
+const menus = menusFile as unknown as MenusFile;
+
+const appearanceColumn = (column: "left" | "right", list: readonly MenuCategoryFile[]): AppearanceCategorySpec[] =>
+  list.map((category, row) => ({
+    id: category.id,
+    label: category.label,
+    column,
+    row,
+    ...(category.gapBefore ? { gapBefore: true } : {}),
+    fields: category.fields.map((entry) => entry.field),
+    camera: category.camera,
+    ...(category.entrance ? { entrance: true } : {}),
+  }));
+
+/** The APPEARANCE hub's columns, top to bottom, from `data/creator/menus.json`. */
+export const APPEARANCE_LEFT_CATEGORIES: readonly AppearanceCategorySpec[] = appearanceColumn("left", menus.appearance.left);
+export const APPEARANCE_RIGHT_CATEGORIES: readonly AppearanceCategorySpec[] = appearanceColumn("right", menus.appearance.right);
 
 export const ALL_APPEARANCE_CATEGORIES: readonly AppearanceCategorySpec[] = [
   ...APPEARANCE_LEFT_CATEGORIES,
   ...APPEARANCE_RIGHT_CATEGORIES,
 ];
 
+const FIELD_LABELS = new Map(
+  [...menus.appearance.left, ...menus.appearance.right].flatMap((category) =>
+    category.fields.map((entry) => [entry.field, entry.label] as const),
+  ),
+);
+
+/** The on-screen name of a look field's row, from `data/creator/menus.json`. */
+export function appearanceFieldLabel(field: string): string | undefined {
+  return FIELD_LABELS.get(field);
+}
+
 export type AppearanceFocus =
   | { zone: "left"; index: number }
   | { zone: "right"; index: number }
   | { zone: "back" };
 
+/** Each category's on-screen row: its index plus the gaps drawn above it. */
+function visualRows(list: readonly AppearanceCategorySpec[]): number[] {
+  let gaps = 0;
+  return list.map((category, index) => {
+    if (category.gapBefore) gaps += 1;
+    return index + gaps;
+  });
+}
+
+/** The index in `rows` nearest to `row`; a tie goes to the upper one. */
+function nearestRow(row: number, rows: readonly number[]): number {
+  let best = 0;
+  rows.forEach((candidate, index) => {
+    if (Math.abs(candidate - row) < Math.abs(rows[best] - row)) best = index;
+  });
+  return best;
+}
+
 /**
- * Deterministic 2D D-Pad transitions across the 9-left / 8-right / top-right BACK
- * Appearance Hub (matching Mockups 4, 5, 6).
+ * Deterministic 2D D-Pad transitions across the two-column Appearance hub and
+ * its top-right BACK (matching Mockups 4, 5, 6). Crossing columns keeps the
+ * on-screen row, so gaps (above Entrance Attire) line up.
  */
 export function moveAppearanceFocus(
   current: AppearanceFocus,
   dir: "up" | "down" | "left" | "right",
 ): AppearanceFocus {
-  const leftCount = APPEARANCE_LEFT_CATEGORIES.length; // 9
-  const rightCount = APPEARANCE_RIGHT_CATEGORIES.length; // 8
+  const leftCount = APPEARANCE_LEFT_CATEGORIES.length;
+  const rightCount = APPEARANCE_RIGHT_CATEGORIES.length;
 
   if (current.zone === "back") {
     if (dir === "down") return { zone: "right", index: 0 };
@@ -166,6 +138,9 @@ export function moveAppearanceFocus(
     if (dir === "up") return { zone: "right", index: rightCount - 1 };
     return current;
   }
+
+  const leftRows = visualRows(APPEARANCE_LEFT_CATEGORIES);
+  const rightRows = visualRows(APPEARANCE_RIGHT_CATEGORIES);
 
   if (current.zone === "left") {
     if (dir === "up") {
@@ -175,9 +150,7 @@ export function moveAppearanceFocus(
       return { zone: "left", index: (current.index + 1) % leftCount };
     }
     if (dir === "right") {
-      // Map rows 0..8 cleanly onto 0..7 (rows 7..8 align with Entrance Attire & Weapons/Props).
-      const mapped = current.index <= 5 ? current.index : Math.min(rightCount - 1, current.index - 1);
-      return { zone: "right", index: mapped };
+      return { zone: "right", index: nearestRow(leftRows[current.index] ?? 0, rightRows) };
     }
     return current;
   }
@@ -190,8 +163,7 @@ export function moveAppearanceFocus(
     return { zone: "right", index: (current.index + 1) % rightCount };
   }
   if (dir === "left") {
-    const mapped = current.index <= 5 ? current.index : Math.min(leftCount - 1, current.index + 1);
-    return { zone: "left", index: mapped };
+    return { zone: "left", index: nearestRow(rightRows[current.index] ?? 0, leftRows) };
   }
   if (dir === "right") {
     return { zone: "back" };

@@ -1,3 +1,4 @@
+import type { CreatorCatalog } from "./creatorCatalog";
 import type { AkiBoneSpec, Vec3 } from "./vpgRig";
 
 /**
@@ -320,6 +321,8 @@ export interface WrestlerDocument {
   costumeIndices?: number[];
   profile: WrestlerProfile;
   moveset?: unknown;
+  /** move_id from data/combat/MOVES.json by slot number (1–291), from the roster file. */
+  moves?: Record<string, string>;
   look: {
     costumes: WrestlerCostume[];
   };
@@ -773,18 +776,25 @@ function drawnLayers(manifest: CharacterManifest, plan: CostumePlan): DrawnLayer
 
 // ------------------------------------------------------------------ CharacterLookBook
 
+export interface LookOption {
+  readonly value: number;
+  readonly label: string;
+}
+
 export class CharacterLookBook {
   readonly manifest: CharacterManifest;
   readonly fields: readonly LookFieldSpec[];
   readonly byName: ReadonlyMap<string, LookFieldSpec>;
   readonly swatches: CharacterManifest["swatches"];
-  buildNames = new Map<number, string>();
+  /** Names, menu order and hidden items from `data/creator/`. Without it, every value in range is offered by number. */
+  readonly catalog: CreatorCatalog | null;
 
-  constructor(manifest: CharacterManifest) {
+  constructor(manifest: CharacterManifest, catalog: CreatorCatalog | null = null) {
     this.manifest = manifest;
     this.fields = manifest.fields;
     this.byName = new Map(manifest.fields.map((field) => [field.name, field]));
     this.swatches = manifest.swatches;
+    this.catalog = catalog;
   }
 
   field(name: string): LookFieldSpec | undefined {
@@ -816,10 +826,46 @@ export class CharacterLookBook {
   }
 
   label(field: LookFieldSpec, value: number): string {
+    const choices = this.catalog?.byField.get(field.name);
+    if (choices?.none && value === 0) return "None";
+    const named = choices?.byValue.get(value);
+    if (named) return named.label;
     if (field.kind === "colour") return value === 0 ? "Drawn" : `Colour ${value}`;
-    if (field.kind === "build") return this.buildNames.get(value) ?? `Build ${value}`;
+    if (field.kind === "build") return `Build ${value}`;
     if (field.noneAtZero && value === 0) return "None";
     return `Style ${value}`;
+  }
+
+  /**
+   * The values the menu offers for a field, in menu order: those in range for
+   * the costume's build, without hidden items. The current value is kept even
+   * when hidden, so it still shows; pass `keepCurrent: false` to leave it out.
+   */
+  options(costume: WrestlerCostume, field: LookFieldSpec, { keepCurrent = true } = {}): LookOption[] {
+    const [first, last] = this.range(costume, field);
+    const choices = this.catalog?.byField.get(field.name);
+    if (!choices) {
+      return Array.from({ length: last - first + 1 }, (_, index) => ({ value: first + index, label: this.label(field, first + index) }));
+    }
+    const current = this.value(costume, field.name);
+    const out: LookOption[] = [];
+    if (choices.none && first === 0) out.push({ value: 0, label: "None" });
+    for (const option of choices.options) {
+      if (option.value < first || option.value > last) continue;
+      if (option.hidden && !(keepCurrent && option.value === current)) continue;
+      out.push({ value: option.value, label: option.label });
+    }
+    return out;
+  }
+
+  /** The value `delta` places along the menu from the current one, wrapping at the ends. */
+  stepValue(costume: WrestlerCostume, field: LookFieldSpec, delta: number): number {
+    const options = this.options(costume, field);
+    if (!options.length) return this.value(costume, field.name);
+    const at = options.findIndex((option) => option.value === this.value(costume, field.name));
+    const from = at >= 0 ? at : delta > 0 ? -1 : 0;
+    const n = options.length;
+    return options[(((from + delta) % n) + n) % n].value;
   }
 
   hint(costume: WrestlerCostume, field: LookFieldSpec): string {
@@ -876,7 +922,7 @@ export class CharacterLookBook {
       dressed,
       build: value,
       set: plan.set,
-      setName: this.buildNames.get(value) ?? `Build ${value}`,
+      setName: this.label(this.byName.get("body_type")!, value),
       female: plan.female,
       swaps: plan.swaps.map((field) => ({ field, swap: this.byName.get(field)?.label.toLowerCase() ?? field })),
       layers: drawnLayers(m, plan),
@@ -929,44 +975,20 @@ export class CharacterLookBook {
     }
   }
 
-  /** Labels body builds by bundled wrestlers who use them. */
-  nameBuilds(summaries: readonly WrestlerSummary[]): void {
-    const users = new Map<number, string[]>();
-    for (const summary of summaries) {
-      if (summary.id === "default" || summary.custom) continue;
-      for (const value of summary.bodyTypes) {
-        let list = users.get(value);
-        if (!list) {
-          list = [];
-          users.set(value, list);
-        }
-        if (!list.includes(summary.fullName)) list.push(summary.fullName);
-      }
-    }
-    this.buildNames = new Map();
-    const t = this.manifest.tables;
-    for (let value = 0; value < t.typeToSet.length; value += 1) {
-      const names = users.get(value) ?? [];
-      let text = `Build ${value} · set ${t.typeToSet[value]}${t.typeToSet[value] >= t.femaleFromSet ? " (women)" : ""}`;
-      if (names.length === 1) text = names[0];
-      else if (names.length === 2) text = `${names[0]}, ${names[1]}`;
-      else if (names.length > 2) text = `${names[0]}, ${names[1]} and ${names.length - 2} more`;
-      this.buildNames.set(value, text);
-    }
-  }
-
-  /** Randomizes a costume cleanly within valid ranges (preserving male/female build ranges). */
+  /** Randomizes a costume among the offered (not hidden) options, preserving male/female build ranges. */
   randomize(costume: WrestlerCostume, rng: () => number = Math.random): void {
-    const pick = (low: number, high: number) => low + Math.floor(rng() * (high - low + 1));
+    const pick = (field: LookFieldSpec) => {
+      const options = this.options(costume, field, { keepCurrent: false });
+      return options.length ? options[Math.floor(rng() * options.length)].value : this.value(costume, field.name);
+    };
     const bodyField = this.byName.get("body_type")!;
-    this.setValue(costume, "body_type", pick(bodyField.first, bodyField.last));
+    this.setValue(costume, "body_type", pick(bodyField));
     for (const field of this.fields) {
       if (field.name === "body_type") continue;
-      const [low, high] = this.range(costume, field);
       if (field.noneAtZero && field.name !== "ring_attire" && field.name !== "boots" && rng() < 0.65) {
         this.setValue(costume, field.name, 0);
       } else {
-        this.setValue(costume, field.name, pick(low, high));
+        this.setValue(costume, field.name, pick(field));
       }
     }
   }

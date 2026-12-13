@@ -1,0 +1,97 @@
+{
+  "$schema": "../../schemas/creator-costume-layout.schema.json",
+  "parts": [
+    { "key": "build", "field": "body_type", "list": "builds" },
+    { "key": "skin", "field": "skin_color", "colourList": "skin" },
+    { "key": "head", "field": "head_shape", "list": "heads" },
+    { "key": "face", "field": "face_number", "list": "faces" },
+    {
+      "key": "hair",
+      "field": "hair_type",
+      "list": "hair",
+      "colourFields": ["hair_color"],
+      "colourList": "hair"
+    },
+    { "key": "frontHair", "field": "front_hair", "list": "front-hair" },
+    { "key": "facialHair", "field": "facial_hair", "list": "facial-hair" },
+    { "key": "mask", "field": "masks_etc", "list": "masks" },
+    {
+      "key": "hat",
+      "field": "hats_caps",
+      "list": "hats",
+      "colourFields": ["hats_caps_color"],
+      "colourList": "costume"
+    },
+    {
+      "key": "ringAttire",
+      "field": "ring_attire",
+      "list": "ring-attire",
+      "colourFields": ["ring_attire_color_1", "ring_attire_color_2"],
+      "colourList": "costume"
+    },
+    {
+      "key": "upperAttire",
+      "field": "upper_attire",
+      "list": "upper-attire",
+      "colourFields": ["upper_attire_color_1", "upper_attire_color_2"],
+      "colourList": "costume"
+    },
+    { "key": "tattoo", "field": "tattoo", "list": "tattoos" },
+    {
+      "key": "gloves",
+      "field": "gloves",
+      "list": "gloves",
+      "colourFields": ["gloves_color"],
+      "colourList": "costume"
+    },
+    {
+      "key": "wristbands",
+      "field": "wristband",
+      "list": "wristbands",
+      "colourFields": ["wristband_color"],
+      "colourList": "costume"
+    },
+    {
+      "key": "leftElbowPad",
+      "field": "left_elbow_pad",
+      "list": "elbow-pads",
+      "colourFields": ["left_elbow_pad_color"],
+      "colourList": "costume"
+    },
+    {
+      "key": "rightElbowPad",
+      "field": "right_elbow_pad",
+      "list": "elbow-pads",
+      "colourFields": ["right_elbow_pad_color"],
+      "colourList": "costume"
+    },
+    {
+      "key": "leftKneePad",
+      "field": "left_knee_pad",
+      "list": "knee-pads",
+      "colourFields": ["left_knee_pad_color"],
+      "colourList": "costume"
+    },
+    {
+      "key": "rightKneePad",
+      "field": "right_knee_pad",
+      "list": "knee-pads",
+      "colourFields": ["right_knee_pad_color"],
+      "colourList": "costume"
+    },
+    {
+      "key": "boots",
+      "field": "boots",
+      "list": "boots",
+      "colourFields": ["boots_color_1", "boots_color_2"],
+      "colourList": "costume"
+    },
+    {
+      "key": "entranceAttire",
+      "field": "entrance_attire",
+      "list": "entrance-attire",
+      "colourFields": ["entrance_attire_color_1", "entrance_attire_color_2"],
+      "colourList": "costume"
+    }
+  ]
+}

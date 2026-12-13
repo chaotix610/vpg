@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vpg-engine.local/schemas/creator-parts.schema.json",
+  "title": "VPG — Character Creator part list",
+  "description": "One option list in the Character Creator, such as ring attire or hair styles. The order of items is the order of the menu. `pack` is the value the renderer draws, so every value the engine has must appear exactly once: hide an item rather than deleting it.",
+  "type": "object",
+  "required": ["label", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "label": { "type": "string", "pattern": "\\S" },
+    "none": {
+      "description": "The part can be left off. The menu then offers None first, and wrestler files may leave the key out.",
+      "const": true
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/item" }
+    }
+  },
+  "$defs": {
+    "item": {
+      "type": "object",
+      "required": ["id", "label", "pack"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Permanent: wrestler files and saves refer to it. Change the label instead.",
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "label": { "type": "string", "pattern": "\\S" },
+        "pack": { "type": "integer", "minimum": 0 },
+        "frame": {
+          "description": "The body frame this item fits (for a build, the frame it gives). Fixed by the engine: checked, not chosen.",
+          "enum": ["male", "female"]
+        },
+        "hidden": {
+          "description": "Left out of the menu. Wrestlers and saves that use it still load.",
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

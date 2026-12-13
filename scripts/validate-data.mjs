@@ -100,9 +100,210 @@ for (const [file, arena] of domainFiles) {
   }
 }
 
+// Character Creator: every list must cover the values the renderer draws, and wrestlers must
+// only name items, colours and wrestlers that exist.
+const creatorDir = path.join(assetRoot, "characters", "creator");
+const creatorManifest = JSON.parse(readFileSync(path.join(creatorDir, "manifest.json"), "utf8"));
+const creatorFiles = [
+  creatorManifest.palettes,
+  ...Object.values(creatorManifest.pictures).map((entry) => entry.src),
+  ...Object.values(creatorManifest.models).map((entry) => entry.src),
+  ...Object.values(creatorManifest.meshes).flatMap((group) => Object.values(group)),
+];
+for (const file of new Set(creatorFiles)) {
+  if (!existsSync(path.join(creatorDir, file))) errors.push(`characters/creator/manifest.json: missing runtime asset ${file}`);
+}
+
+const lookFields = new Map(creatorManifest.fields.map((field) => [field.name, field]));
+const layoutFile = "data/creator/costume-layout.json";
+const layout = domainFiles.get(layoutFile)?.parts ?? [];
+const partLists = new Map();
+for (const [file, list] of domainFiles) {
+  if (file.startsWith("data/creator/parts/")) partLists.set(path.basename(file, ".json"), { file, list });
+}
+const colourFile = "data/creator/colours.json";
+const colours = domainFiles.get(colourFile);
+
+const bound = new Map();
+const layoutKeys = new Set();
+for (const part of layout) {
+  if (layoutKeys.has(part.key)) errors.push(`${layoutFile}: duplicate key ${part.key}`);
+  layoutKeys.add(part.key);
+  for (const name of [part.field, ...(part.colourFields ?? [])]) {
+    if (!lookFields.has(name)) errors.push(`${layoutFile}: ${part.key} uses unknown field ${name}`);
+    if (bound.has(name)) errors.push(`${layoutFile}: field ${name} is used by both ${bound.get(name)} and ${part.key}`);
+    bound.set(name, part.key);
+  }
+  for (const name of part.colourFields ?? []) {
+    const field = lookFields.get(name);
+    if (field && field.kind !== "colour" && !field.swatch) errors.push(`${layoutFile}: ${name} is not a colour field`);
+  }
+  if (part.list && !partLists.has(part.list)) errors.push(`${layoutFile}: ${part.key} uses missing list data/creator/parts/${part.list}.json`);
+}
+for (const name of lookFields.keys()) {
+  if (!bound.has(name)) errors.push(`${layoutFile}: no costume key sets field ${name}`);
+}
+
+const frameOf = (field, pack) => {
+  if (field.kind === "build") {
+    return creatorManifest.tables.typeToSet[pack] >= creatorManifest.tables.femaleFromSet ? "female" : "male";
+  }
+  if (!field.female) return undefined;
+  if (pack >= field.female.first && pack <= field.female.last) return "female";
+  return pack >= field.first && pack <= field.last ? "male" : undefined;
+};
+
+const listItems = new Map();
+for (const [id, { file, list }] of partLists) {
+  const uses = layout.filter((part) => part.list === id).map((part) => lookFields.get(part.field)).filter(Boolean);
+  if (!uses.length) {
+    errors.push(`${file}: no key in ${layoutFile} uses this list`);
+    continue;
+  }
+  const field = uses[0];
+  if (uses.some((other) => other.first !== field.first || other.last !== field.last || other.noneAtZero !== field.noneAtZero)) {
+    errors.push(`${file}: the fields using this list have different ranges`);
+  }
+  if (Boolean(list.none) !== Boolean(field.noneAtZero)) {
+    errors.push(`${file}: "none" must be ${field.noneAtZero ? "true" : "left out"} for ${field.name}`);
+  }
+  const first = field.noneAtZero ? 1 : 0;
+  const last = Math.max(field.last, field.female?.last ?? 0);
+  const ids = new Map();
+  const packs = new Set();
+  for (const item of list.items) {
+    if (ids.has(item.id)) errors.push(`${file}: duplicate id ${item.id}`);
+    if (packs.has(item.pack)) errors.push(`${file}: pack ${item.pack} is listed twice`);
+    if (item.pack < first || item.pack > last) errors.push(`${file}: ${item.id} pack ${item.pack} is outside ${first}–${last}`);
+    if (item.frame !== frameOf(field, item.pack)) {
+      const want = frameOf(field, item.pack);
+      errors.push(`${file}: ${item.id} must ${want ? `have "frame": "${want}"` : "leave out frame"}`);
+    }
+    ids.set(item.id, item);
+    packs.add(item.pack);
+  }
+  for (let pack = first; pack <= last; pack += 1) {
+    if (!packs.has(pack)) errors.push(`${file}: pack ${pack} is missing (hide items instead of deleting them)`);
+  }
+  listItems.set(id, ids);
+}
+
+const palettes = new Map();
+for (const palette of ["skin", "hair", "costume"]) {
+  const entries = colours?.[palette] ?? [];
+  const ids = new Set();
+  const packs = new Set();
+  for (const entry of entries) {
+    if (ids.has(entry.id)) errors.push(`${colourFile}: duplicate ${palette} colour ${entry.id}`);
+    if (packs.has(entry.pack)) errors.push(`${colourFile}: ${palette} pack ${entry.pack} is listed twice`);
+    ids.add(entry.id);
+    packs.add(entry.pack);
+  }
+  const count = creatorManifest.swatches[palette].length;
+  for (let pack = 0; pack < count; pack += 1) {
+    if (!packs.has(pack)) errors.push(`${colourFile}: ${palette} pack ${pack} is missing`);
+  }
+  for (const pack of packs) if (pack >= count) errors.push(`${colourFile}: ${palette} pack ${pack} is outside 0–${count - 1}`);
+  palettes.set(palette, ids);
+}
+
+const menusFile = "data/creator/menus.json";
+const menus = domainFiles.get(menusFile);
+if (!existsSync(path.join(root, menusFile))) errors.push(`${menusFile}: missing`);
+else if (menus) {
+  const categoryIds = new Set();
+  const menuFields = new Map();
+  for (const category of [...menus.appearance.left, ...menus.appearance.right]) {
+    if (categoryIds.has(category.id)) errors.push(`${menusFile}: duplicate category ${category.id}`);
+    categoryIds.add(category.id);
+    for (const { field } of category.fields) {
+      if (!lookFields.has(field)) errors.push(`${menusFile}: ${category.id} uses unknown field ${field}`);
+      if (menuFields.has(field)) errors.push(`${menusFile}: field ${field} is in both ${menuFields.get(field)} and ${category.id}`);
+      menuFields.set(field, category.id);
+    }
+  }
+  for (const name of lookFields.keys()) {
+    if (!menuFields.has(name)) errors.push(`${menusFile}: field ${name} is in no category`);
+  }
+  for (const id of ["body", "weapons_props"]) {
+    if (!categoryIds.has(id)) errors.push(`${menusFile}: category ${id} is missing (the editor adds rows to it)`);
+  }
+}
+
+const rosterFile = "data/roster/roster.json";
+const rosterIndex = domainFiles.get(rosterFile);
+const wrestlers = new Map();
+for (const [file, wrestler] of domainFiles) {
+  if (file.startsWith("data/roster/wrestlers/")) wrestlers.set(path.basename(file, ".json"), { file, wrestler });
+}
+// Existence checks use every file present, so one file failing its schema does not cascade.
+const wrestlerDir = path.join(root, "data", "roster", "wrestlers");
+const wrestlerIds = new Set(
+  existsSync(wrestlerDir) ? readdirSync(wrestlerDir).filter((name) => name.endsWith(".json")).map((name) => name.slice(0, -5)) : [],
+);
+if (rosterIndex) {
+  if (!wrestlerIds.has(rosterIndex.template)) errors.push(`${rosterFile}: template ${rosterIndex.template} has no wrestler file`);
+  for (const id of rosterIndex.wrestlers) {
+    if (!wrestlerIds.has(id)) errors.push(`${rosterFile}: ${id} has no wrestler file`);
+  }
+  for (const id of wrestlerIds) {
+    if (!rosterIndex.wrestlers.includes(id) && id !== rosterIndex.template) {
+      errors.push(`data/roster/wrestlers/${id}.json: not listed in ${rosterFile}`);
+    }
+  }
+}
+
+const required = layout.filter((part) => !part.list || !partLists.get(part.list)?.list.none).map((part) => part.key);
+const moveIds = new Set((domainFiles.get("data/combat/MOVES.json")?.moves ?? []).map((move) => move.move_id));
+for (const [id, { file, wrestler }] of wrestlers) {
+  for (const [slot, move] of Object.entries(wrestler.moves ?? {})) {
+    if (!moveIds.has(move)) errors.push(`${file}: slot ${slot} move ${move} is not in data/combat/MOVES.json`);
+  }
+  for (const other of [wrestler.partner, ...(wrestler.rivals ?? [])]) {
+    if (other === undefined) continue;
+    if (other === id) errors.push(`${file}: a wrestler cannot be their own partner or rival`);
+    else if (!wrestlerIds.has(other)) errors.push(`${file}: partner or rival ${other} is not a roster wrestler id`);
+  }
+  wrestler.costumes.forEach((costume, index) => {
+    const at = `${file}: costume ${index + 1}`;
+    for (const key of required) if (!(key in costume)) errors.push(`${at}: ${key} is required`);
+    const buildPart = layout.find((part) => part.field === "body_type");
+    const build = buildPart && listItems.get(buildPart.list)?.get(costume[buildPart.key]);
+    for (const [key, value] of Object.entries(costume)) {
+      const part = layout.find((entry) => entry.key === key);
+      if (!part) {
+        errors.push(`${at}: unknown key ${key}`);
+        continue;
+      }
+      const itemId = typeof value === "string" ? value : value.item;
+      const chosen = typeof value === "string" ? [] : value.colours;
+      if (!part.list) {
+        if (!palettes.get(part.colourList)?.has(itemId)) errors.push(`${at}: ${key} ${itemId} is not a ${part.colourList} colour`);
+        continue;
+      }
+      const item = listItems.get(part.list)?.get(itemId);
+      if (!item) {
+        errors.push(`${at}: ${key} ${itemId} is not in data/creator/parts/${part.list}.json`);
+        continue;
+      }
+      if (item.frame && build && part.field !== "body_type" && item.frame !== build.frame) {
+        errors.push(`${at}: ${key} ${itemId} is for ${item.frame} builds but ${build.id} is ${build.frame}`);
+      }
+      if (chosen.length > (part.colourFields?.length ?? 0)) {
+        errors.push(`${at}: ${key} takes ${part.colourFields?.length ?? 0} colour(s)`);
+      }
+      for (const colour of chosen) {
+        if (!palettes.get(part.colourList)?.has(colour)) errors.push(`${at}: ${key} colour ${colour} is not a ${part.colourList} colour`);
+      }
+    }
+  });
+}
+
 if (errors.length) {
   console.error(errors.join("\n"));
   process.exitCode = 1;
 } else {
-  console.log(`Validated ${count} domain JSON files, their asset references and arena part compatibility.`);
+  console.log(
+    `Validated ${count} domain JSON files, their asset references, arena part compatibility and the Character Creator catalog and roster.`,
+  );
 }

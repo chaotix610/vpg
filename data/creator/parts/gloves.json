@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../schemas/creator-parts.schema.json",
+  "label": "Gloves",
+  "none": true,
+  "items": [
+    { "id": "gloves-01", "label": "Style 1", "pack": 1 },
+    { "id": "gloves-02", "label": "Style 2", "pack": 2 },
+    { "id": "gloves-03", "label": "Style 3", "pack": 3 },
+    { "id": "gloves-04", "label": "Style 4", "pack": 4 },
+    { "id": "gloves-05", "label": "Style 5", "pack": 5 },
+    { "id": "gloves-06", "label": "Style 6", "pack": 6 },
+    { "id": "gloves-07", "label": "Style 7", "pack": 7 }
+  ]
+}

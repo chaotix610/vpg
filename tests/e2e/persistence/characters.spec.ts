@@ -212,8 +212,22 @@ test("character editor creates via D-Pad, persists, exports 71-bone VPG GLB, pla
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowRight");
+  // Values are named by data/creator/: colour 1 after Drawn is Black.
+  await expect(page.locator('[data-field-row="look:ring_attire_color_1"]')).toContainText("BLACK");
   await expect.poll(() => canvasHasContent(page, ".stage-canvas")).toBe(true);
   await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+
+  // DOWNLOAD JSON writes a data/roster/wrestlers/ file naming parts by id
+  await page.locator('[data-option-id="profile"]').click();
+  const jsonDownload = page.waitForEvent("download");
+  await page.locator('[data-profile-row="downloadJson"]').click();
+  const jsonPath = await (await jsonDownload).path();
+  const file = JSON.parse(readFileSync(jsonPath!, "utf8"));
+  expect(file.$schema).toBe("../../../schemas/roster-wrestler.schema.json");
+  expect(file.name).toBe("VPG CHAMPION");
+  expect(file.costumes[0].ringAttire).toEqual({ item: expect.stringMatching(/^ring-\d+$/), colours: ["black"] });
+  expect(file).not.toHaveProperty("profile");
   await page.keyboard.press("Escape");
 
   // Open PROFILE -> EXPORT VPG GLB and verify its 71-bone skin

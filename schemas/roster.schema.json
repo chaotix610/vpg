@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vpg-engine.local/schemas/roster.schema.json",
+  "title": "VPG — Roster",
+  "description": "The bundled wrestlers in roster order. Each id is a file in data/roster/wrestlers/. The template is copied when a player creates a new wrestler.",
+  "type": "object",
+  "required": ["template", "wrestlers"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "template": { "$ref": "#/$defs/id" },
+    "wrestlers": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/id" }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" }
+  }
+}
