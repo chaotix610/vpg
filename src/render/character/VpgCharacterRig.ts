@@ -424,7 +424,7 @@ export class VpgCharacterRig implements RigTarget {
         rig: this.rigLayout,
       });
 
-      // UVs are stored in texels in the modular GLBs; convert to normalized [0, 1] tile UVs.
+      // UVs are stored in logical N64 texels in the modular GLBs; convert to normalized [0, 1] tile UVs.
       const uvs = new Float32Array(count * 2);
       for (let at = 0; at < count; at += 1) {
         uvs[at * 2] = (data.uvs[at * 2] + 2 * tile.width) / tile.width;
@@ -451,13 +451,15 @@ export class VpgCharacterRig implements RigTarget {
       const picture = m.pictures[String(tile.source)];
       const wrapU: WrapMode = picture?.wrap?.[0] ?? "repeat";
       const wrapV: WrapMode = picture?.wrap?.[1] ?? "repeat";
+      const pixelWidth = tile.pixelWidth ?? tile.width;
+      const pixelHeight = tile.pixelHeight ?? tile.height;
 
       const rgbaCopy = new Uint8Array(tile.rgba.byteLength);
       rgbaCopy.set(tile.rgba);
       const texture = RawTexture.CreateRGBATexture(
         rgbaCopy,
-        tile.width,
-        tile.height,
+        pixelWidth,
+        pixelHeight,
         this.scene,
         false,
         false,
@@ -484,8 +486,8 @@ export class VpgCharacterRig implements RigTarget {
       this.tiles.push({
         slot: entry.slot,
         name,
-        width: tile.width,
-        height: tile.height,
+        width: pixelWidth,
+        height: pixelHeight,
         rgba: tile.rgba,
         source: tile.source,
         model: entry.model,
@@ -506,8 +508,8 @@ export class VpgCharacterRig implements RigTarget {
         indices: indicesArray,
         jointsUint8: skinned.jointsUint8,
         weights: skinned.matricesWeights,
-        width: tile.width,
-        height: tile.height,
+        width: pixelWidth,
+        height: pixelHeight,
         rgba: tile.rgba,
         wrapU,
         wrapV,

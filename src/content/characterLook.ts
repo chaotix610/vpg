@@ -32,6 +32,16 @@ export interface ManifestModelEntry {
   readonly influence: number;
 }
 
+export interface ManifestHdPictureEntry {
+  readonly src: string;
+  readonly width: number;
+  readonly height: number;
+  readonly source: "extracted" | "synthesized" | "upscaled";
+  readonly baseSkin?: number;
+  readonly baseHair?: number;
+  readonly baseColours?: readonly [number, number];
+}
+
 export interface ManifestPictureEntry {
   readonly src: string;
   readonly width: number;
@@ -41,6 +51,7 @@ export interface ManifestPictureEntry {
   readonly wrap?: readonly [WrapMode, WrapMode];
   readonly preview?: number;
   readonly roles?: readonly string[];
+  readonly hd?: ManifestHdPictureEntry;
 }
 
 export interface LookFieldSpec {
@@ -83,6 +94,14 @@ export interface CharacterManifest {
   readonly pictures: Readonly<Record<string, ManifestPictureEntry>>;
   readonly palettes: string;
   readonly models: Readonly<Record<string, ManifestModelEntry>>;
+  readonly hd?: {
+    readonly scale: number;
+    readonly dir: string;
+    readonly count: number;
+    readonly extracted: number;
+    readonly synthesized: number;
+    readonly upscaled: number;
+  };
   readonly rules: {
     readonly womenRingFrom: number;
     readonly womenUpperDefault: number;
@@ -1013,6 +1032,55 @@ export interface DecodedIndexedPng {
   rows: Uint8Array;
 }
 
+export interface DecodedRgbaPng {
+  width: number;
+  height: number;
+  rgba: Uint8ClampedArray;
+}
+
+function unfilterPngScanlines(
+  raw: Uint8Array,
+  rowBytes: number,
+  height: number,
+  step: number,
+): Uint8Array {
+  const rows = new Uint8Array(rowBytes * height);
+  for (let row = 0; row < height; row += 1) {
+    const filter = raw[row * (rowBytes + 1)];
+    const line = raw.subarray(row * (rowBytes + 1) + 1, (row + 1) * (rowBytes + 1));
+    const out = rows.subarray(row * rowBytes, (row + 1) * rowBytes);
+    const above = row ? rows.subarray((row - 1) * rowBytes, row * rowBytes) : new Uint8Array(rowBytes);
+    for (let x = 0; x < rowBytes; x += 1) {
+      const left = x >= step ? out[x - step] : 0;
+      const up = above[x];
+      const corner = x >= step ? above[x - step] : 0;
+      let add = 0;
+      if (filter === 1) add = left;
+      else if (filter === 2) add = up;
+      else if (filter === 3) add = (left + up) >> 1;
+      else if (filter === 4) {
+        const p = left + up - corner;
+        const pa = Math.abs(p - left);
+        const pb = Math.abs(p - up);
+        const pc = Math.abs(p - corner);
+        add = pa <= pb && pa <= pc ? left : pb <= pc ? up : corner;
+      }
+      out[x] = (line[x] + add) & 255;
+    }
+  }
+  return rows;
+}
+
+function joinPngParts(parts: readonly Uint8Array[]): Uint8Array {
+  const joined = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    joined.set(part, offset);
+    offset += part.length;
+  }
+  return joined;
+}
+
 /** Decode an indexed-colour (type 3) PNG to packed scanline indices, palette untouched. */
 export async function decodeIndexedPng(bytes: Uint8Array): Promise<DecodedIndexedPng> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -1040,40 +1108,102 @@ export async function decodeIndexedPng(bytes: Uint8Array): Promise<DecodedIndexe
     }
     at += 12 + length;
   }
-  const joined = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-  let offset = 0;
-  for (const part of parts) {
-    joined.set(part, offset);
-    offset += part.length;
-  }
-  const raw = await inflate(joined);
+  const raw = await inflate(joinPngParts(parts));
   const rowBytes = Math.ceil((width * depth) / 8);
-  const rows = new Uint8Array(rowBytes * height);
   const step = Math.max(1, depth >> 3);
-  for (let row = 0; row < height; row += 1) {
-    const filter = raw[row * (rowBytes + 1)];
-    const line = raw.subarray(row * (rowBytes + 1) + 1, (row + 1) * (rowBytes + 1));
-    const out = rows.subarray(row * rowBytes, (row + 1) * rowBytes);
-    const above = row ? rows.subarray((row - 1) * rowBytes, row * rowBytes) : new Uint8Array(rowBytes);
-    for (let x = 0; x < rowBytes; x += 1) {
-      const left = x >= step ? out[x - step] : 0;
-      const up = above[x];
-      const corner = x >= step ? above[x - step] : 0;
-      let add = 0;
-      if (filter === 1) add = left;
-      else if (filter === 2) add = up;
-      else if (filter === 3) add = (left + up) >> 1;
-      else if (filter === 4) {
-        const p = left + up - corner;
-        const pa = Math.abs(p - left);
-        const pb = Math.abs(p - up);
-        const pc = Math.abs(p - corner);
-        add = pa <= pb && pa <= pc ? left : pb <= pc ? up : corner;
+  return { width, height, depth, rowBytes, rows: unfilterPngScanlines(raw, rowBytes, height, step) };
+}
+
+/** Decode a PNG (1/2/4/8-bit indexed PLTE+tRNS, 8-bit RGB, or 8-bit RGBA) into RGBA pixels. */
+export async function decodePngRgba(bytes: Uint8Array): Promise<DecodedRgbaPng> {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (!PNG_SIGNATURE.every((byte, index) => bytes[index] === byte)) {
+    throw new Error("not a PNG");
+  }
+  let width = 0;
+  let height = 0;
+  let depth = 0;
+  let colorType = 0;
+  let plte: Uint8Array | undefined;
+  let trns: Uint8Array | undefined;
+  const parts: Uint8Array[] = [];
+  for (let at = 8; at < bytes.length; ) {
+    const length = view.getUint32(at);
+    const type = String.fromCharCode(bytes[at + 4], bytes[at + 5], bytes[at + 6], bytes[at + 7]);
+    const data = bytes.subarray(at + 8, at + 8 + length);
+    if (type === "IHDR") {
+      width = view.getUint32(at + 8);
+      height = view.getUint32(at + 12);
+      depth = data[8];
+      colorType = data[9];
+      if (data[12]) throw new Error("interlaced PNGs are not supported");
+    } else if (type === "PLTE") {
+      plte = data;
+    } else if (type === "tRNS") {
+      trns = data;
+    } else if (type === "IDAT") {
+      parts.push(data);
+    } else if (type === "IEND") {
+      break;
+    }
+    at += 12 + length;
+  }
+
+  if (colorType !== 3 && colorType !== 6 && colorType !== 2) {
+    throw new Error(`unsupported PNG color type ${colorType}`);
+  }
+  if (colorType === 3 && ![1, 2, 4, 8].includes(depth)) {
+    throw new Error(`unsupported indexed PNG depth ${depth}`);
+  }
+  if ((colorType === 2 || colorType === 6) && depth !== 8) {
+    throw new Error(`unsupported truecolour PNG depth ${depth}`);
+  }
+
+  const raw = await inflate(joinPngParts(parts));
+  const channels = colorType === 6 ? 4 : colorType === 2 ? 3 : 1;
+  const rowBytes = Math.ceil((width * channels * depth) / 8);
+  const step = Math.max(1, (channels * depth) >> 3);
+  const rows = unfilterPngScanlines(raw, rowBytes, height, step);
+  const rgba = new Uint8ClampedArray(width * height * 4);
+
+  if (colorType === 3) {
+    if (!plte) throw new Error("indexed PNG missing PLTE");
+    const perByte = 8 / depth;
+    const mask = (1 << depth) - 1;
+    for (let y = 0; y < height; y += 1) {
+      const rowBase = y * rowBytes;
+      for (let x = 0; x < width; x += 1) {
+        const idx =
+          depth === 8
+            ? rows[rowBase + x]
+            : (rows[rowBase + Math.floor(x / perByte)] >> (8 - depth * ((x % perByte) + 1))) & mask;
+        const pOff = idx * 3;
+        const o = (y * width + x) * 4;
+        rgba[o] = plte[pOff] ?? 0;
+        rgba[o + 1] = plte[pOff + 1] ?? 0;
+        rgba[o + 2] = plte[pOff + 2] ?? 0;
+        rgba[o + 3] = trns ? (idx < trns.length ? trns[idx] : 255) : 255;
       }
-      out[x] = (line[x] + add) & 255;
+    }
+  } else if (colorType === 6) {
+    rgba.set(rows.subarray(0, width * height * 4));
+  } else {
+    const tr = trns && trns.length >= 6 ? trns[1] : -1;
+    const tg = trns && trns.length >= 6 ? trns[3] : -1;
+    const tb = trns && trns.length >= 6 ? trns[5] : -1;
+    for (let i = 0; i < width * height; i += 1) {
+      const r = rows[i * 3];
+      const g = rows[i * 3 + 1];
+      const b = rows[i * 3 + 2];
+      const o = i * 4;
+      rgba[o] = r;
+      rgba[o + 1] = g;
+      rgba[o + 2] = b;
+      rgba[o + 3] = r === tr && g === tg && b === tb ? 0 : 255;
     }
   }
-  return { width, height, depth, rowBytes, rows };
+
+  return { width, height, rgba };
 }
 
 export interface PicturePayload {
@@ -1120,6 +1250,8 @@ export interface ComposedTile {
   colours: Uint16Array;
   source: number;
   rgba?: Uint8ClampedArray;
+  pixelWidth?: number;
+  pixelHeight?: number;
 }
 
 export function tileRgba(tile: ComposedTile): Uint8ClampedArray {
@@ -1137,6 +1269,20 @@ export function tileRgba(tile: ComposedTile): Uint8ClampedArray {
 export interface TileAssetStore {
   picture(id: number): PicturePayload;
   palette(id: number): Uint8Array;
+  tryPalette?(id: number): Uint8Array | undefined;
+}
+
+export interface HdPicturePayload {
+  width: number;
+  height: number;
+  rgba: Uint8ClampedArray;
+  baseSkin?: number;
+  baseHair?: number;
+  baseColours?: readonly [number, number];
+}
+
+export interface HdTileAssetStore {
+  hdPicture(id: number): HdPicturePayload | undefined;
 }
 
 const PALETTE_SIZE = 256;
@@ -1196,9 +1342,9 @@ export function shadeOf(rules: CharacterManifest["rules"], code: number, layer: 
   return (code & ~mask & 0xffff) !== 0 || code < 2 ? -1 : ((code & mask) >> rules.rampShifts[layer]) >> 1;
 }
 
-function recolour(
+function recolourWords(
   manifest: CharacterManifest,
-  target: ComposedTile,
+  words: Uint16Array,
   colours: readonly [number, number],
   base: number,
 ): void {
@@ -1209,23 +1355,323 @@ function recolour(
     const colour = signed(colours[which]);
     if (colour <= 0) continue;
     for (let index = base; index < base + shades; index += 1) {
-      const shade = shadeOf(rules, target.colours[(index + shades) & 255], which + 1);
+      const shade = shadeOf(rules, words[(index + shades) & 255], which + 1);
       if (shade < 0) continue;
-      target.colours[index & 255] = colour < rules.costumeColours ? ramps[colour][shades - 1 - shade] : 1;
+      words[index & 255] = colour < rules.costumeColours ? ramps[colour][shades - 1 - shade] : 1;
     }
   }
 }
 
-/** Composes every active slot tile for a plan in palette-index space. */
-export function composeSlots(
+function recolour(
+  manifest: CharacterManifest,
+  target: ComposedTile,
+  colours: readonly [number, number],
+  base: number,
+): void {
+  recolourWords(manifest, target.colours, colours, base);
+}
+
+function fillWordsFromBytes(bytes: Uint8Array, out: Uint16Array): void {
+  const count = Math.min(out.length, bytes.length >> 1);
+  for (let i = 0; i < count; i += 1) {
+    out[i] = (bytes[i * 2] << 8) | bytes[i * 2 + 1];
+  }
+}
+
+function shiftDetailColor(
+  r: number,
+  g: number,
+  b: number,
+  sr: number,
+  sg: number,
+  sb: number,
+  dr: number,
+  dg: number,
+  db: number,
+): [number, number, number] {
+  const sY = 0.299 * sr + 0.587 * sg + 0.114 * sb;
+  const dY = 0.299 * dr + 0.587 * dg + 0.114 * db;
+  const hY = 0.299 * r + 0.587 * g + 0.114 * b;
+  const dl = hY - sY;
+  const gain = Math.min(1.8, Math.max(0.35, (dY + 42) / (sY + 42)));
+  const cw = 0.35;
+  const dcR = r - sr - dl;
+  const dcG = g - sg - dl;
+  const dcB = b - sb - dl;
+  return [
+    Math.min(255, Math.max(0, Math.round(dr + dl * gain + dcR * cw))),
+    Math.min(255, Math.max(0, Math.round(dg + dl * gain + dcG * cw))),
+    Math.min(255, Math.max(0, Math.round(db + dl * gain + dcB * cw))),
+  ];
+}
+
+function wordsDiffer(a: Uint16Array, b: Uint16Array, count: number): boolean {
+  for (let i = 0; i < count; i += 1) {
+    if (a[i] !== b[i]) return true;
+  }
+  return false;
+}
+
+function unpackWordsRgba(words: Uint16Array, count: number): Uint8Array {
+  const out = new Uint8Array(count * 4);
+  for (let i = 0; i < count; i += 1) {
+    const c = rgba5551(words[i]);
+    out[i * 4] = c >>> 24;
+    out[i * 4 + 1] = (c >>> 16) & 255;
+    out[i * 4 + 2] = (c >>> 8) & 255;
+    out[i * 4 + 3] = c & 255;
+  }
+  return out;
+}
+
+function initHdBaseTile(
+  manifest: CharacterManifest,
+  tile: ComposedTile,
+  pic: PicturePayload,
+  paletteBytesSrc: Uint8Array,
+  pixelsId: number,
+  scale: number,
+  hdStore: HdTileAssetStore,
+  options: { isSkinBase: boolean; planSkin: number; colours: readonly [number, number] },
+): void {
+  const pw = pic.width * scale;
+  const ph = pic.height * scale;
+  tile.pixelWidth = pw;
+  tile.pixelHeight = ph;
+  const dst = new Uint8ClampedArray(pw * ph * 4);
+  tile.rgba = dst;
+  if (!pic.width || !pic.height) return;
+
+  const hd = hdStore.hdPicture(pixelsId);
+  const meta = manifest.pictures[String(pixelsId)]?.hd;
+  const srcWords = new Uint16Array(PALETTE_SIZE);
+  fillWordsFromBytes(paletteBytesSrc, srcWords);
+
+  if (options.isSkinBase) {
+    const baseSkin = hd?.baseSkin ?? meta?.baseSkin ?? 0;
+    if (baseSkin > 0 && baseSkin * SKIN_ROW + SKIN_ROW <= paletteBytesSrc.length >> 1) {
+      for (let i = 0; i < SKIN_ROW; i += 1) {
+        const sIdx = baseSkin * SKIN_ROW + i;
+        srcWords[i] = (paletteBytesSrc[sIdx * 2] << 8) | paletteBytesSrc[sIdx * 2 + 1];
+      }
+    }
+  } else {
+    const baseColours = hd?.baseColours ?? meta?.baseColours ?? ([0, 0] as const);
+    recolourWords(manifest, srcWords, baseColours, 0);
+  }
+
+  const hasValidHd = Boolean(hd && hd.width === pw && hd.height === ph);
+  const recolorLimit = options.isSkinBase ? SKIN_ROW : PALETTE_SIZE;
+  const changed = wordsDiffer(srcWords, tile.colours, recolorLimit);
+
+  if (hasValidHd && !changed) {
+    dst.set(hd!.rgba);
+    return;
+  }
+
+  const srcRgba = unpackWordsRgba(srcWords, PALETTE_SIZE);
+  const dstRgba = unpackWordsRgba(tile.colours, PALETTE_SIZE);
+
+  for (let y1 = 0; y1 < pic.height; y1 += 1) {
+    for (let x1 = 0; x1 < pic.width; x1 += 1) {
+      const i1 = y1 * pic.width + x1;
+      const idx = pic.eightBit
+        ? pic.payload[i1]
+        : i1 & 1
+          ? pic.payload[i1 >> 1] & 15
+          : pic.payload[i1 >> 1] >> 4;
+      const doShift = idx < recolorLimit && srcWords[idx] !== tile.colours[idx];
+      const sr = srcRgba[idx * 4];
+      const sg = srcRgba[idx * 4 + 1];
+      const sb = srcRgba[idx * 4 + 2];
+      const dr = dstRgba[idx * 4];
+      const dg = dstRgba[idx * 4 + 1];
+      const db = dstRgba[idx * 4 + 2];
+      const da = dstRgba[idx * 4 + 3];
+
+      for (let sy = 0; sy < scale; sy += 1) {
+        const rowOff = ((y1 * scale + sy) * pw + x1 * scale) * 4;
+        for (let sx = 0; sx < scale; sx += 1) {
+          const pOff = rowOff + sx * 4;
+          if (!hasValidHd) {
+            dst[pOff] = dr;
+            dst[pOff + 1] = dg;
+            dst[pOff + 2] = db;
+            dst[pOff + 3] = da;
+          } else if (!doShift) {
+            dst[pOff] = hd!.rgba[pOff];
+            dst[pOff + 1] = hd!.rgba[pOff + 1];
+            dst[pOff + 2] = hd!.rgba[pOff + 2];
+            dst[pOff + 3] = hd!.rgba[pOff + 3];
+          } else {
+            const [r, g, b] = shiftDetailColor(
+              hd!.rgba[pOff],
+              hd!.rgba[pOff + 1],
+              hd!.rgba[pOff + 2],
+              sr,
+              sg,
+              sb,
+              dr,
+              dg,
+              db,
+            );
+            dst[pOff] = r;
+            dst[pOff + 1] = g;
+            dst[pOff + 2] = b;
+            dst[pOff + 3] = hd!.rgba[pOff + 3];
+          }
+        }
+      }
+    }
+  }
+}
+
+function drawLayerHd(
+  manifest: CharacterManifest,
+  store: TileAssetStore,
+  hdStore: HdTileAssetStore,
+  target: ComposedTile,
+  pixelsId: number,
+  paletteId: number,
+  rowOffset: number,
+  layerColours: number,
+  scale: number,
+  channelSpec:
+    | { kind: "costume"; colours: readonly [number, number] }
+    | { kind: "skinTone"; tone: number; colours: readonly [number, number] }
+    | { kind: "hair"; hairColour: number; colours: readonly [number, number] },
+): void {
+  if (!pixelsId || !paletteId || !target.rgba) return;
+  const pic = store.picture(pixelsId);
+  const dstPaletteBytes = store.palette(paletteId);
+  if (pic.width !== target.width || target.height < rowOffset) return;
+
+  const hd = hdStore.hdPicture(pixelsId);
+  const meta = manifest.pictures[String(pixelsId)]?.hd;
+  const pw = pic.width * scale;
+  const ph = pic.height * scale;
+  const hasValidHd = Boolean(hd && hd.width === pw && hd.height === ph);
+
+  let srcPaletteBytes = dstPaletteBytes;
+  let srcColours: readonly [number, number] = channelSpec.colours;
+  if (channelSpec.kind === "skinTone") {
+    const baseSkin = hd?.baseSkin ?? meta?.baseSkin ?? 0;
+    const baseTone = manifest.rules.skinTone[baseSkin] ?? 0;
+    if (baseTone !== channelSpec.tone) {
+      srcPaletteBytes = store.tryPalette?.(pixelsId + baseTone) ?? dstPaletteBytes;
+    }
+  } else if (channelSpec.kind === "hair") {
+    const baseHair = hd?.baseHair ?? meta?.baseHair ?? 0;
+    if (baseHair !== channelSpec.hairColour) {
+      const basePalId = manifest.tables.hair.palettes[baseHair];
+      srcPaletteBytes = (basePalId ? store.tryPalette?.(basePalId) : undefined) ?? dstPaletteBytes;
+    }
+  } else {
+    srcColours = hd?.baseColours ?? meta?.baseColours ?? [0, 0];
+  }
+
+  const rawWords = new Uint16Array(32);
+  fillWordsFromBytes(dstPaletteBytes, rawWords);
+  const srcWords = new Uint16Array(32);
+  fillWordsFromBytes(srcPaletteBytes, srcWords);
+  recolourWords(manifest, srcWords, srcColours, 0);
+  const dstWords = new Uint16Array(32);
+  fillWordsFromBytes(dstPaletteBytes, dstWords);
+  recolourWords(manifest, dstWords, channelSpec.colours, 0);
+
+  const srcRgba = unpackWordsRgba(srcWords, layerColours);
+  const dstRgba = unpackWordsRgba(dstWords, layerColours);
+  const dstW4 = target.pixelWidth ?? target.width * scale;
+  const dstBuf = target.rgba;
+
+  const rows = Math.min(target.height - Math.abs(rowOffset), pic.height);
+  const dstY0 = rowOffset >= 0 ? rowOffset : 0;
+  const srcY0 = rowOffset < 0 ? -rowOffset : 0;
+  const halfW = pic.width >> 1;
+
+  for (let row = 0; row < rows; row += 1) {
+    const ySrc1 = srcY0 + row;
+    const yDst1 = dstY0 + row;
+    const srcRowByteOff = ySrc1 * halfW;
+    for (let x1 = 0; x1 < pic.width; x1 += 1) {
+      const byte = pic.payload[srcRowByteOff + (x1 >> 1)];
+      const nibble = x1 & 1 ? byte & 15 : byte >> 4;
+      const idx = Math.min(nibble, layerColours - 1);
+      if (rawWords[idx] === 0) continue;
+
+      const doShift = srcWords[idx] !== dstWords[idx];
+      const sr = srcRgba[idx * 4];
+      const sg = srcRgba[idx * 4 + 1];
+      const sb = srcRgba[idx * 4 + 2];
+      const dr = dstRgba[idx * 4];
+      const dg = dstRgba[idx * 4 + 1];
+      const db = dstRgba[idx * 4 + 2];
+
+      for (let sy = 0; sy < scale; sy += 1) {
+        const srcRow4 = (ySrc1 * scale + sy) * pw;
+        const dstRow4 = (yDst1 * scale + sy) * dstW4;
+        for (let sx = 0; sx < scale; sx += 1) {
+          const x4 = x1 * scale + sx;
+          const sOff = (srcRow4 + x4) * 4;
+          const dOff = (dstRow4 + x4) * 4;
+          const sa = hasValidHd ? hd!.rgba[sOff + 3] : 255;
+          if (sa === 0) continue;
+
+          let r: number;
+          let g: number;
+          let b: number;
+          if (!hasValidHd) {
+            r = dr;
+            g = dg;
+            b = db;
+          } else if (!doShift) {
+            r = hd!.rgba[sOff];
+            g = hd!.rgba[sOff + 1];
+            b = hd!.rgba[sOff + 2];
+          } else {
+            [r, g, b] = shiftDetailColor(
+              hd!.rgba[sOff],
+              hd!.rgba[sOff + 1],
+              hd!.rgba[sOff + 2],
+              sr,
+              sg,
+              sb,
+              dr,
+              dg,
+              db,
+            );
+          }
+
+          if (sa >= 255) {
+            dstBuf[dOff] = r;
+            dstBuf[dOff + 1] = g;
+            dstBuf[dOff + 2] = b;
+            dstBuf[dOff + 3] = 255;
+          } else {
+            const a = sa / 255;
+            const inv = 1 - a;
+            dstBuf[dOff] = Math.round(r * a + dstBuf[dOff] * inv);
+            dstBuf[dOff + 1] = Math.round(g * a + dstBuf[dOff + 1] * inv);
+            dstBuf[dOff + 2] = Math.round(b * a + dstBuf[dOff + 2] * inv);
+            dstBuf[dOff + 3] = Math.min(255, Math.round(sa + dstBuf[dOff + 3] * inv));
+          }
+        }
+      }
+    }
+  }
+}
+
+function runSlotComposition(
   manifest: CharacterManifest,
   plan: CostumePlan,
   store: TileAssetStore,
+  hdStore?: HdTileAssetStore,
 ): Record<number, ComposedTile> {
   const t = manifest.tables;
   const bands = t.bands;
   const layerColours = manifest.rules.layerColours;
   const first = manifest.slots.extrasFirst;
+  const scale = manifest.hd?.scale ?? 4;
   const out: Record<number, ComposedTile> = {};
 
   for (let slot = 1; slot < first; slot += 1) {
@@ -1238,6 +1684,13 @@ export function composeSlots(
         tile.colours[index] = tile.colours[plan.skin * SKIN_ROW + index];
       }
     }
+    if (hdStore) {
+      initHdBaseTile(manifest, tile, store.picture(entry.pixels), store.palette(entry.palette), entry.pixels, scale, hdStore, {
+        isSkinBase: true,
+        planSkin: plan.skin,
+        colours: entry.colours,
+      });
+    }
     out[slot] = tile;
   }
 
@@ -1246,26 +1699,69 @@ export function composeSlots(
     if (!entry.pixels) continue;
     const tile = loadTile(store, entry.pixels, entry.palette);
     recolour(manifest, tile, entry.colours, 0);
+    if (hdStore) {
+      initHdBaseTile(manifest, tile, store.picture(entry.pixels), store.palette(entry.palette), entry.pixels, scale, hdStore, {
+        isSkinBase: false,
+        planSkin: plan.skin,
+        colours: entry.colours,
+      });
+    }
     out[slot] = tile;
   }
 
-  const hat = plan.layers.entranceHat?.[0] ?? (plan.hatsAllowed ? plan.layers.hats?.[0] : null);
+  // Some entrance outfits carry their own hat mesh and tile in the attire layer table.
+  const entranceTile = plan.layers.entrance?.find((entry) => entry.slot === t.hats.slot && entry.texture);
+  const hat = plan.layers.entranceHat?.[0] ?? entranceTile ?? (plan.hatsAllowed ? plan.layers.hats?.[0] : null);
   if (hat?.texture) {
     const tile = loadTile(store, hat.texture + 1, hat.texture);
     recolour(manifest, tile, hat.colours, 0);
+    if (hdStore) {
+      initHdBaseTile(manifest, tile, store.picture(hat.texture + 1), store.palette(hat.texture), hat.texture + 1, scale, hdStore, {
+        isSkinBase: false,
+        planSkin: plan.skin,
+        colours: hat.colours,
+      });
+    }
     out[t.hats.slot] = tile;
   }
 
   const layered = (slot: number) => Boolean(t.layered[slot] && out[slot]);
-  const draw = (target: ComposedTile, pixels: number, palette: number, base: number, offset: number) =>
-    drawLayer(store, target, pixels, palette, base, offset, layerColours);
+  const draw = (
+    target: ComposedTile,
+    pixels: number,
+    palette: number,
+    base: number,
+    offset: number,
+    channelSpec:
+      | { kind: "costume"; colours: readonly [number, number] }
+      | { kind: "skinTone"; tone: number; colours: readonly [number, number] }
+      | { kind: "hair"; hairColour: number; colours: readonly [number, number] },
+  ) => {
+    const drawn = drawLayer(store, target, pixels, palette, base, offset, layerColours);
+    if (drawn && hdStore) {
+      drawLayerHd(manifest, store, hdStore, target, pixels, palette, offset, layerColours, scale, channelSpec);
+    }
+    return drawn;
+  };
 
   const face = out[20];
-  if (plan.facial && face) draw(face, plan.facial.pixels, plan.facial.palette, bands.facialHair, plan.facial.offset);
+  if (plan.facial && face) {
+    draw(face, plan.facial.pixels, plan.facial.palette, bands.facialHair, plan.facial.offset, {
+      kind: "skinTone",
+      tone: plan.tone,
+      colours: [0, 0],
+    });
+  }
 
   for (const entry of plan.layers.tattoo ?? []) {
     if (!entry.texture || !layered(entry.slot)) continue;
-    if (draw(out[entry.slot], entry.texture, entry.texture + plan.tone, bands.tattoo, 0)) {
+    if (
+      draw(out[entry.slot], entry.texture, entry.texture + plan.tone, bands.tattoo, 0, {
+        kind: "skinTone",
+        tone: plan.tone,
+        colours: entry.colours,
+      })
+    ) {
       recolour(manifest, out[entry.slot], entry.colours, bands.tattoo);
     }
   }
@@ -1273,7 +1769,12 @@ export function composeSlots(
   const apply = (entries: readonly LayerSlotEntry[] | undefined | null, base: number, offset = 0) => {
     for (const entry of entries ?? []) {
       if (!entry.texture || !layered(entry.slot)) continue;
-      if (draw(out[entry.slot], entry.texture + 1, entry.texture, base, entry.slot === 20 ? offset : 0)) {
+      if (
+        draw(out[entry.slot], entry.texture + 1, entry.texture, base, entry.slot === 20 ? offset : 0, {
+          kind: "costume",
+          colours: entry.colours,
+        })
+      ) {
         recolour(manifest, out[entry.slot], entry.colours, base);
       }
     }
@@ -1299,18 +1800,47 @@ export function composeSlots(
   for (const step of plan.steps) if (step < steps.length) steps[step]();
   if (plan.entranceBeforeHair) apply(plan.layers.entrance, bands.entrance);
   if (plan.frontHair && face && plan.frontHair.pixels > 0) {
-    draw(face, plan.frontHair.pixels, plan.frontHair.palette, bands.hair, 0);
+    draw(face, plan.frontHair.pixels, plan.frontHair.palette, bands.hair, 0, {
+      kind: "hair",
+      hairColour: plan.hairColour,
+      colours: [0, 0],
+    });
   }
   const hairPalette = t.hair.palettes[plan.hairColour];
   for (const entry of plan.layers.hair ?? []) {
     if (!entry.texture || !layered(entry.slot)) continue;
-    if (draw(out[entry.slot], entry.texture, hairPalette, bands.hair, 0)) {
+    if (
+      draw(out[entry.slot], entry.texture, hairPalette, bands.hair, 0, {
+        kind: "hair",
+        hairColour: plan.hairColour,
+        colours: entry.colours,
+      })
+    ) {
       recolour(manifest, out[entry.slot], entry.colours, bands.hair);
     }
   }
   if (!plan.entranceBeforeHair) apply(plan.layers.entrance, bands.entrance);
   if (plan.hatsAllowed) apply(plan.layers.hats, bands.hat);
   return out;
+}
+
+/** Composes every active slot tile for a plan in palette-index space. */
+export function composeSlots(
+  manifest: CharacterManifest,
+  plan: CostumePlan,
+  store: TileAssetStore,
+): Record<number, ComposedTile> {
+  return runSlotComposition(manifest, plan, store);
+}
+
+/** Composes every active slot tile at 4x HD RGBA resolution alongside N64 palette-index truth. */
+export function composeHdSlots(
+  manifest: CharacterManifest,
+  plan: CostumePlan,
+  store: TileAssetStore,
+  hdStore: HdTileAssetStore,
+): Record<number, ComposedTile> {
+  return runSlotComposition(manifest, plan, store, hdStore);
 }
 
 /** Collects every picture and palette id that composeSlots will read for `plan`. */

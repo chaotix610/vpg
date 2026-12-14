@@ -106,7 +106,7 @@ const creatorDir = path.join(assetRoot, "characters", "creator");
 const creatorManifest = JSON.parse(readFileSync(path.join(creatorDir, "manifest.json"), "utf8"));
 const creatorFiles = [
   creatorManifest.palettes,
-  ...Object.values(creatorManifest.pictures).map((entry) => entry.src),
+  ...Object.values(creatorManifest.pictures).flatMap((entry) => (entry.hd?.src ? [entry.src, entry.hd.src] : [entry.src])),
   ...Object.values(creatorManifest.models).map((entry) => entry.src),
   ...Object.values(creatorManifest.meshes).flatMap((group) => Object.values(group)),
 ];
