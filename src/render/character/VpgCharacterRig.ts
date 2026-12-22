@@ -101,8 +101,14 @@ const WRAP_MODE: Record<WrapMode, number> = {
   clamp: Texture.CLAMP_ADDRESSMODE,
 };
 
-const CLAY_COLOR = new Color3(0.84, 0.82, 0.8);
+/** Dark enough that the stage's lights, over twice full brightness together, still shade the shape. */
+const CLAY_COLOR = new Color3(0.42, 0.37, 0.33);
+const WIRE_COLOR = new Color3(0.72, 0.92, 1);
+const BLACK = new Color3(0, 0, 0);
 const WHITE = new Color3(1, 1, 1);
+
+/** How the character's mesh is drawn: dressed, as plain shaded shape, or as triangle edges. */
+export type MeshView = "texture" | "clay" | "wireframe";
 
 /** Slots whose HD parts set where the soles are. */
 const FOOT_SLOTS = new Set([8, 15]);
@@ -219,7 +225,7 @@ export class VpgCharacterRig implements RigTarget {
   private exportParts: ExportableSlotData[] = [];
   private heightScale = 1;
   private visible = true;
-  private textured = true;
+  private meshView: MeshView = "texture";
   private buildTicket = 0;
   private shadows: ShadowGenerator | null;
 
@@ -394,14 +400,23 @@ export class VpgCharacterRig implements RigTarget {
     this.rootNode.position.y = this.groundLift * this.heightScale;
   }
 
-  setAppearance(options: { visible?: boolean; textured?: boolean }): void {
+  setAppearance(options: { visible?: boolean; view?: MeshView }): void {
     if (options.visible !== undefined) this.visible = options.visible;
-    if (options.textured !== undefined) this.textured = options.textured;
-    for (const part of this.parts) {
-      part.mesh.isVisible = this.visible;
-      part.material.diffuseTexture = this.textured ? part.texture : null;
-      part.material.diffuseColor = this.textured ? WHITE : CLAY_COLOR;
-    }
+    if (options.view !== undefined) this.meshView = options.view;
+    for (const part of this.parts) this.applyAppearance(part);
+  }
+
+  private applyAppearance({ mesh, material, texture }: (typeof this.parts)[number]): void {
+    const textured = this.meshView === "texture";
+    const wire = this.meshView === "wireframe";
+    mesh.isVisible = this.visible;
+    // The HD parts' vertex colours even out painted skin, so they belong to the texture.
+    mesh.useVertexColors = textured;
+    material.diffuseTexture = textured ? texture : null;
+    material.diffuseColor = textured ? WHITE : wire ? BLACK : CLAY_COLOR;
+    material.emissiveColor = wire ? WIRE_COLOR : BLACK;
+    material.disableLighting = wire;
+    material.wireframe = wire;
   }
 
   private loadPartGeometry(src: string): Promise<Map<string, VertexData>> {
@@ -639,7 +654,6 @@ export class VpgCharacterRig implements RigTarget {
     mesh.numBoneInfluencers = part.influencers;
     mesh.parent = this.armature;
     mesh.isPickable = false;
-    mesh.isVisible = this.visible;
 
     const picture = m.pictures[String(tile.source)];
     const wrapU: WrapMode = picture?.wrap?.[0] ?? "repeat";
@@ -664,8 +678,6 @@ export class VpgCharacterRig implements RigTarget {
     texture.hasAlpha = true;
 
     const material = new StandardMaterial(`vpg_${name}_mat`, this.scene);
-    material.diffuseTexture = this.textured ? texture : null;
-    material.diffuseColor = this.textured ? WHITE : CLAY_COLOR;
     material.backFaceCulling = false;
     material.transparencyMode = Material.MATERIAL_ALPHATEST;
     material.alphaCutOff = 0.5;
@@ -676,7 +688,9 @@ export class VpgCharacterRig implements RigTarget {
 
     if (this.shadows) this.shadows.addShadowCaster(mesh, false);
 
-    this.parts.push({ mesh, material, texture });
+    const drawn = { mesh, material, texture };
+    this.applyAppearance(drawn);
+    this.parts.push(drawn);
     this.tiles.push({
       slot: part.slot,
       name,

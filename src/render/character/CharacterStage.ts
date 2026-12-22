@@ -35,6 +35,7 @@ import {
   VpgCharacterRig,
   type CharacterBuildSummary,
   type CharacterFacts,
+  type MeshView,
   type SlotTilePreview,
 } from "./VpgCharacterRig";
 
@@ -65,7 +66,7 @@ export interface StageState {
   model: boolean;
   skeleton: boolean;
   showHelpers: boolean;
-  textured: boolean;
+  meshView: MeshView;
   rotate: boolean;
   playing: boolean;
   boneScale: number;
@@ -129,7 +130,7 @@ export class CharacterStage {
     model: true,
     skeleton: false,
     showHelpers: false,
-    textured: true,
+    meshView: "texture",
     rotate: false,
     playing: true,
     boneScale: 1.0,
@@ -504,8 +505,8 @@ export class CharacterStage {
 
   setOption<K extends keyof StageState>(key: K, value: StageState[K]): void {
     this.state[key] = value;
-    if (key === "model" || key === "textured") {
-      this.rig.setAppearance({ visible: this.state.model, textured: this.state.textured });
+    if (key === "model" || key === "meshView") {
+      this.rig.setAppearance({ visible: this.state.model, view: this.state.meshView });
     } else if (key === "playing") {
       const g = this.activeGroup;
       if (g) {

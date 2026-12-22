@@ -18,6 +18,10 @@
       <slot name="hud-bottom" />
     </div>
 
+    <div v-if="$slots['hud-controls']" class="booth-hud booth-hud--controls">
+      <slot name="hud-controls" />
+    </div>
+
     <div v-if="$slots['hud-top-left']" class="booth-hud booth-hud--top-left">
       <slot name="hud-top-left" />
     </div>
@@ -166,6 +170,35 @@ const hostClasses = computed(() => {
 
 .stage-host--framed-rail .booth-hud--top-left {
   left: 38%;
+}
+
+/* Clickable controls along the top of the canvas, clear of the BACK bar and the menu columns. */
+.booth-hud--controls {
+  top: 0.65rem;
+  right: 1rem;
+}
+
+.booth-hud--controls > :deep(*) {
+  pointer-events: auto;
+}
+
+.stage-host--split-right .booth-hud--controls {
+  top: 5.4rem;
+  left: 0.5rem;
+  right: 0.5rem;
+  justify-content: center;
+}
+
+.stage-host--framed-center .booth-hud--controls {
+  left: 24%;
+  right: 24%;
+  justify-content: center;
+}
+
+/* Long clip names need the whole width, so they go below the controls. */
+.stage-host--framed-moves .booth-hud--controls ~ .booth-hud--top-left,
+.stage-host--framed-moves-detail .booth-hud--controls ~ .booth-hud--top-left {
+  top: 2.8rem;
 }
 
 .booth-hud--bottom {

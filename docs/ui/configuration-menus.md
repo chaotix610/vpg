@@ -188,7 +188,7 @@ Persistent repositionable purple perspective wireframe booth hosting a transpare
   - `centerX?: number` (default `500`) — vertical V-corner seam in `0..1000` SVG viewBox units
   - `loading?: boolean`
   - `loadingLabel?: string` (default `"LOADING…"`)
-- **Slots**: default (typically `<canvas class="stage-canvas">`), `hud-bottom`, `hud-top-left`.
+- **Slots**: default (typically `<canvas class="stage-canvas">`), `hud-bottom`, `hud-top-left`, and `hud-controls` for clickable controls along the top of the canvas (the other two ignore the pointer).
 - **Standalone (`PurpleGridBooth`)**: accepts `centerX?: number` to render only the perspective SVG corner walls.
 
 ### `ConfigQuickPicker`

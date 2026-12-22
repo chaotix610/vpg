@@ -320,3 +320,94 @@ test("HD character editor sits beside the classic one and dresses wrestlers with
   await expect(page.getByRole("button", { name: "HD Character Editor", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+/** What the preview canvas draws, as shares of its pixels, and how colourful the drawn part is. */
+async function drawn(page: Page): Promise<{ solid: number; colour: number; wire: number; bones: number }> {
+  return page.locator(".stage-canvas").evaluate((canvas: HTMLCanvasElement) => {
+    const copy = document.createElement("canvas");
+    copy.width = canvas.width;
+    copy.height = canvas.height;
+    const ctx = copy.getContext("2d")!;
+    ctx.drawImage(canvas, 0, 0);
+    const { data } = ctx.getImageData(0, 0, copy.width, copy.height);
+    let [solid, colour, wire, bones] = [0, 0, 0, 0];
+    for (let i = 0; i < data.length; i += 4) {
+      const [r, g, b, a] = data.subarray(i, i + 4);
+      if (a < 200) continue; // the booth shows through, or only the soft floor shadow is here
+      solid += 1;
+      colour += Math.max(r, g, b) - Math.min(r, g, b);
+      if (b > 200 && b - r > 25) wire += 1;
+      if (g > 180 && b < 150 && r < 215) bones += 1;
+    }
+    const pixels = data.length / 4;
+    return { solid: solid / pixels, colour: colour / Math.max(solid, 1), wire: wire / pixels, bones: bones / pixels };
+  });
+}
+
+for (const editor of ["Character Editor", "HD Character Editor"]) {
+  test(`${editor} preview shows and hides the armature and mesh, and draws texture, clay or wireframe`, async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto("./");
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("button", { name: editor, exact: true }).click();
+    await expect(page.locator('.stage-canvas[data-active="true"]')).toBeVisible({ timeout: 60_000 });
+    await page.locator('[data-wrestler-id="the-rock"]').click();
+    await expect(page.locator("[data-wrestler-title]")).toHaveText("THE ROCK");
+
+    const controls = page.getByRole("group", { name: "Preview view" });
+    const button = (name: string) => controls.getByRole("button", { name, exact: true });
+    const pressed = (name: string, on: boolean) => expect(button(name)).toHaveAttribute("aria-pressed", String(on));
+
+    // The textured mesh without the armature, as before.
+    await pressed("armature", false);
+    await pressed("mesh", true);
+    await pressed("TEXTURE", true);
+    await expect.poll(async () => (await drawn(page)).solid).toBeGreaterThan(0.08);
+    const textured = await drawn(page);
+    expect(textured.bones).toBeLessThan(0.001);
+    expect(textured.wire).toBeLessThan(0.001);
+
+    // Clay is the same solid shape without the colours.
+    await button("CLAY").click();
+    await pressed("CLAY", true);
+    await pressed("TEXTURE", false);
+    await expect.poll(async () => (await drawn(page)).colour).toBeLessThan(textured.colour * 0.7);
+    expect((await drawn(page)).solid).toBeGreaterThan(textured.solid * 0.7);
+
+    // Wireframe leaves gaps between the lines, and stays on when another wrestler is dressed.
+    await button("WIREFRAME").click();
+    await expect.poll(async () => (await drawn(page)).wire).toBeGreaterThan(0.01);
+    expect((await drawn(page)).solid).toBeLessThan(textured.solid * 0.8);
+    await page.keyboard.press("Escape");
+    await page.locator('[data-wrestler-id="steve-austin"]').click();
+    await expect(page.locator("[data-wrestler-title]")).toHaveText("STEVE AUSTIN");
+    await expect.poll(async () => (await drawn(page)).wire).toBeGreaterThan(0.01);
+
+    // The mesh and the armature are hidden and shown on their own.
+    await button("mesh").click();
+    await pressed("mesh", false);
+    await expect(button("CLAY")).toBeDisabled();
+    await expect.poll(async () => (await drawn(page)).solid).toBeLessThan(0.001);
+    await button("armature").click();
+    await pressed("armature", true);
+    await expect.poll(async () => (await drawn(page)).bones).toBeGreaterThan(0.004);
+
+    // A click leaves the keyboard with the menus; a control reached with Tab takes Enter itself.
+    await expect(button("armature")).not.toBeFocused();
+    await button("armature").focus();
+    await page.keyboard.press("Enter");
+    await pressed("armature", false);
+    await button("armature").blur();
+
+    // The FIGHTING STYLE rows, which a controller can reach, set the same view.
+    await page.locator('[data-option-id="fightingStyle"]').click();
+    const row = page.locator('[data-style-row="mesh"]');
+    await expect(row).toContainText("HIDDEN");
+    await row.click();
+    await expect(row).toContainText("TEXTURE");
+    await pressed("mesh", true);
+    await pressed("TEXTURE", true);
+    await expect.poll(async () => (await drawn(page)).solid).toBeGreaterThan(0.05);
+    expect(errors).toEqual([]);
+  });
+}

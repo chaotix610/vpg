@@ -52,6 +52,17 @@
         <template v-if="playback.loadingClip || screen === 'moves' || screen === 'movesDetail'" #hud-top-left>
           <span class="booth-pill">{{ playback.loadingClip ? "LOADING ANIMATION…" : playback.clipName }}</span>
         </template>
+
+        <template #hud-controls>
+          <CharacterViewControls
+            :armature="stageState.skeleton"
+            :mesh="stageState.model"
+            :mesh-view="stageState.meshView"
+            @update:armature="setView('skeleton', $event)"
+            @update:mesh="setView('model', $event)"
+            @update:mesh-view="setView('meshView', $event)"
+          />
+        </template>
       </ConfigPreviewBooth>
 
       <!-- Top-left Retro Breadcrumb Header + D-Pad-reachable top-right BACK bar -->
@@ -492,10 +503,11 @@ import {
 import {
   CharacterStage,
   type StagePlaybackSnapshot,
+  type StageState,
   type StageViewPreset,
   type VpgRigDiagnostics,
 } from "@/render/character/CharacterStage";
-import type { CharacterFacts } from "@/render/character/VpgCharacterRig";
+import type { CharacterFacts, MeshView } from "@/render/character/VpgCharacterRig";
 import {
   pollGamepadBindings,
   virtualInputFor,
@@ -503,7 +515,9 @@ import {
   type VirtualInput,
 } from "@/input/VirtualController";
 import { UNCATEGORIZED, WEAPON_FIELD, WEAPON_LIST, type PartFolder } from "@/content/creatorPartAssets";
+import CharacterViewControls from "@/ui/CharacterViewControls.vue";
 import type { ControllerHintItem } from "@/ui/controllerIcons";
+import { MESH_VIEWS } from "@/ui/meshViews";
 import {
   ConfigBreadcrumbHeader,
   ConfigControllerBar,
@@ -657,7 +671,7 @@ const stageState = reactive({
   model: true,
   skeleton: false,
   showHelpers: false,
-  textured: true,
+  meshView: "texture" as MeshView,
   rotate: false,
   playing: true,
   boneScale: 1.0,
@@ -1038,7 +1052,7 @@ const styleRows = computed<StyleRow[]>(() => {
     { key: "style", label: "FIGHTING STYLE", display: (doc.profile.style?.name ?? "Wrestling").toUpperCase(), adjustable: true },
     { key: "stance", label: "PREVIEW STANCE", display: CREATOR_PREVIEW_ANIMATIONS[stancePresetIndex.value].label.toUpperCase(), adjustable: true },
     { key: "rig", label: "VPG RIG OVERLAY", display: rigOverlay, adjustable: true },
-    { key: "shading", label: "MODEL SHADING", display: stageState.textured ? "TEXTURED" : "CLAY", adjustable: true },
+    { key: "mesh", label: "MESH VIEW", display: MESH_VIEWS[meshViewIndex()]?.label ?? "HIDDEN", adjustable: true },
     { key: "camera", label: "CAMERA ANGLE", display: CAMERA_PRESETS[cameraPresetIndex.value].toUpperCase(), adjustable: true },
     { key: "rotate", label: "AUTO-TURN", display: stageState.rotate ? "ON" : "OFF", adjustable: true },
     { key: "entrance", label: "ATTIRE MODE", display: entranceMode.value ? "ENTRANCE" : "RING", adjustable: true },
@@ -1776,15 +1790,16 @@ function adjustStyleRow(idx: number, delta: number): void {
     // 3 states: Off -> Body 52 -> All 71
     const stateIdx = !stageState.skeleton ? 0 : stageState.showHelpers ? 2 : 1;
     const next = (stateIdx + delta + 3) % 3;
-    stageState.skeleton = next > 0;
     stageState.showHelpers = next === 2;
-    stage?.setOption("skeleton", stageState.skeleton);
     stage?.setOption("showHelpers", stageState.showHelpers);
-    playMenuCue("toggle");
-  } else if (row.key === "shading") {
-    stageState.textured = !stageState.textured;
-    stage?.setOption("textured", stageState.textured);
-    playMenuCue("toggle");
+    setView("skeleton", next > 0);
+  } else if (row.key === "mesh") {
+    // The mesh views in turn, then hidden.
+    const states = MESH_VIEWS.length + 1;
+    const next = MESH_VIEWS[(meshViewIndex() + delta + states) % states];
+    if (next) stageState.meshView = next.id;
+    stage?.setOption("meshView", stageState.meshView);
+    setView("model", Boolean(next));
   } else if (row.key === "camera") {
     cameraPresetIndex.value = (cameraPresetIndex.value + delta + CAMERA_PRESETS.length) % CAMERA_PRESETS.length;
     stageState.rotate = false;
@@ -1929,6 +1944,17 @@ function toggleEntranceMode(): void {
   entranceMode.value = !entranceMode.value;
   playMenuCue("toggle");
   void refreshFigure();
+}
+
+/** Index of the mesh view on show; one past the last view while the mesh is hidden. */
+const meshViewIndex = () =>
+  stageState.model ? MESH_VIEWS.findIndex((view) => view.id === stageState.meshView) : MESH_VIEWS.length;
+
+/** What the preview canvas shows; set from its own controls and from the FIGHTING STYLE rows. */
+function setView<K extends "skeleton" | "model" | "meshView">(key: K, value: StageState[K]): void {
+  Object.assign(stageState, { [key]: value });
+  stage?.setOption(key, value);
+  playMenuCue("toggle");
 }
 
 function togglePlay(): void {
@@ -2427,6 +2453,10 @@ function onKeyDown(event: KeyboardEvent): void {
       !event.target.classList.contains("picker-cell") &&
       (event.key === "Enter" || event.key === " ")) return;
 
+  // A canvas control reached with Tab is pressed like any other button.
+  if ((event.key === "Enter" || event.key === " ") && event.target instanceof Element &&
+      event.target.closest("[data-view-controls]")) return;
+
   if (typing.value) {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -2534,7 +2564,7 @@ onMounted(async () => {
     });
     stage.setOption("rotate", stageState.rotate);
     stage.setOption("playing", stageState.playing);
-    stage.setOption("textured", stageState.textured);
+    stage.setOption("meshView", stageState.meshView);
     stage.setOption("model", stageState.model);
     stage.setOption("skeleton", stageState.skeleton);
 
