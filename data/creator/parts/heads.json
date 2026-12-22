@@ -2,15 +2,15 @@
   "$schema": "../../../schemas/creator-parts.schema.json",
   "label": "Head shapes",
   "items": [
-    { "id": "head-00", "label": "Style 0", "pack": 0, "frame": "male" },
-    { "id": "head-01", "label": "Style 1", "pack": 1, "frame": "male" },
-    { "id": "head-02", "label": "Style 2", "pack": 2, "frame": "male" },
-    { "id": "head-03", "label": "Style 3", "pack": 3, "frame": "male" },
-    { "id": "head-04", "label": "Style 4", "pack": 4, "frame": "male" },
-    { "id": "head-05", "label": "Style 5", "pack": 5, "frame": "male" },
-    { "id": "head-06", "label": "Style 6", "pack": 6, "frame": "male" },
-    { "id": "head-07", "label": "Style 7", "pack": 7, "frame": "female" },
-    { "id": "head-08", "label": "Style 8", "pack": 8, "frame": "female" },
-    { "id": "head-09", "label": "Style 9", "pack": 9, "frame": "female" }
+    { "id": "head-00", "label": "Style 0", "pack": 0, "frame": "male", "subcategory": "general" },
+    { "id": "head-01", "label": "Style 1", "pack": 1, "frame": "male", "subcategory": "general" },
+    { "id": "head-02", "label": "Style 2", "pack": 2, "frame": "male", "subcategory": "general" },
+    { "id": "head-03", "label": "Style 3", "pack": 3, "frame": "male", "subcategory": "general" },
+    { "id": "head-04", "label": "Style 4", "pack": 4, "frame": "male", "subcategory": "general" },
+    { "id": "head-05", "label": "Style 5", "pack": 5, "frame": "male", "subcategory": "general" },
+    { "id": "head-06", "label": "Style 6", "pack": 6, "frame": "male", "subcategory": "general" },
+    { "id": "head-07", "label": "Style 7", "pack": 7, "frame": "female", "subcategory": "general" },
+    { "id": "head-08", "label": "Style 8", "pack": 8, "frame": "female", "subcategory": "general" },
+    { "id": "head-09", "label": "Style 9", "pack": 9, "frame": "female", "subcategory": "general" }
   ]
 }

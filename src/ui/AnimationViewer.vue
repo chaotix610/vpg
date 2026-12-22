@@ -30,7 +30,7 @@
 
     <ConfigBreadcrumbHeader
       v-if="!panelHidden"
-      top="COMMISSIONER"
+      top="SETTINGS"
       second="Animation Viewer"
       back-label="BACK"
       @back="back"

@@ -7,7 +7,7 @@
 <template>
   <ConfigScreenShell aria-label="Controls" screen-class="mapper">
     <ConfigBreadcrumbHeader
-      top="COMMISSIONER"
+      top="SETTINGS"
       second="Controls"
       @back="exitMapper"
     />

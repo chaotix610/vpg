@@ -169,7 +169,8 @@
           <ConfigMenuBar
             v-for="(row, idx) in detailRows"
             :key="row.key"
-            as="div"
+            :as="row.fieldName || row.action === 'weapon' ? 'button' : 'div'"
+            :aria-haspopup="row.fieldName || row.action === 'weapon' ? 'dialog' : undefined"
             variant="value"
             :active="!detailFocusBack && detailCursor === idx"
             :data-field-row="row.key"
@@ -185,7 +186,7 @@
                 :style="{ backgroundColor: row.swatch.colour ?? 'transparent' }"
               />
               <button
-                v-if="row.adjustable"
+                v-if="row.adjustable && !row.fieldName && row.action !== 'weapon'"
                 type="button"
                 class="arrow-btn"
                 :aria-label="`Previous ${row.label}`"
@@ -193,7 +194,7 @@
               >&#9664;</button>
               <span class="val-text">{{ row.display }}</span>
               <button
-                v-if="row.adjustable"
+                v-if="row.adjustable && !row.fieldName && row.action !== 'weapon'"
                 type="button"
                 class="arrow-btn"
                 :aria-label="`Next ${row.label}`"
@@ -412,12 +413,13 @@
       <ConfigQuickPicker
         v-if="picker"
         :title="picker.title"
-        :window-items="pickerWindow"
-        :total-count="picker.items.length"
-        :offset="picker.offset"
+        :items="pickerItems"
+        :tabs="picker.tabs"
+        :active-tab="picker.tab"
         :cursor="picker.cursor"
-        :current-value="picker.currentValue"
+        :current-value="picker.current"
         :is-colour="picker.isColour"
+        @tab="selectPickerTab"
         @hover="picker.cursor = $event"
         @choose="choosePicker"
         @close="closePicker"
@@ -500,6 +502,7 @@ import {
   virtualInputForBinding,
   type VirtualInput,
 } from "@/input/VirtualController";
+import { UNCATEGORIZED, WEAPON_FIELD, WEAPON_LIST, type PartFolder } from "@/content/creatorPartAssets";
 import type { ControllerHintItem } from "@/ui/controllerIcons";
 import {
   ConfigBreadcrumbHeader,
@@ -556,7 +559,7 @@ const HEIGHT_VALUES = [...Array.from({ length: 36 }, (_, i) => i), ...Object.key
 const WEIGHT_CLASS_VALUES = Object.keys(WEIGHT_CLASSES).map(Number);
 const CAMERA_PRESETS: readonly StageViewPreset[] = ["front", "side", "back", "head"];
 const MOVES_WINDOW = 10;
-const PICKER_WINDOW = 24;
+
 
 function plainClone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -633,6 +636,8 @@ const allyFocusBack = ref(false);
 interface PickerItem {
   value: number;
   label: string;
+  partId?: string;
+  subcategory?: string;
   colour?: string | null;
 }
 
@@ -641,9 +646,10 @@ interface PickerState {
   fieldName: string;
   isColour: boolean;
   items: PickerItem[];
-  currentValue: number;
+  tabs: PartFolder[];
+  tab: string;
+  current: string | number;
   cursor: number;
-  offset: number;
 }
 const picker = ref<PickerState | null>(null);
 
@@ -890,11 +896,10 @@ const detailRows = computed<DetailRow[]>(() => {
   for (const fieldName of cat.fields) {
     const field = lb.field(fieldName);
     if (!field) continue;
-    const val = lb.value(costume, fieldName);
     rows.push({
       key: `look:${fieldName}`,
       label: (appearanceFieldLabel(fieldName) ?? field.label).toUpperCase(),
-      display: lb.label(field, val).toUpperCase(),
+      display: lb.selectionLabel(costume, field).toUpperCase(),
       adjustable: true,
       fieldName,
       swatch: lb.swatch(costume, field),
@@ -917,7 +922,7 @@ const detailRows = computed<DetailRow[]>(() => {
       {
         key: "prop:weapon",
         label: "FAVOURITE WEAPON",
-        display: weapon === 0 ? "NONE" : `WEAPON ${weapon}`,
+        display: lb.catalog?.weapon(weapon, doc.profile.attributes?.weaponPart)?.label.toUpperCase() ?? (weapon === 0 ? "NONE" : `WEAPON ${weapon}`),
         adjustable: true,
         action: "weapon",
       },
@@ -1090,11 +1095,30 @@ const allyRows = computed(() => {
   ];
 });
 
-const pickerWindow = computed(() => {
+const pickerItems = computed(() => {
   const p = picker.value;
   if (!p) return [];
-  return p.items.slice(p.offset, p.offset + PICKER_WINDOW);
+  return p.items.filter((item) => !p.tabs.length || item.subcategory === undefined || item.subcategory === p.tab);
 });
+
+function selectPickerTab(tab: string): void {
+  const p = picker.value;
+  if (!p) return;
+  p.tab = tab;
+  p.cursor = Math.max(0, pickerItems.value.findIndex((item) => (item.partId ?? item.value) === p.current));
+}
+
+function openPicker(title: string, fieldName: string, items: PickerItem[], current: string | number, isColour: boolean): void {
+  const groups = lookBook.value?.catalog?.folders[activeCategory.value?.id ?? ""] ?? [];
+  const occupied = new Set(items.map((item) => item.subcategory));
+  const tabs = groups.filter((folder) => occupied.has(folder.id));
+  if (!isColour && occupied.has(UNCATEGORIZED)) tabs.push({ id: UNCATEGORIZED, label: "Uncategorized" });
+  const currentTab = items.find((item) => (item.partId ?? item.value) === current)?.subcategory;
+  const tab = tabs.find((folder) => folder.id === currentTab)?.id ?? tabs[0]?.id ?? "";
+  picker.value = { title, fieldName, isColour, items, current, tabs, tab, cursor: 0 };
+  selectPickerTab(tab);
+  playMenuCue("select");
+}
 
 // ------------------------------------------------------------------ 3D building & loading
 
@@ -1103,7 +1127,7 @@ async function refreshFigure(): Promise<void> {
   const ticket = ++figureTicket;
   building.value = true;
 
-  const nextRecipe = lookBook.value.recipe(activeCostume.value, { entrance: entranceMode.value });
+  const nextRecipe = lookBook.value.recipe(activeCostume.value, { entrance: entranceMode.value, weapon: currentDoc.value.profile.attributes });
   recipe.value = nextRecipe;
   const scale = heightScaleFor(currentDoc.value.profile.heightRaw ?? 13);
 
@@ -1388,9 +1412,9 @@ function adjustDetailRow(idx: number, delta: number): void {
   if (row.fieldName) {
     const field = lb.field(row.fieldName);
     if (!field) return;
-    const next = lb.stepValue(costume, field, delta);
-    lb.setValue(costume, row.fieldName, next);
-    persistCurrent(`${doc.profile.fullName}: ${appearanceFieldLabel(field.name) ?? field.label} -> ${lb.label(field, next)}`);
+    const next = lb.stepOption(costume, field, delta);
+    lb.setValue(costume, row.fieldName, next.value, next.partId);
+    persistCurrent(`${doc.profile.fullName}: ${appearanceFieldLabel(field.name) ?? field.label} -> ${next.label}`);
     playMenuCue("move");
     void refreshFigure();
     return;
@@ -1406,10 +1430,11 @@ function adjustDetailRow(idx: number, delta: number): void {
     persistCurrent(`${doc.profile.fullName}: height -> ${doc.profile.height}`);
     playMenuCue("move");
   } else if (row.action === "weapon") {
-    const cur = doc.profile.attributes.specificWeapon ?? 0;
-    const next = (cur + delta + 64) % 64;
-    doc.profile.attributes.specificWeapon = next;
-    persistCurrent(`${doc.profile.fullName}: weapon -> ${next}`);
+    const items = weaponItems(lb, doc);
+    const current = lb.catalog?.weapon(doc.profile.attributes.specificWeapon ?? 0, doc.profile.attributes.weaponPart);
+    const at = Math.max(0, items.findIndex((item) => item.partId === current?.id));
+    const next = items[((at + delta) % items.length + items.length) % items.length];
+    selectWeapon(doc, next);
     playMenuCue("move");
   } else if (row.action === "entranceToggle") {
     toggleEntranceMode();
@@ -1428,25 +1453,21 @@ function activateDetailRow(idx: number): void {
   if (row.fieldName) {
     const field = lb.field(row.fieldName);
     if (!field) return;
-    const currentValue = lb.value(costume, row.fieldName);
-    const items: PickerItem[] = lb.options(costume, field).map(({ value: v, label }) => {
-      let colour: string | null | undefined;
-      if (field.kind === "colour") colour = v ? (lb.swatches.costume[v] ?? null) : null;
-      else if (field.swatch) colour = lb.swatches[field.swatch][v] ?? null;
-      return { value: v, label: label.toUpperCase(), colour };
+    const isColour = field.kind === "colour" || Boolean(field.swatch);
+    const current = lb.part(costume, row.fieldName)?.id ?? lb.value(costume, row.fieldName);
+    const items = lb.options(costume, field).map((option) => {
+      const colour = field.kind === "colour"
+        ? lb.swatches.costume[option.value] ?? null
+        : field.swatch ? lb.swatches[field.swatch][option.value] ?? null : undefined;
+      return { ...option, colour, subcategory: option.partId && !isColour ? option.subcategory ?? UNCATEGORIZED : undefined };
     });
-    const cursor = Math.max(0, items.findIndex((item) => item.value === currentValue));
-    const offset = Math.min(Math.max(0, cursor - Math.floor(PICKER_WINDOW / 2)), Math.max(0, items.length - PICKER_WINDOW));
-    picker.value = {
-      title: (appearanceFieldLabel(field.name) ?? field.label).toUpperCase(),
-      fieldName: row.fieldName,
-      isColour: field.kind === "colour" || Boolean(field.swatch),
-      items,
-      currentValue,
-      cursor,
-      offset,
-    };
-    playMenuCue("select");
+    openPicker(appearanceFieldLabel(field.name) ?? field.label, row.fieldName, items, current, isColour);
+    return;
+  }
+
+  if (row.action === "weapon") {
+    const current = lb.catalog?.weapon(doc.profile.attributes.specificWeapon ?? 0, doc.profile.attributes.weaponPart);
+    openPicker("Favourite Weapon", WEAPON_FIELD, weaponItems(lb, doc), current?.id ?? 0, false);
     return;
   }
 
@@ -1459,7 +1480,7 @@ function activateDetailRow(idx: number): void {
   } else if (row.action === "copyAll") {
     doc.look.costumes.forEach((target, i) => {
       if (i === costumeIndex.value) return;
-      for (const field of lb.fields) lb.setValue(target, field.name, lb.value(costume, field.name));
+      for (const field of lb.fields) lb.setValue(target, field.name, lb.value(costume, field.name), lb.part(costume, field.name)?.id);
     });
     persistCurrent(`${doc.profile.fullName}: copied costume ${costumeIndex.value + 1} to all`);
     playMenuCue("confirm");
@@ -1475,19 +1496,45 @@ function activateDetailRow(idx: number): void {
   }
 }
 
+function weaponItems(lb: CharacterLookBook, doc: WrestlerDocument): PickerItem[] {
+  const current = lb.catalog?.weapon(doc.profile.attributes.specificWeapon ?? 0, doc.profile.attributes.weaponPart);
+  const options = lb.catalog?.lists.get(WEAPON_LIST)?.options ?? [];
+  return [
+    { value: 0, label: "None" },
+    ...options.filter((option) => !option.hidden || option.id === current?.id).map((option) => ({
+      value: option.value,
+      label: option.label,
+      partId: option.id,
+      subcategory: option.subcategory ?? UNCATEGORIZED,
+    })),
+  ];
+}
+
+function selectWeapon(doc: WrestlerDocument, item: PickerItem): void {
+  doc.profile.attributes.specificWeapon = item.value;
+  const custom = lookBook.value?.catalog?.weapon(item.value, item.partId)?.custom;
+  if (custom) doc.profile.attributes.weaponPart = item.partId;
+  else delete doc.profile.attributes.weaponPart;
+  persistCurrent(`${doc.profile.fullName}: favourite weapon -> ${item.label}`);
+  void refreshFigure();
+}
+
 function choosePicker(index: number): void {
   const p = picker.value;
   const lb = lookBook.value;
   const costume = activeCostume.value;
   const doc = currentDoc.value;
-  if (!p || !lb || !costume || !doc) return;
-  const item = p.items[index];
-  if (!item) return;
-  lb.setValue(costume, p.fieldName, item.value);
-  persistCurrent(`${doc.profile.fullName}: ${p.title} -> ${item.label}`);
+  const item = pickerItems.value[index];
+  if (!p || !lb || !costume || !doc || !item) return;
+  if (p.fieldName === WEAPON_FIELD) {
+    selectWeapon(doc, item);
+  } else {
+    lb.setValue(costume, p.fieldName, item.value, item.partId);
+    persistCurrent(`${doc.profile.fullName}: ${p.title} -> ${item.label}`);
+    void refreshFigure();
+  }
   picker.value = null;
   playMenuCue("confirm");
-  void refreshFigure();
 }
 
 function closePicker(): void {
@@ -1948,25 +1995,27 @@ function handlePickerInput(input: VirtualInput, repeat: boolean): void {
   const p = picker.value;
   if (!p) return;
   const cols = p.isColour ? 4 : 3;
-  const n = p.items.length;
+  const n = pickerItems.value.length;
+  if ((input === "l" || input === "r") && p.tabs.length > 1) {
+    const at = p.tabs.findIndex((folder) => folder.id === p.tab);
+    selectPickerTab(p.tabs[(at + (input === "r" ? 1 : -1) + p.tabs.length) % p.tabs.length].id);
+    playMenuCue("move");
+    return;
+  }
 
   let next = p.cursor;
   if (input === "up") next = Math.max(0, p.cursor - cols);
   else if (input === "down") next = Math.min(n - 1, p.cursor + cols);
   else if (input === "left") next = Math.max(0, p.cursor - 1);
   else if (input === "right") next = Math.min(n - 1, p.cursor + 1);
-  else if (input === "l") next = Math.max(0, p.cursor - PICKER_WINDOW);
-  else if (input === "r") next = Math.min(n - 1, p.cursor + PICKER_WINDOW);
+  else if (input === "l") next = Math.max(0, p.cursor - 24);
+  else if (input === "r") next = Math.min(n - 1, p.cursor + 24);
   else if (input === "a" && !repeat) return choosePicker(p.cursor);
   else if (input === "b" && !repeat) return closePicker();
   else return;
 
   if (next === p.cursor) return playMenuCue("deny");
   p.cursor = next;
-  if (next < p.offset) p.offset = Math.floor(next / cols) * cols;
-  else if (next >= p.offset + PICKER_WINDOW) {
-    p.offset = Math.min(Math.max(0, n - PICKER_WINDOW), Math.floor((next - PICKER_WINDOW + cols) / cols) * cols);
-  }
   playMenuCue("move");
 }
 
@@ -2373,6 +2422,10 @@ function syncMovesOffset(): void {
 
 function onKeyDown(event: KeyboardEvent): void {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
+
+  if (picker.value && event.target instanceof HTMLButtonElement && event.target.closest("dialog") &&
+      !event.target.classList.contains("picker-cell") &&
+      (event.key === "Enter" || event.key === " ")) return;
 
   if (typing.value) {
     if (event.key === "Escape") {

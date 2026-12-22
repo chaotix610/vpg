@@ -19,7 +19,7 @@ Main Menus use a centered single-column vertical flow over a full-bleed backdrop
 │                                          │
 │               MULTI PLAY                 │
 │              SINGLE PLAY   ◄ amber +     │
-│              COMMISSIONER    green glow  │
+│              SETTINGS    green glow  │
 │                  EXIT                    │
 │                                          │
 │              [ ← Back ]                  │
@@ -67,8 +67,9 @@ Main Menu content is authored in JSON rather than hardcoded in Vue:
 
 - **Menu data**: [data/ui/main-menu.json](../../data/ui/main-menu.json), validated against [schemas/main-menu.schema.json](../../schemas/main-menu.schema.json).
 - **Content API**: [src/content/mainMenu.ts](../../src/content/mainMenu.ts) exposes `ROOT_PAGE`, `pageByKey()`, `resolveTarget()`, and `headingUrl()`.
-  - Bare camelCase `target` values (e.g., `"commissioner"`) push another page onto the stack.
-  - Dotted `target` values (e.g., `"commissioner.character_editor"`, `"session.exit"`) dispatch to application routes.
+  - Bare camelCase `target` values (e.g., `"settings"`) push another page onto the stack.
+  - Dotted `target` values (e.g., `"settings.character_editor"`, `"session.exit"`) dispatch to application routes.
+  - **Settings → Creator Parts** opens the [catalog editor](creator-parts.md) on the localhost Vite dev server.
 - **Keep the initial bundle light**: Any 3D Babylon screen launched from a Main Menu MUST be loaded with `defineAsyncComponent` paired with [SceneLoading.vue](../../src/ui/SceneLoading.vue), so the Main Menu renders instantaneously without pulling Babylon into the entry chunk.
 - **Adaptive music depth**: Call `setMenuMusicDepth(stack.length + Number(screenOpen))` from [src/audio/menuAudio.ts](../../src/audio/menuAudio.ts) as the user navigates deeper into sub-pages or full-screen tools.
 
@@ -114,7 +115,7 @@ Full-viewport arena backdrop container with centered vertical flex layout.
 - **Slots**: default slot for menu stack or full-screen child routes.
 
 ### `MainMenuHeading`
-Displays custom logo artwork when `src` is provided, falling back to an uppercase `VPG Retropix` `<h1>`. Top-level sub-pages without custom heading artwork (`multiPlay`, `singlePlay`, and `commissioner`) intentionally omit `MainMenuHeading` in [src/app/MainMenu.vue](../../src/app/MainMenu.vue) so their stacked entries sit cleanly over the arena backdrop.
+Displays custom logo artwork when `src` is provided, falling back to an uppercase `VPG Retropix` `<h1>`. Top-level sub-pages without custom heading artwork (`multiPlay`, `singlePlay`, and `settings`) intentionally omit `MainMenuHeading` in [src/app/MainMenu.vue](../../src/app/MainMenu.vue) so their stacked entries sit cleanly over the arena backdrop.
 
 - **Props**:
   - `title: string` — accessible `alt` text for artwork or visible `<h1>` text

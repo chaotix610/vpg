@@ -1,4 +1,5 @@
 import { FIGHTING_STYLE_NAMES } from "./characterMenus";
+import { WEAPON_LIST, type PartAssets, type PartFolders } from "./creatorPartAssets";
 import {
   heightText,
   weightText,
@@ -26,9 +27,13 @@ export interface CatalogItemFile {
   readonly pack: number;
   readonly frame?: Frame;
   readonly hidden?: boolean;
+  readonly custom?: true;
+  readonly subcategory?: string;
+  readonly assets?: PartAssets;
 }
 
 export interface PartListFile {
+  readonly $schema?: string;
   readonly label: string;
   readonly none?: true;
   readonly items: readonly CatalogItemFile[];
@@ -70,6 +75,7 @@ export interface RosterWrestlerFile {
   readonly attributes: {
     readonly speed: number;
     readonly weapon?: number;
+    readonly weaponPart?: string;
     readonly attack: Ratings;
     readonly defence: Ratings;
   };
@@ -119,6 +125,9 @@ export interface CatalogOption {
   readonly label: string;
   readonly hidden: boolean;
   readonly frame?: Frame;
+  readonly custom?: true;
+  readonly subcategory?: string;
+  readonly assets?: PartAssets;
 }
 
 /** A part list or colour palette: its options in menu order, looked up by value or id. */
@@ -138,12 +147,15 @@ function choices(label: string, none: boolean, items: readonly CatalogItemFile[]
     label: item.label,
     hidden: Boolean(item.hidden),
     frame: item.frame,
+    custom: item.custom,
+    subcategory: item.subcategory,
+    assets: item.assets,
   }));
   return {
     label,
     none,
     options,
-    byValue: new Map(options.map((option) => [option.value, option])),
+    byValue: new Map(options.filter((option) => !option.custom).map((option) => [option.value, option])),
     byId: new Map(options.map((option) => [option.id, option])),
   };
 }
@@ -155,7 +167,12 @@ export class CreatorCatalog {
   /** The choices each look field takes its value from, by manifest field name. */
   readonly byField: ReadonlyMap<string, CatalogChoices>;
 
-  constructor(layout: CostumeLayoutFile, lists: Readonly<Record<string, PartListFile>>, colours: ColoursFile) {
+  constructor(
+    layout: CostumeLayoutFile,
+    lists: Readonly<Record<string, PartListFile>>,
+    colours: ColoursFile,
+    readonly folders: PartFolders = {},
+  ) {
     this.layout = layout.parts;
     this.lists = new Map(Object.entries(lists).map(([id, list]) => [id, choices(list.label, Boolean(list.none), list.items)]));
     this.colours = {
@@ -172,6 +189,12 @@ export class CreatorCatalog {
       for (const name of part.colourFields ?? []) if (palette) byField.set(name, palette);
     }
     this.byField = byField;
+  }
+
+  weapon(value: number, id?: string): CatalogOption | undefined {
+    const choices = this.lists.get(WEAPON_LIST);
+    const custom = id && choices?.byId.get(id);
+    return custom && custom.value === value ? custom : choices?.byValue.get(value);
   }
 
   private partChoices(part: LayoutPart): { item: CatalogChoices; colours?: CatalogChoices } {
@@ -209,13 +232,15 @@ export class CreatorCatalog {
   }
 
   /** Writes look field values as a roster costume: ids, with None parts and trailing drawn colours left out. */
-  costumeOf(values: Readonly<Record<string, number>>): Record<string, CostumePartValue> {
+  costumeOf(values: Readonly<Record<string, number>>, fields?: WrestlerCostume["fields"]): Record<string, CostumePartValue> {
     const out: Record<string, CostumePartValue> = {};
     for (const part of this.layout) {
       const lists = this.partChoices(part);
       const value = values[part.field] ?? 0;
       if (lists.item.none && value === 0) continue;
-      const option = lists.item.byValue.get(value);
+      const itemId = fields?.[part.field]?.partId;
+      const selected = itemId ? lists.item.byId.get(itemId) : undefined;
+      const option = selected?.value === value ? selected : lists.item.byValue.get(value);
       if (!option) throw new Error(`No ${part.key} has value ${value}`);
       const colours = (part.colourFields ?? []).map((name) => values[name] ?? 0);
       if (part.colourList === "costume") while (colours.length && colours[colours.length - 1] === 0) colours.pop();
@@ -258,6 +283,11 @@ export function expandWrestler(
     for (const [name, value] of Object.entries(catalog.costumeValues(costume))) {
       fields[name] = { label: name, group: "", value };
     }
+    for (const part of catalog.layout) {
+      const selected = costume[part.key];
+      const id = typeof selected === "string" ? selected : selected?.item;
+      if (id && catalog.byField.get(part.field)?.byId.get(id)?.custom) fields[part.field].partId = id;
+    }
     return { fields };
   });
   return {
@@ -274,6 +304,7 @@ export function expandWrestler(
       attributes: {
         speed: a.speed,
         specificWeapon: a.weapon ?? 0,
+        ...(a.weaponPart && catalog.weapon(a.weapon ?? 0, a.weaponPart)?.custom ? { weaponPart: a.weaponPart } : {}),
         attack: { ...a.attack },
         defence: { ...a.defence },
       },
@@ -314,12 +345,13 @@ export function compactWrestler(
     attributes: {
       speed: a.speed,
       weapon: a.specificWeapon ?? 0,
+      ...(a.weaponPart && catalog.weapon(a.specificWeapon ?? 0, a.weaponPart)?.custom ? { weaponPart: a.weaponPart } : {}),
       attack: ratings(a.attack),
       defence: ratings(a.defence),
     },
     ...(partner ? { partner } : {}),
     ...(rivals.length ? { rivals } : {}),
-    costumes: doc.look.costumes.map((costume) => catalog.costumeOf(values(costume))),
+    costumes: doc.look.costumes.map((costume) => catalog.costumeOf(values(costume), costume.fields)),
     ...(doc.moves && Object.keys(doc.moves).length ? { moves: { ...doc.moves } } : {}),
   };
 }

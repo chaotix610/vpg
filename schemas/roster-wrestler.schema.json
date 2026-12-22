@@ -35,6 +35,7 @@
       "properties": {
         "speed": { "type": "integer", "minimum": 1, "maximum": 3 },
         "weapon": { "description": "Favourite weapon; 0 is none.", "type": "integer", "minimum": 0, "maximum": 63 },
+        "weaponPart": { "description": "Stable id of the selected custom weapon.", "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
         "attack": { "$ref": "#/$defs/ratings" },
         "defence": { "$ref": "#/$defs/ratings" }
       }

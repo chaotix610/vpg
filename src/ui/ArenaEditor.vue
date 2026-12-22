@@ -33,7 +33,7 @@
       </ConfigPreviewBooth>
 
       <ConfigBreadcrumbHeader
-        top="COMMISSIONER"
+        top="SETTINGS"
         second="Arena Editor"
         back-label="BACK"
         @back="chooseStart(backIndex)"

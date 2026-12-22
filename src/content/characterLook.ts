@@ -1,4 +1,5 @@
-import type { CreatorCatalog } from "./creatorCatalog";
+import type { CatalogOption, CreatorCatalog } from "./creatorCatalog";
+import { partAssetKey, WEAPON_FIELD, type PartAssets, type PartMesh, type PartTexture } from "./creatorPartAssets.ts";
 import type { AkiBoneSpec, Vec3 } from "./vpgRig";
 
 /**
@@ -272,6 +273,7 @@ export interface CostumeFieldValue {
   label: string;
   group: string;
   value: number;
+  partId?: string;
   display?: string;
   range?: [number, number];
   colour?: string | null;
@@ -299,6 +301,7 @@ export interface WrestlerParam {
 export interface WrestlerAttributes {
   speed: number;
   specificWeapon?: number;
+  weaponPart?: string;
   attack: {
     head: number;
     body: number;
@@ -417,6 +420,8 @@ export interface SlotSpec {
   pixels: number;
   palette: number;
   colours: [number, number];
+  modelFields?: readonly string[];
+  textureField?: string;
 }
 
 export interface LayerSlotEntry {
@@ -463,6 +468,7 @@ export interface CostumePlan {
   swaps: string[];
   entranceHat: boolean;
   hatBlocked: boolean;
+  assets?: Readonly<Record<string, PartAssets>>;
 }
 
 export interface DressedSlot {
@@ -471,6 +477,7 @@ export interface DressedSlot {
   model: number;
   pixels: number;
   palette: number;
+  mesh?: PartMesh;
 }
 
 export interface DrawnLayerInfo {
@@ -493,6 +500,7 @@ export interface CostumeRecipe {
   layers: DrawnLayerInfo[];
   notes: string[];
   entrance: boolean;
+  prop?: { mesh: PartMesh; texture?: PartTexture };
 }
 
 const layerList = (
@@ -546,42 +554,42 @@ export function planCostume(
     const slot = t.slotOfPosition[position];
     const part = parts[position];
     const palette = skins[position];
-    if (part) slots[slot].model = part;
+    if (part) Object.assign(slots[slot], { model: part, modelFields: ["body_type"] });
     if (palette) {
-      Object.assign(slots[slot], { palette, pixels: palette + 1, colours: [record.skin_color, 0] });
+      Object.assign(slots[slot], { palette, pixels: palette + 1, colours: [record.skin_color, 0], textureField: "body_type" });
     }
   }
 
-  Object.assign(slots[4], { model: t.head.neck.model, pixels: t.head.neck.pixels, palette: t.head[sex].palette });
-  Object.assign(slots[5], { palette: t.head[sex].palette, pixels: t.head[sex].pixels });
+  Object.assign(slots[4], { model: t.head.neck.model, pixels: t.head.neck.pixels, palette: t.head[sex].palette, modelFields: ["body_type"], textureField: "body_type" });
+  Object.assign(slots[5], { palette: t.head[sex].palette, pixels: t.head[sex].pixels, textureField: "head_shape" });
 
-  const placeHat = (index: number, colours: [number, number]): LayerSlotEntry[] => {
+  const placeHat = (index: number, colours: [number, number], field: string): LayerSlotEntry[] => {
     const shape = t.hats.shapes[female ? 1 : 0][signed(record.head_shape)];
     const hair = t.hats.hairs[female ? 1 : 0][signed(record.hair_type)];
     const kind = t.hats.kinds[index];
     const [hatModel, headModel, faceModel] = t.hats.models[`${kind}/${shape}/${hair}`] ?? [0, 0, 0];
-    slots[t.hats.slot].model = hatModel;
-    slots[5].model = headModel;
-    slots[20].model = faceModel;
+    Object.assign(slots[t.hats.slot], { model: hatModel, modelFields: [field] });
+    Object.assign(slots[5], { model: headModel, modelFields: [field, "head_shape", "hair_type"] });
+    Object.assign(slots[20], { model: faceModel, modelFields: [field, "head_shape", "hair_type"] });
     return layerList(t.hats.textures[index], t.hats.slots, colours);
   };
 
   const hat = record.hats_caps;
   if (hat >= 1 && hat <= t.hats.last && hatsAllowed) {
-    layers.hats = placeHat(hat - 1, [record.hats_caps_color, 0]);
+    layers.hats = placeHat(hat - 1, [record.hats_caps_color, 0], "hats_caps");
   } else {
     const [head, face] = t.head.lists[sex][signed(record.head_shape)]?.[signed(record.hair_type)] ?? [0, 0];
-    slots[5].model = head;
-    slots[20].model = face;
+    Object.assign(slots[5], { model: head, modelFields: ["head_shape", "hair_type"] });
+    Object.assign(slots[20], { model: face, modelFields: ["head_shape", "hair_type"] });
   }
 
   if (record.face_number < rules.faceLimit) {
     const palette = t.head.facePalettes[record.face_number];
-    Object.assign(slots[20], { pixels: palette + 1, palette });
+    Object.assign(slots[20], { pixels: palette + 1, palette, textureField: "face_number" });
   }
 
   const extrasCodes = [0, 0, 0];
-  const extras = (colours: [number, number], kind: number) => {
+  const extras = (colours: [number, number], kind: number, field: string) => {
     if (kind === 0 || kind >= t.extras.limit) return;
     const group = t.extras.groups[kind];
     const codes = t.extras.codes[String(group)];
@@ -598,6 +606,8 @@ export function planCostume(
         palette: palettes[index],
         pixels: palettes[index] + 1,
         colours,
+        modelFields: [field],
+        textureField: field,
       });
     }
   };
@@ -610,6 +620,7 @@ export function planCostume(
       const model = list[position];
       if (model) {
         slots[slot].model = model;
+        slots[slot].modelFields = [field];
         changed = true;
       }
     });
@@ -620,14 +631,14 @@ export function planCostume(
   replaceModels("ring_attire", t.ring.models[String(ringKind)]?.[set], t.ring.modelSlots);
   const ringStyle = t.ring.styles[ring];
   layers.ring = layerList(ringStyle.textures, t.ring.textureSlots, [record.ring_attire_color_1, record.ring_attire_color_2]);
-  extras([record.ring_attire_color_1, record.ring_attire_color_2], ringStyle.extras);
+  extras([record.ring_attire_color_1, record.ring_attire_color_2], ringStyle.extras, "ring_attire");
 
   const upperKind = t.upper.kinds[upper];
   if (upper) {
     replaceModels("upper_attire", t.upper.models[String(upperKind)]?.[set], t.upper.modelSlots);
     const style = t.upper.styles[upper];
     layers.upper = layerList(style.textures, t.upper.textureSlots, [record.upper_attire_color_1, record.upper_attire_color_2]);
-    extras([record.upper_attire_color_1, record.upper_attire_color_2], style.extras);
+    extras([record.upper_attire_color_1, record.upper_attire_color_2], style.extras, "upper_attire");
   }
 
   let entranceHat = false;
@@ -637,9 +648,9 @@ export function planCostume(
     const style = t.entrance.styles[entrance];
     const colours: [number, number] = [record.entrance_attire_color_1, record.entrance_attire_color_2];
     layers.entrance = layerList(style.textures, t.entrance.slots, colours);
-    extras(colours, style.extras);
+    extras(colours, style.extras, "entrance_attire");
     if ((style.special ?? 0) >= rules.entranceHatFrom) {
-      layers.entranceHat = placeHat((style.special ?? 0) - rules.entranceHatBase, colours);
+      layers.entranceHat = placeHat((style.special ?? 0) - rules.entranceHatBase, colours, "entrance_attire");
       entranceHat = true;
     }
   }
@@ -742,7 +753,9 @@ export function dressedSlots(manifest: CharacterManifest, plan: CostumePlan): Dr
     if (!entry.model) continue;
     const bone = slot < first ? bones[slot] : bones[manifest.tables.extras.slots[plan.extrasCodes[slot - first] & 15]];
     if (bone === null || bone === undefined) continue;
-    entries.push({ slot, bone, model: entry.model, pixels: entry.pixels, palette: entry.palette });
+    const key = partAssetKey(slot, entry.model);
+    const mesh = entry.modelFields?.map((field) => plan.assets?.[field]?.meshes?.[key]).find(Boolean);
+    entries.push({ slot, bone, model: entry.model, pixels: entry.pixels, palette: entry.palette, ...(mesh && { mesh }) });
   }
   return entries;
 }
@@ -798,6 +811,8 @@ function drawnLayers(manifest: CharacterManifest, plan: CostumePlan): DrawnLayer
 export interface LookOption {
   readonly value: number;
   readonly label: string;
+  readonly partId?: string;
+  readonly subcategory?: string;
 }
 
 export class CharacterLookBook {
@@ -855,6 +870,18 @@ export class CharacterLookBook {
     return `Style ${value}`;
   }
 
+  part(costume: WrestlerCostume, field: string): CatalogOption | undefined {
+    const choices = this.catalog?.byField.get(field);
+    const value = this.value(costume, field);
+    const id = costume.fields[field]?.partId;
+    const selected = id ? choices?.byId.get(id) : undefined;
+    return selected?.value === value ? selected : choices?.byValue.get(value);
+  }
+
+  selectionLabel(costume: WrestlerCostume, field: LookFieldSpec): string {
+    return this.part(costume, field.name)?.label ?? this.label(field, this.value(costume, field.name));
+  }
+
   /**
    * The values the menu offers for a field, in menu order: those in range for
    * the costume's build, without hidden items. The current value is kept even
@@ -866,25 +893,36 @@ export class CharacterLookBook {
     if (!choices) {
       return Array.from({ length: last - first + 1 }, (_, index) => ({ value: first + index, label: this.label(field, first + index) }));
     }
-    const current = this.value(costume, field.name);
+    const current = this.part(costume, field.name);
     const out: LookOption[] = [];
     if (choices.none && first === 0) out.push({ value: 0, label: "None" });
     for (const option of choices.options) {
       if (option.value < first || option.value > last) continue;
-      if (option.hidden && !(keepCurrent && option.value === current)) continue;
-      out.push({ value: option.value, label: option.label });
+      if (option.hidden && !(keepCurrent && option.id === current?.id)) continue;
+      out.push({
+        value: option.value,
+        label: option.label,
+        partId: option.id,
+        subcategory: option.subcategory,
+      });
     }
     return out;
   }
 
   /** The value `delta` places along the menu from the current one, wrapping at the ends. */
   stepValue(costume: WrestlerCostume, field: LookFieldSpec, delta: number): number {
+    return this.stepOption(costume, field, delta).value;
+  }
+
+  stepOption(costume: WrestlerCostume, field: LookFieldSpec, delta: number): LookOption {
     const options = this.options(costume, field);
-    if (!options.length) return this.value(costume, field.name);
-    const at = options.findIndex((option) => option.value === this.value(costume, field.name));
+    const value = this.value(costume, field.name);
+    if (!options.length) return { value, label: this.label(field, value) };
+    const current = this.part(costume, field.name);
+    const at = options.findIndex((option) => current ? option.partId === current.id : option.value === value);
     const from = at >= 0 ? at : delta > 0 ? -1 : 0;
     const n = options.length;
-    return options[(((from + delta) % n) + n) % n].value;
+    return options[(((from + delta) % n) + n) % n];
   }
 
   hint(costume: WrestlerCostume, field: LookFieldSpec): string {
@@ -919,10 +957,21 @@ export class CharacterLookBook {
     return Object.fromEntries(this.fields.map((field) => [field.name, this.value(costume, field.name)]));
   }
 
-  recipe(costume: WrestlerCostume, { entrance = false }: { entrance?: boolean } = {}): CostumeRecipe {
+  recipe(
+    costume: WrestlerCostume,
+    { entrance = false, weapon }: { entrance?: boolean; weapon?: Pick<WrestlerAttributes, "specificWeapon" | "weaponPart"> } = {},
+  ): CostumeRecipe {
     const m = this.manifest;
     const record = this.record(costume);
     const plan = planCostume(m, record, { entrance });
+    plan.assets = Object.fromEntries(this.fields.flatMap((field) => {
+      const assets = this.part(costume, field.name)?.assets;
+      return assets ? [[field.name, assets]] : [];
+    }));
+    const weaponAssets = weapon && this.catalog?.weapon(weapon.specificWeapon ?? 0, weapon.weaponPart)?.assets;
+    const propMesh = weaponAssets?.meshes?.[partAssetKey(17, 0)];
+    const propTexture = weaponAssets?.textures?.[partAssetKey(17, 0)];
+    if (propMesh && propTexture) plan.assets = { ...plan.assets, [WEAPON_FIELD]: weaponAssets };
     const dressed = dressedSlots(m, plan);
     const notes: string[] = [];
     if (plan.female && record.upper_attire === 0 && plan.upper === m.rules.womenUpperDefault && plan.entrance !== m.rules.entranceDropsUpper) {
@@ -941,12 +990,13 @@ export class CharacterLookBook {
       dressed,
       build: value,
       set: plan.set,
-      setName: this.label(this.byName.get("body_type")!, value),
+      setName: this.selectionLabel(costume, this.byName.get("body_type")!),
       female: plan.female,
       swaps: plan.swaps.map((field) => ({ field, swap: this.byName.get(field)?.label.toLowerCase() ?? field })),
       layers: drawnLayers(m, plan),
       notes,
       entrance: plan.entrance > 0,
+      ...(propMesh && { prop: { mesh: propMesh, texture: propTexture } }),
     };
   }
 
@@ -958,15 +1008,15 @@ export class CharacterLookBook {
       entry.group = field.group;
       entry.value = Number(entry.value ?? 0);
       entry.range = this.range(costume, field);
-      entry.display = this.label(field, this.value(costume, field.name));
       if (field.kind === "colour" && !("colour" in entry)) entry.colour = null;
       costume.fields[field.name] = entry;
+      entry.display = this.selectionLabel(costume, field);
     }
     costume.female = this.female(costume);
     return costume;
   }
 
-  setValue(costume: WrestlerCostume, name: string, value: number): void {
+  setValue(costume: WrestlerCostume, name: string, value: number, partId?: string): void {
     const field = this.byName.get(name);
     if (!field) return;
     if (!costume.fields[name]) {
@@ -975,7 +1025,10 @@ export class CharacterLookBook {
     const entry = costume.fields[name];
     const [first, last] = this.range(costume, field);
     entry.value = clamp(Math.round(value), first, last);
-    entry.display = this.label(field, entry.value);
+    const part = partId ? this.catalog?.byField.get(name)?.byId.get(partId) : undefined;
+    if (part?.custom && part.value === entry.value) entry.partId = part.id;
+    else delete entry.partId;
+    entry.display = this.selectionLabel(costume, field);
     if (field.kind === "colour") entry.colour = entry.value ? (this.swatches.costume[entry.value] ?? null) : null;
     if (name === "body_type") {
       costume.female = this.female(costume);
@@ -987,6 +1040,7 @@ export class CharacterLookBook {
         if (!current) continue;
         if (current.value < low || current.value > high) {
           current.value = clamp(current.value, low, high);
+          delete current.partId;
           current.display = this.label(other, current.value);
         }
         current.range = [low, high];
@@ -996,18 +1050,21 @@ export class CharacterLookBook {
 
   /** Randomizes a costume among the offered (not hidden) options, preserving male/female build ranges. */
   randomize(costume: WrestlerCostume, rng: () => number = Math.random): void {
-    const pick = (field: LookFieldSpec) => {
+    const pick = (field: LookFieldSpec): LookOption => {
       const options = this.options(costume, field, { keepCurrent: false });
-      return options.length ? options[Math.floor(rng() * options.length)].value : this.value(costume, field.name);
+      const value = this.value(costume, field.name);
+      return options.length ? options[Math.floor(rng() * options.length)] : { value, label: this.label(field, value) };
     };
     const bodyField = this.byName.get("body_type")!;
-    this.setValue(costume, "body_type", pick(bodyField));
+    const build = pick(bodyField);
+    this.setValue(costume, "body_type", build.value, build.partId);
     for (const field of this.fields) {
       if (field.name === "body_type") continue;
       if (field.noneAtZero && field.name !== "ring_attire" && field.name !== "boots" && rng() < 0.65) {
         this.setValue(costume, field.name, 0);
       } else {
-        this.setValue(costume, field.name, pick(field));
+        const option = pick(field);
+        this.setValue(costume, field.name, option.value, option.partId);
       }
     }
   }
@@ -1114,7 +1171,7 @@ export async function decodeIndexedPng(bytes: Uint8Array): Promise<DecodedIndexe
   return { width, height, depth, rowBytes, rows: unfilterPngScanlines(raw, rowBytes, height, step) };
 }
 
-/** Decode a PNG (1/2/4/8-bit indexed PLTE+tRNS, 8-bit RGB, or 8-bit RGBA) into RGBA pixels. */
+/** Decode indexed, grayscale, RGB, or RGBA PNG data into RGBA pixels. */
 export async function decodePngRgba(bytes: Uint8Array): Promise<DecodedRgbaPng> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (!PNG_SIGNATURE.every((byte, index) => bytes[index] === byte)) {
@@ -1149,24 +1206,37 @@ export async function decodePngRgba(bytes: Uint8Array): Promise<DecodedRgbaPng> 
     at += 12 + length;
   }
 
-  if (colorType !== 3 && colorType !== 6 && colorType !== 2) {
+  if (![0, 2, 3, 4, 6].includes(colorType)) {
     throw new Error(`unsupported PNG color type ${colorType}`);
   }
-  if (colorType === 3 && ![1, 2, 4, 8].includes(depth)) {
+  if ((colorType === 3 || colorType === 0) && ![1, 2, 4, 8].includes(depth)) {
     throw new Error(`unsupported indexed PNG depth ${depth}`);
   }
-  if ((colorType === 2 || colorType === 6) && depth !== 8) {
+  if ([2, 4, 6].includes(colorType) && depth !== 8) {
     throw new Error(`unsupported truecolour PNG depth ${depth}`);
   }
 
   const raw = await inflate(joinPngParts(parts));
-  const channels = colorType === 6 ? 4 : colorType === 2 ? 3 : 1;
+  const channels = colorType === 6 ? 4 : colorType === 2 ? 3 : colorType === 4 ? 2 : 1;
   const rowBytes = Math.ceil((width * channels * depth) / 8);
   const step = Math.max(1, (channels * depth) >> 3);
   const rows = unfilterPngScanlines(raw, rowBytes, height, step);
   const rgba = new Uint8ClampedArray(width * height * 4);
 
-  if (colorType === 3) {
+  if (colorType === 0 || colorType === 4) {
+    const mask = (1 << depth) - 1;
+    const transparent = trns && trns.length >= 2 ? (trns[0] << 8) | trns[1] : -1;
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const bit = x * depth * channels;
+        const at = y * rowBytes + (bit >> 3);
+        const sample = (rows[at] >> (8 - depth - (bit & 7))) & mask;
+        const pixel = (y * width + x) * 4;
+        rgba.fill(sample * 255 / mask, pixel, pixel + 3);
+        rgba[pixel + 3] = colorType === 4 ? rows[at + 1] : sample === transparent ? 0 : 255;
+      }
+    }
+  } else if (colorType === 3) {
     if (!plte) throw new Error("indexed PNG missing PLTE");
     const perByte = 8 / depth;
     const mask = (1 << depth) - 1;
@@ -1283,6 +1353,7 @@ export interface HdPicturePayload {
 
 export interface HdTileAssetStore {
   hdPicture(id: number): HdPicturePayload | undefined;
+  partTexture?(src: string): DecodedRgbaPng | undefined;
 }
 
 const PALETTE_SIZE = 256;
@@ -1405,6 +1476,55 @@ function shiftDetailColor(
   ];
 }
 
+export function paintPartTexture(
+  manifest: CharacterManifest,
+  store: Pick<HdTileAssetStore, "partTexture">,
+  texture: PartTexture,
+  target: Uint8ClampedArray,
+  width: number,
+  height: number,
+  colours: readonly [number, number],
+  words: Uint16Array,
+  offset = 0,
+): boolean {
+  const picture = store.partTexture?.(texture.src);
+  const mask = texture.mask ? store.partTexture?.(texture.mask) : undefined;
+  if (!picture || !width || !height || (texture.mask && !mask)) return false;
+  const shifts = new Map<number, [number, number, number, number, number, number]>();
+  for (const [key, entry] of Object.entries(texture.palette ?? {})) {
+    const which = entry.channel === "colour1" ? 0 : 1;
+    const costume = entry.channel === "colour1" || entry.channel === "colour2";
+    if (costume && colours[which] === 0) continue;
+    const word = costume
+      ? manifest.colours.costume[colours[which]]?.[manifest.rules.costumeShades - 1 - entry.shade]
+      : words[entry.shade];
+    if (word === undefined) continue;
+    const src = Number.parseInt(entry.source.slice(1), 16);
+    const dst = rgba5551(word);
+    shifts.set(Number(key), [src >> 16, (src >> 8) & 255, src & 255, dst >>> 24, (dst >>> 16) & 255, (dst >>> 8) & 255]);
+  }
+  for (let y = Math.max(0, -offset); y < height && y + offset < target.length / (width * 4); y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const s = (Math.floor(y * picture.height / height) * picture.width + Math.floor(x * picture.width / width)) * 4;
+      const d = ((y + offset) * width + x) * 4;
+      const alpha = picture.rgba[s + 3] / 255;
+      if (!alpha) continue;
+      const shift = mask && mask.rgba[s + 3] ? shifts.get(mask.rgba[s]) : undefined;
+      let r = picture.rgba[s];
+      let g = picture.rgba[s + 1];
+      let b = picture.rgba[s + 2];
+      if (shift) [r, g, b] = shiftDetailColor(r, g, b, ...shift);
+      const behind = target[d + 3] / 255 * (1 - alpha);
+      const coverage = alpha + behind;
+      target[d] = (r * alpha + target[d] * behind) / coverage;
+      target[d + 1] = (g * alpha + target[d + 1] * behind) / coverage;
+      target[d + 2] = (b * alpha + target[d + 2] * behind) / coverage;
+      target[d + 3] = coverage * 255;
+    }
+  }
+  return true;
+}
+
 function wordsDiffer(a: Uint16Array, b: Uint16Array, count: number): boolean {
   for (let i = 0; i < count; i += 1) {
     if (a[i] !== b[i]) return true;
@@ -1433,6 +1553,7 @@ function initHdBaseTile(
   scale: number,
   hdStore: HdTileAssetStore,
   options: { isSkinBase: boolean; planSkin: number; colours: readonly [number, number] },
+  imported?: HdPicturePayload,
 ): void {
   const pw = pic.width * scale;
   const ph = pic.height * scale;
@@ -1442,7 +1563,7 @@ function initHdBaseTile(
   tile.rgba = dst;
   if (!pic.width || !pic.height) return;
 
-  const hd = hdStore.hdPicture(pixelsId);
+  const hd = imported ?? hdStore.hdPicture(pixelsId);
   const meta = manifest.pictures[String(pixelsId)]?.hd;
   const srcWords = new Uint16Array(PALETTE_SIZE);
   fillWordsFromBytes(paletteBytesSrc, srcWords);
@@ -1540,13 +1661,14 @@ function drawLayerHd(
     | { kind: "costume"; colours: readonly [number, number] }
     | { kind: "skinTone"; tone: number; colours: readonly [number, number] }
     | { kind: "hair"; hairColour: number; colours: readonly [number, number] },
+  imported?: HdPicturePayload,
 ): void {
   if (!pixelsId || !paletteId || !target.rgba) return;
   const pic = store.picture(pixelsId);
   const dstPaletteBytes = store.palette(paletteId);
   if (pic.width !== target.width || target.height < rowOffset) return;
 
-  const hd = hdStore.hdPicture(pixelsId);
+  const hd = imported ?? hdStore.hdPicture(pixelsId);
   const meta = manifest.pictures[String(pixelsId)]?.hd;
   const pw = pic.width * scale;
   const ph = pic.height * scale;
@@ -1673,6 +1795,22 @@ function runSlotComposition(
   const first = manifest.slots.extrasFirst;
   const scale = manifest.hd?.scale ?? 4;
   const out: Record<number, ComposedTile> = {};
+  const replacement = (field: string | undefined, slot: number, picture: number) =>
+    field && plan.assets?.[field]?.textures?.[partAssetKey(slot, picture)];
+
+  const inheritedHd = (field: string | undefined, slot: number, original: number): HdPicturePayload | undefined => {
+    const texture = replacement(field, slot, original);
+    if (!texture || !texture.inheritRecolour) return;
+    const picture = hdStore?.partTexture?.(texture.src);
+    if (picture) return { ...picture, baseSkin: 0, baseHair: 0, baseColours: [0, 0] };
+  };
+
+  const replaceBase = (tile: ComposedTile, field: string | undefined, slot: number, picture: number, colours: readonly [number, number]) => {
+    const texture = replacement(field, slot, picture);
+    if (!hdStore || !texture || texture.inheritRecolour || !tile.rgba) return;
+    const buffer = new Uint8ClampedArray(tile.rgba.length);
+    if (paintPartTexture(manifest, hdStore, texture, buffer, tile.width * scale, tile.height * scale, colours, tile.colours)) tile.rgba = buffer;
+  };
 
   for (let slot = 1; slot < first; slot += 1) {
     if (!t.loaded[slot]) continue;
@@ -1689,7 +1827,8 @@ function runSlotComposition(
         isSkinBase: true,
         planSkin: plan.skin,
         colours: entry.colours,
-      });
+      }, inheritedHd(entry.textureField, slot, entry.pixels));
+      replaceBase(tile, entry.textureField, slot, entry.pixels, entry.colours);
     }
     out[slot] = tile;
   }
@@ -1704,7 +1843,8 @@ function runSlotComposition(
         isSkinBase: false,
         planSkin: plan.skin,
         colours: entry.colours,
-      });
+      }, inheritedHd(entry.textureField, slot, entry.pixels));
+      replaceBase(tile, entry.textureField, slot, entry.pixels, entry.colours);
     }
     out[slot] = tile;
   }
@@ -1713,6 +1853,7 @@ function runSlotComposition(
   const entranceTile = plan.layers.entrance?.find((entry) => entry.slot === t.hats.slot && entry.texture);
   const hat = plan.layers.entranceHat?.[0] ?? entranceTile ?? (plan.hatsAllowed ? plan.layers.hats?.[0] : null);
   if (hat?.texture) {
+    const field = plan.layers.entranceHat?.[0] || entranceTile ? "entrance_attire" : "hats_caps";
     const tile = loadTile(store, hat.texture + 1, hat.texture);
     recolour(manifest, tile, hat.colours, 0);
     if (hdStore) {
@@ -1720,13 +1861,16 @@ function runSlotComposition(
         isSkinBase: false,
         planSkin: plan.skin,
         colours: hat.colours,
-      });
+      }, inheritedHd(field, t.hats.slot, hat.texture + 1));
+      replaceBase(tile, field, t.hats.slot, hat.texture + 1, hat.colours);
     }
     out[t.hats.slot] = tile;
   }
 
   const layered = (slot: number) => Boolean(t.layered[slot] && out[slot]);
   const draw = (
+    field: string,
+    slot: number,
     target: ComposedTile,
     pixels: number,
     palette: number,
@@ -1739,14 +1883,21 @@ function runSlotComposition(
   ) => {
     const drawn = drawLayer(store, target, pixels, palette, base, offset, layerColours);
     if (drawn && hdStore) {
-      drawLayerHd(manifest, store, hdStore, target, pixels, palette, offset, layerColours, scale, channelSpec);
+      const texture = replacement(field, slot, pixels);
+      if (texture && !texture.inheritRecolour && target.rgba) {
+        const words = new Uint16Array(PALETTE_SIZE);
+        fillWordsFromBytes(store.palette(palette), words);
+        if (paintPartTexture(manifest, hdStore, texture, target.rgba,
+          target.width * scale, store.picture(pixels).height * scale, channelSpec.colours, words, offset * scale)) return true;
+      }
+      drawLayerHd(manifest, store, hdStore, target, pixels, palette, offset, layerColours, scale, channelSpec, inheritedHd(field, slot, pixels));
     }
     return drawn;
   };
 
   const face = out[20];
   if (plan.facial && face) {
-    draw(face, plan.facial.pixels, plan.facial.palette, bands.facialHair, plan.facial.offset, {
+    draw("facial_hair", 20, face, plan.facial.pixels, plan.facial.palette, bands.facialHair, plan.facial.offset, {
       kind: "skinTone",
       tone: plan.tone,
       colours: [0, 0],
@@ -1756,7 +1907,7 @@ function runSlotComposition(
   for (const entry of plan.layers.tattoo ?? []) {
     if (!entry.texture || !layered(entry.slot)) continue;
     if (
-      draw(out[entry.slot], entry.texture, entry.texture + plan.tone, bands.tattoo, 0, {
+      draw("tattoo", entry.slot, out[entry.slot], entry.texture, entry.texture + plan.tone, bands.tattoo, 0, {
         kind: "skinTone",
         tone: plan.tone,
         colours: entry.colours,
@@ -1766,11 +1917,11 @@ function runSlotComposition(
     }
   }
 
-  const apply = (entries: readonly LayerSlotEntry[] | undefined | null, base: number, offset = 0) => {
+  const apply = (field: string, entries: readonly LayerSlotEntry[] | undefined | null, base: number, offset = 0) => {
     for (const entry of entries ?? []) {
       if (!entry.texture || !layered(entry.slot)) continue;
       if (
-        draw(out[entry.slot], entry.texture + 1, entry.texture, base, entry.slot === 20 ? offset : 0, {
+        draw(field, entry.slot, out[entry.slot], entry.texture + 1, entry.texture, base, entry.slot === 20 ? offset : 0, {
           kind: "costume",
           colours: entry.colours,
         })
@@ -1781,26 +1932,26 @@ function runSlotComposition(
   };
 
   const steps = [
-    () => apply(plan.layers.ring, bands.ring),
-    () => apply(plan.layers.upper, bands.upper),
-    () => (plan.layers.wristbands ?? []).forEach((list) => apply(list, bands.wristbands)),
-    () => apply(plan.layers.boots, bands.boots),
-    () => apply(plan.layers.masks, bands.mask, plan.maskOffset),
+    () => apply("ring_attire", plan.layers.ring, bands.ring),
+    () => apply("upper_attire", plan.layers.upper, bands.upper),
+    () => (plan.layers.wristbands ?? []).forEach((list) => apply("wristband", list, bands.wristbands)),
+    () => apply("boots", plan.layers.boots, bands.boots),
+    () => apply("masks_etc", plan.layers.masks, bands.mask, plan.maskOffset),
     () => {
-      apply(plan.layers.elbowLeft, bands.elbows);
-      apply(plan.layers.elbowRight, bands.elbows);
+      apply("left_elbow_pad", plan.layers.elbowLeft, bands.elbows);
+      apply("right_elbow_pad", plan.layers.elbowRight, bands.elbows);
     },
     () => {
-      apply(plan.layers.kneeLeft, bands.knees);
-      apply(plan.layers.kneeRight, bands.knees);
+      apply("left_knee_pad", plan.layers.kneeLeft, bands.knees);
+      apply("right_knee_pad", plan.layers.kneeRight, bands.knees);
     },
-    () => apply(plan.layers.gloves, bands.gloves),
+    () => apply("gloves", plan.layers.gloves, bands.gloves),
   ];
 
   for (const step of plan.steps) if (step < steps.length) steps[step]();
-  if (plan.entranceBeforeHair) apply(plan.layers.entrance, bands.entrance);
+  if (plan.entranceBeforeHair) apply("entrance_attire", plan.layers.entrance, bands.entrance);
   if (plan.frontHair && face && plan.frontHair.pixels > 0) {
-    draw(face, plan.frontHair.pixels, plan.frontHair.palette, bands.hair, 0, {
+    draw("front_hair", 20, face, plan.frontHair.pixels, plan.frontHair.palette, bands.hair, 0, {
       kind: "hair",
       hairColour: plan.hairColour,
       colours: [0, 0],
@@ -1810,7 +1961,7 @@ function runSlotComposition(
   for (const entry of plan.layers.hair ?? []) {
     if (!entry.texture || !layered(entry.slot)) continue;
     if (
-      draw(out[entry.slot], entry.texture, hairPalette, bands.hair, 0, {
+      draw("hair_type", entry.slot, out[entry.slot], entry.texture, hairPalette, bands.hair, 0, {
         kind: "hair",
         hairColour: plan.hairColour,
         colours: entry.colours,
@@ -1819,8 +1970,8 @@ function runSlotComposition(
       recolour(manifest, out[entry.slot], entry.colours, bands.hair);
     }
   }
-  if (!plan.entranceBeforeHair) apply(plan.layers.entrance, bands.entrance);
-  if (plan.hatsAllowed) apply(plan.layers.hats, bands.hat);
+  if (!plan.entranceBeforeHair) apply("entrance_attire", plan.layers.entrance, bands.entrance);
+  if (plan.hatsAllowed) apply("hats_caps", plan.layers.hats, bands.hat);
   return out;
 }
 

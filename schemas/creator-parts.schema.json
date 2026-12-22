@@ -1,14 +1,22 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://vpg-engine.local/schemas/creator-parts.schema.json",
-  "title": "VPG — Character Creator part list",
-  "description": "One option list in the Character Creator, such as ring attire or hair styles. The order of items is the order of the menu. `pack` is the value the renderer draws, so every value the engine has must appear exactly once: hide an item rather than deleting it.",
+  "title": "VPG \u2014 Character Creator part list",
+  "description": "One option list in the Character Creator. Built-in items cover the renderer values in pack order. Custom items use a compatible built-in pack and keep their own permanent id.",
   "type": "object",
-  "required": ["label", "items"],
+  "required": [
+    "label",
+    "items"
+  ],
   "additionalProperties": false,
   "properties": {
-    "$schema": { "type": "string" },
-    "label": { "type": "string", "pattern": "\\S" },
+    "$schema": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string",
+      "pattern": "\\S"
+    },
     "none": {
       "description": "The part can be left off. The menu then offers None first, and wrestler files may leave the key out.",
       "const": true
@@ -16,13 +24,19 @@
     "items": {
       "type": "array",
       "minItems": 1,
-      "items": { "$ref": "#/$defs/item" }
+      "items": {
+        "$ref": "#/$defs/item"
+      }
     }
   },
   "$defs": {
     "item": {
       "type": "object",
-      "required": ["id", "label", "pack"],
+      "required": [
+        "id",
+        "label",
+        "pack"
+      ],
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -30,17 +44,162 @@
           "type": "string",
           "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
         },
-        "label": { "type": "string", "pattern": "\\S" },
-        "pack": { "type": "integer", "minimum": 0 },
+        "label": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "pack": {
+          "type": "integer",
+          "minimum": 0
+        },
         "frame": {
           "description": "The body frame this item fits (for a build, the frame it gives). Fixed by the engine: checked, not chosen.",
-          "enum": ["male", "female"]
+          "enum": [
+            "male",
+            "female"
+          ]
         },
         "hidden": {
           "description": "Left out of the menu. Wrestlers and saves that use it still load.",
           "type": "boolean"
+        },
+        "subcategory": {
+          "$ref": "#/$defs/id"
+        },
+        "custom": {
+          "const": true,
+          "description": "This item has an independent id and uses pack as its renderer template."
+        },
+        "assets": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "meshes": {
+              "type": "object",
+              "propertyNames": {
+                "$ref": "#/$defs/slot"
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/mesh"
+              }
+            },
+            "textures": {
+              "type": "object",
+              "propertyNames": {
+                "$ref": "#/$defs/slot"
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/texture"
+              }
+            }
+          }
         }
       }
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "slot": {
+      "type": "string",
+      "pattern": "^[0-9]+:[0-9]+$"
+    },
+    "mesh": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "src",
+        "node"
+      ],
+      "properties": {
+        "src": {
+          "type": "string",
+          "pattern": "^assets/characters/creator/(?:[\\w.-]+/)*[\\w.-]+\\.glb$"
+        },
+        "node": {
+          "type": "string",
+          "minLength": 1
+        },
+        "normalizedUvs": {
+          "const": true
+        }
+      }
+    },
+    "texture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "src"
+      ],
+      "dependentRequired": {
+        "mask": [
+          "palette"
+        ],
+        "palette": [
+          "mask"
+        ]
+      },
+      "properties": {
+        "src": {
+          "$ref": "#/$defs/png"
+        },
+        "mask": {
+          "$ref": "#/$defs/png"
+        },
+        "palette": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 255,
+          "propertyNames": {
+            "pattern": "^(?:[1-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])$"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "channel",
+              "shade",
+              "source"
+            ],
+            "properties": {
+              "channel": {
+                "enum": [
+                  "colour1",
+                  "colour2",
+                  "hair",
+                  "skin"
+                ]
+              },
+              "shade": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 15
+              },
+              "source": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              }
+            }
+          }
+        },
+        "inheritRecolour": {
+          "const": true
+        }
+      },
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "inheritRecolour",
+              "mask"
+            ]
+          }
+        }
+      ]
+    },
+    "png": {
+      "type": "string",
+      "pattern": "^assets/characters/creator/(?:[\\w.-]+/)*[\\w.-]+\\.png$"
     }
   }
 }

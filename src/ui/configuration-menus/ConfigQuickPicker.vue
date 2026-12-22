@@ -3,25 +3,36 @@
   and colour swatches inside Configuration Menus.
 -->
 <template>
-  <div class="picker-backdrop" role="dialog" aria-modal="true" :aria-label="title" @click="$emit('close')">
-    <div class="picker-box" @click.stop>
+  <dialog ref="dialog" class="picker-backdrop" :aria-label="title" @cancel.prevent="$emit('close')" @click.self="$emit('close')">
+    <div class="picker-box">
       <div class="picker-box__head">
         <h3>{{ title }}</h3>
-        <span>{{ cursor + 1 }} / {{ totalCount }}</span>
+        <span>{{ items.length ? cursor + 1 : 0 }} / {{ items.length }}</span>
+        <button type="button" class="picker-close" aria-label="Close picker" @click="$emit('close')">×</button>
       </div>
 
-      <div class="picker-grid" :class="{ 'picker-grid--swatches': isColour }">
+      <div v-if="tabs.length" class="picker-tabs" role="tablist" aria-label="Part subcategories">
+        <button v-for="tab in tabs" :key="tab.id" type="button" role="tab"
+          :aria-selected="tab.id === activeTab" aria-controls="appearance-picker-options"
+          @keydown.left.stop.prevent="adjacentTab(-1)" @keydown.right.stop.prevent="adjacentTab(1)"
+          @click="$emit('tab', tab.id)">{{ tab.label }}</button>
+      </div>
+
+      <div id="appearance-picker-options" :role="tabs.length ? 'tabpanel' : undefined"
+        class="picker-grid" :class="{ 'picker-grid--swatches': isColour }">
         <button
-          v-for="(item, idx) in windowItems"
-          :key="item.value"
+          v-for="(item, idx) in items"
+          :key="item.partId ?? item.value"
           type="button"
           class="picker-cell"
           :class="{
-            'picker-cell--active': cursor === offset + idx,
-            'picker-cell--current': item.value === currentValue,
+            'picker-cell--active': cursor === idx,
+            'picker-cell--current': (item.partId ?? item.value) === currentValue,
           }"
-          @mouseenter="$emit('hover', offset + idx)"
-          @click="$emit('choose', offset + idx)"
+          :aria-pressed="(item.partId ?? item.value) === currentValue"
+          @mouseenter="$emit('hover', idx)"
+          @focus="$emit('hover', idx)"
+          @click="$emit('choose', idx)"
         >
           <span
             v-if="item.colour !== undefined"
@@ -34,45 +45,72 @@
       </div>
 
       <p class="picker-box__hint">
+        <template v-if="tabs.length > 1">L / R TABS ·</template>
         <img :src="icons.dPad.src" :alt="icons.dPad.alt" /> MOVE &middot;
         <img :src="icons.a.src" :alt="icons.a.alt" /> CHOOSE &middot;
         <img :src="icons.b.src" :alt="icons.b.alt" /> CANCEL
       </p>
     </div>
-  </div>
+  </dialog>
 </template>
 
 <script setup lang="ts">
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { loadControllerIcons } from "@/ui/controllerIcons";
+import type { PartFolder } from "@/content/creatorPartAssets";
 import type { ConfigPickerItem } from "./types";
 
-defineProps<{
+const props = defineProps<{
   title: string;
-  windowItems: readonly ConfigPickerItem[];
-  totalCount: number;
-  offset: number;
+  items: readonly (ConfigPickerItem & { partId?: string })[];
+  tabs: readonly PartFolder[];
+  activeTab: string;
   cursor: number;
   currentValue: number | string;
   isColour?: boolean;
 }>();
 
-defineEmits<{
+const emit = defineEmits<{
   hover: [index: number];
   choose: [index: number];
   close: [];
+  tab: [id: string];
 }>();
 
 const icons = loadControllerIcons();
+const dialog = ref<HTMLDialogElement | null>(null);
+const restoreFocus = document.activeElement;
+const scrollToCursor = () => dialog.value?.querySelector(".picker-cell--active")?.scrollIntoView({ block: "nearest" });
+onMounted(() => {
+  dialog.value?.showModal();
+  dialog.value?.querySelector<HTMLButtonElement>(".picker-cell--active")?.focus({ preventScroll: true });
+  scrollToCursor();
+});
+onBeforeUnmount(() => {
+  dialog.value?.close();
+  if (restoreFocus instanceof HTMLElement) restoreFocus.focus({ preventScroll: true });
+});
+watch(() => [props.cursor, props.activeTab], scrollToCursor, { flush: "post" });
+function adjacentTab(delta: number): void {
+  const at = props.tabs.findIndex((tab) => tab.id === props.activeTab);
+  const index = (at + delta + props.tabs.length) % props.tabs.length;
+  emit("tab", props.tabs[index].id);
+  void nextTick(() => dialog.value?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[index]?.focus());
+}
 </script>
 
 <style scoped>
 .picker-backdrop {
   position: fixed;
   inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgba(6, 4, 18, 0.78);
-  z-index: 30;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  max-width: 100vw;
+}
+
+.picker-backdrop::backdrop {
+  background: rgba(6, 4, 18, 0.65);
 }
 
 .picker-box {
@@ -84,6 +122,7 @@ const icons = loadControllerIcons();
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  max-height: 86vh;
 }
 
 .picker-box__head {
@@ -105,6 +144,28 @@ const icons = loadControllerIcons();
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.35rem;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.picker-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.picker-tabs button, .picker-close {
+  background: #24447b;
+  color: var(--vpg-cfg-text);
+  border: 1px solid #8f9cc7;
+  padding: 0.3rem 0.55rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+.picker-tabs button[aria-selected="true"] {
+  background: var(--vpg-cfg-accent-lime);
+  color: var(--vpg-cfg-text-active);
 }
 
 .picker-grid--swatches {

@@ -6,8 +6,9 @@ import {
   isRosterWrestlerFile,
   prettyJson,
   summaryOf,
-  type CreatorCatalog,
+  CreatorCatalog,
 } from "./creatorCatalog";
+import { CREATOR_PARTS_ENDPOINT, isCreatorLocalHost, type CreatorPartsSnapshot } from "./creatorPartsEndpoint";
 
 /**
  * Lazy loader for the modular Character Creator: the engine data and models
@@ -52,6 +53,11 @@ export const CREATOR_PREVIEW_ANIMATIONS: readonly PreviewAnimationPreset[] = [
 ];
 
 export function creatorAssetUrl(relativePath: string): string {
+  if (relativePath.startsWith("blob:")) return relativePath;
+  if (relativePath.startsWith(CREATOR_ASSET_DIR)) {
+    const base = relativePath.endsWith(".glb") && !import.meta.env.DEV ? import.meta.env.VITE_ASSET_BASE || import.meta.env.BASE_URL : import.meta.env.BASE_URL;
+    return publicAssetUrl(relativePath, base);
+  }
   const isGlb = /\.glb$/i.test(relativePath);
   const base = isGlb ? import.meta.env.VITE_ASSET_BASE || import.meta.env.BASE_URL : import.meta.env.BASE_URL;
   return publicAssetUrl(`${CREATOR_ASSET_DIR}${relativePath}`, base);
@@ -87,6 +93,7 @@ export const HD_MODEL_INDEX = "hd-models.json";
 let manifestPromise: Promise<CharacterManifest> | null = null;
 let hdIndexPromise: Promise<HdModelIndex> | null = null;
 const wrestlerCache = new Map<string, WrestlerDocument>();
+let localCatalog: { revision: string; catalog: CreatorCatalog } | undefined;
 
 /** The HD part index, loaded once when the HD Character Editor opens. */
 export function loadHdModelIndex(): Promise<HdModelIndex> {
@@ -120,11 +127,23 @@ export function loadCreatorManifest(): Promise<CharacterManifest> {
 
 /** Part lists and colours from `data/creator/`. */
 export async function loadCreatorCatalog(): Promise<CreatorCatalog> {
-  return (await creatorData()).creatorCatalog;
+  const data = await creatorData();
+  if (!import.meta.env.DEV || typeof location === "undefined" || !isCreatorLocalHost(location.hostname)) return data.creatorCatalog;
+  const response = await fetch(CREATOR_PARTS_ENDPOINT);
+  if (!response.ok) throw new Error("Could not read the local Creator Parts catalog.");
+  const snapshot: CreatorPartsSnapshot = await response.json();
+  if (localCatalog?.revision !== snapshot.revision) {
+    localCatalog = {
+      revision: snapshot.revision,
+      catalog: new CreatorCatalog(data.creatorCostumeLayout, snapshot.lists, data.creatorColours, snapshot.folders.categories),
+    };
+    wrestlerCache.clear();
+  }
+  return localCatalog.catalog;
 }
 
 export async function loadCreatorRoster(): Promise<CreatorRosterIndex> {
-  const { creatorCatalog, rosterFile, rosterWrestlers } = await creatorData();
+  const [{ rosterFile, rosterWrestlers }, creatorCatalog] = await Promise.all([creatorData(), loadCreatorCatalog()]);
   const summaries = rosterFile.wrestlers.flatMap((id) => {
     const file = rosterWrestlers.get(id);
     return file ? [summaryOf(id, file, creatorCatalog)] : [];
@@ -134,9 +153,10 @@ export async function loadCreatorRoster(): Promise<CreatorRosterIndex> {
 
 /** A bundled roster wrestler as the editor's document. The same object is returned each time: clone before editing. */
 export async function loadBundledWrestler(id: string): Promise<WrestlerDocument> {
+  const creatorCatalog = await loadCreatorCatalog();
   const cached = wrestlerCache.get(id);
   if (cached) return cached;
-  const { creatorCatalog, rosterWrestlers } = await creatorData();
+  const { rosterWrestlers } = await creatorData();
   const file = rosterWrestlers.get(id);
   if (!file) throw new Error(`Wrestler "${id}" is not on the roster`);
   const doc = expandWrestler(id, file, creatorCatalog, (other) => rosterWrestlers.get(other)?.name);
@@ -146,7 +166,8 @@ export async function loadBundledWrestler(id: string): Promise<WrestlerDocument>
 
 /** The wrestler as a `data/roster/wrestlers/<id>.json` file. */
 export async function wrestlerFileJson(doc: WrestlerDocument, look: CharacterLookBook): Promise<string> {
-  const { creatorCatalog, rosterWrestlers } = await creatorData();
+  const { rosterWrestlers } = await creatorData();
+  const creatorCatalog = look.catalog ?? await loadCreatorCatalog();
   const idOf = (name: string) => [...rosterWrestlers].find(([, file]) => file.name === name)?.[0];
   return prettyJson(compactWrestler(doc, creatorCatalog, (costume) => look.record(costume), idOf));
 }
@@ -158,7 +179,7 @@ export async function wrestlerFileJson(doc: WrestlerDocument, look: CharacterLoo
  */
 export async function wrestlerFromJson(id: string, value: unknown): Promise<WrestlerDocument | null> {
   if (isRosterWrestlerFile(value)) {
-    const { creatorCatalog, rosterWrestlers } = await creatorData();
+    const [{ rosterWrestlers }, creatorCatalog] = await Promise.all([creatorData(), loadCreatorCatalog()]);
     return expandWrestler(id, value, creatorCatalog, (other) => rosterWrestlers.get(other)?.name);
   }
   return null;

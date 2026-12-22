@@ -36,11 +36,11 @@
           }
         },
         {
-          "id": "commissioner",
-          "displayName": "Commissioner",
-          "target": "commissioner",
+          "id": "settings",
+          "displayName": "Settings",
+          "target": "settings",
           "instructions": {
-            "title": "<< Commissioner >>",
+            "title": "<< Settings >>",
             "blocks": [
               {
                 "type": "paragraph",
@@ -254,9 +254,9 @@
         }
       ]
     },
-    "commissioner": {
-      "id": "commissioner",
-      "displayName": "Commissioner",
+    "settings": {
+      "id": "settings",
+      "displayName": "Settings",
       "headingImage": null,
       "menuItems": [
         {
@@ -276,7 +276,7 @@
         {
           "id": "animation_viewer",
           "displayName": "Animation Viewer",
-          "target": "commissioner.animation_viewer",
+          "target": "settings.animation_viewer",
           "instructions": {
             "title": "<< Animation Viewer >>",
             "blocks": [
@@ -311,7 +311,7 @@
         {
           "id": "arena_viewer",
           "displayName": "Arena Viewer",
-          "target": "commissioner.arena_viewer",
+          "target": "settings.arena_viewer",
           "instructions": {
             "title": "<< Arena Viewer >>",
             "blocks": [
@@ -346,7 +346,7 @@
         {
           "id": "arena_editor",
           "displayName": "Arena Editor",
-          "target": "commissioner.arena_editor",
+          "target": "settings.arena_editor",
           "instructions": {
             "title": "<< Arena Editor >>",
             "blocks": [
@@ -385,7 +385,7 @@
         {
           "id": "character_editor",
           "displayName": "Character Editor",
-          "target": "commissioner.character_editor",
+          "target": "settings.character_editor",
           "instructions": {
             "title": "<< Character Editor >>",
             "blocks": [
@@ -420,7 +420,7 @@
         {
           "id": "hd_character_editor",
           "displayName": "HD Character Editor",
-          "target": "commissioner.hd_character_editor",
+          "target": "settings.hd_character_editor",
           "instructions": {
             "title": "<< HD Character Editor >>",
             "blocks": [
@@ -453,9 +453,23 @@
           }
         },
         {
+          "id": "creator_parts",
+          "displayName": "Creator Parts",
+          "target": "settings.creator_parts",
+          "instructions": {
+            "title": "<< Creator Parts >>",
+            "blocks": [
+              {
+                "type": "paragraph",
+                "text": "Organize the Character Editor catalog and import creator meshes, textures, and recolour data."
+              }
+            ]
+          }
+        },
+        {
           "id": "controls",
           "displayName": "Controls",
-          "target": "commissioner.controls",
+          "target": "settings.controls",
           "instructions": {
             "title": "<< Controls Mode >>",
             "blocks": [
@@ -476,7 +490,7 @@
         {
           "id": "save_data",
           "displayName": "Save Data",
-          "target": "commissioner.save_data",
+          "target": "settings.save_data",
           "instructions": {
             "title": "<< Save Data >>",
             "blocks": [

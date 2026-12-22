@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="pause-menu-bg" viewBox="0 0 1280 720" style="--hud-color: hsla(180, 100%, 50%, 1); --hud-bg-opacity: 0.45;">
+  <defs>
+    <linearGradient id="panel-backdrop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="hsla(210, 35%, 6%, 0.88)" />
+      <stop offset="100%" stop-color="hsla(210, 40%, 4%, 0.94)" />
+    </linearGradient>
+  </defs>
+  <polygon points="232,168 380,168 412,132 868,132 900,168 1048,168 1072,192 1072,564 1048,588 890,588 866,574 686,574 662,588 414,588 390,574 232,574 208,550 208,192" fill="url(#panel-backdrop)" />
+    <path id="pause-inner-fill" d="M 244,204
+       L 404,204
+       L 424,186
+       L 856,186
+       L 876,204
+       L 1036,204
+       L 1052,220
+       L 1052,544
+       L 1036,560
+       L 888,560
+       L 864,548
+       L 688,548
+       L 664,560
+       L 416,560
+       L 392,548
+       L 244,548
+       L 228,532
+       L 228,220 Z" style="fill: var(--hud-color); fill-opacity: var(--hud-bg-opacity); paint-order: stroke fill markers; stroke-linejoin: bevel;" />
+  <path id="pause-hudbg" fill-rule="evenodd" style="fill: var(--hud-color);" d="
+      M 224,160
+      H 376
+      L 408,124
+      H 872
+      L 904,160
+      H 1056
+      L 1084,188
+      V 240
+      H 1072
+      V 524
+      H 1084
+      V 568
+      L 1056,596
+      H 886
+      L 862,582
+      H 690
+      L 666,596
+      H 410
+      L 386,582
+      H 224
+      L 196,554
+      V 508
+      H 208
+      V 244
+      H 196
+      V 188
+      Z
+
+      M 244,204
+      H 404
+      L 424,186
+      H 856
+      L 876,204
+      H 1036
+      L 1052,220
+      V 544
+      L 1036,560
+      H 888
+      L 864,548
+      H 688
+      L 664,560
+      H 416
+      L 392,548
+      H 244
+      L 228,532
+      V 220
+      Z
+
+      M 262,188 H 280 L 292,200 H 274 Z
+      M 288,188 H 306 L 318,200 H 300 Z
+      M 314,188 H 332 L 344,200 H 326 Z
+      M 340,188 H 358 L 370,200 H 352 Z
+      M 366,188 H 384 L 396,200 H 378 Z
+
+      M 896,200 H 914 L 926,188 H 908 Z
+      M 922,200 H 940 L 952,188 H 934 Z
+      M 948,200 H 966 L 978,188 H 960 Z
+      M 974,200 H 992 L 1004,188 H 986 Z
+      M 1000,200 H 1018 L 1030,188 H 1012 Z
+
+      M 426,574 H 442 L 432,588 H 416 Z
+      M 448,574 H 464 L 454,588 H 438 Z
+      M 470,574 H 486 L 476,588 H 460 Z
+      M 492,574 H 508 L 498,588 H 482 Z
+      M 514,574 H 530 L 520,588 H 504 Z
+      M 536,574 H 552 L 542,588 H 526 Z
+      M 558,574 H 574 L 564,588 H 548 Z
+      M 580,574 H 596 L 586,588 H 570 Z
+      M 602,574 H 618 L 608,588 H 592 Z
+      M 624,574 H 640 L 630,588 H 614 Z
+      M 646,574 H 662 L 652,588 H 636 Z
+    " />
+  <g id="pause-header">
+    <polygon points="488,108 792,108 806,124 474,124" style="fill: var(--hud-color);" />
+    <text x="640" y="120" text-anchor="middle" style="fill: hsla(0, 0%, 0%, 1); font-family: &#39;Press Start 2P&#39;, monospace; font-size: 10px; letter-spacing: 1px;">VIRTUAL PRO GRAPPLER</text>
+    <text x="640" y="174" text-anchor="middle" style="fill: hsla(0, 0%, 0%, 1); font-family: &#39;Press Start 2P&#39;, monospace; font-size: 36px; letter-spacing: 4px;">PAUSE</text>
+  </g>
+  <g id="pause-divider">
+    <line x1="620" y1="224" x2="620" y2="528" style="stroke: var(--hud-color); stroke-width: 3; stroke-opacity: 0.75;" />
+    <polygon points="616,356 624,356 624,396 616,396" style="fill: var(--hud-color);" />
+  </g>
+  <g id="pause-inspector-frames">
+    <polygon points="648,224 920,224 934,240 1024,240 1024,264 648,264" style="fill: var(--hud-color);" />
+    <text x="662" y="251" style="fill: hsla(0, 0%, 0%, 1); font-family: &#39;Press Start 2P&#39;, monospace; font-size: 15px;">MATCH STATUS</text>
+    <polygon points="648,264 1024,264 1024,378 1010,392 648,392" style="fill: hsla(210, 35%, 6%, 0.55); stroke: var(--hud-color); stroke-width: 2.5;" />
+    <polygon points="648,408 896,408 910,422 1024,422 1024,444 648,444" style="fill: var(--hud-color);" />
+    <text x="662" y="432" style="fill: hsla(0, 0%, 0%, 1); font-family: &#39;Press Start 2P&#39;, monospace; font-size: 14px;">CONTROLS</text>
+    <polygon points="648,444 1024,444 1024,522 1010,536 648,536" style="fill: hsla(210, 35%, 6%, 0.55); stroke: var(--hud-color); stroke-width: 2.5;" />
+  </g>
+</svg>

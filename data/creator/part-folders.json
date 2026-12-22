@@ -1,0 +1,111 @@
+{
+  "$schema": "../../schemas/creator-part-folders.schema.json",
+  "categories": {
+    "body": [
+      {
+        "id": "male",
+        "label": "Male"
+      },
+      {
+        "id": "female",
+        "label": "Female"
+      }
+    ],
+    "head": [
+      {
+        "id": "general",
+        "label": "All Head Shapes"
+      }
+    ],
+    "face": [
+      {
+        "id": "general",
+        "label": "All Faces"
+      }
+    ],
+    "hair": [
+      {
+        "id": "general",
+        "label": "All Hair Styles"
+      }
+    ],
+    "facial_hair": [
+      {
+        "id": "general",
+        "label": "All Facial Hair"
+      }
+    ],
+    "masks_etc": [
+      {
+        "id": "general",
+        "label": "All Masks/Etc"
+      }
+    ],
+    "hats_caps": [
+      {
+        "id": "general",
+        "label": "All Hats/Caps"
+      }
+    ],
+    "ring_attire": [
+      {
+        "id": "general",
+        "label": "All Ring Attire"
+      }
+    ],
+    "upper_body": [
+      {
+        "id": "general",
+        "label": "All Upper Body"
+      }
+    ],
+    "tattoo": [
+      {
+        "id": "general",
+        "label": "All Tattoo"
+      }
+    ],
+    "gloves": [
+      {
+        "id": "general",
+        "label": "All Gloves"
+      }
+    ],
+    "wristband": [
+      {
+        "id": "general",
+        "label": "All Wrist Band"
+      }
+    ],
+    "elbow_pad": [
+      {
+        "id": "general",
+        "label": "All Elbow Pad"
+      }
+    ],
+    "knee_pad": [
+      {
+        "id": "general",
+        "label": "All Knee Pad"
+      }
+    ],
+    "feet": [
+      {
+        "id": "general",
+        "label": "All Footwear"
+      }
+    ],
+    "entrance_attire": [
+      {
+        "id": "general",
+        "label": "All Entrance Attire"
+      }
+    ],
+    "weapons_props": [
+      {
+        "id": "general",
+        "label": "All Weapons/Props"
+      }
+    ]
+  }
+}

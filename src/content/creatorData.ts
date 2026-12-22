@@ -1,5 +1,6 @@
 import colours from "#data/creator/colours.json";
 import layout from "#data/creator/costume-layout.json";
+import folders from "#data/creator/part-folders.json";
 import roster from "#data/roster/roster.json";
 import {
   CreatorCatalog,
@@ -28,11 +29,10 @@ const wrestlerModules = import.meta.glob("../../data/roster/wrestlers/*.json", {
   import: "default",
 }) as Record<string, RosterWrestlerFile>;
 
-export const creatorCatalog = new CreatorCatalog(
-  layout as unknown as CostumeLayoutFile,
-  Object.fromEntries(Object.entries(partModules).map(([file, list]) => [fileId(file), list])),
-  colours as unknown as ColoursFile,
-);
+export const creatorPartLists = Object.fromEntries(Object.entries(partModules).map(([file, list]) => [fileId(file), list]));
+export const creatorCostumeLayout = layout as unknown as CostumeLayoutFile;
+export const creatorColours = colours as unknown as ColoursFile;
+export const creatorCatalog = new CreatorCatalog(creatorCostumeLayout, creatorPartLists, creatorColours, folders.categories);
 
 export const rosterFile: RosterFile = roster;
 

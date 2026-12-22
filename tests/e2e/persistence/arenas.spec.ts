@@ -14,9 +14,9 @@ function trackErrors(page: Page): string[] {
   return errors;
 }
 
-async function openCommissioner(page: Page, item: "Arena Viewer" | "Arena Editor") {
+async function openSettings(page: Page, item: "Arena Viewer" | "Arena Editor") {
   await page.goto("./");
-  await page.getByRole("button", { name: "Commissioner", exact: true }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: item, exact: true }).click();
 }
 
@@ -37,7 +37,7 @@ async function canvasHasContent(page: Page, selector: string): Promise<boolean> 
 
 test("arena viewer renders a bundled arena and backs out with B", async ({ page }) => {
   const errors = trackErrors(page);
-  await openCommissioner(page, "Arena Viewer");
+  await openSettings(page, "Arena Viewer");
   await expect(page.getByRole("heading", { name: "Arena Viewer" })).toBeVisible();
   await expect(page.locator(".row", { hasText: "Royal Rumble" })).toBeVisible();
 
@@ -62,7 +62,7 @@ test("arena viewer renders a bundled arena and backs out with B", async ({ page 
 
 test("arena editor clones, saves, lists and deletes a custom arena", async ({ page }) => {
   const errors = trackErrors(page);
-  await openCommissioner(page, "Arena Editor");
+  await openSettings(page, "Arena Editor");
   await page.locator(".row", { hasText: "RAW is WAR" }).click();
 
   // A bundled arena opens as a clone under a free id.
@@ -93,7 +93,7 @@ test("arena editor clones, saves, lists and deletes a custom arena", async ({ pa
 
   // Saved arenas survive a reload and show in the viewer.
   await page.getByRole("button", { name: "Close", exact: true }).click();
-  await openCommissioner(page, "Arena Viewer");
+  await openSettings(page, "Arena Viewer");
   const row = page.locator(".row", { hasText: "My Test Arena" });
   await expect(row.locator(".row__tag")).toHaveText("Custom");
   await row.click();
@@ -102,7 +102,7 @@ test("arena editor clones, saves, lists and deletes a custom arena", async ({ pa
   await page.getByRole("button", { name: "Close", exact: true }).click();
 
   // Delete takes two presses.
-  await openCommissioner(page, "Arena Editor");
+  await openSettings(page, "Arena Editor");
   await page.locator(".row", { hasText: "My Test Arena" }).locator(".row__name").click();
   await expect(page.getByLabel("Arena ID")).toHaveValue("raw_copy");
   const del = page.getByRole("button", { name: "Delete", exact: true });
@@ -114,21 +114,21 @@ test("arena editor clones, saves, lists and deletes a custom arena", async ({ pa
 });
 
 test("arena editor recovers an unfinished draft after a reload", async ({ page }) => {
-  await openCommissioner(page, "Arena Editor");
+  await openSettings(page, "Arena Editor");
   await page.locator(".row", { hasText: "Royal Rumble" }).locator(".row__name").click();
   await page.getByLabel("Display name").fill("Half Done");
 
-  await openCommissioner(page, "Arena Editor");
+  await openSettings(page, "Arena Editor");
   await expect(page.locator(".panel__status")).toContainText("Recovered your unfinished arena draft");
   await expect(page.getByLabel("Display name")).toHaveValue("Half Done");
 
   await page.getByRole("button", { name: "Discard draft", exact: true }).click();
-  await openCommissioner(page, "Arena Editor");
+  await openSettings(page, "Arena Editor");
   await expect(page.getByRole("heading", { name: "Arena Editor" })).toBeVisible();
 });
 
 test("arena editor rejects a taken id and drives fields from the pad", async ({ page }) => {
-  await openCommissioner(page, "Arena Editor");
+  await openSettings(page, "Arena Editor");
   // The editor is a lazy chunk; keys pressed before it mounts go nowhere.
   await expect(page.getByRole("heading", { name: "Arena Editor" })).toBeVisible();
   await page.keyboard.press("ArrowDown");
@@ -150,7 +150,7 @@ test("arena editor rejects a taken id and drives fields from the pad", async ({ 
 
 test("arena editor imports an image into a texture slot and keeps it with the saved arena", async ({ page }) => {
   const errors = trackErrors(page);
-  await openCommissioner(page, "Arena Editor");
+  await openSettings(page, "Arena Editor");
   await page.locator(".row", { hasText: "RAW is WAR" }).locator(".row__name").click();
   await expect(page.locator(".work__loading")).toHaveCount(0, { timeout: 60_000 });
 
@@ -179,7 +179,7 @@ test("arena editor imports an image into a texture slot and keeps it with the sa
   await page.getByRole("button", { name: "Close", exact: true }).click();
 
   // After a reload the image is read back from IndexedDB with no warning.
-  await openCommissioner(page, "Arena Viewer");
+  await openSettings(page, "Arena Viewer");
   await page.locator(".row", { hasText: "Imported Canvas" }).click();
   await expect(page.locator(".loading")).toHaveCount(0, { timeout: 60_000 });
   await expect(page.locator(".hud__warning")).toHaveCount(0);

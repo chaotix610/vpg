@@ -3,12 +3,12 @@
   "label": "Elbow pads",
   "none": true,
   "items": [
-    { "id": "elbow-pad-01", "label": "Style 1", "pack": 1 },
-    { "id": "elbow-pad-02", "label": "Style 2", "pack": 2 },
-    { "id": "elbow-pad-03", "label": "Style 3", "pack": 3 },
-    { "id": "elbow-pad-04", "label": "Style 4", "pack": 4 },
-    { "id": "elbow-pad-05", "label": "Style 5", "pack": 5 },
-    { "id": "elbow-pad-06", "label": "Style 6", "pack": 6 },
-    { "id": "elbow-pad-07", "label": "Style 7", "pack": 7 }
+    { "id": "elbow-pad-01", "label": "Style 1", "pack": 1, "subcategory": "general" },
+    { "id": "elbow-pad-02", "label": "Style 2", "pack": 2, "subcategory": "general" },
+    { "id": "elbow-pad-03", "label": "Style 3", "pack": 3, "subcategory": "general" },
+    { "id": "elbow-pad-04", "label": "Style 4", "pack": 4, "subcategory": "general" },
+    { "id": "elbow-pad-05", "label": "Style 5", "pack": 5, "subcategory": "general" },
+    { "id": "elbow-pad-06", "label": "Style 6", "pack": 6, "subcategory": "general" },
+    { "id": "elbow-pad-07", "label": "Style 7", "pack": 7, "subcategory": "general" }
   ]
 }

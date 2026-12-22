@@ -106,6 +106,14 @@ const NECK_COLOUR_SLOTS = [3, 24];
 
 type ComposedSlotTile = ComposedTile & { rgba: Uint8ClampedArray };
 
+/** A classic (or imported) part and its composed tile, before it is put on the rig. */
+interface ClassicPart {
+  entry: CostumeRecipe["dressed"][number];
+  tile: ComposedSlotTile;
+  model: CharacterManifest["models"][string];
+  data: VertexData;
+}
+
 interface PartGeometry {
   slot: number;
   model: number;
@@ -219,7 +227,7 @@ export function hdNeckTint(
 }
 
 /** Converts part UVs in original texel units to normalized tile UVs. */
-function normalizedUvs(texelUvs: ArrayLike<number>, tile: Pick<ComposedTile, "width" | "height">): Float32Array {
+function texelToTileUvs(texelUvs: ArrayLike<number>, tile: Pick<ComposedTile, "width" | "height">): Float32Array {
   const uvs = new Float32Array(texelUvs.length);
   for (let at = 0; at < texelUvs.length; at += 2) {
     uvs[at] = (texelUvs[at] + 2 * tile.width) / tile.width;
@@ -454,7 +462,7 @@ export class VpgCharacterRig implements RigTarget {
         this.geometryCache.delete(src);
         throw err;
       });
-      this.geometryCache.set(src, pending);
+      if (!src.startsWith("blob:")) this.geometryCache.set(src, pending);
     }
     return pending;
   }
@@ -485,32 +493,15 @@ export class VpgCharacterRig implements RigTarget {
     const m = this.manifest;
     const { tiles, problems } = await this.composer.compose(recipe.plan);
 
-    const loadedParts: {
-      entry: CostumeRecipe["dressed"][number];
-      tile: (typeof tiles)[number];
-      model: CharacterManifest["models"][string];
-      data: VertexData;
-    }[] = [];
-
+    const loadedParts: ClassicPart[] = [];
     await Promise.all(
       recipe.dressed.map(async (entry) => {
-        const tile = tiles[entry.slot];
-        if (!tile) return;
-        const model = m.models[String(entry.model)];
-        if (!model) {
-          problems.push(`model ${entry.model} is not in the manifest`);
-          return;
-        }
-        try {
-          const map = await this.loadPartGeometry(model.src);
-          const data = map.get(model.node);
-          if (!data) problems.push(`${model.src} has no node ${model.node}`);
-          else loadedParts.push({ entry, tile, model, data });
-        } catch (err) {
-          problems.push(`${model.src}: ${err instanceof Error ? err.message : String(err)}`);
-        }
+        const part = await this.loadClassicPart(entry, tiles[entry.slot], problems);
+        if (part) loadedParts.push(part);
       }),
     );
+    const prop = await this.loadPropPart(recipe, problems);
+    if (prop) loadedParts.push(prop);
 
     if (ticket !== this.buildTicket) return null;
 
@@ -554,43 +545,7 @@ export class VpgCharacterRig implements RigTarget {
     this.tiles = [];
     this.exportParts = [];
 
-    for (const { entry, tile, model, data } of loadedParts) {
-      if (!data.positions || !data.uvs || !data.indices) continue;
-      const count = Math.floor(data.positions.length / 3);
-      const skinned = transformModularMeshToVpg({
-        positions: data.positions,
-        normals: data.normals ?? [],
-        partBone: entry.bone,
-        influence: model.influence,
-        seams: this.seamsByBone,
-        rig: this.rigLayout,
-      });
-
-      // UVs are stored in logical N64 texels in the modular GLBs; convert to normalized [0, 1] tile UVs.
-      const uvs = normalizedUvs(data.uvs, tile);
-      const indices =
-        data.indices instanceof Uint16Array || data.indices instanceof Uint32Array
-          ? data.indices
-          : count > 65535
-            ? Uint32Array.from(data.indices)
-            : Uint16Array.from(data.indices);
-
-      this.addPart(
-        {
-          slot: entry.slot,
-          model: entry.model,
-          positions: skinned.positions,
-          normals: skinned.normals,
-          uvs,
-          indices,
-          matricesIndices: skinned.matricesIndices,
-          matricesWeights: skinned.matricesWeights,
-          jointsUint8: skinned.jointsUint8,
-          influencers: 1,
-        },
-        tile,
-      );
-    }
+    for (const part of loadedParts) this.addPart(this.classicPartGeometry(part), part.tile);
 
     return {
       parts: this.parts.length,
@@ -600,13 +555,98 @@ export class VpgCharacterRig implements RigTarget {
     };
   }
 
+  /** Loads the classic (or imported) mesh of one dressed slot. */
+  private async loadClassicPart(
+    entry: CostumeRecipe["dressed"][number],
+    tile: ComposedSlotTile | undefined,
+    problems: string[],
+  ): Promise<ClassicPart | null> {
+    if (!tile) return null;
+    const model = this.manifest.models[String(entry.model)];
+    if (!model) {
+      problems.push(`model ${entry.model} is not in the manifest`);
+      return null;
+    }
+    const mesh = entry.mesh ?? model;
+    try {
+      const data = (await this.loadPartGeometry(mesh.src)).get(mesh.node);
+      if (data?.positions && data.uvs && data.indices) return { entry, tile, model, data };
+      problems.push(`${mesh.src} has no textured mesh node ${mesh.node}`);
+    } catch (err) {
+      problems.push(`${mesh.src}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    return null;
+  }
+
+  /** Loads the held prop, rigid on the right hand, as an extra slot after the creator's slots. */
+  private async loadPropPart(recipe: CostumeRecipe, problems: string[]): Promise<ClassicPart | null> {
+    if (!recipe.prop) return null;
+    const m = this.manifest;
+    const { mesh, texture } = recipe.prop;
+    try {
+      const [nodes, tile] = await Promise.all([this.loadPartGeometry(mesh.src), this.composer.propTile(texture)]);
+      const data = nodes.get(mesh.node);
+      const bone = m.slots.bones[17];
+      if (data?.positions && data.uvs && data.indices && bone != null) {
+        return {
+          entry: { slot: m.slots.count, bone, model: 0, pixels: 0, palette: 0 },
+          tile,
+          model: { ...mesh, vertices: 0, faces: 0, influence: 0 },
+          data,
+        };
+      }
+      problems.push(`${mesh.src} has no textured mesh node ${mesh.node}`);
+    } catch (error) {
+      problems.push(`${mesh.src}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    return null;
+  }
+
+  /** Puts a classic part into the T-pose of the current layout, rigidly skinned to its bones. */
+  private classicPartGeometry({ entry, tile, model, data }: ClassicPart): PartGeometry {
+    const m = this.manifest;
+    const positions = data.positions!;
+    const texelUvs = data.uvs!;
+    const count = Math.floor(positions.length / 3);
+    const skinned = transformModularMeshToVpg({
+      positions,
+      normals: data.normals ?? [],
+      partBone: entry.bone,
+      influence: model.influence,
+      seams: this.seamsByBone,
+      rig: this.rigLayout,
+    });
+    // UVs are stored in logical N64 texels in the modular GLBs; convert to normalized [0, 1] tile
+    // UVs. Imported meshes and held props already carry normalized UVs.
+    const normalized = entry.mesh?.normalizedUvs || entry.slot === m.slots.count;
+    const uvs = normalized ? Float32Array.from(texelUvs) : texelToTileUvs(texelUvs, tile);
+    const indices =
+      data.indices instanceof Uint16Array || data.indices instanceof Uint32Array
+        ? data.indices
+        : count > 65535
+          ? Uint32Array.from(data.indices!)
+          : Uint16Array.from(data.indices!);
+    return {
+      slot: entry.slot,
+      model: entry.model,
+      positions: skinned.positions,
+      normals: skinned.normals,
+      uvs,
+      indices,
+      matricesIndices: skinned.matricesIndices,
+      matricesWeights: skinned.matricesWeights,
+      jointsUint8: skinned.jointsUint8,
+      influencers: 1,
+    };
+  }
+
   /**
    * Creates one dressed slot mesh with its composed tile texture and keeps its export data.
    * `tint` multiplies the tile's colours (in the pixels, so bright lights cannot wash it out).
    */
   private addPart(part: PartGeometry, tile: ComposedSlotTile, tint: readonly [number, number, number] | null = null): void {
     const m = this.manifest;
-    const name = m.slots.names[part.slot] ?? `slot_${part.slot}`;
+    const name = part.slot === m.slots.count ? "held_prop" : m.slots.names[part.slot] ?? `slot_${part.slot}`;
     const vertexData = new VertexData();
     vertexData.positions = part.positions;
     vertexData.normals = part.normals;
@@ -699,10 +739,17 @@ export class VpgCharacterRig implements RigTarget {
     const { tiles, problems } = await this.composer.compose(recipe.plan);
 
     const loadedParts: { entry: CostumeRecipe["dressed"][number]; tile: ComposedSlotTile; data: GlbMeshData }[] = [];
+    // Imported meshes and the held prop have no HD version: they keep their own geometry.
+    const ownGeometry: ClassicPart[] = [];
     await Promise.all(
       recipe.dressed.map(async (entry) => {
         const tile = tiles[entry.slot];
         if (!tile) return;
+        if (entry.mesh) {
+          const part = await this.loadClassicPart(entry, tile, problems);
+          if (part) ownGeometry.push(part);
+          return;
+        }
         const part = hd.models[String(entry.model)];
         if (!part) {
           problems.push(`model ${entry.model} has no HD part`);
@@ -717,24 +764,10 @@ export class VpgCharacterRig implements RigTarget {
         }
       }),
     );
+    const prop = await this.loadPropPart(recipe, problems);
+    if (prop) ownGeometry.push(prop);
 
     if (ticket !== this.buildTicket) return null;
-    loadedParts.sort((a, b) => a.entry.slot - b.entry.slot);
-
-    // Heeled boots reach below the floor of the default layout: lift the character instead.
-    let lowest = Infinity;
-    for (const { entry, data } of loadedParts) {
-      if (!FOOT_SLOTS.has(entry.slot)) continue;
-      for (let i = 1; i < data.positions.length; i += 3) lowest = Math.min(lowest, data.positions[i]);
-    }
-    const lift = Number.isFinite(lowest) && lowest < 0 ? -lowest : 0;
-    const rigChanged = Math.abs(lift - this.groundLift) > 1e-4;
-    this.groundLift = lift;
-    this.rootNode.position.y = lift * this.heightScale;
-
-    this.disposeParts();
-    this.tiles = [];
-    this.exportParts = [];
 
     const neck = loadedParts.find((p) => p.entry.slot === NECK_SLOT);
     const neckRgb = neck
@@ -745,18 +778,20 @@ export class VpgCharacterRig implements RigTarget {
             .map((p) => ({ ...p, wrap: m.pictures[String(p.tile.source)]?.wrap ?? ["repeat", "repeat"] })),
         )
       : null;
+
+    const built: { geometry: PartGeometry; tile: ComposedSlotTile; tint: [number, number, number] | null }[] = [];
     for (const { entry, tile, data } of loadedParts) {
       const count = data.positions.length / 3;
       const joints = data.joints!;
       const matricesIndices = new Float32Array(count * 4);
       for (let i = 0; i < matricesIndices.length; i += 1) matricesIndices[i] = joints[i];
-      this.addPart(
-        {
+      built.push({
+        geometry: {
           slot: entry.slot,
           model: entry.model,
           positions: data.positions,
           normals: data.normals ?? new Float32Array(count * 3),
-          uvs: normalizedUvs(data.uvs!, tile),
+          uvs: texelToTileUvs(data.uvs!, tile),
           indices: data.indices,
           matricesIndices,
           matricesWeights: data.weights!,
@@ -764,9 +799,27 @@ export class VpgCharacterRig implements RigTarget {
           influencers: 4,
         },
         tile,
-        entry.slot === NECK_SLOT ? neckRgb : null,
-      );
+        tint: entry.slot === NECK_SLOT ? neckRgb : null,
+      });
     }
+    for (const part of ownGeometry) built.push({ geometry: this.classicPartGeometry(part), tile: part.tile, tint: null });
+    built.sort((a, b) => a.geometry.slot - b.geometry.slot);
+
+    // Heeled boots reach below the floor of the default layout: lift the character instead.
+    let lowest = Infinity;
+    for (const { geometry } of built) {
+      if (!FOOT_SLOTS.has(geometry.slot)) continue;
+      for (let i = 1; i < geometry.positions.length; i += 3) lowest = Math.min(lowest, geometry.positions[i]);
+    }
+    const lift = Number.isFinite(lowest) && lowest < 0 ? -lowest : 0;
+    const rigChanged = Math.abs(lift - this.groundLift) > 1e-4;
+    this.groundLift = lift;
+    this.rootNode.position.y = lift * this.heightScale;
+
+    this.disposeParts();
+    this.tiles = [];
+    this.exportParts = [];
+    for (const { geometry, tile, tint } of built) this.addPart(geometry, tile, tint);
 
     return {
       parts: this.parts.length,

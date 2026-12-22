@@ -1,0 +1,58 @@
+{
+  "$schema": "../../../schemas/roster-wrestler.schema.json",
+  "name": "AKI MAN",
+  "shortName": "AKI MAN",
+  "height": 73,
+  "weight": 240,
+  "style": "wrestling",
+  "attributes": {
+    "speed": 2,
+    "weapon": 0,
+    "attack": { "head": 2, "body": 2, "arms": 2, "legs": 2, "flying": 3 },
+    "defence": { "head": 2, "body": 3, "arms": 2, "legs": 2, "flying": 2 }
+  },
+  "costumes": [
+    {
+      "build": "build-00",
+      "skin": "pale",
+      "head": "head-00",
+      "face": "face-000",
+      "hair": { "item": "hair-00", "colours": ["grey"] },
+      "frontHair": "front-hair-00",
+      "mask": "mask-13",
+      "ringAttire": "ring-127",
+      "gloves": { "item": "gloves-04", "colours": ["red"] },
+      "boots": { "item": "boots-21", "colours": ["red", "red"] }
+    },
+    {
+      "build": "build-00",
+      "skin": "pale",
+      "head": "head-00",
+      "face": "face-000",
+      "hair": { "item": "hair-00", "colours": ["grey"] },
+      "frontHair": "front-hair-00",
+      "ringAttire": "ring-000",
+      "boots": "boots-00"
+    },
+    {
+      "build": "build-00",
+      "skin": "pale",
+      "head": "head-00",
+      "face": "face-000",
+      "hair": { "item": "hair-00", "colours": ["grey"] },
+      "frontHair": "front-hair-00",
+      "ringAttire": "ring-000",
+      "boots": "boots-00"
+    },
+    {
+      "build": "build-00",
+      "skin": "pale",
+      "head": "head-00",
+      "face": "face-000",
+      "hair": { "item": "hair-00", "colours": ["grey"] },
+      "frontHair": "front-hair-00",
+      "ringAttire": "ring-000",
+      "boots": "boots-00"
+    }
+  ]
+}

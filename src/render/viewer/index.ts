@@ -1,7 +1,7 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 import { ANIM_DIR, CHAR_DIR, dirName, encodePath, naturalSort, resolveAssets } from "@/content/animationLibrary";
-import { loadBundledWrestler, loadCreatorManifest } from "@/content/characterCatalog";
+import { loadBundledWrestler, loadCreatorCatalog, loadCreatorManifest } from "@/content/characterCatalog";
 import { CharacterLookBook, heightScaleFor } from "@/content/characterLook";
 import { savedBundledEdit, savedCreatedById, savedCustomCharactersForViewer } from "@/save/characterStore";
 import { VpgCharacterRig } from "@/render/character/VpgCharacterRig";
@@ -172,9 +172,9 @@ export function startAnimationViewer(
           const edit = savedBundledEdit(id);
           doc = edit ? { ...structuredClone(bundled), profile: edit.profile, look: edit.look } : structuredClone(bundled);
         }
-        const look = new CharacterLookBook(manifest);
+        const look = new CharacterLookBook(manifest, await loadCreatorCatalog());
         const costume = look.normalise(structuredClone(doc.look.costumes[0]));
-        const recipe = look.recipe(costume, { entrance: false });
+        const recipe = look.recipe(costume, { entrance: false, weapon: doc.profile.attributes });
         const rig = new VpgCharacterRig(scene, manifest, { shadows });
         rig.setHeightScale(heightScaleFor(doc.profile.heightRaw ?? 13));
         const built = await rig.build(recipe);

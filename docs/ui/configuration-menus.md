@@ -21,6 +21,8 @@ Every Configuration Menu shares a consistent z-ordered composition over a full-v
 | Breadcrumb Header & `BACK` | `12` | Top-left 3-tier breadcrumb + top-right D-Pad-reachable `BACK` bar. |
 | Controller Hint Bar | `15` | Persistent dark translucent bottom strip showing N64 controller icons + contextual actions. |
 | Modal Picker | `30` | Darkened scrim + lavender-bordered grid picker (`ConfigQuickPicker`). |
+
+Appearance part buttons open the grid picker with tabs from the [Creator Parts catalog](creator-parts.md). The equipped item determines the initial tab. D-Pad moves through the grid, L and R switch tabs, A chooses a part, and B cancels. Mouse and keyboard users can select tabs and options directly.
 | Toast Banner | `40` | Centered transient confirmation/error pill (`cfg-toast`). |
 
 ### Typography

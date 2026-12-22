@@ -6,6 +6,10 @@ import Ajv2020 from "ajv/dist/2020.js";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const schemaRoot = path.join(root, "schemas");
 const assetRoot = path.join(root, "public", "assets");
+// The local editor validates a proposed catalog and its staged uploads before writing it.
+const draft = process.argv.includes("--creator-draft") ? JSON.parse(readFileSync(0, "utf8")) : null;
+const stagedAssets = new Set(draft?.uploads ?? []);
+const partFoldersFile = "data/creator/part-folders.json";
 const ajv = new Ajv2020({ allErrors: true });
 const schemas = new Map();
 
@@ -27,7 +31,7 @@ for (const file of jsonFiles(schemaRoot)) {
 function checkAssets(value, file, errors) {
   if (typeof value === "string" && value.startsWith("assets/")) {
     const asset = path.resolve(root, "public", value);
-    if (!asset.startsWith(assetRoot + path.sep) || !existsSync(asset)) {
+    if (!asset.startsWith(assetRoot + path.sep) || (!existsSync(asset) && !stagedAssets.has(value))) {
       errors.push(`${file}: missing runtime asset ${value}`);
     }
   } else if (Array.isArray(value)) {
@@ -43,7 +47,9 @@ let count = 0;
 for (const file of jsonFiles(path.join(root, "data"))) {
   const relative = path.relative(root, file).split(path.sep).join("/");
   try {
-    const data = JSON.parse(readFileSync(file, "utf8"));
+    const list = relative.match(/^data\/creator\/parts\/([a-z-]+)\.json$/)?.[1];
+    const data = (list ? draft?.lists[list] : relative === partFoldersFile ? draft?.folders : undefined)
+      ?? JSON.parse(readFileSync(file, "utf8"));
     const schemaFile = typeof data.$schema === "string" ? path.resolve(path.dirname(file), data.$schema) : "";
     if (!schemas.has(schemaFile)) {
       errors.push(`${relative}: $schema must reference a file in schemas/ relative to this JSON file`);
@@ -169,13 +175,37 @@ const frameOf = (field, pack) => {
 };
 
 const listItems = new Map();
+const categoriesByField = new Map();
+const menuCategories = domainFiles.get("data/creator/menus.json")?.appearance;
+const creatorCategories = [...(menuCategories?.left ?? []), ...(menuCategories?.right ?? [])];
+const folderIds = new Map();
+for (const [category, folders] of Object.entries(domainFiles.get(partFoldersFile)?.categories ?? {})) {
+  if (!creatorCategories.some((entry) => entry.id === category)) errors.push(`${partFoldersFile}: unknown category ${category}`);
+  const ids = new Set();
+  const names = new Set();
+  for (const folder of folders) {
+    const name = folder.label.trim().toLowerCase();
+    if (ids.has(folder.id) || names.has(name) || ["all", "uncategorized"].includes(name)) {
+      errors.push(`${partFoldersFile}: duplicate or reserved folder "${folder.label}" in ${category}`);
+    }
+    ids.add(folder.id);
+    names.add(name);
+  }
+  folderIds.set(category, ids);
+}
+for (const category of creatorCategories) {
+  for (const { field } of category.fields) categoriesByField.set(field, category.id);
+}
 for (const [id, { file, list }] of partLists) {
-  const uses = layout.filter((part) => part.list === id).map((part) => lookFields.get(part.field)).filter(Boolean);
+  const uses = id === "weapons"
+    ? [{ name: "specific_weapon", first: 0, last: 63, noneAtZero: true }]
+    : layout.filter((part) => part.list === id).map((part) => lookFields.get(part.field)).filter(Boolean);
   if (!uses.length) {
     errors.push(`${file}: no key in ${layoutFile} uses this list`);
     continue;
   }
   const field = uses[0];
+  const category = id === "weapons" ? "weapons_props" : categoriesByField.get(field.name);
   if (uses.some((other) => other.first !== field.first || other.last !== field.last || other.noneAtZero !== field.noneAtZero)) {
     errors.push(`${file}: the fields using this list have different ranges`);
   }
@@ -188,14 +218,29 @@ for (const [id, { file, list }] of partLists) {
   const packs = new Set();
   for (const item of list.items) {
     if (ids.has(item.id)) errors.push(`${file}: duplicate id ${item.id}`);
-    if (packs.has(item.pack)) errors.push(`${file}: pack ${item.pack} is listed twice`);
+    if (!item.custom && packs.has(item.pack)) errors.push(`${file}: built-in pack ${item.pack} is listed twice`);
     if (item.pack < first || item.pack > last) errors.push(`${file}: ${item.id} pack ${item.pack} is outside ${first}–${last}`);
     if (item.frame !== frameOf(field, item.pack)) {
       const want = frameOf(field, item.pack);
       errors.push(`${file}: ${item.id} must ${want ? `have "frame": "${want}"` : "leave out frame"}`);
     }
+    if (item.subcategory && !folderIds.get(category)?.has(item.subcategory)) {
+      errors.push(`${file}: ${item.id} uses unknown folder ${item.subcategory}`);
+    }
+    for (const [key, asset] of Object.entries(item.assets?.meshes ?? {})) {
+      const [slot, model] = key.split(":").map(Number);
+      if (id === "weapons" ? key !== "17:0" : slot < 1 || slot >= creatorManifest.slots.count || !creatorManifest.models[model]) {
+        errors.push(`${file}: ${item.id} has unknown mesh target ${key} (${asset.src})`);
+      }
+    }
+    for (const key of Object.keys(item.assets?.textures ?? {})) {
+      const [slot, picture] = key.split(":").map(Number);
+      if (id === "weapons" ? key !== "17:0" : slot < 1 || slot >= creatorManifest.slots.count || !creatorManifest.pictures[picture]) {
+        errors.push(`${file}: ${item.id} has unknown texture target ${key}`);
+      }
+    }
     ids.set(item.id, item);
-    packs.add(item.pack);
+    if (!item.custom) packs.add(item.pack);
   }
   for (let pack = first; pack <= last; pack += 1) {
     if (!packs.has(pack)) errors.push(`${file}: pack ${pack} is missing (hide items instead of deleting them)`);
@@ -271,6 +316,12 @@ if (rosterIndex) {
 const required = layout.filter((part) => !part.list || !partLists.get(part.list)?.list.none).map((part) => part.key);
 const moveIds = new Set((domainFiles.get("data/combat/MOVES.json")?.moves ?? []).map((move) => move.move_id));
 for (const [id, { file, wrestler }] of wrestlers) {
+  if (wrestler.attributes.weaponPart) {
+    const item = listItems.get("weapons")?.get(wrestler.attributes.weaponPart);
+    if (!item?.custom || item.pack !== wrestler.attributes.weapon) {
+      errors.push(`${file}: invalid favorite weapon part ${wrestler.attributes.weaponPart}`);
+    }
+  }
   for (const [slot, move] of Object.entries(wrestler.moves ?? {})) {
     if (!moveIds.has(move)) errors.push(`${file}: slot ${slot} move ${move} is not in data/combat/MOVES.json`);
   }

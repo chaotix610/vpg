@@ -8,6 +8,7 @@ import {
   wrestlerFromJson,
 } from "@/content/characterCatalog";
 import { CharacterLookBook, planCostume, type WrestlerDocument } from "@/content/characterLook";
+import { partAssetKey } from "@/content/creatorPartAssets";
 import {
   compactWrestler,
   expandWrestler,
@@ -22,6 +23,33 @@ const field = (name: string) => look.field(name)!;
 const costumeOf = (id: string, index = 0) => look.normalise(structuredClone(loadWrestler(id).look.costumes[index]));
 
 describe("roster wrestler files", () => {
+  it("keeps a cloned item's own identity and assets through browser and roster serialization", () => {
+    const id = "custom-blue-tights";
+    const key = partAssetKey(manifest.tables.ring.textureSlots[0], manifest.tables.ring.styles[1].textures[0] + 1);
+    const texture = { src: "assets/characters/creator/custom/tights.png" };
+    const edited = catalogWith((lists) => {
+      lists["ring-attire"].items.push({
+        id, label: "Blue tights", pack: 1, custom: true, subcategory: "custom", assets: { textures: { [key]: texture } },
+      });
+    });
+    const book = new CharacterLookBook(manifest, edited);
+    const doc = structuredClone(loadWrestler("the-rock"));
+    const costume = doc.look.costumes[0];
+    book.setValue(costume, "ring_attire", 1, id);
+    book.setValue(costume, "ring_attire_color_1", 3);
+    book.setValue(costume, "ring_attire_color_2", 4);
+
+    const saved = JSON.parse(JSON.stringify(doc)) as WrestlerDocument;
+    const recipe = book.recipe(saved.look.costumes[0]);
+    expect(recipe.record.ring_attire).toBe(1);
+    expect(recipe.plan.assets?.ring_attire?.textures?.[key]).toEqual(texture);
+    const file = compactWrestler(saved, edited, (entry) => book.record(entry), idOf);
+    expect(file.costumes[0].ringAttire).toEqual({ item: id, colours: ["red", "blue"] });
+    const imported = expandWrestler(saved.id, file, edited);
+    expect(book.part(imported.look.costumes[0], "ring_attire")?.id).toBe(id);
+    expect(edited.byField.get("ring_attire")?.byValue.get(1)?.id).toBe("ring-001");
+  });
+
   it("convert back to exactly the same file", () => {
     for (const id of roster.wrestlers) {
       const doc = loadWrestler(id);

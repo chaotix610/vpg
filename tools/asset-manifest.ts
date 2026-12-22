@@ -56,6 +56,7 @@ export function assetManifest(): Plugin {
       const onChange = (file: string) => {
         const relative = path.relative(abs("assets"), file);
         if (relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return;
+        if (relative.startsWith(`characters${path.sep}creator${path.sep}`)) return;
         for (const id of [MANIFEST_ID, PUBLIC_ID]) {
           const module = server.environments.client.moduleGraph.getModuleById(`\0${id}`);
           if (module) server.environments.client.moduleGraph.invalidateModule(module);

@@ -6,6 +6,7 @@ import {
   paletteBytes,
   pictureOf,
   tileRgba,
+  type DecodedRgbaPng,
   type CharacterManifest,
   type ComposedTile,
   type CostumePlan,
@@ -13,6 +14,7 @@ import {
   type PicturePayload,
 } from "@/content/characterLook";
 import { creatorAssetUrl } from "@/content/characterCatalog";
+import type { PartTexture } from "@/content/creatorPartAssets";
 
 /**
  * Browser-side slot tile composer for modular characters.
@@ -38,6 +40,7 @@ async function fetchCreatorBytes(src: string): Promise<Uint8Array> {
 export class CharacterComposer {
   private readonly pictures = new Map<number, Promise<PicturePayload>>();
   private readonly hdPictures = new Map<number, Promise<HdPicturePayload | undefined>>();
+  private readonly partPictures = new Map<string, Promise<DecodedRgbaPng>>();
   private palettesPromise: Promise<Map<number, Uint8Array>> | null = null;
 
   constructor(
@@ -100,12 +103,37 @@ export class CharacterComposer {
     return pending;
   }
 
+  private loadPartPicture(src: string): Promise<DecodedRgbaPng> {
+    let pending = this.partPictures.get(src);
+    if (!pending) {
+      pending = this.loadBytes(src).then(decodePngRgba).catch((error) => {
+        this.partPictures.delete(src);
+        throw error;
+      });
+      // The developer preview uses a fresh object URL for each uploaded draft.
+      if (!src.startsWith("blob:")) this.partPictures.set(src, pending);
+    }
+    return pending;
+  }
+
+  async propTile(texture?: PartTexture): Promise<ComposedTile & { rgba: Uint8ClampedArray }> {
+    const picture = texture ? await this.loadPartPicture(texture.src) : null;
+    const width = picture?.width ?? 1;
+    const height = picture?.height ?? 1;
+    const rgba = picture?.rgba ?? new Uint8ClampedArray([255, 255, 255, 255]);
+    return { width, height, rgba, source: 0, indices: new Uint8Array(), colours: new Uint16Array() };
+  }
+
   /** Composes every active slot tile of a costume plan into 4x HD RGBA pixel buffers. */
   async compose(plan: CostumePlan): Promise<ComposedSlotResult> {
     const needed = filesForPlan(this.manifest, plan);
     const problems: string[] = [];
     const loaded = new Map<number, PicturePayload>();
     const hdLoaded = new Map<number, HdPicturePayload>();
+    const partLoaded = new Map<string, DecodedRgbaPng>();
+    const partPaths = new Set(Object.values(plan.assets ?? {}).flatMap((assets) =>
+      Object.values(assets.textures ?? {}).flatMap((entry) => entry.mask ? [entry.src, entry.mask] : [entry.src]),
+    ));
 
     const [palettes] = await Promise.all([
       this.loadPalettes(),
@@ -118,6 +146,13 @@ export class CharacterComposer {
           else if (hdRes.status === "rejected") problems.push(hdRes.reason instanceof Error ? hdRes.reason.message : String(hdRes.reason));
         }),
       ),
+      Promise.all([...partPaths].map(async (src) => {
+        try {
+          partLoaded.set(src, await this.loadPartPicture(src));
+        } catch (error) {
+          problems.push(`${src}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      })),
     ]);
 
     const empty: PicturePayload = { width: 0, height: 0, eightBit: true, payload: new Uint8Array(0) };
@@ -134,7 +169,7 @@ export class CharacterComposer {
           return new Uint8Array(0);
         },
       },
-      { hdPicture: (id) => hdLoaded.get(id) },
+      { hdPicture: (id) => hdLoaded.get(id), partTexture: (src) => partLoaded.get(src) },
     );
 
     const out: Record<number, ComposedTile & { rgba: Uint8ClampedArray }> = {};

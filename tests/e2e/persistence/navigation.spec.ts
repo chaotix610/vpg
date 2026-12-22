@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 async function openMapper(page: Page) {
   await page.goto("./");
-  await page.getByRole("button", { name: "Commissioner", exact: true }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Controls", exact: true }).click();
   await expect(page.locator('[data-mapper-nav="bindings:dpadUp"]')).toBeFocused();
 }
@@ -125,7 +125,7 @@ test("submenu Back buttons return through the menu hierarchy", async ({ page }) 
   const back = page.getByRole("button", { name: "Back", exact: true });
   await expect(back).toHaveCount(0);
 
-  for (const name of ["Multi Play", "Single Play", "Commissioner"]) {
+  for (const name of ["Multi Play", "Single Play", "Settings"]) {
     await page.getByRole("button", { name, exact: true }).click();
     await expect(back).toBeVisible();
     await expect(page.locator("h1")).toHaveCount(0);
@@ -142,7 +142,7 @@ test("submenu Back buttons return through the menu hierarchy", async ({ page }) 
     await expect(page.getByRole("button", { name: "Multi Play", exact: true })).toBeVisible();
   }
 
-  await page.getByRole("button", { name: "Commissioner", exact: true }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Options", exact: true }).click();
   await back.click();
   await expect(page.getByRole("button", { name: "Controls", exact: true })).toBeVisible();
@@ -155,7 +155,7 @@ test("submenu Back buttons return through the menu hierarchy", async ({ page }) 
 
 test("animation viewer has a clickable Back to Menu button", async ({ page }) => {
   await page.goto("./");
-  await page.getByRole("button", { name: "Commissioner", exact: true }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Animation Viewer", exact: true }).click();
   await page.getByRole("button", { name: "Back to Menu", exact: true }).click();
   await expect(page.getByRole("button", { name: "Controls", exact: true })).toBeVisible();

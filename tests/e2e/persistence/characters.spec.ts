@@ -14,7 +14,7 @@ function trackErrors(page: Page): string[] {
 
 async function openCharacterEditor(page: Page) {
   await page.goto("./");
-  await page.getByRole("button", { name: "Commissioner", exact: true }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Character Editor", exact: true }).click();
   await expect(page.getByRole("heading", { name: "CHARACTER EDITOR", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "SELECT WRESTLER", exact: true })).toBeVisible();
@@ -115,7 +115,13 @@ test("character editor renders a 71-bone VPG Rig 2.0 wrestler and navigates all 
   await expect(page.getByRole("heading", { name: "BODY", exact: true })).toBeVisible();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".picker-box")).toBeVisible();
+  const buildPicker = page.getByRole("dialog", { name: "Build" });
+  await expect(buildPicker.getByRole("tab", { name: "Male", exact: true })).toHaveAttribute("aria-selected", "true");
+  const activeBuild = await page.locator('[data-field-row="look:body_type"]').textContent();
+  await buildPicker.getByRole("tab", { name: "Female", exact: true }).click();
+  await expect(buildPicker.getByRole("button", { name: "Build 13", exact: true })).toBeVisible();
+  await expect(buildPicker.getByRole("button", { name: "Build 0", exact: true })).toHaveCount(0);
+  await expect(page.locator('[data-field-row="look:body_type"]')).toHaveText(activeBuild ?? "");
   await page.keyboard.press("Escape");
   await expect(page.locator(".picker-box")).toHaveCount(0);
 
@@ -173,7 +179,7 @@ test("character editor renders a 71-bone VPG Rig 2.0 wrestler and navigates all 
   await expect(page.locator('[data-param-row="defence.head"]')).toHaveClass(/cfg-param-slider--active/);
   await page.keyboard.press("Escape");
 
-  // Back out to SELECT WRESTLER -> Commissioner menu
+  // Back out to SELECT WRESTLER -> Settings menu
   await page.keyboard.press("Escape");
   await expect(page.getByRole("heading", { name: "SELECT WRESTLER", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -280,7 +286,7 @@ test("HD character editor sits beside the classic one and dresses wrestlers with
     if (response.url().includes("/creator/meshes-hd/")) hdParts.push(response.url());
   });
   await page.goto("./");
-  await page.getByRole("button", { name: "Commissioner", exact: true }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(page.getByRole("button", { name: "Character Editor", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "HD Character Editor", exact: true }).click();
   await expect(page.getByRole("heading", { name: "HD CHARACTER EDITOR", exact: true })).toBeVisible();

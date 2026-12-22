@@ -13,6 +13,7 @@ import {
   heightScaleFor,
   heightText,
   paletteBytes,
+  paintPartTexture,
   pictureOf,
   planCostume,
   rgba5551,
@@ -34,6 +35,40 @@ const palettesJson = JSON.parse(readFileSync(path.join(CREATOR_ROOT, "palettes.j
 };
 
 describe("character look planning & tile composition", () => {
+  it("recolours both mask channels independently and preserves unmasked artwork and alpha", () => {
+    const art = new Uint8ClampedArray([119, 119, 119, 255, 119, 119, 119, 144, 80, 160, 40, 255]);
+    const mask = new Uint8ClampedArray([1, 1, 1, 255, 2, 2, 2, 255, 0, 0, 0, 255]);
+    const source = { width: 3, height: 1, rgba: art };
+    const remap = { width: 3, height: 1, rgba: mask };
+    const texture = {
+      src: "art", mask: "mask",
+      palette: {
+        1: { channel: "colour1" as const, shade: 8, source: "#777777" },
+        2: { channel: "colour2" as const, shade: 8, source: "#777777" },
+      },
+    };
+    const store = { partTexture: (name: string) => name === "art" ? source : remap };
+    const paint = (colours: [number, number]) => {
+      const buffer = new Uint8ClampedArray(art.length);
+      expect(paintPartTexture(manifest, store, texture, buffer, 3, 1, colours, new Uint16Array())).toBe(true);
+      return buffer;
+    };
+    expect(paint([0, 0])).toEqual(art);
+    const red = paint([3, 0]);
+    const blue = paint([0, 4]);
+    const both = paint([3, 4]);
+    expect(red.subarray(0, 3)).not.toEqual(art.subarray(0, 3));
+    expect(blue.subarray(4, 7)).not.toEqual(art.subarray(4, 7));
+    expect(both.subarray(0, 4)).toEqual(red.subarray(0, 4));
+    expect(both.subarray(4, 8)).toEqual(blue.subarray(4, 8));
+    expect(both[7]).toBe(144);
+    expect(both.subarray(8)).toEqual(art.subarray(8));
+    texture.palette[1].shade = 0;
+    const dark = paint([3, 0]);
+    texture.palette[1].shade = 15;
+    expect(paint([3, 0])[0]).toBeGreaterThan(dark[0]);
+  });
+
   it("formats heights, weights, and visual height scales", () => {
     expect(heightText(13)).toBe(`6'1"`);
     expect(heightText(38)).toBe("tall");

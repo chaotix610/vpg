@@ -12,6 +12,7 @@
     <ArenaEditor v-else-if="arenaEditorOpen" @back="closeArenaScreen" />
     <CharacterEditor v-else-if="characterEditorOpen" @back="closeCharacterEditor" />
     <CharacterEditor v-else-if="hdCharacterEditorOpen" hd @back="closeCharacterEditor" />
+    <CreatorParts v-else-if="creatorPartsOpen" @back="closeCreatorParts" />
 
     <template v-else>
       <MainMenuHeading v-if="showHeading" :title="page.displayName" :src="heading" />
@@ -65,6 +66,7 @@ import {
   virtualInputForBinding,
 } from "@/input/VirtualController";
 import { playMenuCue, setMenuMusicDepth, startMenuMusic, stopMenuMusic } from "@/audio/menuAudio";
+import { isCreatorLocalHost } from "@/content/creatorPartsEndpoint";
 import ControlMapper from "@/ui/ControlMapper.vue";
 import SceneLoading from "@/ui/SceneLoading.vue";
 import {
@@ -110,20 +112,24 @@ const CharacterEditor = defineAsyncComponent({
   delay: 0,
 });
 
-/** Routes the menu knows how to open. Everything else is not built yet. */
-const ROUTE_CONTROLS = "commissioner.controls";
-const ROUTE_ANIMATION_VIEWER = "commissioner.animation_viewer";
-const ROUTE_ARENA_VIEWER = "commissioner.arena_viewer";
-const ROUTE_ARENA_EDITOR = "commissioner.arena_editor";
-const ROUTE_CHARACTER_EDITOR = "commissioner.character_editor";
-const ROUTE_HD_CHARACTER_EDITOR = "commissioner.hd_character_editor";
-/** Sub-pages that omit the text <h1> heading and let the stacked menu stand alone. */
-const PAGES_WITHOUT_HEADING = new Set(["multiPlay", "singlePlay", "commissioner"]);
+const CreatorParts = import.meta.env.DEV ? defineAsyncComponent(() => import("@/ui/CreatorParts.vue")) : null;
+const ROUTE_CREATOR_PARTS = "settings.creator_parts";
+const creatorPartsAvailable = import.meta.env.DEV && isCreatorLocalHost(location.hostname);
 
-/** The Commissioner page, which holds the viewer, sits under the root page. */
-const VIEWER_PAGE_STACK = [ROOT_PAGE, "commissioner"];
+/** Routes the menu knows how to open. Everything else is not built yet. */
+const ROUTE_CONTROLS = "settings.controls";
+const ROUTE_ANIMATION_VIEWER = "settings.animation_viewer";
+const ROUTE_ARENA_VIEWER = "settings.arena_viewer";
+const ROUTE_ARENA_EDITOR = "settings.arena_editor";
+const ROUTE_CHARACTER_EDITOR = "settings.character_editor";
+const ROUTE_HD_CHARACTER_EDITOR = "settings.hd_character_editor";
+/** Sub-pages that omit the text <h1> heading and let the stacked menu stand alone. */
+const PAGES_WITHOUT_HEADING = new Set(["multiPlay", "singlePlay", "settings"]);
+
+/** The Settings page, which holds the viewer, sits under the root page. */
+const VIEWER_PAGE_STACK = [ROOT_PAGE, "settings"];
 const viewerRow = () =>
-  Math.max(0, pageByKey("commissioner")?.menuItems.findIndex((item) => item.target === ROUTE_ANIMATION_VIEWER) ?? 0);
+  Math.max(0, pageByKey("settings")?.menuItems.findIndex((item) => item.target === ROUTE_ANIMATION_VIEWER) ?? 0);
 
 export default defineComponent({
   name: "MainMenu",
@@ -134,6 +140,7 @@ export default defineComponent({
     ArenaViewer,
     ArenaEditor,
     CharacterEditor,
+    ...(CreatorParts ? { CreatorParts } : {}),
     MainMenuShell,
     MainMenuHeading,
     MainMenuList,
@@ -152,7 +159,7 @@ export default defineComponent({
     return {
       /** Page history; the last entry is what is on screen. */
       stack: (this.startInViewer ? [...VIEWER_PAGE_STACK] : [ROOT_PAGE]) as string[],
-      // On a bookmark, back out of the viewer onto its own Commissioner row.
+      // On a bookmark, back out of the viewer onto its own Settings row.
       cursor: this.startInViewer ? viewerRow() : 0,
       showInstructions: false,
       mapperOpen: false,
@@ -161,6 +168,7 @@ export default defineComponent({
       arenaEditorOpen: false,
       characterEditorOpen: false,
       hdCharacterEditorOpen: false,
+      creatorPartsOpen: false,
       ignoreHoverUntilMove: false,
       status: "",
       stopGamepadPolling: null as (() => void) | null,
@@ -176,7 +184,8 @@ export default defineComponent({
         this.arenaViewerOpen ||
         this.arenaEditorOpen ||
         this.characterEditorOpen ||
-        this.hdCharacterEditorOpen
+        this.hdCharacterEditorOpen ||
+        this.creatorPartsOpen
       );
     },
 
@@ -190,7 +199,9 @@ export default defineComponent({
 
     page(): MenuPage {
       // Every key on the stack was resolved before being pushed.
-      return pageByKey(this.pageKey)!;
+      const page = pageByKey(this.pageKey)!;
+      if (creatorPartsAvailable) return page;
+      return { ...page, menuItems: page.menuItems.filter((item) => item.target !== ROUTE_CREATOR_PARTS) };
     },
 
     showHeading(): boolean {
@@ -355,6 +366,12 @@ export default defineComponent({
         return;
       }
 
+      if (target.id === ROUTE_CREATOR_PARTS && creatorPartsAvailable) {
+        this.creatorPartsOpen = true;
+        playMenuCue("select");
+        return;
+      }
+
       this.status = `${item.displayName} is not implemented yet.`;
       playMenuCue("deny");
     },
@@ -383,6 +400,11 @@ export default defineComponent({
     closeArenaScreen() {
       this.arenaViewerOpen = false;
       this.arenaEditorOpen = false;
+      this.status = "";
+    },
+
+    closeCreatorParts() {
+      this.creatorPartsOpen = false;
       this.status = "";
     },
 
