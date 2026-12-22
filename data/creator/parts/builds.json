@@ -7,7 +7,7 @@
     { "id": "build-02", "label": "Build 2", "pack": 2, "frame": "male", "subcategory": "male" },
     { "id": "build-03", "label": "Build 3", "pack": 3, "frame": "male", "subcategory": "male" },
     { "id": "build-04", "label": "Build 4", "pack": 4, "frame": "male", "subcategory": "male" },
-    { "id": "build-05", "label": "Build 5", "pack": 5, "frame": "male", "subcategory": "male" },
+    { "id": "build-05", "label": "Thick 2", "pack": 5, "frame": "male", "subcategory": "male" },
     { "id": "build-06", "label": "Build 6", "pack": 6, "frame": "male", "subcategory": "male" },
     { "id": "build-07", "label": "Build 7", "pack": 7, "frame": "male", "subcategory": "male" },
     { "id": "build-08", "label": "Build 8", "pack": 8, "frame": "male", "subcategory": "male" },
