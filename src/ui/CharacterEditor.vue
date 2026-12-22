@@ -6,7 +6,7 @@
 -->
 <template>
   <ConfigScreenShell
-    aria-label="Character Editor"
+    :aria-label="editorName"
     :screen-class="`caw-screen--${screen}`"
     :toast-message="toastMessage"
     :toast-error="toastError"
@@ -14,7 +14,7 @@
   >
     <!-- Boot error fallback -->
     <div v-if="bootError" class="caw-error" role="alert">
-      <h2>Character Editor could not start</h2>
+      <h2>{{ editorName }} could not start</h2>
       <p>{{ bootError }}</p>
       <ConfigMenuBar active @click="exitEditor">BACK TO MENU</ConfigMenuBar>
     </div>
@@ -25,7 +25,7 @@
         :layout="boothLayout"
         :center-x="boothCenterX"
         :loading="!stageReady"
-        :loading-label="building ? 'ASSEMBLING VPG RIG 2.0…' : 'LOADING…'"
+        :loading-label="building ? (hd ? 'ASSEMBLING HD VPG RIG 2.0…' : 'ASSEMBLING VPG RIG 2.0…') : 'LOADING…'"
       >
         <canvas
           ref="stageCanvas"
@@ -36,7 +36,7 @@
 
         <template #hud-bottom>
           <span class="booth-pill" :data-rig-bones="rigDiagnostics?.totalBones ?? 71">
-            VPG RIG 2.0 &middot; {{ rigDiagnostics?.totalBones ?? 71 }} BONES
+            <template v-if="hd">HD &middot; </template>VPG RIG 2.0 &middot; {{ rigDiagnostics?.totalBones ?? 71 }} BONES
           </span>
           <span v-if="currentDoc" class="booth-pill booth-pill--name" data-wrestler-title>
             {{ currentDoc.profile.fullName }}
@@ -439,6 +439,7 @@ import {
   loadCreatorCatalog,
   loadCreatorManifest,
   loadCreatorRoster,
+  loadHdModelIndex,
   wrestlerFileJson,
   wrestlerFromJson,
 } from "@/content/characterCatalog";
@@ -510,6 +511,19 @@ import {
   ConfigScreenShell,
   type ConfigBoothLayout,
 } from "@/ui/configuration-menus";
+
+const props = withDefaults(
+  defineProps<{
+    /**
+     * HD Character Editor: the same wrestlers and saves, dressed with the HD parts built from
+     * the Quaternius base male (`meshes-hd/`, see scripts/blender/build_hd_creator_parts.py).
+     */
+    hd?: boolean;
+  }>(),
+  { hd: false },
+);
+const hd = computed(() => props.hd);
+const editorName = computed(() => (props.hd ? "HD Character Editor" : "Character Editor"));
 
 const emit = defineEmits<{ back: [] }>();
 
@@ -691,7 +705,9 @@ const boothCenterX = computed(() => {
   return 340;
 });
 
-const topBreadcrumb = computed(() => (screen.value === "roster" ? "CHARACTER EDITOR" : "CHARACTER OPTIONS"));
+const topBreadcrumb = computed(() =>
+  screen.value === "roster" ? editorName.value.toUpperCase() : props.hd ? "HD CHARACTER OPTIONS" : "CHARACTER OPTIONS",
+);
 
 const secondBreadcrumb = computed(() => {
   switch (screen.value) {
@@ -2439,7 +2455,12 @@ onMounted(async () => {
   camRaf = requestAnimationFrame(tickCamera);
 
   try {
-    const [m, rosterIdx, catalog] = await Promise.all([loadCreatorManifest(), loadCreatorRoster(), loadCreatorCatalog()]);
+    const [m, rosterIdx, catalog, hdIndex] = await Promise.all([
+      loadCreatorManifest(),
+      loadCreatorRoster(),
+      loadCreatorCatalog(),
+      props.hd ? loadHdModelIndex() : Promise.resolve(null),
+    ]);
     const defDoc = await loadBundledWrestler(rosterIdx.template);
     if (disposed) return;
 
@@ -2453,6 +2474,7 @@ onMounted(async () => {
     if (!stageCanvas.value || disposed) return;
 
     stage = new CharacterStage(stageCanvas.value, m, {
+      hd: hdIndex,
       onPlaybackChange(snap) {
         Object.assign(playback, snap);
       },

@@ -15,8 +15,9 @@ import type { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGener
 import { GLTFLoaderAnimationStartMode } from "@babylonjs/loaders/glTF/glTFFileLoader.pure";
 import "../registerLoaders";
 
-import { creatorAssetUrl } from "@/content/characterCatalog";
-import type { CharacterManifest, CostumeRecipe, WrapMode } from "@/content/characterLook";
+import { creatorAssetUrl, type HdModelIndex } from "@/content/characterCatalog";
+import type { CharacterManifest, ComposedTile, CostumeRecipe, WrapMode } from "@/content/characterLook";
+import { readGlbMeshes, type GlbMeshData } from "@/content/glbReader";
 import {
   DEFAULT_AKI_SOLE_Y,
   DEFAULT_AKI_TOE_Z,
@@ -40,6 +41,12 @@ import { CharacterComposer } from "./CharacterComposer";
  *   └─ Armature
  *      ├─ <dressed slot meshes, skinned to VPG_Rig_2_0 skeleton>
  *      └─ root -> pelvis / ik_hand_root / socket_offhand -> ... (71 bones)
+ *
+ * With an HD part index (`options.hd`) the same recipes and composed slot tiles
+ * dress the HD parts from `meshes-hd/` instead: smooth Quaternius-based meshes
+ * already in the default T-pose and weighted to up to four VPG bones each. The
+ * layout then stays the default one; boots that reach below the floor lift the
+ * whole character instead of re-laying out the skeleton.
  */
 
 export interface SlotTilePreview {
@@ -91,6 +98,62 @@ const WRAP_MODE: Record<WrapMode, number> = {
 const CLAY_COLOR = new Color3(0.84, 0.82, 0.8);
 const WHITE = new Color3(1, 1, 1);
 
+/** Slots whose HD parts set where the soles are. */
+const FOOT_SLOTS = new Set([8, 15]);
+const NECK_SLOT = 4;
+/** Torso slots whose texels around the neck give the HD neck its colour. */
+const NECK_COLOUR_SLOTS = [3, 24];
+
+type ComposedSlotTile = ComposedTile & { rgba: Uint8ClampedArray };
+
+interface PartGeometry {
+  slot: number;
+  model: number;
+  positions: Float32Array;
+  normals: Float32Array;
+  /** Normalized [0, 1] tile UVs. */
+  uvs: Float32Array;
+  indices: Uint16Array | Uint32Array;
+  matricesIndices: Float32Array;
+  matricesWeights: Float32Array;
+  jointsUint8: Uint8Array;
+  influencers: number;
+}
+
+const wrapCoordinate = (value: number, size: number, mode: WrapMode): number => {
+  const i = Math.floor(value);
+  if (mode === "clamp") return Math.min(Math.max(i, 0), size - 1);
+  const period = mode === "mirror" ? size * 2 : size;
+  let k = ((i % period) + period) % period;
+  if (k >= size) k = period - 1 - k;
+  return k;
+};
+
+/** Averages a composed tile at texel-unit UVs, following the picture's wrap modes. */
+export function averageTileColour(
+  tile: Pick<ComposedTile, "width" | "height" | "pixelWidth" | "pixelHeight"> & { rgba: Uint8ClampedArray },
+  texelUvs: readonly (readonly [number, number])[],
+  wrap: readonly [WrapMode, WrapMode],
+): [number, number, number] | null {
+  const pw = tile.pixelWidth ?? tile.width;
+  const ph = tile.pixelHeight ?? tile.height;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  let n = 0;
+  for (const [u, v] of texelUvs) {
+    const x = wrapCoordinate(((u + 2 * tile.width) / tile.width) * pw, pw, wrap[0]);
+    const y = wrapCoordinate(((v + 2 * tile.height) / tile.height) * ph, ph, wrap[1]);
+    const at = (y * pw + x) * 4;
+    if (tile.rgba[at + 3] < 128) continue;
+    r += tile.rgba[at];
+    g += tile.rgba[at + 1];
+    b += tile.rgba[at + 2];
+    n += 1;
+  }
+  return n ? [r / n, g / n, b / n] : null;
+}
+
 async function rgbaToPngBytes(rgba: Uint8ClampedArray, width: number, height: number): Promise<Uint8Array> {
   const pixels = new Uint8ClampedArray(rgba.byteLength);
   pixels.set(rgba);
@@ -114,6 +177,57 @@ async function rgbaToPngBytes(rgba: Uint8ClampedArray, width: number, height: nu
   return new Uint8Array(await blob.arrayBuffer());
 }
 
+type TilePart = {
+  data: Pick<GlbMeshData, "positions" | "uvs">;
+  tile: Pick<ComposedTile, "width" | "height" | "pixelWidth" | "pixelHeight"> & { rgba: Uint8ClampedArray };
+};
+
+/**
+ * The classic neck is a hidden card drawn in one pale colour for every skin. The HD neck is in
+ * plain view, so it is tinted to the colour of the torso texels where the torso meets it: the
+ * factor that turns the neck tile's colour into that colour (null when they share no edge).
+ */
+export function hdNeckTint(
+  neck: TilePart,
+  torso: readonly (TilePart & { wrap: readonly [WrapMode, WrapMode] })[],
+): [number, number, number] | null {
+  const key = (pos: Float32Array, i: number) => `${pos[i * 3]},${pos[i * 3 + 1]},${pos[i * 3 + 2]}`;
+  const onNeck = new Set<string>();
+  for (let i = 0; i < neck.data.positions.length / 3; i += 1) onNeck.add(key(neck.data.positions, i));
+  const sum = [0, 0, 0];
+  let n = 0;
+  for (const part of torso) {
+    if (!part.data.uvs) continue;
+    const uvs: [number, number][] = [];
+    for (let i = 0; i < part.data.positions.length / 3; i += 1) {
+      if (onNeck.has(key(part.data.positions, i))) uvs.push([part.data.uvs[i * 2], part.data.uvs[i * 2 + 1]]);
+    }
+    const colour = averageTileColour(part.tile, uvs, part.wrap);
+    if (!colour) continue;
+    for (let c = 0; c < 3; c += 1) sum[c] += colour[c] * uvs.length;
+    n += uvs.length;
+  }
+  const pw = neck.tile.pixelWidth ?? neck.tile.width;
+  const ph = neck.tile.pixelHeight ?? neck.tile.height;
+  const base = averageTileColour(
+    neck.tile,
+    [[neck.tile.width / 2 - 2 * neck.tile.width, neck.tile.height / 2 - 2 * neck.tile.height]],
+    ["clamp", "clamp"],
+  );
+  if (!n || !base || !pw || !ph) return null;
+  return [0, 1, 2].map((c) => Math.min(sum[c] / n / Math.max(base[c], 1), 1.5)) as [number, number, number];
+}
+
+/** Converts part UVs in original texel units to normalized tile UVs. */
+function normalizedUvs(texelUvs: ArrayLike<number>, tile: Pick<ComposedTile, "width" | "height">): Float32Array {
+  const uvs = new Float32Array(texelUvs.length);
+  for (let at = 0; at < texelUvs.length; at += 2) {
+    uvs[at] = (texelUvs[at] + 2 * tile.width) / tile.width;
+    uvs[at + 1] = (texelUvs[at + 1] + 2 * tile.height) / tile.height;
+  }
+  return uvs;
+}
+
 export class VpgCharacterRig implements RigTarget {
   readonly rootNode: TransformNode;
   readonly armature: TransformNode;
@@ -127,6 +241,10 @@ export class VpgCharacterRig implements RigTarget {
   private readonly babylonBones: Bone[] = [];
   private readonly seamsByBone: Record<number, readonly [number, number] | undefined> = {};
 
+  private readonly hd: HdModelIndex | null;
+  private readonly hdGeometryCache = new Map<string, Promise<Map<string, GlbMeshData>>>();
+  /** Metres the HD character is raised so the lowest sole touches the floor. */
+  private groundLift = 0;
   private rigLayout: VpgRigLayout;
   private parts: { mesh: Mesh; material: StandardMaterial; texture: RawTexture }[] = [];
   private tiles: SlotTilePreview[] = [];
@@ -140,10 +258,11 @@ export class VpgCharacterRig implements RigTarget {
   constructor(
     private readonly scene: Scene,
     private readonly manifest: CharacterManifest,
-    options: { composer?: CharacterComposer; shadows?: ShadowGenerator | null } = {},
+    options: { composer?: CharacterComposer; shadows?: ShadowGenerator | null; hd?: HdModelIndex | null } = {},
   ) {
     this.composer = options.composer ?? new CharacterComposer(manifest);
     this.shadows = options.shadows ?? null;
+    this.hd = options.hd ?? null;
 
     for (const [key, pair] of Object.entries(manifest.skeleton.seams ?? {})) {
       this.seamsByBone[Number(key)] = pair;
@@ -264,6 +383,11 @@ export class VpgCharacterRig implements RigTarget {
     return this.heightScale;
   }
 
+  /** True when this rig dresses the HD parts. */
+  get isHd(): boolean {
+    return this.hd !== null;
+  }
+
   get composedTiles(): readonly SlotTilePreview[] {
     return this.tiles;
   }
@@ -297,6 +421,7 @@ export class VpgCharacterRig implements RigTarget {
     } else {
       this.rootNode.scaling.set(this.heightScale, this.heightScale, this.heightScale);
     }
+    this.rootNode.position.y = this.groundLift * this.heightScale;
   }
 
   setAppearance(options: { visible?: boolean; textured?: boolean }): void {
@@ -334,11 +459,28 @@ export class VpgCharacterRig implements RigTarget {
     return pending;
   }
 
+  private loadHdGeometry(src: string): Promise<Map<string, GlbMeshData>> {
+    let pending = this.hdGeometryCache.get(src);
+    if (!pending) {
+      pending = (async () => {
+        const response = await fetch(creatorAssetUrl(src));
+        if (!response.ok) throw new Error(`${src} could not be loaded (${response.status})`);
+        return readGlbMeshes(new Uint8Array(await response.arrayBuffer()));
+      })().catch((err) => {
+        this.hdGeometryCache.delete(src);
+        throw err;
+      });
+      this.hdGeometryCache.set(src, pending);
+    }
+    return pending;
+  }
+
   /**
    * Rebuilds all modular meshes and slot textures for `recipe`, skinned to the
    * 71-bone VPG Rig 2.0 skeleton.
    */
   async build(recipe: CostumeRecipe): Promise<CharacterBuildSummary | null> {
+    if (this.hd) return this.buildHd(recipe, this.hd);
     const ticket = (this.buildTicket += 1);
     const m = this.manifest;
     const { tiles, problems } = await this.composer.compose(recipe.plan);
@@ -425,95 +567,205 @@ export class VpgCharacterRig implements RigTarget {
       });
 
       // UVs are stored in logical N64 texels in the modular GLBs; convert to normalized [0, 1] tile UVs.
-      const uvs = new Float32Array(count * 2);
-      for (let at = 0; at < count; at += 1) {
-        uvs[at * 2] = (data.uvs[at * 2] + 2 * tile.width) / tile.width;
-        uvs[at * 2 + 1] = (data.uvs[at * 2 + 1] + 2 * tile.height) / tile.height;
-      }
-
-      const vertexData = new VertexData();
-      vertexData.positions = skinned.positions;
-      vertexData.normals = skinned.normals;
-      vertexData.uvs = uvs;
-      vertexData.indices = data.indices;
-      vertexData.matricesIndices = skinned.matricesIndices;
-      vertexData.matricesWeights = skinned.matricesWeights;
-
-      const name = m.slots.names[entry.slot] ?? `slot_${entry.slot}`;
-      const mesh = new Mesh(`vpg_${name}`, this.scene);
-      vertexData.applyToMesh(mesh, false);
-      mesh.skeleton = this.skeleton;
-      mesh.numBoneInfluencers = 1;
-      mesh.parent = this.armature;
-      mesh.isPickable = false;
-      mesh.isVisible = this.visible;
-
-      const picture = m.pictures[String(tile.source)];
-      const wrapU: WrapMode = picture?.wrap?.[0] ?? "repeat";
-      const wrapV: WrapMode = picture?.wrap?.[1] ?? "repeat";
-      const pixelWidth = tile.pixelWidth ?? tile.width;
-      const pixelHeight = tile.pixelHeight ?? tile.height;
-
-      const rgbaCopy = new Uint8Array(tile.rgba.byteLength);
-      rgbaCopy.set(tile.rgba);
-      const texture = RawTexture.CreateRGBATexture(
-        rgbaCopy,
-        pixelWidth,
-        pixelHeight,
-        this.scene,
-        false,
-        false,
-        Texture.BILINEAR_SAMPLINGMODE,
-      );
-      texture.wrapU = WRAP_MODE[wrapU];
-      texture.wrapV = WRAP_MODE[wrapV];
-      texture.hasAlpha = true;
-
-      const material = new StandardMaterial(`vpg_${name}_mat`, this.scene);
-      material.diffuseTexture = this.textured ? texture : null;
-      material.diffuseColor = this.textured ? WHITE : CLAY_COLOR;
-      material.backFaceCulling = false;
-      material.transparencyMode = Material.MATERIAL_ALPHATEST;
-      material.alphaCutOff = 0.5;
-      material.specularColor = new Color3(0.08, 0.08, 0.08);
-      material.specularPower = 24;
-      material.ambientColor = new Color3(0.45, 0.45, 0.48);
-      mesh.material = material;
-
-      if (this.shadows) this.shadows.addShadowCaster(mesh, false);
-
-      this.parts.push({ mesh, material, texture });
-      this.tiles.push({
-        slot: entry.slot,
-        name,
-        width: pixelWidth,
-        height: pixelHeight,
-        rgba: tile.rgba,
-        source: tile.source,
-        model: entry.model,
-      });
-
-      const indicesArray =
+      const uvs = normalizedUvs(data.uvs, tile);
+      const indices =
         data.indices instanceof Uint16Array || data.indices instanceof Uint32Array
           ? data.indices
           : count > 65535
             ? Uint32Array.from(data.indices)
             : Uint16Array.from(data.indices);
 
-      this.exportParts.push({
-        name,
-        positions: skinned.positions,
-        normals: skinned.normals,
-        uvs,
-        indices: indicesArray,
-        jointsUint8: skinned.jointsUint8,
-        weights: skinned.matricesWeights,
-        width: pixelWidth,
-        height: pixelHeight,
-        rgba: tile.rgba,
-        wrapU,
-        wrapV,
-      });
+      this.addPart(
+        {
+          slot: entry.slot,
+          model: entry.model,
+          positions: skinned.positions,
+          normals: skinned.normals,
+          uvs,
+          indices,
+          matricesIndices: skinned.matricesIndices,
+          matricesWeights: skinned.matricesWeights,
+          jointsUint8: skinned.jointsUint8,
+          influencers: 1,
+        },
+        tile,
+      );
+    }
+
+    return {
+      parts: this.parts.length,
+      swaps: recipe.swaps.map((s) => s.swap),
+      problems: [...new Set(problems)],
+      rigChanged,
+    };
+  }
+
+  /**
+   * Creates one dressed slot mesh with its composed tile texture and keeps its export data.
+   * `tint` multiplies the tile's colours (in the pixels, so bright lights cannot wash it out).
+   */
+  private addPart(part: PartGeometry, tile: ComposedSlotTile, tint: readonly [number, number, number] | null = null): void {
+    const m = this.manifest;
+    const name = m.slots.names[part.slot] ?? `slot_${part.slot}`;
+    const vertexData = new VertexData();
+    vertexData.positions = part.positions;
+    vertexData.normals = part.normals;
+    vertexData.uvs = part.uvs;
+    vertexData.indices = part.indices;
+    vertexData.matricesIndices = part.matricesIndices;
+    vertexData.matricesWeights = part.matricesWeights;
+
+    const mesh = new Mesh(`vpg_${name}`, this.scene);
+    vertexData.applyToMesh(mesh, false);
+    mesh.skeleton = this.skeleton;
+    mesh.numBoneInfluencers = part.influencers;
+    mesh.parent = this.armature;
+    mesh.isPickable = false;
+    mesh.isVisible = this.visible;
+
+    const picture = m.pictures[String(tile.source)];
+    const wrapU: WrapMode = picture?.wrap?.[0] ?? "repeat";
+    const wrapV: WrapMode = picture?.wrap?.[1] ?? "repeat";
+    const pixelWidth = tile.pixelWidth ?? tile.width;
+    const pixelHeight = tile.pixelHeight ?? tile.height;
+
+    let rgba = tile.rgba;
+    if (tint) {
+      rgba = new Uint8ClampedArray(tile.rgba);
+      for (let at = 0; at < rgba.length; at += 4) {
+        rgba[at] *= tint[0];
+        rgba[at + 1] *= tint[1];
+        rgba[at + 2] *= tint[2];
+      }
+    }
+    const rgbaCopy = new Uint8Array(rgba.byteLength);
+    rgbaCopy.set(rgba);
+    const texture = RawTexture.CreateRGBATexture(
+      rgbaCopy,
+      pixelWidth,
+      pixelHeight,
+      this.scene,
+      false,
+      false,
+      Texture.BILINEAR_SAMPLINGMODE,
+    );
+    texture.wrapU = WRAP_MODE[wrapU];
+    texture.wrapV = WRAP_MODE[wrapV];
+    texture.hasAlpha = true;
+
+    const material = new StandardMaterial(`vpg_${name}_mat`, this.scene);
+    material.diffuseTexture = this.textured ? texture : null;
+    material.diffuseColor = this.textured ? WHITE : CLAY_COLOR;
+    material.backFaceCulling = false;
+    material.transparencyMode = Material.MATERIAL_ALPHATEST;
+    material.alphaCutOff = 0.5;
+    material.specularColor = new Color3(0.08, 0.08, 0.08);
+    material.specularPower = 24;
+    material.ambientColor = new Color3(0.45, 0.45, 0.48);
+    mesh.material = material;
+
+    if (this.shadows) this.shadows.addShadowCaster(mesh, false);
+
+    this.parts.push({ mesh, material, texture });
+    this.tiles.push({
+      slot: part.slot,
+      name,
+      width: pixelWidth,
+      height: pixelHeight,
+      rgba,
+      source: tile.source,
+      model: part.model,
+    });
+    this.exportParts.push({
+      name,
+      positions: part.positions,
+      normals: part.normals,
+      uvs: part.uvs,
+      indices: part.indices,
+      jointsUint8: part.jointsUint8,
+      weights: part.matricesWeights,
+      width: pixelWidth,
+      height: pixelHeight,
+      rgba,
+      wrapU,
+      wrapV,
+    });
+  }
+
+  /** The HD path of build(): HD parts, already T-posed and skinned, dressed with the same tiles. */
+  private async buildHd(recipe: CostumeRecipe, hd: HdModelIndex): Promise<CharacterBuildSummary | null> {
+    const ticket = (this.buildTicket += 1);
+    const m = this.manifest;
+    const { tiles, problems } = await this.composer.compose(recipe.plan);
+
+    const loadedParts: { entry: CostumeRecipe["dressed"][number]; tile: ComposedSlotTile; data: GlbMeshData }[] = [];
+    await Promise.all(
+      recipe.dressed.map(async (entry) => {
+        const tile = tiles[entry.slot];
+        if (!tile) return;
+        const part = hd.models[String(entry.model)];
+        if (!part) {
+          problems.push(`model ${entry.model} has no HD part`);
+          return;
+        }
+        try {
+          const data = (await this.loadHdGeometry(part.src)).get(part.node);
+          if (!data?.uvs || !data.joints || !data.weights) problems.push(`${part.src} has no skinned node ${part.node}`);
+          else loadedParts.push({ entry, tile, data });
+        } catch (err) {
+          problems.push(`${part.src}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }),
+    );
+
+    if (ticket !== this.buildTicket) return null;
+    loadedParts.sort((a, b) => a.entry.slot - b.entry.slot);
+
+    // Heeled boots reach below the floor of the default layout: lift the character instead.
+    let lowest = Infinity;
+    for (const { entry, data } of loadedParts) {
+      if (!FOOT_SLOTS.has(entry.slot)) continue;
+      for (let i = 1; i < data.positions.length; i += 3) lowest = Math.min(lowest, data.positions[i]);
+    }
+    const lift = Number.isFinite(lowest) && lowest < 0 ? -lowest : 0;
+    const rigChanged = Math.abs(lift - this.groundLift) > 1e-4;
+    this.groundLift = lift;
+    this.rootNode.position.y = lift * this.heightScale;
+
+    this.disposeParts();
+    this.tiles = [];
+    this.exportParts = [];
+
+    const neck = loadedParts.find((p) => p.entry.slot === NECK_SLOT);
+    const neckRgb = neck
+      ? hdNeckTint(
+          neck,
+          loadedParts
+            .filter((p) => NECK_COLOUR_SLOTS.includes(p.entry.slot))
+            .map((p) => ({ ...p, wrap: m.pictures[String(p.tile.source)]?.wrap ?? ["repeat", "repeat"] })),
+        )
+      : null;
+    for (const { entry, tile, data } of loadedParts) {
+      const count = data.positions.length / 3;
+      const joints = data.joints!;
+      const matricesIndices = new Float32Array(count * 4);
+      for (let i = 0; i < matricesIndices.length; i += 1) matricesIndices[i] = joints[i];
+      this.addPart(
+        {
+          slot: entry.slot,
+          model: entry.model,
+          positions: data.positions,
+          normals: data.normals ?? new Float32Array(count * 3),
+          uvs: normalizedUvs(data.uvs!, tile),
+          indices: data.indices,
+          matricesIndices,
+          matricesWeights: data.weights!,
+          jointsUint8: joints,
+          influencers: 4,
+        },
+        tile,
+        entry.slot === NECK_SLOT ? neckRgb : null,
+      );
     }
 
     return {
@@ -559,6 +811,7 @@ export class VpgCharacterRig implements RigTarget {
     return buildVpgCharacterGlb(this.rigLayout, glbParts, {
       name,
       heightScale: this.heightScale,
+      lift: this.groundLift,
     });
   }
 
@@ -583,5 +836,6 @@ export class VpgCharacterRig implements RigTarget {
     this.armature.dispose();
     this.rootNode.dispose();
     this.geometryCache.clear();
+    this.hdGeometryCache.clear();
   }
 }

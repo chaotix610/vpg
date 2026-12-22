@@ -418,6 +418,41 @@
           }
         },
         {
+          "id": "hd_character_editor",
+          "displayName": "HD Character Editor",
+          "target": "commissioner.hd_character_editor",
+          "instructions": {
+            "title": "<< HD Character Editor >>",
+            "blocks": [
+              {
+                "type": "paragraph",
+                "text": "The same wrestlers and saved characters as the Character Editor, built from high-detail body parts with five fingers and five toes. It will replace the Character Editor in time; both edit the same saves."
+              },
+              {
+                "type": "definitionList",
+                "items": [
+                  {
+                    "term": "Mouse",
+                    "definition": "Drag to orbit, scroll to zoom the 3D stage"
+                  },
+                  {
+                    "term": "C Buttons",
+                    "definition": "Orbit / zoom the camera"
+                  },
+                  {
+                    "term": "Start",
+                    "definition": "Play / pause animation"
+                  },
+                  {
+                    "term": "B",
+                    "definition": "Back to the menu"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
           "id": "controls",
           "displayName": "Controls",
           "target": "commissioner.controls",

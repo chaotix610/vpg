@@ -11,6 +11,7 @@
     <ArenaViewer v-else-if="arenaViewerOpen" @back="closeArenaScreen" />
     <ArenaEditor v-else-if="arenaEditorOpen" @back="closeArenaScreen" />
     <CharacterEditor v-else-if="characterEditorOpen" @back="closeCharacterEditor" />
+    <CharacterEditor v-else-if="hdCharacterEditorOpen" hd @back="closeCharacterEditor" />
 
     <template v-else>
       <MainMenuHeading v-if="showHeading" :title="page.displayName" :src="heading" />
@@ -115,6 +116,7 @@ const ROUTE_ANIMATION_VIEWER = "commissioner.animation_viewer";
 const ROUTE_ARENA_VIEWER = "commissioner.arena_viewer";
 const ROUTE_ARENA_EDITOR = "commissioner.arena_editor";
 const ROUTE_CHARACTER_EDITOR = "commissioner.character_editor";
+const ROUTE_HD_CHARACTER_EDITOR = "commissioner.hd_character_editor";
 /** Sub-pages that omit the text <h1> heading and let the stacked menu stand alone. */
 const PAGES_WITHOUT_HEADING = new Set(["multiPlay", "singlePlay", "commissioner"]);
 
@@ -158,6 +160,7 @@ export default defineComponent({
       arenaViewerOpen: false,
       arenaEditorOpen: false,
       characterEditorOpen: false,
+      hdCharacterEditorOpen: false,
       ignoreHoverUntilMove: false,
       status: "",
       stopGamepadPolling: null as (() => void) | null,
@@ -172,7 +175,8 @@ export default defineComponent({
         this.animationViewerOpen ||
         this.arenaViewerOpen ||
         this.arenaEditorOpen ||
-        this.characterEditorOpen
+        this.characterEditorOpen ||
+        this.hdCharacterEditorOpen
       );
     },
 
@@ -344,8 +348,9 @@ export default defineComponent({
         return;
       }
 
-      if (target.id === ROUTE_CHARACTER_EDITOR) {
-        this.characterEditorOpen = true;
+      if (target.id === ROUTE_CHARACTER_EDITOR || target.id === ROUTE_HD_CHARACTER_EDITOR) {
+        this.characterEditorOpen = target.id === ROUTE_CHARACTER_EDITOR;
+        this.hdCharacterEditorOpen = target.id === ROUTE_HD_CHARACTER_EDITOR;
         playMenuCue("select");
         return;
       }
@@ -383,6 +388,7 @@ export default defineComponent({
 
     closeCharacterEditor() {
       this.characterEditorOpen = false;
+      this.hdCharacterEditorOpen = false;
       this.status = "";
     },
   },

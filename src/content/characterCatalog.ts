@@ -16,7 +16,7 @@ import {
  *
  * Nothing here is imported by the Main Menu chunk: everything loads on demand
  * when the Character Editor opens (or when Animation Viewer renders a saved
- * custom wrestler).
+ * custom wrestler). The HD Character Editor additionally loads `hd-models.json`.
  */
 
 export const CREATOR_ASSET_DIR = "assets/characters/creator/";
@@ -57,8 +57,51 @@ export function creatorAssetUrl(relativePath: string): string {
   return publicAssetUrl(`${CREATOR_ASSET_DIR}${relativePath}`, base);
 }
 
+/** One HD part: the node of an HD GLB that replaces a manifest model. */
+export interface HdModelEntry {
+  /** Path relative to the creator folder, e.g. `meshes-hd/bodies/set-00.glb`. */
+  readonly src: string;
+  readonly node: string;
+  /** How the part was fitted: body, attire, shell, head, keep or rigid. */
+  readonly mode: string;
+}
+
+/**
+ * `hd-models.json`: the HD Character Creator's parts, written by
+ * scripts/blender/build_hd_creator_parts.py from the Quaternius base male.
+ *
+ * Every manifest model id maps to a skinned VPG Rig 2.0 mesh in the default
+ * T-pose (soles at y = 0 for flat boots), with UVs in the same texel units as
+ * the classic part, so the classic composed slot tiles texture it unchanged.
+ */
+export interface HdModelIndex {
+  readonly version: number;
+  readonly kind: "hd";
+  readonly base: string;
+  readonly rig: { readonly soleY: number; readonly scale: number };
+  readonly models: Readonly<Record<string, HdModelEntry>>;
+}
+
+export const HD_MODEL_INDEX = "hd-models.json";
+
 let manifestPromise: Promise<CharacterManifest> | null = null;
+let hdIndexPromise: Promise<HdModelIndex> | null = null;
 const wrestlerCache = new Map<string, WrestlerDocument>();
+
+/** The HD part index, loaded once when the HD Character Editor opens. */
+export function loadHdModelIndex(): Promise<HdModelIndex> {
+  hdIndexPromise ??= (async () => {
+    const response = await fetch(creatorAssetUrl(HD_MODEL_INDEX));
+    if (!response.ok) throw new Error(`HD character parts could not be loaded (${response.status})`);
+    const index = (await response.json()) as HdModelIndex;
+    if (index.kind !== "hd" || !index.models) throw new Error(`${HD_MODEL_INDEX} is not an HD part index`);
+    return index;
+  })().catch((err) => {
+    hdIndexPromise = null;
+    throw err;
+  });
+  return hdIndexPromise;
+}
 
 const creatorData = () => import("./creatorData");
 

@@ -272,3 +272,45 @@ test("character editor creates via D-Pad, persists, exports 71-bone VPG GLB, pla
   await expect(page.locator(".game-bar--roster", { hasText: "VPG CHAMPION" })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("HD character editor sits beside the classic one and dresses wrestlers with HD parts", async ({ page }) => {
+  const errors = trackErrors(page);
+  const hdParts: string[] = [];
+  page.on("response", (response) => {
+    if (response.url().includes("/creator/meshes-hd/")) hdParts.push(response.url());
+  });
+  await page.goto("./");
+  await page.getByRole("button", { name: "Commissioner", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Character Editor", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "HD Character Editor", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "HD CHARACTER EDITOR", exact: true })).toBeVisible();
+  await expect(page.locator('.stage-canvas[data-active="true"]')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("[data-rig-bones]")).toContainText("HD");
+  await expect(page.locator("[data-rig-bones]")).toHaveAttribute("data-rig-bones", "71");
+  await expect.poll(() => canvasHasContent(page, ".stage-canvas")).toBe(true);
+  expect(hdParts.length).toBeGreaterThan(0);
+
+  await page.locator('[data-wrestler-id="the-rock"]').click();
+  await expect(page.getByRole("heading", { name: "HD CHARACTER OPTIONS", exact: true })).toBeVisible();
+  await expect(page.locator("[data-wrestler-title]")).toHaveText("THE ROCK");
+  await expect.poll(() => canvasHasContent(page, ".stage-canvas")).toBe(true);
+
+  // The HD export carries the same 71-bone skin, with up to four influences per vertex.
+  await page.locator('[data-option-id="profile"]').click();
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator('[data-profile-row="exportGlb"]').click();
+  const glbBuf = readFileSync((await (await downloadPromise).path())!);
+  const gltf = JSON.parse(glbBuf.subarray(20, 20 + glbBuf.readUInt32LE(12)).toString("utf8"));
+  expect(gltf.skins[0].joints).toHaveLength(71);
+  const vertices = gltf.meshes[0].primitives.reduce(
+    (sum: number, primitive: { attributes: { POSITION: number } }) => sum + gltf.accessors[primitive.attributes.POSITION].count,
+    0,
+  );
+  expect(vertices).toBeGreaterThan(5000);
+
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "HD Character Editor", exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});

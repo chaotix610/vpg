@@ -95,11 +95,12 @@ function minMaxVec3(values: Float32Array): { min: number[]; max: number[] } {
 /**
  * Builds a complete VPG Rig 2.0 `.glb` binary buffer.
  * `heightScale` scales the top-level Armature cleanly if non-1, or keeps 1.0 when omitted.
+ * `lift` raises the Armature (metres, before scaling) so heeled boots stand on the floor.
  */
 export function buildVpgCharacterGlb(
   rig: VpgRigLayout,
   parts: readonly GlbExportPart[],
-  options: { name?: string; heightScale?: number } = {},
+  options: { name?: string; heightScale?: number; lift?: number } = {},
 ): Uint8Array {
   const stem = (options.name || "vpg-character").replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-|-$/g, "") || "vpg-character";
   const bin = new BinaryBuilder();
@@ -295,6 +296,9 @@ export function buildVpgCharacterGlb(
   if (options.heightScale && Math.abs(options.heightScale - 1) > 1e-4) {
     const s = options.heightScale;
     armatureNode.scale = [s, s, s];
+  }
+  if (options.lift && Math.abs(options.lift) > 1e-6) {
+    armatureNode.translation = [0, options.lift * (options.heightScale ?? 1), 0];
   }
   nodes.push(armatureNode);
 

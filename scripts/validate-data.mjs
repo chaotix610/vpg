@@ -114,6 +114,21 @@ for (const file of new Set(creatorFiles)) {
   if (!existsSync(path.join(creatorDir, file))) errors.push(`characters/creator/manifest.json: missing runtime asset ${file}`);
 }
 
+// HD Character Editor: every classic model needs its HD part (scripts/blender/build_hd_creator_parts.py).
+const hdIndexFile = path.join(creatorDir, "hd-models.json");
+if (!existsSync(hdIndexFile)) {
+  errors.push("characters/creator/hd-models.json is missing: run scripts/blender/build_hd_creator_parts.py");
+} else {
+  const hdIndex = JSON.parse(readFileSync(hdIndexFile, "utf8"));
+  if (hdIndex.kind !== "hd") errors.push("characters/creator/hd-models.json: kind must be \"hd\"");
+  for (const id of Object.keys(creatorManifest.models)) {
+    if (!hdIndex.models?.[id]) errors.push(`characters/creator/hd-models.json: model ${id} has no HD part`);
+  }
+  for (const file of new Set(Object.values(hdIndex.models ?? {}).map((entry) => entry.src))) {
+    if (!existsSync(path.join(creatorDir, file))) errors.push(`characters/creator/hd-models.json: missing HD part file ${file}`);
+  }
+}
+
 const lookFields = new Map(creatorManifest.fields.map((field) => [field.name, field]));
 const layoutFile = "data/creator/costume-layout.json";
 const layout = domainFiles.get(layoutFile)?.parts ?? [];

@@ -27,6 +27,7 @@ import "@babylonjs/core/Meshes/instancedMesh";
 
 import { ANIM_DIR, encodePath } from "@/content/animationLibrary";
 import { resolveModel } from "@/content/assets";
+import type { HdModelIndex } from "@/content/characterCatalog";
 import type { CharacterManifest, CostumeRecipe } from "@/content/characterLook";
 import { VPG_SKELETON_LINKS, isVpgHelperBone } from "@/content/vpgRig";
 import { describeAsset, retarget, type LoadedAsset } from "@/render/viewer/retarget";
@@ -139,7 +140,11 @@ export class CharacterStage {
   constructor(
     private readonly canvas: HTMLCanvasElement,
     manifest: CharacterManifest,
-    options: { onPlaybackChange?: (snap: StagePlaybackSnapshot) => void } = {},
+    options: {
+      onPlaybackChange?: (snap: StagePlaybackSnapshot) => void;
+      /** Dress the HD parts of this index instead of the classic modular parts. */
+      hd?: HdModelIndex | null;
+    } = {},
   ) {
     this.onPlaybackChange = options.onPlaybackChange;
 
@@ -211,7 +216,7 @@ export class CharacterStage {
     this.createShadowDisc();
     this.ringRoot = new TransformNode("previewRing", this.scene);
     this.ringRoot.setEnabled(false);
-    this.rig = new VpgCharacterRig(scene, manifest, { shadows });
+    this.rig = new VpgCharacterRig(scene, manifest, { shadows, hd: options.hd ?? null });
     this.createSkeletonOverlay();
 
     scene.onBeforeRenderObservable.add(() => this.tick());

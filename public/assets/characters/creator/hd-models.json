@@ -1,0 +1,8517 @@
+{
+ "version": 1,
+ "kind": "hd",
+ "notes": "HD Character Creator parts built from the Quaternius base male by scripts/blender/build_hd_creator_parts.py; do not hand-edit.",
+ "base": "assets/characters/models/quarternius/base-characters/superhero-male.glb",
+ "rig": {
+  "soleY": -88,
+  "scale": 0.009915957446808512
+ },
+ "models": {
+  "4342": {
+   "src": "meshes-hd/bodies/set-00.glb",
+   "node": "upper_body",
+   "mode": "body"
+  },
+  "4343": {
+   "src": "meshes-hd/bodies/set-00.glb",
+   "node": "lower_abdomen",
+   "mode": "body"
+  },
+  "4344": {
+   "src": "meshes-hd/bodies/set-00.glb",
+   "node": "pelvis",
+   "mode": "body"
+  },
+  "4345": {
+   "src": "meshes-hd/bodies/set-00.glb",
+   "node": "upper_body_2",
+   "mode": "body"
+  },
+  "4346": {
+   "src": "meshes-hd/bodies/set-00.glb",
+   "node": "lower_abdomen_2",
+   "mode": "body"
+  },
+  "4347": {
+   "src": "meshes-hd/bodies/set-00.glb",
+   "node": "pelvis_2",
+   "mode": "body"
+  },
+  "4348": {
+   "src": "meshes-hd/bodies/set-00.glb",
+   "node": "left_upper_arm",
+   "mode": "body"
+  },
+  "4349": {
+   "src": "meshes-hd/bodies/set-00.glb",
+   "node": "left_forearm",
+   "mode": "body"
+  },
+  "4350": {
+   "src": "meshes-hd/bodies/set-00.glb",
+   "node": "left_hand",
+   "mode": "keep"
+  },
+  "4351": {
+   "src": "meshes-hd/bodies/set-00.glb",
+   "node": "left_fingers",
+   "mode": "keep"
+  },
+  "4352": {
+   "src": "meshes-hd/bodies/set-00.glb",
+   "node": "left_upper_leg",
+   "mode": "body"
+  },
+  "4353": {
+   "src": "meshes-hd/bodies/set-00.glb",
+   "node": "left_lower_leg",
+   "mode": "body"
+  },
+  "4354": {
+   "src": "meshes-hd/bodies/set-00.glb",
+   "node": "left_foot",
+   "mode": "shell"
+  },
+  "4355": {
+   "src": "meshes-hd/bodies/set-00.glb",
+   "node": "right_upper_arm",
+   "mode": "body"
+  },
+  "4356": {
+   "src": "meshes-hd/bodies/set-00.glb",
+   "node": "right_forearm",
+   "mode": "body"
+  },
+  "4357": {
+   "src": "meshes-hd/bodies/set-00.glb",
+   "node": "right_hand",
+   "mode": "keep"
+  },
+  "4358": {
+   "src": "meshes-hd/bodies/set-00.glb",
+   "node": "right_fingers",
+   "mode": "keep"
+  },
+  "4359": {
+   "src": "meshes-hd/bodies/set-00.glb",
+   "node": "right_upper_leg",
+   "mode": "body"
+  },
+  "4360": {
+   "src": "meshes-hd/bodies/set-00.glb",
+   "node": "right_lower_leg",
+   "mode": "body"
+  },
+  "4361": {
+   "src": "meshes-hd/bodies/set-00.glb",
+   "node": "right_foot",
+   "mode": "shell"
+  },
+  "4362": {
+   "src": "meshes-hd/bodies/set-01.glb",
+   "node": "upper_body",
+   "mode": "body"
+  },
+  "4363": {
+   "src": "meshes-hd/bodies/set-01.glb",
+   "node": "lower_abdomen",
+   "mode": "body"
+  },
+  "4364": {
+   "src": "meshes-hd/bodies/set-01.glb",
+   "node": "pelvis",
+   "mode": "body"
+  },
+  "4365": {
+   "src": "meshes-hd/bodies/set-01.glb",
+   "node": "upper_body_2",
+   "mode": "body"
+  },
+  "4366": {
+   "src": "meshes-hd/bodies/set-01.glb",
+   "node": "lower_abdomen_2",
+   "mode": "body"
+  },
+  "4367": {
+   "src": "meshes-hd/bodies/set-01.glb",
+   "node": "pelvis_2",
+   "mode": "body"
+  },
+  "4368": {
+   "src": "meshes-hd/bodies/set-01.glb",
+   "node": "left_upper_arm",
+   "mode": "body"
+  },
+  "4369": {
+   "src": "meshes-hd/bodies/set-01.glb",
+   "node": "left_forearm",
+   "mode": "body"
+  },
+  "4370": {
+   "src": "meshes-hd/bodies/set-01.glb",
+   "node": "left_hand",
+   "mode": "keep"
+  },
+  "4371": {
+   "src": "meshes-hd/bodies/set-01.glb",
+   "node": "left_fingers",
+   "mode": "keep"
+  },
+  "4372": {
+   "src": "meshes-hd/bodies/set-01.glb",
+   "node": "left_upper_leg",
+   "mode": "body"
+  },
+  "4373": {
+   "src": "meshes-hd/bodies/set-01.glb",
+   "node": "left_lower_leg",
+   "mode": "body"
+  },
+  "4374": {
+   "src": "meshes-hd/bodies/set-01.glb",
+   "node": "left_foot",
+   "mode": "shell"
+  },
+  "4375": {
+   "src": "meshes-hd/bodies/set-01.glb",
+   "node": "right_upper_arm",
+   "mode": "body"
+  },
+  "4376": {
+   "src": "meshes-hd/bodies/set-01.glb",
+   "node": "right_forearm",
+   "mode": "body"
+  },
+  "4377": {
+   "src": "meshes-hd/bodies/set-01.glb",
+   "node": "right_hand",
+   "mode": "keep"
+  },
+  "4378": {
+   "src": "meshes-hd/bodies/set-01.glb",
+   "node": "right_fingers",
+   "mode": "keep"
+  },
+  "4379": {
+   "src": "meshes-hd/bodies/set-01.glb",
+   "node": "right_upper_leg",
+   "mode": "body"
+  },
+  "4380": {
+   "src": "meshes-hd/bodies/set-01.glb",
+   "node": "right_lower_leg",
+   "mode": "body"
+  },
+  "4381": {
+   "src": "meshes-hd/bodies/set-01.glb",
+   "node": "right_foot",
+   "mode": "shell"
+  },
+  "4382": {
+   "src": "meshes-hd/bodies/set-02.glb",
+   "node": "upper_body",
+   "mode": "body"
+  },
+  "4383": {
+   "src": "meshes-hd/bodies/set-02.glb",
+   "node": "lower_abdomen",
+   "mode": "body"
+  },
+  "4384": {
+   "src": "meshes-hd/bodies/set-02.glb",
+   "node": "pelvis",
+   "mode": "body"
+  },
+  "4385": {
+   "src": "meshes-hd/bodies/set-02.glb",
+   "node": "upper_body_2",
+   "mode": "body"
+  },
+  "4386": {
+   "src": "meshes-hd/bodies/set-02.glb",
+   "node": "lower_abdomen_2",
+   "mode": "body"
+  },
+  "4387": {
+   "src": "meshes-hd/bodies/set-02.glb",
+   "node": "pelvis_2",
+   "mode": "body"
+  },
+  "4388": {
+   "src": "meshes-hd/bodies/set-02.glb",
+   "node": "left_upper_arm",
+   "mode": "body"
+  },
+  "4389": {
+   "src": "meshes-hd/bodies/set-02.glb",
+   "node": "left_forearm",
+   "mode": "body"
+  },
+  "4390": {
+   "src": "meshes-hd/bodies/set-02.glb",
+   "node": "left_hand",
+   "mode": "keep"
+  },
+  "4391": {
+   "src": "meshes-hd/bodies/set-02.glb",
+   "node": "left_fingers",
+   "mode": "keep"
+  },
+  "4392": {
+   "src": "meshes-hd/bodies/set-02.glb",
+   "node": "left_upper_leg",
+   "mode": "body"
+  },
+  "4393": {
+   "src": "meshes-hd/bodies/set-02.glb",
+   "node": "left_lower_leg",
+   "mode": "body"
+  },
+  "4394": {
+   "src": "meshes-hd/bodies/set-02.glb",
+   "node": "left_foot",
+   "mode": "shell"
+  },
+  "4395": {
+   "src": "meshes-hd/bodies/set-02.glb",
+   "node": "right_upper_arm",
+   "mode": "body"
+  },
+  "4396": {
+   "src": "meshes-hd/bodies/set-02.glb",
+   "node": "right_forearm",
+   "mode": "body"
+  },
+  "4397": {
+   "src": "meshes-hd/bodies/set-02.glb",
+   "node": "right_hand",
+   "mode": "keep"
+  },
+  "4398": {
+   "src": "meshes-hd/bodies/set-02.glb",
+   "node": "right_fingers",
+   "mode": "keep"
+  },
+  "4399": {
+   "src": "meshes-hd/bodies/set-02.glb",
+   "node": "right_upper_leg",
+   "mode": "body"
+  },
+  "4400": {
+   "src": "meshes-hd/bodies/set-02.glb",
+   "node": "right_lower_leg",
+   "mode": "body"
+  },
+  "4401": {
+   "src": "meshes-hd/bodies/set-02.glb",
+   "node": "right_foot",
+   "mode": "shell"
+  },
+  "4402": {
+   "src": "meshes-hd/bodies/set-03.glb",
+   "node": "upper_body",
+   "mode": "body"
+  },
+  "4403": {
+   "src": "meshes-hd/bodies/set-03.glb",
+   "node": "lower_abdomen",
+   "mode": "body"
+  },
+  "4404": {
+   "src": "meshes-hd/bodies/set-03.glb",
+   "node": "pelvis",
+   "mode": "body"
+  },
+  "4405": {
+   "src": "meshes-hd/bodies/set-03.glb",
+   "node": "upper_body_2",
+   "mode": "body"
+  },
+  "4406": {
+   "src": "meshes-hd/bodies/set-03.glb",
+   "node": "lower_abdomen_2",
+   "mode": "body"
+  },
+  "4407": {
+   "src": "meshes-hd/bodies/set-03.glb",
+   "node": "pelvis_2",
+   "mode": "body"
+  },
+  "4408": {
+   "src": "meshes-hd/bodies/set-03.glb",
+   "node": "left_upper_arm",
+   "mode": "body"
+  },
+  "4409": {
+   "src": "meshes-hd/bodies/set-03.glb",
+   "node": "left_forearm",
+   "mode": "body"
+  },
+  "4410": {
+   "src": "meshes-hd/bodies/set-03.glb",
+   "node": "left_hand",
+   "mode": "keep"
+  },
+  "4411": {
+   "src": "meshes-hd/bodies/set-03.glb",
+   "node": "left_fingers",
+   "mode": "keep"
+  },
+  "4412": {
+   "src": "meshes-hd/bodies/set-03.glb",
+   "node": "left_upper_leg",
+   "mode": "body"
+  },
+  "4413": {
+   "src": "meshes-hd/bodies/set-03.glb",
+   "node": "left_lower_leg",
+   "mode": "body"
+  },
+  "4414": {
+   "src": "meshes-hd/bodies/set-03.glb",
+   "node": "left_foot",
+   "mode": "shell"
+  },
+  "4415": {
+   "src": "meshes-hd/bodies/set-03.glb",
+   "node": "right_upper_arm",
+   "mode": "body"
+  },
+  "4416": {
+   "src": "meshes-hd/bodies/set-03.glb",
+   "node": "right_forearm",
+   "mode": "body"
+  },
+  "4417": {
+   "src": "meshes-hd/bodies/set-03.glb",
+   "node": "right_hand",
+   "mode": "keep"
+  },
+  "4418": {
+   "src": "meshes-hd/bodies/set-03.glb",
+   "node": "right_fingers",
+   "mode": "keep"
+  },
+  "4419": {
+   "src": "meshes-hd/bodies/set-03.glb",
+   "node": "right_upper_leg",
+   "mode": "body"
+  },
+  "4420": {
+   "src": "meshes-hd/bodies/set-03.glb",
+   "node": "right_lower_leg",
+   "mode": "body"
+  },
+  "4421": {
+   "src": "meshes-hd/bodies/set-03.glb",
+   "node": "right_foot",
+   "mode": "shell"
+  },
+  "4422": {
+   "src": "meshes-hd/bodies/set-04.glb",
+   "node": "upper_body",
+   "mode": "body"
+  },
+  "4423": {
+   "src": "meshes-hd/bodies/set-04.glb",
+   "node": "lower_abdomen",
+   "mode": "body"
+  },
+  "4424": {
+   "src": "meshes-hd/bodies/set-04.glb",
+   "node": "pelvis",
+   "mode": "body"
+  },
+  "4425": {
+   "src": "meshes-hd/bodies/set-04.glb",
+   "node": "upper_body_2",
+   "mode": "body"
+  },
+  "4426": {
+   "src": "meshes-hd/bodies/set-04.glb",
+   "node": "lower_abdomen_2",
+   "mode": "body"
+  },
+  "4427": {
+   "src": "meshes-hd/bodies/set-04.glb",
+   "node": "pelvis_2",
+   "mode": "body"
+  },
+  "4428": {
+   "src": "meshes-hd/bodies/set-04.glb",
+   "node": "left_upper_arm",
+   "mode": "body"
+  },
+  "4429": {
+   "src": "meshes-hd/bodies/set-04.glb",
+   "node": "left_forearm",
+   "mode": "body"
+  },
+  "4430": {
+   "src": "meshes-hd/bodies/set-04.glb",
+   "node": "left_hand",
+   "mode": "keep"
+  },
+  "4431": {
+   "src": "meshes-hd/bodies/set-04.glb",
+   "node": "left_fingers",
+   "mode": "keep"
+  },
+  "4432": {
+   "src": "meshes-hd/bodies/set-04.glb",
+   "node": "left_upper_leg",
+   "mode": "body"
+  },
+  "4433": {
+   "src": "meshes-hd/bodies/set-04.glb",
+   "node": "left_lower_leg",
+   "mode": "body"
+  },
+  "4434": {
+   "src": "meshes-hd/bodies/set-04.glb",
+   "node": "left_foot",
+   "mode": "shell"
+  },
+  "4435": {
+   "src": "meshes-hd/bodies/set-04.glb",
+   "node": "right_upper_arm",
+   "mode": "body"
+  },
+  "4436": {
+   "src": "meshes-hd/bodies/set-04.glb",
+   "node": "right_forearm",
+   "mode": "body"
+  },
+  "4437": {
+   "src": "meshes-hd/bodies/set-04.glb",
+   "node": "right_hand",
+   "mode": "keep"
+  },
+  "4438": {
+   "src": "meshes-hd/bodies/set-04.glb",
+   "node": "right_fingers",
+   "mode": "keep"
+  },
+  "4439": {
+   "src": "meshes-hd/bodies/set-04.glb",
+   "node": "right_upper_leg",
+   "mode": "body"
+  },
+  "4440": {
+   "src": "meshes-hd/bodies/set-04.glb",
+   "node": "right_lower_leg",
+   "mode": "body"
+  },
+  "4441": {
+   "src": "meshes-hd/bodies/set-04.glb",
+   "node": "right_foot",
+   "mode": "shell"
+  },
+  "4442": {
+   "src": "meshes-hd/bodies/set-05.glb",
+   "node": "upper_body",
+   "mode": "body"
+  },
+  "4443": {
+   "src": "meshes-hd/bodies/set-05.glb",
+   "node": "lower_abdomen",
+   "mode": "body"
+  },
+  "4444": {
+   "src": "meshes-hd/bodies/set-05.glb",
+   "node": "pelvis",
+   "mode": "body"
+  },
+  "4445": {
+   "src": "meshes-hd/bodies/set-05.glb",
+   "node": "upper_body_2",
+   "mode": "body"
+  },
+  "4446": {
+   "src": "meshes-hd/bodies/set-05.glb",
+   "node": "lower_abdomen_2",
+   "mode": "body"
+  },
+  "4447": {
+   "src": "meshes-hd/bodies/set-05.glb",
+   "node": "pelvis_2",
+   "mode": "body"
+  },
+  "4448": {
+   "src": "meshes-hd/bodies/set-05.glb",
+   "node": "left_upper_arm",
+   "mode": "body"
+  },
+  "4449": {
+   "src": "meshes-hd/bodies/set-05.glb",
+   "node": "left_forearm",
+   "mode": "body"
+  },
+  "4450": {
+   "src": "meshes-hd/bodies/set-05.glb",
+   "node": "left_hand",
+   "mode": "keep"
+  },
+  "4451": {
+   "src": "meshes-hd/bodies/set-05.glb",
+   "node": "left_fingers",
+   "mode": "keep"
+  },
+  "4452": {
+   "src": "meshes-hd/bodies/set-05.glb",
+   "node": "left_upper_leg",
+   "mode": "body"
+  },
+  "4453": {
+   "src": "meshes-hd/bodies/set-05.glb",
+   "node": "left_lower_leg",
+   "mode": "body"
+  },
+  "4454": {
+   "src": "meshes-hd/bodies/set-05.glb",
+   "node": "left_foot",
+   "mode": "shell"
+  },
+  "4455": {
+   "src": "meshes-hd/bodies/set-05.glb",
+   "node": "right_upper_arm",
+   "mode": "body"
+  },
+  "4456": {
+   "src": "meshes-hd/bodies/set-05.glb",
+   "node": "right_forearm",
+   "mode": "body"
+  },
+  "4457": {
+   "src": "meshes-hd/bodies/set-05.glb",
+   "node": "right_hand",
+   "mode": "keep"
+  },
+  "4458": {
+   "src": "meshes-hd/bodies/set-05.glb",
+   "node": "right_fingers",
+   "mode": "keep"
+  },
+  "4459": {
+   "src": "meshes-hd/bodies/set-05.glb",
+   "node": "right_upper_leg",
+   "mode": "body"
+  },
+  "4460": {
+   "src": "meshes-hd/bodies/set-05.glb",
+   "node": "right_lower_leg",
+   "mode": "body"
+  },
+  "4461": {
+   "src": "meshes-hd/bodies/set-05.glb",
+   "node": "right_foot",
+   "mode": "shell"
+  },
+  "4462": {
+   "src": "meshes-hd/bodies/set-06.glb",
+   "node": "upper_body",
+   "mode": "body"
+  },
+  "4463": {
+   "src": "meshes-hd/bodies/set-06.glb",
+   "node": "lower_abdomen",
+   "mode": "body"
+  },
+  "4464": {
+   "src": "meshes-hd/bodies/set-06.glb",
+   "node": "pelvis",
+   "mode": "body"
+  },
+  "4465": {
+   "src": "meshes-hd/bodies/set-06.glb",
+   "node": "upper_body_2",
+   "mode": "body"
+  },
+  "4466": {
+   "src": "meshes-hd/bodies/set-06.glb",
+   "node": "lower_abdomen_2",
+   "mode": "body"
+  },
+  "4467": {
+   "src": "meshes-hd/bodies/set-06.glb",
+   "node": "pelvis_2",
+   "mode": "body"
+  },
+  "4468": {
+   "src": "meshes-hd/bodies/set-06.glb",
+   "node": "left_upper_arm",
+   "mode": "body"
+  },
+  "4469": {
+   "src": "meshes-hd/bodies/set-06.glb",
+   "node": "left_forearm",
+   "mode": "body"
+  },
+  "4470": {
+   "src": "meshes-hd/bodies/set-06.glb",
+   "node": "left_hand",
+   "mode": "keep"
+  },
+  "4471": {
+   "src": "meshes-hd/bodies/set-06.glb",
+   "node": "left_fingers",
+   "mode": "keep"
+  },
+  "4472": {
+   "src": "meshes-hd/bodies/set-06.glb",
+   "node": "left_upper_leg",
+   "mode": "body"
+  },
+  "4473": {
+   "src": "meshes-hd/bodies/set-06.glb",
+   "node": "left_lower_leg",
+   "mode": "body"
+  },
+  "4474": {
+   "src": "meshes-hd/bodies/set-06.glb",
+   "node": "left_foot",
+   "mode": "shell"
+  },
+  "4475": {
+   "src": "meshes-hd/bodies/set-06.glb",
+   "node": "right_upper_arm",
+   "mode": "body"
+  },
+  "4476": {
+   "src": "meshes-hd/bodies/set-06.glb",
+   "node": "right_forearm",
+   "mode": "body"
+  },
+  "4477": {
+   "src": "meshes-hd/bodies/set-06.glb",
+   "node": "right_hand",
+   "mode": "keep"
+  },
+  "4478": {
+   "src": "meshes-hd/bodies/set-06.glb",
+   "node": "right_fingers",
+   "mode": "keep"
+  },
+  "4479": {
+   "src": "meshes-hd/bodies/set-06.glb",
+   "node": "right_upper_leg",
+   "mode": "body"
+  },
+  "4480": {
+   "src": "meshes-hd/bodies/set-06.glb",
+   "node": "right_lower_leg",
+   "mode": "body"
+  },
+  "4481": {
+   "src": "meshes-hd/bodies/set-06.glb",
+   "node": "right_foot",
+   "mode": "shell"
+  },
+  "4482": {
+   "src": "meshes-hd/bodies/set-07.glb",
+   "node": "upper_body",
+   "mode": "body"
+  },
+  "4483": {
+   "src": "meshes-hd/bodies/set-07.glb",
+   "node": "lower_abdomen",
+   "mode": "body"
+  },
+  "4484": {
+   "src": "meshes-hd/bodies/set-07.glb",
+   "node": "pelvis",
+   "mode": "body"
+  },
+  "4485": {
+   "src": "meshes-hd/bodies/set-07.glb",
+   "node": "upper_body_2",
+   "mode": "body"
+  },
+  "4486": {
+   "src": "meshes-hd/bodies/set-07.glb",
+   "node": "lower_abdomen_2",
+   "mode": "body"
+  },
+  "4487": {
+   "src": "meshes-hd/bodies/set-07.glb",
+   "node": "pelvis_2",
+   "mode": "body"
+  },
+  "4488": {
+   "src": "meshes-hd/bodies/set-07.glb",
+   "node": "left_upper_arm",
+   "mode": "body"
+  },
+  "4489": {
+   "src": "meshes-hd/bodies/set-07.glb",
+   "node": "left_forearm",
+   "mode": "body"
+  },
+  "4490": {
+   "src": "meshes-hd/bodies/set-07.glb",
+   "node": "left_hand",
+   "mode": "keep"
+  },
+  "4491": {
+   "src": "meshes-hd/bodies/set-07.glb",
+   "node": "left_fingers",
+   "mode": "keep"
+  },
+  "4492": {
+   "src": "meshes-hd/bodies/set-07.glb",
+   "node": "left_upper_leg",
+   "mode": "body"
+  },
+  "4493": {
+   "src": "meshes-hd/bodies/set-07.glb",
+   "node": "left_lower_leg",
+   "mode": "body"
+  },
+  "4494": {
+   "src": "meshes-hd/bodies/set-07.glb",
+   "node": "left_foot",
+   "mode": "shell"
+  },
+  "4495": {
+   "src": "meshes-hd/bodies/set-07.glb",
+   "node": "right_upper_arm",
+   "mode": "body"
+  },
+  "4496": {
+   "src": "meshes-hd/bodies/set-07.glb",
+   "node": "right_forearm",
+   "mode": "body"
+  },
+  "4497": {
+   "src": "meshes-hd/bodies/set-07.glb",
+   "node": "right_hand",
+   "mode": "keep"
+  },
+  "4498": {
+   "src": "meshes-hd/bodies/set-07.glb",
+   "node": "right_fingers",
+   "mode": "keep"
+  },
+  "4499": {
+   "src": "meshes-hd/bodies/set-07.glb",
+   "node": "right_upper_leg",
+   "mode": "body"
+  },
+  "4500": {
+   "src": "meshes-hd/bodies/set-07.glb",
+   "node": "right_lower_leg",
+   "mode": "body"
+  },
+  "4501": {
+   "src": "meshes-hd/bodies/set-07.glb",
+   "node": "right_foot",
+   "mode": "shell"
+  },
+  "4502": {
+   "src": "meshes-hd/bodies/set-08.glb",
+   "node": "upper_body",
+   "mode": "body"
+  },
+  "4503": {
+   "src": "meshes-hd/bodies/set-08.glb",
+   "node": "lower_abdomen",
+   "mode": "body"
+  },
+  "4504": {
+   "src": "meshes-hd/bodies/set-08.glb",
+   "node": "pelvis",
+   "mode": "body"
+  },
+  "4505": {
+   "src": "meshes-hd/bodies/set-08.glb",
+   "node": "upper_body_2",
+   "mode": "body"
+  },
+  "4506": {
+   "src": "meshes-hd/bodies/set-08.glb",
+   "node": "lower_abdomen_2",
+   "mode": "body"
+  },
+  "4507": {
+   "src": "meshes-hd/bodies/set-08.glb",
+   "node": "pelvis_2",
+   "mode": "body"
+  },
+  "4508": {
+   "src": "meshes-hd/bodies/set-08.glb",
+   "node": "left_upper_arm",
+   "mode": "body"
+  },
+  "4509": {
+   "src": "meshes-hd/bodies/set-08.glb",
+   "node": "left_forearm",
+   "mode": "body"
+  },
+  "4510": {
+   "src": "meshes-hd/bodies/set-08.glb",
+   "node": "left_hand",
+   "mode": "keep"
+  },
+  "4511": {
+   "src": "meshes-hd/bodies/set-08.glb",
+   "node": "left_fingers",
+   "mode": "keep"
+  },
+  "4512": {
+   "src": "meshes-hd/bodies/set-08.glb",
+   "node": "left_upper_leg",
+   "mode": "body"
+  },
+  "4513": {
+   "src": "meshes-hd/bodies/set-08.glb",
+   "node": "left_lower_leg",
+   "mode": "body"
+  },
+  "4514": {
+   "src": "meshes-hd/bodies/set-08.glb",
+   "node": "left_foot",
+   "mode": "shell"
+  },
+  "4515": {
+   "src": "meshes-hd/bodies/set-08.glb",
+   "node": "right_upper_arm",
+   "mode": "body"
+  },
+  "4516": {
+   "src": "meshes-hd/bodies/set-08.glb",
+   "node": "right_forearm",
+   "mode": "body"
+  },
+  "4517": {
+   "src": "meshes-hd/bodies/set-08.glb",
+   "node": "right_hand",
+   "mode": "keep"
+  },
+  "4518": {
+   "src": "meshes-hd/bodies/set-08.glb",
+   "node": "right_fingers",
+   "mode": "keep"
+  },
+  "4519": {
+   "src": "meshes-hd/bodies/set-08.glb",
+   "node": "right_upper_leg",
+   "mode": "body"
+  },
+  "4520": {
+   "src": "meshes-hd/bodies/set-08.glb",
+   "node": "right_lower_leg",
+   "mode": "body"
+  },
+  "4521": {
+   "src": "meshes-hd/bodies/set-08.glb",
+   "node": "right_foot",
+   "mode": "shell"
+  },
+  "4522": {
+   "src": "meshes-hd/bodies/set-09.glb",
+   "node": "upper_body",
+   "mode": "body"
+  },
+  "4523": {
+   "src": "meshes-hd/bodies/set-09.glb",
+   "node": "lower_abdomen",
+   "mode": "body"
+  },
+  "4524": {
+   "src": "meshes-hd/bodies/set-09.glb",
+   "node": "pelvis",
+   "mode": "body"
+  },
+  "4525": {
+   "src": "meshes-hd/bodies/set-09.glb",
+   "node": "upper_body_2",
+   "mode": "body"
+  },
+  "4526": {
+   "src": "meshes-hd/bodies/set-09.glb",
+   "node": "lower_abdomen_2",
+   "mode": "body"
+  },
+  "4527": {
+   "src": "meshes-hd/bodies/set-09.glb",
+   "node": "pelvis_2",
+   "mode": "body"
+  },
+  "4528": {
+   "src": "meshes-hd/bodies/set-09.glb",
+   "node": "left_upper_arm",
+   "mode": "body"
+  },
+  "4529": {
+   "src": "meshes-hd/bodies/set-09.glb",
+   "node": "left_forearm",
+   "mode": "body"
+  },
+  "4530": {
+   "src": "meshes-hd/bodies/set-09.glb",
+   "node": "left_hand",
+   "mode": "keep"
+  },
+  "4531": {
+   "src": "meshes-hd/bodies/set-09.glb",
+   "node": "left_fingers",
+   "mode": "keep"
+  },
+  "4532": {
+   "src": "meshes-hd/bodies/set-09.glb",
+   "node": "left_upper_leg",
+   "mode": "body"
+  },
+  "4533": {
+   "src": "meshes-hd/bodies/set-09.glb",
+   "node": "left_lower_leg",
+   "mode": "body"
+  },
+  "4534": {
+   "src": "meshes-hd/bodies/set-09.glb",
+   "node": "left_foot",
+   "mode": "shell"
+  },
+  "4535": {
+   "src": "meshes-hd/bodies/set-09.glb",
+   "node": "right_upper_arm",
+   "mode": "body"
+  },
+  "4536": {
+   "src": "meshes-hd/bodies/set-09.glb",
+   "node": "right_forearm",
+   "mode": "body"
+  },
+  "4537": {
+   "src": "meshes-hd/bodies/set-09.glb",
+   "node": "right_hand",
+   "mode": "keep"
+  },
+  "4538": {
+   "src": "meshes-hd/bodies/set-09.glb",
+   "node": "right_fingers",
+   "mode": "keep"
+  },
+  "4539": {
+   "src": "meshes-hd/bodies/set-09.glb",
+   "node": "right_upper_leg",
+   "mode": "body"
+  },
+  "4540": {
+   "src": "meshes-hd/bodies/set-09.glb",
+   "node": "right_lower_leg",
+   "mode": "body"
+  },
+  "4541": {
+   "src": "meshes-hd/bodies/set-09.glb",
+   "node": "right_foot",
+   "mode": "shell"
+  },
+  "4542": {
+   "src": "meshes-hd/bodies/set-10.glb",
+   "node": "upper_body",
+   "mode": "body"
+  },
+  "4543": {
+   "src": "meshes-hd/bodies/set-10.glb",
+   "node": "lower_abdomen",
+   "mode": "body"
+  },
+  "4544": {
+   "src": "meshes-hd/bodies/set-10.glb",
+   "node": "pelvis",
+   "mode": "body"
+  },
+  "4545": {
+   "src": "meshes-hd/bodies/set-10.glb",
+   "node": "upper_body_2",
+   "mode": "body"
+  },
+  "4546": {
+   "src": "meshes-hd/bodies/set-10.glb",
+   "node": "lower_abdomen_2",
+   "mode": "body"
+  },
+  "4547": {
+   "src": "meshes-hd/bodies/set-10.glb",
+   "node": "pelvis_2",
+   "mode": "body"
+  },
+  "4548": {
+   "src": "meshes-hd/bodies/set-10.glb",
+   "node": "left_upper_arm",
+   "mode": "body"
+  },
+  "4549": {
+   "src": "meshes-hd/bodies/set-10.glb",
+   "node": "left_forearm",
+   "mode": "body"
+  },
+  "4550": {
+   "src": "meshes-hd/bodies/set-10.glb",
+   "node": "left_hand",
+   "mode": "keep"
+  },
+  "4551": {
+   "src": "meshes-hd/bodies/set-10.glb",
+   "node": "left_fingers",
+   "mode": "keep"
+  },
+  "4552": {
+   "src": "meshes-hd/bodies/set-10.glb",
+   "node": "left_upper_leg",
+   "mode": "body"
+  },
+  "4553": {
+   "src": "meshes-hd/bodies/set-10.glb",
+   "node": "left_lower_leg",
+   "mode": "body"
+  },
+  "4554": {
+   "src": "meshes-hd/bodies/set-10.glb",
+   "node": "left_foot",
+   "mode": "shell"
+  },
+  "4555": {
+   "src": "meshes-hd/bodies/set-10.glb",
+   "node": "right_upper_arm",
+   "mode": "body"
+  },
+  "4556": {
+   "src": "meshes-hd/bodies/set-10.glb",
+   "node": "right_forearm",
+   "mode": "body"
+  },
+  "4557": {
+   "src": "meshes-hd/bodies/set-10.glb",
+   "node": "right_hand",
+   "mode": "keep"
+  },
+  "4558": {
+   "src": "meshes-hd/bodies/set-10.glb",
+   "node": "right_fingers",
+   "mode": "keep"
+  },
+  "4559": {
+   "src": "meshes-hd/bodies/set-10.glb",
+   "node": "right_upper_leg",
+   "mode": "body"
+  },
+  "4560": {
+   "src": "meshes-hd/bodies/set-10.glb",
+   "node": "right_lower_leg",
+   "mode": "body"
+  },
+  "4561": {
+   "src": "meshes-hd/bodies/set-10.glb",
+   "node": "right_foot",
+   "mode": "shell"
+  },
+  "4562": {
+   "src": "meshes-hd/swaps/ring-k1-set3.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4563": {
+   "src": "meshes-hd/swaps/ring-k1-set3.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4564": {
+   "src": "meshes-hd/swaps/ring-k1-set3.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4565": {
+   "src": "meshes-hd/swaps/ring-k1-set3.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4566": {
+   "src": "meshes-hd/swaps/ring-k2-set3.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4567": {
+   "src": "meshes-hd/swaps/ring-k2-set3.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4568": {
+   "src": "meshes-hd/swaps/ring-k2-set3.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4569": {
+   "src": "meshes-hd/swaps/ring-k2-set3.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4570": {
+   "src": "meshes-hd/swaps/ring-k2-set3.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4571": {
+   "src": "meshes-hd/swaps/ring-k2-set3.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4572": {
+   "src": "meshes-hd/swaps/ring-k3-set3.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4573": {
+   "src": "meshes-hd/swaps/ring-k3-set3.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4574": {
+   "src": "meshes-hd/swaps/ring-k3-set3.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4575": {
+   "src": "meshes-hd/swaps/ring-k3-set3.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4576": {
+   "src": "meshes-hd/swaps/ring-k3-set3.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4577": {
+   "src": "meshes-hd/swaps/ring-k3-set3.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4578": {
+   "src": "meshes-hd/swaps/ring-k7-set3.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "4579": {
+   "src": "meshes-hd/swaps/ring-k7-set3.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "4580": {
+   "src": "meshes-hd/swaps/ring-k7-set3.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4581": {
+   "src": "meshes-hd/swaps/ring-k7-set3.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "4582": {
+   "src": "meshes-hd/swaps/ring-k7-set3.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "4583": {
+   "src": "meshes-hd/swaps/ring-k7-set3.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4584": {
+   "src": "meshes-hd/swaps/ring-k7-set3.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4585": {
+   "src": "meshes-hd/swaps/ring-k7-set3.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4586": {
+   "src": "meshes-hd/swaps/ring-k7-set3.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4587": {
+   "src": "meshes-hd/swaps/ring-k7-set3.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4588": {
+   "src": "meshes-hd/swaps/ring-k5-set3.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4589": {
+   "src": "meshes-hd/swaps/ring-k5-set3.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4590": {
+   "src": "meshes-hd/swaps/ring-k5-set3.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4591": {
+   "src": "meshes-hd/swaps/ring-k5-set3.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4592": {
+   "src": "meshes-hd/swaps/ring-k6-set3.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4593": {
+   "src": "meshes-hd/swaps/ring-k6-set3.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4594": {
+   "src": "meshes-hd/swaps/ring-k6-set3.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4595": {
+   "src": "meshes-hd/swaps/ring-k6-set3.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4596": {
+   "src": "meshes-hd/swaps/ring-k6-set3.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4597": {
+   "src": "meshes-hd/swaps/ring-k6-set3.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4598": {
+   "src": "meshes-hd/swaps/ring-k8-set3.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "4599": {
+   "src": "meshes-hd/swaps/ring-k8-set3.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "4600": {
+   "src": "meshes-hd/swaps/ring-k8-set3.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4601": {
+   "src": "meshes-hd/swaps/ring-k8-set3.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "4602": {
+   "src": "meshes-hd/swaps/ring-k8-set3.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "4603": {
+   "src": "meshes-hd/swaps/ring-k8-set3.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4604": {
+   "src": "meshes-hd/swaps/ring-k8-set3.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4605": {
+   "src": "meshes-hd/swaps/ring-k8-set3.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4606": {
+   "src": "meshes-hd/swaps/ring-k8-set3.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4607": {
+   "src": "meshes-hd/swaps/ring-k8-set3.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4608": {
+   "src": "meshes-hd/swaps/ring-k4-set3.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4609": {
+   "src": "meshes-hd/swaps/ring-k4-set3.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4610": {
+   "src": "meshes-hd/swaps/ring-k4-set3.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4611": {
+   "src": "meshes-hd/extras/extras-g1-set3.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "4612": {
+   "src": "meshes-hd/swaps/ring-k4-set3.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4613": {
+   "src": "meshes-hd/swaps/ring-k1-set4.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4614": {
+   "src": "meshes-hd/swaps/ring-k1-set4.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4615": {
+   "src": "meshes-hd/swaps/ring-k1-set4.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4616": {
+   "src": "meshes-hd/swaps/ring-k1-set4.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4617": {
+   "src": "meshes-hd/swaps/ring-k2-set4.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4618": {
+   "src": "meshes-hd/swaps/ring-k2-set4.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4619": {
+   "src": "meshes-hd/swaps/ring-k2-set4.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4620": {
+   "src": "meshes-hd/swaps/ring-k2-set4.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4621": {
+   "src": "meshes-hd/swaps/ring-k2-set4.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4622": {
+   "src": "meshes-hd/swaps/ring-k2-set4.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4623": {
+   "src": "meshes-hd/swaps/ring-k3-set4.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4624": {
+   "src": "meshes-hd/swaps/ring-k3-set4.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4625": {
+   "src": "meshes-hd/swaps/ring-k3-set4.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4626": {
+   "src": "meshes-hd/swaps/ring-k3-set4.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4627": {
+   "src": "meshes-hd/swaps/ring-k3-set4.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4628": {
+   "src": "meshes-hd/swaps/ring-k3-set4.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4629": {
+   "src": "meshes-hd/swaps/ring-k7-set4.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "4630": {
+   "src": "meshes-hd/swaps/ring-k7-set4.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "4631": {
+   "src": "meshes-hd/swaps/ring-k7-set4.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4632": {
+   "src": "meshes-hd/swaps/ring-k7-set4.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "4633": {
+   "src": "meshes-hd/swaps/ring-k7-set4.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "4634": {
+   "src": "meshes-hd/swaps/ring-k7-set4.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4635": {
+   "src": "meshes-hd/swaps/ring-k7-set4.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4636": {
+   "src": "meshes-hd/swaps/ring-k7-set4.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4637": {
+   "src": "meshes-hd/swaps/ring-k7-set4.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4638": {
+   "src": "meshes-hd/swaps/ring-k7-set4.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4639": {
+   "src": "meshes-hd/swaps/ring-k5-set4.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4640": {
+   "src": "meshes-hd/swaps/ring-k5-set4.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4641": {
+   "src": "meshes-hd/swaps/ring-k5-set4.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4642": {
+   "src": "meshes-hd/swaps/ring-k5-set4.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4643": {
+   "src": "meshes-hd/swaps/ring-k6-set4.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4644": {
+   "src": "meshes-hd/swaps/ring-k6-set4.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4645": {
+   "src": "meshes-hd/swaps/ring-k6-set4.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4646": {
+   "src": "meshes-hd/swaps/ring-k6-set4.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4647": {
+   "src": "meshes-hd/swaps/ring-k6-set4.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4648": {
+   "src": "meshes-hd/swaps/ring-k6-set4.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4649": {
+   "src": "meshes-hd/swaps/ring-k8-set4.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "4650": {
+   "src": "meshes-hd/swaps/ring-k8-set4.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "4651": {
+   "src": "meshes-hd/swaps/ring-k8-set4.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4652": {
+   "src": "meshes-hd/swaps/ring-k8-set4.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "4653": {
+   "src": "meshes-hd/swaps/ring-k8-set4.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "4654": {
+   "src": "meshes-hd/swaps/ring-k8-set4.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4655": {
+   "src": "meshes-hd/swaps/ring-k8-set4.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4656": {
+   "src": "meshes-hd/swaps/ring-k8-set4.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4657": {
+   "src": "meshes-hd/swaps/ring-k8-set4.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4658": {
+   "src": "meshes-hd/swaps/ring-k8-set4.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4659": {
+   "src": "meshes-hd/swaps/ring-k4-set4.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4660": {
+   "src": "meshes-hd/swaps/ring-k4-set4.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4661": {
+   "src": "meshes-hd/swaps/ring-k4-set4.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4662": {
+   "src": "meshes-hd/extras/extras-g1-set4.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "4663": {
+   "src": "meshes-hd/swaps/ring-k4-set4.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4664": {
+   "src": "meshes-hd/swaps/ring-k1-set2.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4665": {
+   "src": "meshes-hd/swaps/ring-k1-set2.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4666": {
+   "src": "meshes-hd/swaps/ring-k1-set2.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4667": {
+   "src": "meshes-hd/swaps/ring-k1-set2.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4668": {
+   "src": "meshes-hd/swaps/ring-k2-set2.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4669": {
+   "src": "meshes-hd/swaps/ring-k2-set2.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4670": {
+   "src": "meshes-hd/swaps/ring-k2-set2.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4671": {
+   "src": "meshes-hd/swaps/ring-k2-set2.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4672": {
+   "src": "meshes-hd/swaps/ring-k2-set2.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4673": {
+   "src": "meshes-hd/swaps/ring-k2-set2.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4674": {
+   "src": "meshes-hd/swaps/ring-k3-set2.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4675": {
+   "src": "meshes-hd/swaps/ring-k3-set2.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4676": {
+   "src": "meshes-hd/swaps/ring-k3-set2.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4677": {
+   "src": "meshes-hd/swaps/ring-k3-set2.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4678": {
+   "src": "meshes-hd/swaps/ring-k3-set2.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4679": {
+   "src": "meshes-hd/swaps/ring-k3-set2.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4680": {
+   "src": "meshes-hd/swaps/ring-k7-set2.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "4681": {
+   "src": "meshes-hd/swaps/ring-k7-set2.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "4682": {
+   "src": "meshes-hd/swaps/ring-k7-set2.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4683": {
+   "src": "meshes-hd/swaps/ring-k7-set2.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "4684": {
+   "src": "meshes-hd/swaps/ring-k7-set2.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "4685": {
+   "src": "meshes-hd/swaps/ring-k7-set2.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4686": {
+   "src": "meshes-hd/swaps/ring-k7-set2.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4687": {
+   "src": "meshes-hd/swaps/ring-k7-set2.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4688": {
+   "src": "meshes-hd/swaps/ring-k7-set2.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4689": {
+   "src": "meshes-hd/swaps/ring-k7-set2.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4690": {
+   "src": "meshes-hd/swaps/ring-k5-set2.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4691": {
+   "src": "meshes-hd/swaps/ring-k5-set2.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4692": {
+   "src": "meshes-hd/swaps/ring-k5-set2.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4693": {
+   "src": "meshes-hd/swaps/ring-k5-set2.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4694": {
+   "src": "meshes-hd/swaps/ring-k6-set2.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4695": {
+   "src": "meshes-hd/swaps/ring-k6-set2.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4696": {
+   "src": "meshes-hd/swaps/ring-k6-set2.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4697": {
+   "src": "meshes-hd/swaps/ring-k6-set2.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4698": {
+   "src": "meshes-hd/swaps/ring-k6-set2.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4699": {
+   "src": "meshes-hd/swaps/ring-k6-set2.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4700": {
+   "src": "meshes-hd/swaps/ring-k8-set2.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "4701": {
+   "src": "meshes-hd/swaps/ring-k8-set2.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "4702": {
+   "src": "meshes-hd/swaps/ring-k8-set2.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4703": {
+   "src": "meshes-hd/swaps/ring-k8-set2.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "4704": {
+   "src": "meshes-hd/swaps/ring-k8-set2.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "4705": {
+   "src": "meshes-hd/swaps/ring-k8-set2.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4706": {
+   "src": "meshes-hd/swaps/ring-k8-set2.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4707": {
+   "src": "meshes-hd/swaps/ring-k8-set2.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4708": {
+   "src": "meshes-hd/swaps/ring-k8-set2.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4709": {
+   "src": "meshes-hd/swaps/ring-k8-set2.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4710": {
+   "src": "meshes-hd/swaps/ring-k4-set2.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4711": {
+   "src": "meshes-hd/swaps/ring-k4-set2.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4712": {
+   "src": "meshes-hd/swaps/ring-k4-set2.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4713": {
+   "src": "meshes-hd/extras/extras-g1-set2.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "4714": {
+   "src": "meshes-hd/swaps/ring-k4-set2.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4715": {
+   "src": "meshes-hd/swaps/ring-k1-set1.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4716": {
+   "src": "meshes-hd/swaps/ring-k1-set1.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4717": {
+   "src": "meshes-hd/swaps/ring-k1-set1.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4718": {
+   "src": "meshes-hd/swaps/ring-k1-set1.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4719": {
+   "src": "meshes-hd/swaps/ring-k2-set1.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4720": {
+   "src": "meshes-hd/swaps/ring-k2-set1.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4721": {
+   "src": "meshes-hd/swaps/ring-k2-set1.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4722": {
+   "src": "meshes-hd/swaps/ring-k2-set1.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4723": {
+   "src": "meshes-hd/swaps/ring-k2-set1.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4724": {
+   "src": "meshes-hd/swaps/ring-k2-set1.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4725": {
+   "src": "meshes-hd/swaps/ring-k3-set1.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4726": {
+   "src": "meshes-hd/swaps/ring-k3-set1.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4727": {
+   "src": "meshes-hd/swaps/ring-k3-set1.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4728": {
+   "src": "meshes-hd/swaps/ring-k3-set1.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4729": {
+   "src": "meshes-hd/swaps/ring-k3-set1.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4730": {
+   "src": "meshes-hd/swaps/ring-k3-set1.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4731": {
+   "src": "meshes-hd/swaps/ring-k7-set1.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "4732": {
+   "src": "meshes-hd/swaps/ring-k7-set1.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "4733": {
+   "src": "meshes-hd/swaps/ring-k7-set1.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4734": {
+   "src": "meshes-hd/swaps/ring-k7-set1.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "4735": {
+   "src": "meshes-hd/swaps/ring-k7-set1.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "4736": {
+   "src": "meshes-hd/swaps/ring-k7-set1.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4737": {
+   "src": "meshes-hd/swaps/ring-k7-set1.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4738": {
+   "src": "meshes-hd/swaps/ring-k7-set1.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4739": {
+   "src": "meshes-hd/swaps/ring-k7-set1.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4740": {
+   "src": "meshes-hd/swaps/ring-k7-set1.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4741": {
+   "src": "meshes-hd/swaps/ring-k5-set1.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4742": {
+   "src": "meshes-hd/swaps/ring-k5-set1.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4743": {
+   "src": "meshes-hd/swaps/ring-k5-set1.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4744": {
+   "src": "meshes-hd/swaps/ring-k5-set1.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4745": {
+   "src": "meshes-hd/swaps/ring-k6-set1.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4746": {
+   "src": "meshes-hd/swaps/ring-k6-set1.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4747": {
+   "src": "meshes-hd/swaps/ring-k6-set1.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4748": {
+   "src": "meshes-hd/swaps/ring-k6-set1.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4749": {
+   "src": "meshes-hd/swaps/ring-k6-set1.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4750": {
+   "src": "meshes-hd/swaps/ring-k6-set1.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4751": {
+   "src": "meshes-hd/swaps/ring-k8-set1.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "4752": {
+   "src": "meshes-hd/swaps/ring-k8-set1.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "4753": {
+   "src": "meshes-hd/swaps/ring-k8-set1.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4754": {
+   "src": "meshes-hd/swaps/ring-k8-set1.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "4755": {
+   "src": "meshes-hd/swaps/ring-k8-set1.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "4756": {
+   "src": "meshes-hd/swaps/ring-k8-set1.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4757": {
+   "src": "meshes-hd/swaps/ring-k8-set1.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4758": {
+   "src": "meshes-hd/swaps/ring-k8-set1.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4759": {
+   "src": "meshes-hd/swaps/ring-k8-set1.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4760": {
+   "src": "meshes-hd/swaps/ring-k8-set1.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4761": {
+   "src": "meshes-hd/swaps/ring-k4-set1.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4762": {
+   "src": "meshes-hd/swaps/ring-k4-set1.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4763": {
+   "src": "meshes-hd/swaps/ring-k4-set1.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4764": {
+   "src": "meshes-hd/extras/extras-g1-set1.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "4765": {
+   "src": "meshes-hd/swaps/ring-k4-set1.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4766": {
+   "src": "meshes-hd/swaps/ring-k1-set5.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4767": {
+   "src": "meshes-hd/swaps/ring-k1-set5.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4768": {
+   "src": "meshes-hd/swaps/ring-k1-set5.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4769": {
+   "src": "meshes-hd/swaps/ring-k1-set5.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4770": {
+   "src": "meshes-hd/swaps/ring-k2-set5.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4771": {
+   "src": "meshes-hd/swaps/ring-k2-set5.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4772": {
+   "src": "meshes-hd/swaps/ring-k2-set5.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4773": {
+   "src": "meshes-hd/swaps/ring-k2-set5.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4774": {
+   "src": "meshes-hd/swaps/ring-k2-set5.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4775": {
+   "src": "meshes-hd/swaps/ring-k2-set5.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4776": {
+   "src": "meshes-hd/swaps/ring-k3-set5.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4777": {
+   "src": "meshes-hd/swaps/ring-k3-set5.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4778": {
+   "src": "meshes-hd/swaps/ring-k3-set5.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4779": {
+   "src": "meshes-hd/swaps/ring-k3-set5.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4780": {
+   "src": "meshes-hd/swaps/ring-k3-set5.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4781": {
+   "src": "meshes-hd/swaps/ring-k3-set5.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4782": {
+   "src": "meshes-hd/swaps/ring-k5-set5.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4783": {
+   "src": "meshes-hd/swaps/ring-k5-set5.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4784": {
+   "src": "meshes-hd/swaps/ring-k5-set5.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4785": {
+   "src": "meshes-hd/swaps/ring-k5-set5.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4786": {
+   "src": "meshes-hd/swaps/ring-k6-set5.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4787": {
+   "src": "meshes-hd/swaps/ring-k6-set5.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4788": {
+   "src": "meshes-hd/swaps/ring-k6-set5.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4789": {
+   "src": "meshes-hd/swaps/ring-k6-set5.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4790": {
+   "src": "meshes-hd/swaps/ring-k6-set5.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4791": {
+   "src": "meshes-hd/swaps/ring-k6-set5.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4792": {
+   "src": "meshes-hd/swaps/ring-k1-set0.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4793": {
+   "src": "meshes-hd/swaps/ring-k1-set0.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4794": {
+   "src": "meshes-hd/swaps/ring-k1-set0.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4795": {
+   "src": "meshes-hd/swaps/ring-k1-set0.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4796": {
+   "src": "meshes-hd/swaps/ring-k2-set0.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4797": {
+   "src": "meshes-hd/swaps/ring-k2-set0.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4798": {
+   "src": "meshes-hd/swaps/ring-k2-set0.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4799": {
+   "src": "meshes-hd/swaps/ring-k2-set0.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4800": {
+   "src": "meshes-hd/swaps/ring-k2-set0.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4801": {
+   "src": "meshes-hd/swaps/ring-k2-set0.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4802": {
+   "src": "meshes-hd/swaps/ring-k3-set0.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4803": {
+   "src": "meshes-hd/swaps/ring-k3-set0.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4804": {
+   "src": "meshes-hd/swaps/ring-k3-set0.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4805": {
+   "src": "meshes-hd/swaps/ring-k3-set0.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4806": {
+   "src": "meshes-hd/swaps/ring-k3-set0.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4807": {
+   "src": "meshes-hd/swaps/ring-k3-set0.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4808": {
+   "src": "meshes-hd/swaps/ring-k7-set0.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "4809": {
+   "src": "meshes-hd/swaps/ring-k7-set0.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "4810": {
+   "src": "meshes-hd/swaps/ring-k7-set0.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4811": {
+   "src": "meshes-hd/swaps/ring-k7-set0.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "4812": {
+   "src": "meshes-hd/swaps/ring-k7-set0.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "4813": {
+   "src": "meshes-hd/swaps/ring-k7-set0.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4814": {
+   "src": "meshes-hd/swaps/ring-k7-set0.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4815": {
+   "src": "meshes-hd/swaps/ring-k7-set0.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4816": {
+   "src": "meshes-hd/swaps/ring-k7-set0.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4817": {
+   "src": "meshes-hd/swaps/ring-k7-set0.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4818": {
+   "src": "meshes-hd/swaps/ring-k5-set0.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4819": {
+   "src": "meshes-hd/swaps/ring-k5-set0.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4820": {
+   "src": "meshes-hd/swaps/ring-k5-set0.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4821": {
+   "src": "meshes-hd/swaps/ring-k5-set0.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4822": {
+   "src": "meshes-hd/swaps/ring-k6-set0.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4823": {
+   "src": "meshes-hd/swaps/ring-k6-set0.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4824": {
+   "src": "meshes-hd/swaps/ring-k6-set0.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4825": {
+   "src": "meshes-hd/swaps/ring-k6-set0.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4826": {
+   "src": "meshes-hd/swaps/ring-k6-set0.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4827": {
+   "src": "meshes-hd/swaps/ring-k6-set0.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4828": {
+   "src": "meshes-hd/swaps/ring-k8-set0.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "4829": {
+   "src": "meshes-hd/swaps/ring-k8-set0.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "4830": {
+   "src": "meshes-hd/swaps/ring-k8-set0.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4831": {
+   "src": "meshes-hd/swaps/ring-k8-set0.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "4832": {
+   "src": "meshes-hd/swaps/ring-k8-set0.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "4833": {
+   "src": "meshes-hd/swaps/ring-k8-set0.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4834": {
+   "src": "meshes-hd/swaps/ring-k8-set0.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4835": {
+   "src": "meshes-hd/swaps/ring-k8-set0.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4836": {
+   "src": "meshes-hd/swaps/ring-k8-set0.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4837": {
+   "src": "meshes-hd/swaps/ring-k8-set0.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4838": {
+   "src": "meshes-hd/swaps/ring-k4-set0.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4839": {
+   "src": "meshes-hd/swaps/ring-k4-set0.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4840": {
+   "src": "meshes-hd/swaps/ring-k4-set0.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4841": {
+   "src": "meshes-hd/extras/extras-g1-set0.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "4842": {
+   "src": "meshes-hd/swaps/ring-k4-set0.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4843": {
+   "src": "meshes-hd/swaps/ring-k1-set10.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4844": {
+   "src": "meshes-hd/swaps/ring-k1-set10.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4845": {
+   "src": "meshes-hd/swaps/ring-k1-set10.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4846": {
+   "src": "meshes-hd/swaps/ring-k1-set10.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4847": {
+   "src": "meshes-hd/swaps/ring-k2-set10.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4848": {
+   "src": "meshes-hd/swaps/ring-k2-set10.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4849": {
+   "src": "meshes-hd/swaps/ring-k2-set10.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4850": {
+   "src": "meshes-hd/swaps/ring-k2-set10.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4851": {
+   "src": "meshes-hd/swaps/ring-k2-set10.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4852": {
+   "src": "meshes-hd/swaps/ring-k2-set10.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4853": {
+   "src": "meshes-hd/swaps/ring-k3-set10.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4854": {
+   "src": "meshes-hd/swaps/ring-k3-set10.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4855": {
+   "src": "meshes-hd/swaps/ring-k3-set10.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4856": {
+   "src": "meshes-hd/swaps/ring-k3-set10.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4857": {
+   "src": "meshes-hd/swaps/ring-k3-set10.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4858": {
+   "src": "meshes-hd/swaps/ring-k3-set10.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4859": {
+   "src": "meshes-hd/swaps/ring-k7-set10.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "4860": {
+   "src": "meshes-hd/swaps/ring-k7-set10.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "4861": {
+   "src": "meshes-hd/swaps/ring-k7-set10.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4862": {
+   "src": "meshes-hd/swaps/ring-k7-set10.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "4863": {
+   "src": "meshes-hd/swaps/ring-k7-set10.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "4864": {
+   "src": "meshes-hd/swaps/ring-k7-set10.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4865": {
+   "src": "meshes-hd/swaps/ring-k7-set10.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4866": {
+   "src": "meshes-hd/swaps/ring-k7-set10.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4867": {
+   "src": "meshes-hd/swaps/ring-k7-set10.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4868": {
+   "src": "meshes-hd/swaps/ring-k7-set10.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4869": {
+   "src": "meshes-hd/swaps/ring-k10-set10.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4870": {
+   "src": "meshes-hd/swaps/ring-k10-set10.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4871": {
+   "src": "meshes-hd/swaps/ring-k10-set10.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4872": {
+   "src": "meshes-hd/extras/extras-g10-set10.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "4873": {
+   "src": "meshes-hd/swaps/ring-k10-set10.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4874": {
+   "src": "meshes-hd/swaps/ring-k6-set10.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4875": {
+   "src": "meshes-hd/swaps/ring-k6-set10.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4876": {
+   "src": "meshes-hd/swaps/ring-k6-set10.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4877": {
+   "src": "meshes-hd/swaps/ring-k6-set10.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4878": {
+   "src": "meshes-hd/swaps/ring-k6-set10.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4879": {
+   "src": "meshes-hd/swaps/ring-k6-set10.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4880": {
+   "src": "meshes-hd/swaps/ring-k8-set10.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "4881": {
+   "src": "meshes-hd/swaps/ring-k8-set10.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "4882": {
+   "src": "meshes-hd/swaps/ring-k8-set10.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4883": {
+   "src": "meshes-hd/swaps/ring-k8-set10.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "4884": {
+   "src": "meshes-hd/swaps/ring-k8-set10.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "4885": {
+   "src": "meshes-hd/swaps/ring-k8-set10.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4886": {
+   "src": "meshes-hd/swaps/ring-k8-set10.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4887": {
+   "src": "meshes-hd/swaps/ring-k8-set10.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4888": {
+   "src": "meshes-hd/swaps/ring-k8-set10.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4889": {
+   "src": "meshes-hd/swaps/ring-k8-set10.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4890": {
+   "src": "meshes-hd/swaps/ring-k4-set10.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4891": {
+   "src": "meshes-hd/swaps/ring-k4-set10.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4892": {
+   "src": "meshes-hd/swaps/ring-k4-set10.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4893": {
+   "src": "meshes-hd/extras/extras-g1-set10.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "4894": {
+   "src": "meshes-hd/swaps/ring-k4-set10.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4895": {
+   "src": "meshes-hd/swaps/ring-k12-set10.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "4896": {
+   "src": "meshes-hd/swaps/ring-k12-set10.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "4897": {
+   "src": "meshes-hd/swaps/ring-k12-set10.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4898": {
+   "src": "meshes-hd/swaps/ring-k12-set10.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "4899": {
+   "src": "meshes-hd/swaps/ring-k12-set10.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "4900": {
+   "src": "meshes-hd/swaps/ring-k12-set10.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4901": {
+   "src": "meshes-hd/swaps/ring-k12-set10.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4902": {
+   "src": "meshes-hd/extras/extras-g11-set10.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "4903": {
+   "src": "meshes-hd/swaps/ring-k12-set10.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4904": {
+   "src": "meshes-hd/swaps/ring-k1-set6.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4905": {
+   "src": "meshes-hd/swaps/ring-k1-set6.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4906": {
+   "src": "meshes-hd/swaps/ring-k1-set6.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4907": {
+   "src": "meshes-hd/swaps/ring-k1-set6.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4908": {
+   "src": "meshes-hd/swaps/ring-k2-set6.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4909": {
+   "src": "meshes-hd/swaps/ring-k2-set6.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4910": {
+   "src": "meshes-hd/swaps/ring-k2-set6.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4911": {
+   "src": "meshes-hd/swaps/ring-k2-set6.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4912": {
+   "src": "meshes-hd/swaps/ring-k2-set6.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4913": {
+   "src": "meshes-hd/swaps/ring-k2-set6.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4914": {
+   "src": "meshes-hd/swaps/ring-k3-set6.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4915": {
+   "src": "meshes-hd/swaps/ring-k3-set6.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4916": {
+   "src": "meshes-hd/swaps/ring-k3-set6.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4917": {
+   "src": "meshes-hd/swaps/ring-k3-set6.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4918": {
+   "src": "meshes-hd/swaps/ring-k3-set6.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4919": {
+   "src": "meshes-hd/swaps/ring-k3-set6.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4920": {
+   "src": "meshes-hd/swaps/ring-k10-set6.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4921": {
+   "src": "meshes-hd/swaps/ring-k10-set6.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4922": {
+   "src": "meshes-hd/swaps/ring-k10-set6.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4923": {
+   "src": "meshes-hd/extras/extras-g10-set6.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "4924": {
+   "src": "meshes-hd/swaps/ring-k10-set6.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4925": {
+   "src": "meshes-hd/swaps/ring-k6-set6.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4926": {
+   "src": "meshes-hd/swaps/ring-k6-set6.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4927": {
+   "src": "meshes-hd/swaps/ring-k6-set6.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4928": {
+   "src": "meshes-hd/swaps/ring-k6-set6.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4929": {
+   "src": "meshes-hd/swaps/ring-k6-set6.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4930": {
+   "src": "meshes-hd/swaps/ring-k6-set6.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4931": {
+   "src": "meshes-hd/swaps/ring-k4-set6.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4932": {
+   "src": "meshes-hd/swaps/ring-k4-set6.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4933": {
+   "src": "meshes-hd/swaps/ring-k4-set6.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4934": {
+   "src": "meshes-hd/extras/extras-g1-set6.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "4935": {
+   "src": "meshes-hd/swaps/ring-k4-set6.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4936": {
+   "src": "meshes-hd/swaps/ring-k12-set6.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "4937": {
+   "src": "meshes-hd/swaps/ring-k12-set6.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "4938": {
+   "src": "meshes-hd/swaps/ring-k12-set6.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4939": {
+   "src": "meshes-hd/swaps/ring-k12-set6.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "4940": {
+   "src": "meshes-hd/swaps/ring-k12-set6.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "4941": {
+   "src": "meshes-hd/swaps/ring-k12-set6.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4942": {
+   "src": "meshes-hd/swaps/ring-k12-set6.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4943": {
+   "src": "meshes-hd/extras/extras-g11-set6.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "4944": {
+   "src": "meshes-hd/swaps/ring-k12-set6.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4945": {
+   "src": "meshes-hd/swaps/ring-k1-set9.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4946": {
+   "src": "meshes-hd/swaps/ring-k1-set9.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4947": {
+   "src": "meshes-hd/swaps/ring-k1-set9.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4948": {
+   "src": "meshes-hd/swaps/ring-k1-set9.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4949": {
+   "src": "meshes-hd/swaps/ring-k2-set9.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4950": {
+   "src": "meshes-hd/swaps/ring-k2-set9.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4951": {
+   "src": "meshes-hd/swaps/ring-k2-set9.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4952": {
+   "src": "meshes-hd/swaps/ring-k2-set9.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4953": {
+   "src": "meshes-hd/swaps/ring-k2-set9.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4954": {
+   "src": "meshes-hd/swaps/ring-k2-set9.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4955": {
+   "src": "meshes-hd/swaps/ring-k3-set9.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4956": {
+   "src": "meshes-hd/swaps/ring-k3-set9.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4957": {
+   "src": "meshes-hd/swaps/ring-k3-set9.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4958": {
+   "src": "meshes-hd/swaps/ring-k3-set9.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4959": {
+   "src": "meshes-hd/swaps/ring-k3-set9.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4960": {
+   "src": "meshes-hd/swaps/ring-k3-set9.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4961": {
+   "src": "meshes-hd/swaps/ring-k7-set6.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "4962": {
+   "src": "meshes-hd/swaps/ring-k7-set6.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "4963": {
+   "src": "meshes-hd/swaps/ring-k7-set6.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4964": {
+   "src": "meshes-hd/swaps/ring-k7-set6.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "4965": {
+   "src": "meshes-hd/swaps/ring-k7-set6.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "4966": {
+   "src": "meshes-hd/swaps/ring-k7-set6.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4967": {
+   "src": "meshes-hd/swaps/ring-k7-set6.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4968": {
+   "src": "meshes-hd/swaps/ring-k7-set6.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4969": {
+   "src": "meshes-hd/swaps/ring-k7-set6.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4970": {
+   "src": "meshes-hd/swaps/ring-k7-set6.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4971": {
+   "src": "meshes-hd/swaps/ring-k10-set9.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4972": {
+   "src": "meshes-hd/swaps/ring-k10-set9.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4973": {
+   "src": "meshes-hd/swaps/ring-k10-set9.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4974": {
+   "src": "meshes-hd/extras/extras-g10-set9.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "4975": {
+   "src": "meshes-hd/swaps/ring-k10-set9.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4976": {
+   "src": "meshes-hd/swaps/ring-k6-set9.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4977": {
+   "src": "meshes-hd/swaps/ring-k6-set9.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4978": {
+   "src": "meshes-hd/swaps/ring-k6-set9.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4979": {
+   "src": "meshes-hd/swaps/ring-k6-set9.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4980": {
+   "src": "meshes-hd/swaps/ring-k6-set9.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4981": {
+   "src": "meshes-hd/swaps/ring-k6-set9.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4982": {
+   "src": "meshes-hd/swaps/ring-k8-set6.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "4983": {
+   "src": "meshes-hd/swaps/ring-k8-set6.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "4984": {
+   "src": "meshes-hd/swaps/ring-k8-set6.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4985": {
+   "src": "meshes-hd/swaps/ring-k8-set6.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "4986": {
+   "src": "meshes-hd/swaps/ring-k8-set6.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "4987": {
+   "src": "meshes-hd/swaps/ring-k8-set6.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4988": {
+   "src": "meshes-hd/swaps/ring-k8-set6.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4989": {
+   "src": "meshes-hd/swaps/ring-k8-set6.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "4990": {
+   "src": "meshes-hd/swaps/ring-k8-set6.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4991": {
+   "src": "meshes-hd/swaps/ring-k8-set6.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "4992": {
+   "src": "meshes-hd/swaps/ring-k4-set9.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "4993": {
+   "src": "meshes-hd/swaps/ring-k4-set9.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "4994": {
+   "src": "meshes-hd/swaps/ring-k4-set9.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "4995": {
+   "src": "meshes-hd/extras/extras-g1-set9.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "4996": {
+   "src": "meshes-hd/swaps/ring-k4-set9.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "4997": {
+   "src": "meshes-hd/swaps/ring-k12-set9.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "4998": {
+   "src": "meshes-hd/swaps/ring-k12-set9.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "4999": {
+   "src": "meshes-hd/swaps/ring-k12-set9.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5000": {
+   "src": "meshes-hd/swaps/ring-k12-set9.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5001": {
+   "src": "meshes-hd/swaps/ring-k12-set9.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5002": {
+   "src": "meshes-hd/swaps/ring-k12-set9.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5003": {
+   "src": "meshes-hd/swaps/ring-k12-set9.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5004": {
+   "src": "meshes-hd/extras/extras-g11-set9.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5005": {
+   "src": "meshes-hd/swaps/ring-k12-set9.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5006": {
+   "src": "meshes-hd/swaps/ring-k1-set7.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5007": {
+   "src": "meshes-hd/swaps/ring-k1-set7.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5008": {
+   "src": "meshes-hd/swaps/ring-k1-set7.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5009": {
+   "src": "meshes-hd/swaps/ring-k1-set7.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5010": {
+   "src": "meshes-hd/swaps/ring-k2-set7.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5011": {
+   "src": "meshes-hd/swaps/ring-k2-set7.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5012": {
+   "src": "meshes-hd/swaps/ring-k2-set7.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5013": {
+   "src": "meshes-hd/swaps/ring-k2-set7.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "5014": {
+   "src": "meshes-hd/swaps/ring-k2-set7.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5015": {
+   "src": "meshes-hd/swaps/ring-k2-set7.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "5016": {
+   "src": "meshes-hd/swaps/ring-k3-set7.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5017": {
+   "src": "meshes-hd/swaps/ring-k3-set7.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5018": {
+   "src": "meshes-hd/swaps/ring-k3-set7.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5019": {
+   "src": "meshes-hd/swaps/ring-k3-set7.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "5020": {
+   "src": "meshes-hd/swaps/ring-k3-set7.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5021": {
+   "src": "meshes-hd/swaps/ring-k3-set7.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "5022": {
+   "src": "meshes-hd/swaps/ring-k7-set8.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5023": {
+   "src": "meshes-hd/swaps/ring-k7-set8.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5024": {
+   "src": "meshes-hd/swaps/ring-k7-set8.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5025": {
+   "src": "meshes-hd/swaps/ring-k7-set8.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5026": {
+   "src": "meshes-hd/swaps/ring-k7-set8.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5027": {
+   "src": "meshes-hd/swaps/ring-k7-set8.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5028": {
+   "src": "meshes-hd/swaps/ring-k7-set8.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5029": {
+   "src": "meshes-hd/swaps/ring-k7-set8.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "5030": {
+   "src": "meshes-hd/swaps/ring-k7-set8.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5031": {
+   "src": "meshes-hd/swaps/ring-k7-set8.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "5032": {
+   "src": "meshes-hd/swaps/ring-k10-set0.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5033": {
+   "src": "meshes-hd/swaps/ring-k10-set0.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5034": {
+   "src": "meshes-hd/swaps/ring-k10-set0.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5035": {
+   "src": "meshes-hd/extras/extras-g10-set0.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5036": {
+   "src": "meshes-hd/swaps/ring-k10-set0.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5037": {
+   "src": "meshes-hd/swaps/ring-k6-set7.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5038": {
+   "src": "meshes-hd/swaps/ring-k6-set7.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5039": {
+   "src": "meshes-hd/swaps/ring-k6-set7.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5040": {
+   "src": "meshes-hd/swaps/ring-k6-set7.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "5041": {
+   "src": "meshes-hd/swaps/ring-k6-set7.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5042": {
+   "src": "meshes-hd/swaps/ring-k6-set7.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "5043": {
+   "src": "meshes-hd/swaps/ring-k8-set8.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5044": {
+   "src": "meshes-hd/swaps/ring-k8-set8.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5045": {
+   "src": "meshes-hd/swaps/ring-k8-set8.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5046": {
+   "src": "meshes-hd/swaps/ring-k8-set8.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5047": {
+   "src": "meshes-hd/swaps/ring-k8-set8.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5048": {
+   "src": "meshes-hd/swaps/ring-k8-set8.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5049": {
+   "src": "meshes-hd/swaps/ring-k8-set8.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5050": {
+   "src": "meshes-hd/swaps/ring-k8-set8.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "5051": {
+   "src": "meshes-hd/swaps/ring-k8-set8.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5052": {
+   "src": "meshes-hd/swaps/ring-k8-set8.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "5053": {
+   "src": "meshes-hd/swaps/ring-k4-set7.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5054": {
+   "src": "meshes-hd/swaps/ring-k4-set7.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5055": {
+   "src": "meshes-hd/swaps/ring-k4-set7.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5056": {
+   "src": "meshes-hd/extras/extras-g1-set7.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5057": {
+   "src": "meshes-hd/swaps/ring-k4-set7.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5058": {
+   "src": "meshes-hd/swaps/ring-k12-set0.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5059": {
+   "src": "meshes-hd/swaps/ring-k12-set0.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5060": {
+   "src": "meshes-hd/swaps/ring-k12-set0.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5061": {
+   "src": "meshes-hd/swaps/ring-k12-set0.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5062": {
+   "src": "meshes-hd/swaps/ring-k12-set0.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5063": {
+   "src": "meshes-hd/swaps/ring-k12-set0.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5064": {
+   "src": "meshes-hd/swaps/ring-k12-set0.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5065": {
+   "src": "meshes-hd/extras/extras-g11-set0.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5066": {
+   "src": "meshes-hd/swaps/ring-k12-set0.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5067": {
+   "src": "meshes-hd/swaps/ring-k7-set7.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5068": {
+   "src": "meshes-hd/swaps/ring-k7-set7.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5069": {
+   "src": "meshes-hd/swaps/ring-k7-set7.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5070": {
+   "src": "meshes-hd/swaps/ring-k7-set7.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5071": {
+   "src": "meshes-hd/swaps/ring-k7-set7.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5072": {
+   "src": "meshes-hd/swaps/ring-k7-set7.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5073": {
+   "src": "meshes-hd/swaps/ring-k7-set7.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5074": {
+   "src": "meshes-hd/swaps/ring-k7-set7.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "5075": {
+   "src": "meshes-hd/swaps/ring-k7-set7.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5076": {
+   "src": "meshes-hd/swaps/ring-k7-set7.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "5077": {
+   "src": "meshes-hd/swaps/ring-k8-set7.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5078": {
+   "src": "meshes-hd/swaps/ring-k8-set7.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5079": {
+   "src": "meshes-hd/swaps/ring-k8-set7.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5080": {
+   "src": "meshes-hd/swaps/ring-k8-set7.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5081": {
+   "src": "meshes-hd/swaps/ring-k8-set7.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5082": {
+   "src": "meshes-hd/swaps/ring-k8-set7.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5083": {
+   "src": "meshes-hd/swaps/ring-k8-set7.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5084": {
+   "src": "meshes-hd/swaps/ring-k8-set7.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "5085": {
+   "src": "meshes-hd/swaps/ring-k8-set7.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5086": {
+   "src": "meshes-hd/swaps/ring-k8-set7.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "5087": {
+   "src": "meshes-hd/swaps/ring-k12-set7.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5088": {
+   "src": "meshes-hd/swaps/ring-k12-set7.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5089": {
+   "src": "meshes-hd/swaps/ring-k12-set7.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5090": {
+   "src": "meshes-hd/swaps/ring-k12-set7.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5091": {
+   "src": "meshes-hd/swaps/ring-k12-set7.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5092": {
+   "src": "meshes-hd/swaps/ring-k12-set7.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5093": {
+   "src": "meshes-hd/swaps/ring-k12-set7.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5094": {
+   "src": "meshes-hd/extras/extras-g11-set7.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5095": {
+   "src": "meshes-hd/swaps/ring-k12-set7.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5096": {
+   "src": "meshes-hd/heads/male-s0-h00.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5097": {
+   "src": "meshes-hd/heads/male-s0-h02.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5098": {
+   "src": "meshes-hd/heads/male-s0-h04.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5099": {
+   "src": "meshes-hd/heads/male-s0-h05.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5100": {
+   "src": "meshes-hd/heads/male-s0-h08.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5101": {
+   "src": "meshes-hd/heads/male-s0-h16.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5102": {
+   "src": "meshes-hd/heads/male-s0-h21.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5103": {
+   "src": "meshes-hd/heads/male-s1-h00.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5104": {
+   "src": "meshes-hd/heads/male-s1-h02.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5105": {
+   "src": "meshes-hd/heads/male-s1-h04.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5106": {
+   "src": "meshes-hd/heads/male-s1-h05.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5107": {
+   "src": "meshes-hd/heads/male-s1-h08.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5108": {
+   "src": "meshes-hd/heads/male-s1-h16.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5109": {
+   "src": "meshes-hd/heads/male-s1-h21.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5110": {
+   "src": "meshes-hd/heads/male-s2-h00.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5111": {
+   "src": "meshes-hd/heads/male-s2-h02.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5112": {
+   "src": "meshes-hd/heads/male-s2-h04.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5113": {
+   "src": "meshes-hd/heads/male-s2-h05.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5114": {
+   "src": "meshes-hd/heads/male-s2-h08.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5115": {
+   "src": "meshes-hd/heads/male-s2-h16.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5116": {
+   "src": "meshes-hd/heads/male-s2-h21.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5117": {
+   "src": "meshes-hd/heads/male-s3-h00.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5118": {
+   "src": "meshes-hd/heads/male-s3-h02.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5119": {
+   "src": "meshes-hd/heads/male-s3-h04.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5120": {
+   "src": "meshes-hd/heads/male-s3-h05.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5121": {
+   "src": "meshes-hd/heads/male-s3-h08.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5122": {
+   "src": "meshes-hd/heads/male-s3-h16.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5123": {
+   "src": "meshes-hd/heads/male-s3-h21.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5130": {
+   "src": "meshes-hd/heads/male-s5-h00.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5131": {
+   "src": "meshes-hd/heads/male-s5-h02.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5132": {
+   "src": "meshes-hd/heads/male-s5-h04.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5133": {
+   "src": "meshes-hd/heads/male-s5-h05.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5134": {
+   "src": "meshes-hd/heads/male-s5-h08.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5135": {
+   "src": "meshes-hd/heads/male-s5-h16.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5136": {
+   "src": "meshes-hd/heads/male-s5-h21.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5137": {
+   "src": "meshes-hd/heads/male-s6-h00.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5138": {
+   "src": "meshes-hd/heads/male-s6-h02.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5139": {
+   "src": "meshes-hd/heads/male-s6-h04.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5140": {
+   "src": "meshes-hd/heads/male-s6-h05.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5141": {
+   "src": "meshes-hd/heads/male-s6-h08.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5142": {
+   "src": "meshes-hd/heads/male-s4-h00.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5143": {
+   "src": "meshes-hd/heads/male-s4-h02.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5144": {
+   "src": "meshes-hd/heads/male-s4-h04.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5145": {
+   "src": "meshes-hd/heads/male-s4-h05.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5146": {
+   "src": "meshes-hd/heads/male-s4-h08.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5151": {
+   "src": "meshes-hd/heads/female-s7-h22.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5152": {
+   "src": "meshes-hd/heads/female-s7-h23.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5153": {
+   "src": "meshes-hd/heads/female-s7-h24.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5154": {
+   "src": "meshes-hd/heads/female-s7-h25.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5155": {
+   "src": "meshes-hd/heads/female-s8-h22.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5156": {
+   "src": "meshes-hd/heads/female-s8-h23.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5157": {
+   "src": "meshes-hd/heads/female-s8-h24.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5158": {
+   "src": "meshes-hd/heads/female-s8-h25.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5163": {
+   "src": "meshes-hd/heads/female-s9-h22.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5164": {
+   "src": "meshes-hd/heads/female-s9-h23.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5165": {
+   "src": "meshes-hd/heads/female-s9-h24.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5166": {
+   "src": "meshes-hd/heads/female-s9-h25.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5235": {
+   "src": "meshes-hd/swaps/gloves-k7-column1.glb",
+   "node": "left_hand",
+   "mode": "keep"
+  },
+  "5236": {
+   "src": "meshes-hd/swaps/gloves-k7-column1.glb",
+   "node": "left_fingers",
+   "mode": "keep"
+  },
+  "5237": {
+   "src": "meshes-hd/swaps/gloves-k7-column1.glb",
+   "node": "right_hand",
+   "mode": "keep"
+  },
+  "5238": {
+   "src": "meshes-hd/swaps/gloves-k7-column1.glb",
+   "node": "right_fingers",
+   "mode": "keep"
+  },
+  "5239": {
+   "src": "meshes-hd/swaps/gloves-k7-column0.glb",
+   "node": "left_hand",
+   "mode": "keep"
+  },
+  "5240": {
+   "src": "meshes-hd/swaps/gloves-k7-column0.glb",
+   "node": "left_fingers",
+   "mode": "keep"
+  },
+  "5241": {
+   "src": "meshes-hd/swaps/gloves-k7-column0.glb",
+   "node": "right_hand",
+   "mode": "keep"
+  },
+  "5242": {
+   "src": "meshes-hd/swaps/gloves-k7-column0.glb",
+   "node": "right_fingers",
+   "mode": "keep"
+  },
+  "5243": {
+   "src": "meshes-hd/swaps/gloves-k7-column2.glb",
+   "node": "left_hand",
+   "mode": "keep"
+  },
+  "5244": {
+   "src": "meshes-hd/swaps/gloves-k7-column2.glb",
+   "node": "left_fingers",
+   "mode": "keep"
+  },
+  "5245": {
+   "src": "meshes-hd/swaps/gloves-k7-column2.glb",
+   "node": "right_hand",
+   "mode": "keep"
+  },
+  "5246": {
+   "src": "meshes-hd/swaps/gloves-k7-column2.glb",
+   "node": "right_fingers",
+   "mode": "keep"
+  },
+  "5247": {
+   "src": "meshes-hd/hats/hat-0-0-0.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5248": {
+   "src": "meshes-hd/hats/hat-0-2-0.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5249": {
+   "src": "meshes-hd/hats/hat-0-3-0.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5250": {
+   "src": "meshes-hd/hats/hat-0-4-0.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5251": {
+   "src": "meshes-hd/hats/hat-1-0-0.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5252": {
+   "src": "meshes-hd/hats/hat-1-2-0.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5253": {
+   "src": "meshes-hd/hats/hat-1-3-0.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5254": {
+   "src": "meshes-hd/hats/hat-1-4-0.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5259": {
+   "src": "meshes-hd/hats/hat-6-0-0.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5260": {
+   "src": "meshes-hd/hats/hat-6-2-0.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5261": {
+   "src": "meshes-hd/hats/hat-6-3-0.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5262": {
+   "src": "meshes-hd/hats/hat-6-4-0.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5263": {
+   "src": "meshes-hd/hats/hat-0-0-1.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5264": {
+   "src": "meshes-hd/hats/hat-0-2-1.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5265": {
+   "src": "meshes-hd/hats/hat-0-3-1.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5266": {
+   "src": "meshes-hd/hats/hat-0-4-1.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5267": {
+   "src": "meshes-hd/hats/hat-1-0-1.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5268": {
+   "src": "meshes-hd/hats/hat-1-2-1.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5269": {
+   "src": "meshes-hd/hats/hat-1-3-1.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5270": {
+   "src": "meshes-hd/hats/hat-1-4-1.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5275": {
+   "src": "meshes-hd/hats/hat-6-0-1.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5276": {
+   "src": "meshes-hd/hats/hat-6-2-1.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5277": {
+   "src": "meshes-hd/hats/hat-6-3-1.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5278": {
+   "src": "meshes-hd/hats/hat-6-4-1.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5279": {
+   "src": "meshes-hd/hats/hat-0-0-2.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5280": {
+   "src": "meshes-hd/hats/hat-0-2-2.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5281": {
+   "src": "meshes-hd/hats/hat-0-3-2.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5282": {
+   "src": "meshes-hd/hats/hat-0-4-2.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5283": {
+   "src": "meshes-hd/hats/hat-1-0-2.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5284": {
+   "src": "meshes-hd/hats/hat-1-2-2.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5285": {
+   "src": "meshes-hd/hats/hat-1-3-2.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5286": {
+   "src": "meshes-hd/hats/hat-1-4-2.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5291": {
+   "src": "meshes-hd/hats/hat-6-0-2.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5292": {
+   "src": "meshes-hd/hats/hat-6-2-2.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5293": {
+   "src": "meshes-hd/hats/hat-6-3-2.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5294": {
+   "src": "meshes-hd/hats/hat-6-4-2.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5295": {
+   "src": "meshes-hd/hats/hat-4-0-0.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5296": {
+   "src": "meshes-hd/hats/hat-4-2-0.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5297": {
+   "src": "meshes-hd/hats/hat-4-3-0.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5298": {
+   "src": "meshes-hd/hats/hat-4-4-0.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5299": {
+   "src": "meshes-hd/hats/hat-4-0-1.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5300": {
+   "src": "meshes-hd/hats/hat-4-2-1.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5301": {
+   "src": "meshes-hd/hats/hat-4-3-1.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5302": {
+   "src": "meshes-hd/hats/hat-4-4-1.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5303": {
+   "src": "meshes-hd/hats/hat-4-0-2.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5304": {
+   "src": "meshes-hd/hats/hat-4-2-2.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5305": {
+   "src": "meshes-hd/hats/hat-4-3-2.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5306": {
+   "src": "meshes-hd/hats/hat-4-4-2.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5307": {
+   "src": "meshes-hd/hats/hat-5-0-0.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5308": {
+   "src": "meshes-hd/hats/hat-5-0-1.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5309": {
+   "src": "meshes-hd/hats/hat-5-0-2.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5310": {
+   "src": "meshes-hd/hats/hat-5-0-3.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5311": {
+   "src": "meshes-hd/hats/hat-5-1-0.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5312": {
+   "src": "meshes-hd/hats/hat-5-1-1.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5313": {
+   "src": "meshes-hd/hats/hat-5-1-2.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5314": {
+   "src": "meshes-hd/hats/hat-5-1-3.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5315": {
+   "src": "meshes-hd/hats/hat-5-2-0.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5316": {
+   "src": "meshes-hd/hats/hat-5-2-1.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5317": {
+   "src": "meshes-hd/hats/hat-5-2-2.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5318": {
+   "src": "meshes-hd/hats/hat-5-2-3.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5319": {
+   "src": "meshes-hd/hats/hat-1-0-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5320": {
+   "src": "meshes-hd/hats/hat-1-1-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5321": {
+   "src": "meshes-hd/hats/hat-1-2-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5322": {
+   "src": "meshes-hd/hats/hat-1-3-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5323": {
+   "src": "meshes-hd/hats/hat-1-4-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5329": {
+   "src": "meshes-hd/hats/hat-6-0-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5330": {
+   "src": "meshes-hd/hats/hat-6-1-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5331": {
+   "src": "meshes-hd/hats/hat-6-2-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5332": {
+   "src": "meshes-hd/hats/hat-6-3-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5333": {
+   "src": "meshes-hd/hats/hat-6-4-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5334": {
+   "src": "meshes-hd/hats/hat-2-0-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5335": {
+   "src": "meshes-hd/hats/hat-2-1-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5336": {
+   "src": "meshes-hd/hats/hat-2-2-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5337": {
+   "src": "meshes-hd/hats/hat-2-3-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5338": {
+   "src": "meshes-hd/hats/hat-2-4-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5339": {
+   "src": "meshes-hd/hats/hat-4-0-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5340": {
+   "src": "meshes-hd/hats/hat-4-1-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5341": {
+   "src": "meshes-hd/hats/hat-4-2-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5342": {
+   "src": "meshes-hd/hats/hat-4-3-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5343": {
+   "src": "meshes-hd/hats/hat-4-4-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5344": {
+   "src": "meshes-hd/hats/hat-5-0-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5345": {
+   "src": "meshes-hd/hats/hat-5-1-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5346": {
+   "src": "meshes-hd/hats/hat-5-2-0.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "5347": {
+   "src": "meshes-hd/hats/hat-0-0-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5348": {
+   "src": "meshes-hd/hats/hat-0-2-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5349": {
+   "src": "meshes-hd/hats/hat-0-3-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5350": {
+   "src": "meshes-hd/hats/hat-0-4-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5351": {
+   "src": "meshes-hd/hats/hat-1-0-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5352": {
+   "src": "meshes-hd/hats/hat-1-3-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5353": {
+   "src": "meshes-hd/hats/hat-1-4-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5354": {
+   "src": "meshes-hd/hats/hat-2-0-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5355": {
+   "src": "meshes-hd/hats/hat-2-2-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5356": {
+   "src": "meshes-hd/hats/hat-2-3-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5357": {
+   "src": "meshes-hd/hats/hat-2-4-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5358": {
+   "src": "meshes-hd/hats/hat-2-0-3.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5359": {
+   "src": "meshes-hd/hats/hat-2-2-3.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5360": {
+   "src": "meshes-hd/hats/hat-2-3-3.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5361": {
+   "src": "meshes-hd/hats/hat-2-4-3.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5362": {
+   "src": "meshes-hd/hats/hat-6-0-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5363": {
+   "src": "meshes-hd/hats/hat-6-2-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5364": {
+   "src": "meshes-hd/hats/hat-6-3-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5365": {
+   "src": "meshes-hd/hats/hat-6-4-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5366": {
+   "src": "meshes-hd/hats/hat-7-0-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5367": {
+   "src": "meshes-hd/hats/hat-7-2-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5368": {
+   "src": "meshes-hd/hats/hat-7-3-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5369": {
+   "src": "meshes-hd/hats/hat-7-4-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5370": {
+   "src": "meshes-hd/hats/hat-8-0-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5371": {
+   "src": "meshes-hd/hats/hat-8-2-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5372": {
+   "src": "meshes-hd/hats/hat-8-3-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5373": {
+   "src": "meshes-hd/hats/hat-8-4-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5374": {
+   "src": "meshes-hd/hats/hat-5-0-0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5375": {
+   "src": "meshes-hd/heads/neck.glb",
+   "node": "neck",
+   "mode": "keep"
+  },
+  "5376": {
+   "src": "meshes-hd/heads/male-s0-h00.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5377": {
+   "src": "meshes-hd/heads/male-s0-h02.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5378": {
+   "src": "meshes-hd/heads/male-s0-h04.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5379": {
+   "src": "meshes-hd/heads/male-s0-h05.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5380": {
+   "src": "meshes-hd/heads/male-s0-h08.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5381": {
+   "src": "meshes-hd/heads/male-s0-h14.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5382": {
+   "src": "meshes-hd/heads/male-s0-h16.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5383": {
+   "src": "meshes-hd/heads/male-s0-h20.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5384": {
+   "src": "meshes-hd/heads/male-s0-h21.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5385": {
+   "src": "meshes-hd/heads/male-s2-h00.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5386": {
+   "src": "meshes-hd/heads/male-s2-h02.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5387": {
+   "src": "meshes-hd/heads/male-s2-h04.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5388": {
+   "src": "meshes-hd/heads/male-s2-h05.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5389": {
+   "src": "meshes-hd/heads/male-s2-h08.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5390": {
+   "src": "meshes-hd/heads/male-s2-h14.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5391": {
+   "src": "meshes-hd/heads/male-s2-h16.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5392": {
+   "src": "meshes-hd/heads/male-s2-h20.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5393": {
+   "src": "meshes-hd/heads/male-s2-h21.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5394": {
+   "src": "meshes-hd/heads/male-s3-h00.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5395": {
+   "src": "meshes-hd/heads/male-s3-h02.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5396": {
+   "src": "meshes-hd/heads/male-s3-h04.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5397": {
+   "src": "meshes-hd/heads/male-s3-h05.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5398": {
+   "src": "meshes-hd/heads/male-s3-h08.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5399": {
+   "src": "meshes-hd/heads/male-s3-h14.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5400": {
+   "src": "meshes-hd/heads/male-s3-h16.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5401": {
+   "src": "meshes-hd/heads/male-s3-h20.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5402": {
+   "src": "meshes-hd/heads/male-s3-h21.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5403": {
+   "src": "meshes-hd/heads/male-s5-h00.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5404": {
+   "src": "meshes-hd/heads/male-s5-h02.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5405": {
+   "src": "meshes-hd/heads/male-s5-h04.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5406": {
+   "src": "meshes-hd/heads/male-s5-h05.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5407": {
+   "src": "meshes-hd/heads/male-s5-h08.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5408": {
+   "src": "meshes-hd/heads/male-s5-h14.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5409": {
+   "src": "meshes-hd/heads/male-s5-h16.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5410": {
+   "src": "meshes-hd/heads/male-s5-h20.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5411": {
+   "src": "meshes-hd/heads/male-s5-h21.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5412": {
+   "src": "meshes-hd/heads/male-s6-h00.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5413": {
+   "src": "meshes-hd/heads/male-s6-h02.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5414": {
+   "src": "meshes-hd/heads/male-s6-h04.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5415": {
+   "src": "meshes-hd/heads/male-s6-h05.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5416": {
+   "src": "meshes-hd/heads/male-s6-h08.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5417": {
+   "src": "meshes-hd/heads/male-s6-h14.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5418": {
+   "src": "meshes-hd/heads/male-s6-h20.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5419": {
+   "src": "meshes-hd/heads/male-s4-h00.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5420": {
+   "src": "meshes-hd/heads/male-s4-h02.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5421": {
+   "src": "meshes-hd/heads/male-s4-h04.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5422": {
+   "src": "meshes-hd/heads/male-s4-h05.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5423": {
+   "src": "meshes-hd/heads/male-s4-h08.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5424": {
+   "src": "meshes-hd/heads/male-s4-h14.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5425": {
+   "src": "meshes-hd/heads/male-s4-h20.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5430": {
+   "src": "meshes-hd/heads/female-s7-h22.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5431": {
+   "src": "meshes-hd/heads/female-s7-h23.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5432": {
+   "src": "meshes-hd/heads/female-s7-h24.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5433": {
+   "src": "meshes-hd/heads/female-s7-h25.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5434": {
+   "src": "meshes-hd/heads/female-s8-h22.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5435": {
+   "src": "meshes-hd/heads/female-s8-h23.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5436": {
+   "src": "meshes-hd/heads/female-s8-h24.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5437": {
+   "src": "meshes-hd/heads/female-s8-h25.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5442": {
+   "src": "meshes-hd/heads/female-s9-h22.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5443": {
+   "src": "meshes-hd/heads/female-s9-h23.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5444": {
+   "src": "meshes-hd/heads/female-s9-h24.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5445": {
+   "src": "meshes-hd/heads/female-s9-h25.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5446": {
+   "src": "meshes-hd/swaps/upper-k4-set10.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5447": {
+   "src": "meshes-hd/swaps/upper-k4-set10.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5448": {
+   "src": "meshes-hd/swaps/upper-k4-set10.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5449": {
+   "src": "meshes-hd/swaps/upper-k4-set10.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5450": {
+   "src": "meshes-hd/extras/extras-g2-set10.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5451": {
+   "src": "meshes-hd/swaps/upper-k7-set10.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5452": {
+   "src": "meshes-hd/swaps/upper-k7-set10.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5453": {
+   "src": "meshes-hd/swaps/upper-k7-set10.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5454": {
+   "src": "meshes-hd/swaps/upper-k7-set10.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5455": {
+   "src": "meshes-hd/extras/extras-g4-set10.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5456": {
+   "src": "meshes-hd/swaps/upper-k3-set10.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5457": {
+   "src": "meshes-hd/swaps/upper-k3-set10.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5458": {
+   "src": "meshes-hd/swaps/upper-k3-set10.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5459": {
+   "src": "meshes-hd/swaps/upper-k3-set10.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5460": {
+   "src": "meshes-hd/swaps/upper-k1-set10.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5461": {
+   "src": "meshes-hd/swaps/upper-k1-set10.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5462": {
+   "src": "meshes-hd/swaps/upper-k1-set10.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5463": {
+   "src": "meshes-hd/swaps/upper-k1-set10.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5464": {
+   "src": "meshes-hd/extras/extras-g3-set10.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5465": {
+   "src": "meshes-hd/swaps/upper-k10-set10.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5466": {
+   "src": "meshes-hd/swaps/upper-k10-set10.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5467": {
+   "src": "meshes-hd/swaps/upper-k10-set10.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5468": {
+   "src": "meshes-hd/swaps/upper-k10-set10.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5469": {
+   "src": "meshes-hd/extras/extras-g5-set10.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5470": {
+   "src": "meshes-hd/swaps/upper-k3-set6.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5471": {
+   "src": "meshes-hd/swaps/upper-k3-set6.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5472": {
+   "src": "meshes-hd/swaps/upper-k3-set6.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5473": {
+   "src": "meshes-hd/swaps/upper-k3-set6.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5474": {
+   "src": "meshes-hd/swaps/upper-k1-set6.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5475": {
+   "src": "meshes-hd/swaps/upper-k1-set6.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5476": {
+   "src": "meshes-hd/swaps/upper-k4-set3.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5477": {
+   "src": "meshes-hd/swaps/upper-k4-set3.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5478": {
+   "src": "meshes-hd/swaps/upper-k4-set3.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5479": {
+   "src": "meshes-hd/swaps/upper-k4-set3.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5480": {
+   "src": "meshes-hd/extras/extras-g2-set3.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5481": {
+   "src": "meshes-hd/swaps/upper-k7-set3.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5482": {
+   "src": "meshes-hd/swaps/upper-k7-set3.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5483": {
+   "src": "meshes-hd/swaps/upper-k7-set3.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5484": {
+   "src": "meshes-hd/swaps/upper-k7-set3.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5485": {
+   "src": "meshes-hd/extras/extras-g4-set3.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5486": {
+   "src": "meshes-hd/swaps/upper-k3-set3.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5487": {
+   "src": "meshes-hd/swaps/upper-k3-set3.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5488": {
+   "src": "meshes-hd/swaps/upper-k3-set3.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5489": {
+   "src": "meshes-hd/swaps/upper-k3-set3.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5490": {
+   "src": "meshes-hd/swaps/upper-k1-set3.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5491": {
+   "src": "meshes-hd/swaps/upper-k1-set3.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5492": {
+   "src": "meshes-hd/swaps/upper-k1-set3.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5493": {
+   "src": "meshes-hd/swaps/upper-k1-set3.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5494": {
+   "src": "meshes-hd/extras/extras-g3-set3.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5495": {
+   "src": "meshes-hd/swaps/ring-k7-set3.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5496": {
+   "src": "meshes-hd/swaps/ring-k7-set3.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5497": {
+   "src": "meshes-hd/swaps/ring-k7-set3.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5498": {
+   "src": "meshes-hd/swaps/ring-k7-set3.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5499": {
+   "src": "meshes-hd/swaps/upper-k4-set3.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5500": {
+   "src": "meshes-hd/swaps/upper-k4-set3.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5501": {
+   "src": "meshes-hd/swaps/upper-k4-set3.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5502": {
+   "src": "meshes-hd/swaps/upper-k4-set3.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5503": {
+   "src": "meshes-hd/swaps/upper-k11-set3.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5504": {
+   "src": "meshes-hd/swaps/upper-k11-set3.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5505": {
+   "src": "meshes-hd/swaps/upper-k11-set3.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5506": {
+   "src": "meshes-hd/swaps/upper-k11-set3.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5507": {
+   "src": "meshes-hd/swaps/entrance-k2-set3.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5508": {
+   "src": "meshes-hd/swaps/entrance-k2-set3.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5509": {
+   "src": "meshes-hd/swaps/entrance-k2-set3.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5510": {
+   "src": "meshes-hd/swaps/entrance-k2-set3.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5511": {
+   "src": "meshes-hd/swaps/upper-k1-set3.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5512": {
+   "src": "meshes-hd/swaps/upper-k1-set3.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5513": {
+   "src": "meshes-hd/swaps/entrance-k3-set3.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5514": {
+   "src": "meshes-hd/swaps/entrance-k3-set3.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5515": {
+   "src": "meshes-hd/swaps/entrance-k3-set3.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5516": {
+   "src": "meshes-hd/swaps/entrance-k3-set3.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5517": {
+   "src": "meshes-hd/swaps/ring-k8-set3.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5518": {
+   "src": "meshes-hd/swaps/ring-k8-set3.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5519": {
+   "src": "meshes-hd/swaps/ring-k8-set3.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5520": {
+   "src": "meshes-hd/swaps/ring-k8-set3.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5521": {
+   "src": "meshes-hd/swaps/upper-k10-set3.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5522": {
+   "src": "meshes-hd/swaps/upper-k10-set3.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5523": {
+   "src": "meshes-hd/swaps/upper-k10-set3.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5524": {
+   "src": "meshes-hd/swaps/upper-k10-set3.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5525": {
+   "src": "meshes-hd/extras/extras-g5-set3.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5526": {
+   "src": "meshes-hd/swaps/upper-k4-set4.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5527": {
+   "src": "meshes-hd/swaps/upper-k4-set4.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5528": {
+   "src": "meshes-hd/swaps/upper-k4-set4.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5529": {
+   "src": "meshes-hd/swaps/upper-k4-set4.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5530": {
+   "src": "meshes-hd/extras/extras-g2-set4.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5531": {
+   "src": "meshes-hd/swaps/upper-k7-set4.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5532": {
+   "src": "meshes-hd/swaps/upper-k7-set4.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5533": {
+   "src": "meshes-hd/swaps/upper-k7-set4.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5534": {
+   "src": "meshes-hd/swaps/upper-k7-set4.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5535": {
+   "src": "meshes-hd/extras/extras-g4-set4.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5536": {
+   "src": "meshes-hd/swaps/upper-k3-set4.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5537": {
+   "src": "meshes-hd/swaps/upper-k3-set4.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5538": {
+   "src": "meshes-hd/swaps/upper-k3-set4.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5539": {
+   "src": "meshes-hd/swaps/upper-k3-set4.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5540": {
+   "src": "meshes-hd/swaps/upper-k1-set4.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5541": {
+   "src": "meshes-hd/swaps/upper-k1-set4.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5542": {
+   "src": "meshes-hd/swaps/upper-k1-set4.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5543": {
+   "src": "meshes-hd/swaps/upper-k1-set4.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5544": {
+   "src": "meshes-hd/extras/extras-g3-set4.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5545": {
+   "src": "meshes-hd/swaps/upper-k10-set4.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5546": {
+   "src": "meshes-hd/swaps/upper-k10-set4.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5547": {
+   "src": "meshes-hd/swaps/upper-k10-set4.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5548": {
+   "src": "meshes-hd/swaps/upper-k10-set4.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5549": {
+   "src": "meshes-hd/extras/extras-g5-set4.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5550": {
+   "src": "meshes-hd/swaps/upper-k4-set2.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5551": {
+   "src": "meshes-hd/swaps/upper-k4-set2.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5552": {
+   "src": "meshes-hd/swaps/upper-k4-set2.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5553": {
+   "src": "meshes-hd/swaps/upper-k4-set2.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5554": {
+   "src": "meshes-hd/extras/extras-g2-set2.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5555": {
+   "src": "meshes-hd/swaps/upper-k7-set2.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5556": {
+   "src": "meshes-hd/swaps/upper-k7-set2.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5557": {
+   "src": "meshes-hd/swaps/upper-k7-set2.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5558": {
+   "src": "meshes-hd/swaps/upper-k7-set2.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5559": {
+   "src": "meshes-hd/extras/extras-g4-set2.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5560": {
+   "src": "meshes-hd/swaps/upper-k3-set2.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5561": {
+   "src": "meshes-hd/swaps/upper-k3-set2.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5562": {
+   "src": "meshes-hd/swaps/upper-k3-set2.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5563": {
+   "src": "meshes-hd/swaps/upper-k3-set2.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5564": {
+   "src": "meshes-hd/swaps/upper-k1-set2.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5565": {
+   "src": "meshes-hd/swaps/upper-k1-set2.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5566": {
+   "src": "meshes-hd/swaps/upper-k1-set2.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5567": {
+   "src": "meshes-hd/swaps/upper-k1-set2.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5568": {
+   "src": "meshes-hd/extras/extras-g3-set2.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5569": {
+   "src": "meshes-hd/swaps/ring-k7-set2.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5570": {
+   "src": "meshes-hd/swaps/ring-k7-set2.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5571": {
+   "src": "meshes-hd/swaps/ring-k7-set2.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5572": {
+   "src": "meshes-hd/swaps/ring-k7-set2.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5573": {
+   "src": "meshes-hd/swaps/upper-k4-set2.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5574": {
+   "src": "meshes-hd/swaps/upper-k4-set2.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5575": {
+   "src": "meshes-hd/swaps/upper-k4-set2.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5576": {
+   "src": "meshes-hd/swaps/upper-k4-set2.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5577": {
+   "src": "meshes-hd/swaps/upper-k11-set2.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5578": {
+   "src": "meshes-hd/swaps/upper-k11-set2.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5579": {
+   "src": "meshes-hd/swaps/upper-k11-set2.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5580": {
+   "src": "meshes-hd/swaps/upper-k11-set2.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5581": {
+   "src": "meshes-hd/swaps/entrance-k2-set2.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5582": {
+   "src": "meshes-hd/swaps/entrance-k2-set2.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5583": {
+   "src": "meshes-hd/swaps/entrance-k2-set2.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5584": {
+   "src": "meshes-hd/swaps/entrance-k2-set2.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5585": {
+   "src": "meshes-hd/swaps/upper-k1-set2.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5586": {
+   "src": "meshes-hd/swaps/upper-k1-set2.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5587": {
+   "src": "meshes-hd/swaps/entrance-k3-set2.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5588": {
+   "src": "meshes-hd/swaps/entrance-k3-set2.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5589": {
+   "src": "meshes-hd/swaps/entrance-k3-set2.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5590": {
+   "src": "meshes-hd/swaps/entrance-k3-set2.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5591": {
+   "src": "meshes-hd/swaps/ring-k8-set2.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5592": {
+   "src": "meshes-hd/swaps/ring-k8-set2.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5593": {
+   "src": "meshes-hd/swaps/ring-k8-set2.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5594": {
+   "src": "meshes-hd/swaps/ring-k8-set2.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5595": {
+   "src": "meshes-hd/swaps/upper-k10-set2.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5596": {
+   "src": "meshes-hd/swaps/upper-k10-set2.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5597": {
+   "src": "meshes-hd/swaps/upper-k10-set2.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5598": {
+   "src": "meshes-hd/swaps/upper-k10-set2.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5599": {
+   "src": "meshes-hd/extras/extras-g5-set2.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5600": {
+   "src": "meshes-hd/swaps/upper-k4-set1.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5601": {
+   "src": "meshes-hd/swaps/upper-k4-set1.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5602": {
+   "src": "meshes-hd/swaps/upper-k4-set1.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5603": {
+   "src": "meshes-hd/swaps/upper-k4-set1.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5604": {
+   "src": "meshes-hd/extras/extras-g2-set1.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5605": {
+   "src": "meshes-hd/swaps/upper-k7-set1.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5606": {
+   "src": "meshes-hd/swaps/upper-k7-set1.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5607": {
+   "src": "meshes-hd/swaps/upper-k7-set1.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5608": {
+   "src": "meshes-hd/swaps/upper-k7-set1.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5609": {
+   "src": "meshes-hd/extras/extras-g4-set1.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5610": {
+   "src": "meshes-hd/swaps/upper-k3-set1.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5611": {
+   "src": "meshes-hd/swaps/upper-k3-set1.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5612": {
+   "src": "meshes-hd/swaps/upper-k3-set1.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5613": {
+   "src": "meshes-hd/swaps/upper-k3-set1.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5614": {
+   "src": "meshes-hd/swaps/upper-k1-set0.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5615": {
+   "src": "meshes-hd/swaps/upper-k1-set0.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5616": {
+   "src": "meshes-hd/swaps/upper-k1-set0.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5617": {
+   "src": "meshes-hd/swaps/upper-k1-set0.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5618": {
+   "src": "meshes-hd/extras/extras-g3-set0.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5619": {
+   "src": "meshes-hd/swaps/ring-k7-set1.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5620": {
+   "src": "meshes-hd/swaps/ring-k7-set1.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5621": {
+   "src": "meshes-hd/swaps/ring-k7-set1.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5622": {
+   "src": "meshes-hd/swaps/ring-k7-set1.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5623": {
+   "src": "meshes-hd/swaps/upper-k4-set1.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5624": {
+   "src": "meshes-hd/swaps/upper-k4-set1.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5625": {
+   "src": "meshes-hd/swaps/upper-k4-set1.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5626": {
+   "src": "meshes-hd/swaps/upper-k4-set1.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5627": {
+   "src": "meshes-hd/swaps/upper-k11-set1.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5628": {
+   "src": "meshes-hd/swaps/upper-k11-set1.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5629": {
+   "src": "meshes-hd/swaps/upper-k11-set1.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5630": {
+   "src": "meshes-hd/swaps/upper-k11-set1.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5631": {
+   "src": "meshes-hd/swaps/entrance-k2-set0.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5632": {
+   "src": "meshes-hd/swaps/entrance-k2-set0.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5633": {
+   "src": "meshes-hd/swaps/entrance-k2-set0.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5634": {
+   "src": "meshes-hd/swaps/entrance-k2-set0.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5635": {
+   "src": "meshes-hd/swaps/upper-k1-set1.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5636": {
+   "src": "meshes-hd/swaps/upper-k1-set1.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5637": {
+   "src": "meshes-hd/swaps/entrance-k3-set0.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5638": {
+   "src": "meshes-hd/swaps/entrance-k3-set0.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5639": {
+   "src": "meshes-hd/swaps/entrance-k3-set0.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5640": {
+   "src": "meshes-hd/swaps/entrance-k3-set0.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5641": {
+   "src": "meshes-hd/swaps/ring-k8-set1.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5642": {
+   "src": "meshes-hd/swaps/ring-k8-set1.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5643": {
+   "src": "meshes-hd/swaps/ring-k8-set1.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5644": {
+   "src": "meshes-hd/swaps/ring-k8-set1.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5645": {
+   "src": "meshes-hd/swaps/upper-k10-set0.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5646": {
+   "src": "meshes-hd/swaps/upper-k10-set0.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5647": {
+   "src": "meshes-hd/swaps/upper-k10-set0.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5648": {
+   "src": "meshes-hd/swaps/upper-k10-set0.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5649": {
+   "src": "meshes-hd/extras/extras-g5-set0.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5650": {
+   "src": "meshes-hd/swaps/upper-k4-set0.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5651": {
+   "src": "meshes-hd/swaps/upper-k4-set0.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5652": {
+   "src": "meshes-hd/swaps/upper-k4-set0.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5653": {
+   "src": "meshes-hd/swaps/upper-k4-set0.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5654": {
+   "src": "meshes-hd/extras/extras-g2-set0.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5655": {
+   "src": "meshes-hd/swaps/upper-k7-set0.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5656": {
+   "src": "meshes-hd/swaps/upper-k7-set0.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5657": {
+   "src": "meshes-hd/swaps/upper-k7-set0.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5658": {
+   "src": "meshes-hd/swaps/upper-k7-set0.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5659": {
+   "src": "meshes-hd/extras/extras-g4-set0.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5660": {
+   "src": "meshes-hd/swaps/upper-k3-set0.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5661": {
+   "src": "meshes-hd/swaps/upper-k3-set0.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5662": {
+   "src": "meshes-hd/swaps/upper-k3-set0.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5663": {
+   "src": "meshes-hd/swaps/upper-k3-set0.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5664": {
+   "src": "meshes-hd/swaps/ring-k7-set0.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5665": {
+   "src": "meshes-hd/swaps/ring-k7-set0.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5666": {
+   "src": "meshes-hd/swaps/ring-k7-set0.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5667": {
+   "src": "meshes-hd/swaps/ring-k7-set0.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5668": {
+   "src": "meshes-hd/swaps/upper-k4-set0.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5669": {
+   "src": "meshes-hd/swaps/upper-k4-set0.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5670": {
+   "src": "meshes-hd/swaps/upper-k4-set0.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5671": {
+   "src": "meshes-hd/swaps/upper-k4-set0.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5672": {
+   "src": "meshes-hd/swaps/upper-k11-set0.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5673": {
+   "src": "meshes-hd/swaps/upper-k11-set0.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5674": {
+   "src": "meshes-hd/swaps/upper-k11-set0.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5675": {
+   "src": "meshes-hd/swaps/upper-k11-set0.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5676": {
+   "src": "meshes-hd/swaps/upper-k1-set0.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5677": {
+   "src": "meshes-hd/swaps/upper-k1-set0.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5678": {
+   "src": "meshes-hd/swaps/ring-k8-set0.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5679": {
+   "src": "meshes-hd/swaps/ring-k8-set0.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5680": {
+   "src": "meshes-hd/swaps/ring-k8-set0.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5681": {
+   "src": "meshes-hd/swaps/ring-k8-set0.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5682": {
+   "src": "meshes-hd/swaps/upper-k4-set6.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5683": {
+   "src": "meshes-hd/swaps/upper-k4-set6.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5684": {
+   "src": "meshes-hd/swaps/upper-k4-set6.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5685": {
+   "src": "meshes-hd/swaps/upper-k4-set6.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5686": {
+   "src": "meshes-hd/extras/extras-g2-set6.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5687": {
+   "src": "meshes-hd/swaps/upper-k7-set6.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5688": {
+   "src": "meshes-hd/swaps/upper-k7-set6.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5689": {
+   "src": "meshes-hd/swaps/upper-k7-set6.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5690": {
+   "src": "meshes-hd/swaps/upper-k7-set6.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5691": {
+   "src": "meshes-hd/extras/extras-g4-set6.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5692": {
+   "src": "meshes-hd/swaps/upper-k3-set9.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5693": {
+   "src": "meshes-hd/swaps/upper-k3-set9.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5694": {
+   "src": "meshes-hd/swaps/upper-k3-set9.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5695": {
+   "src": "meshes-hd/swaps/upper-k3-set9.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5696": {
+   "src": "meshes-hd/swaps/upper-k1-set6.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5697": {
+   "src": "meshes-hd/swaps/upper-k1-set6.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5698": {
+   "src": "meshes-hd/swaps/upper-k1-set6.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5699": {
+   "src": "meshes-hd/swaps/upper-k1-set6.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5700": {
+   "src": "meshes-hd/extras/extras-g3-set6.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5701": {
+   "src": "meshes-hd/swaps/ring-k7-set6.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5702": {
+   "src": "meshes-hd/swaps/ring-k7-set6.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5703": {
+   "src": "meshes-hd/swaps/ring-k7-set6.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5704": {
+   "src": "meshes-hd/swaps/ring-k7-set6.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5705": {
+   "src": "meshes-hd/swaps/upper-k4-set6.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5706": {
+   "src": "meshes-hd/swaps/upper-k4-set6.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5707": {
+   "src": "meshes-hd/swaps/upper-k4-set6.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5708": {
+   "src": "meshes-hd/swaps/upper-k4-set6.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5709": {
+   "src": "meshes-hd/swaps/upper-k11-set6.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5710": {
+   "src": "meshes-hd/swaps/upper-k11-set6.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5711": {
+   "src": "meshes-hd/swaps/upper-k11-set6.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5712": {
+   "src": "meshes-hd/swaps/upper-k11-set6.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5713": {
+   "src": "meshes-hd/swaps/entrance-k2-set6.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5714": {
+   "src": "meshes-hd/swaps/entrance-k2-set6.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5715": {
+   "src": "meshes-hd/swaps/entrance-k2-set6.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5716": {
+   "src": "meshes-hd/swaps/entrance-k2-set6.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5717": {
+   "src": "meshes-hd/swaps/upper-k1-set9.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5718": {
+   "src": "meshes-hd/swaps/upper-k1-set9.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5719": {
+   "src": "meshes-hd/swaps/entrance-k3-set6.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5720": {
+   "src": "meshes-hd/swaps/entrance-k3-set6.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5721": {
+   "src": "meshes-hd/swaps/entrance-k3-set6.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5722": {
+   "src": "meshes-hd/swaps/entrance-k3-set6.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5723": {
+   "src": "meshes-hd/swaps/ring-k8-set6.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5724": {
+   "src": "meshes-hd/swaps/ring-k8-set6.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5725": {
+   "src": "meshes-hd/swaps/ring-k8-set6.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5726": {
+   "src": "meshes-hd/swaps/ring-k8-set6.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5727": {
+   "src": "meshes-hd/swaps/upper-k10-set6.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5728": {
+   "src": "meshes-hd/swaps/upper-k10-set6.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5729": {
+   "src": "meshes-hd/swaps/upper-k10-set6.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5730": {
+   "src": "meshes-hd/swaps/upper-k10-set6.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5731": {
+   "src": "meshes-hd/extras/extras-g5-set6.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5732": {
+   "src": "meshes-hd/swaps/upper-k4-set8.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5733": {
+   "src": "meshes-hd/swaps/upper-k4-set8.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5734": {
+   "src": "meshes-hd/swaps/upper-k4-set8.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5735": {
+   "src": "meshes-hd/swaps/upper-k4-set8.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5736": {
+   "src": "meshes-hd/extras/extras-g2-set8.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5737": {
+   "src": "meshes-hd/swaps/upper-k7-set8.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5738": {
+   "src": "meshes-hd/swaps/upper-k7-set8.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5739": {
+   "src": "meshes-hd/swaps/upper-k7-set8.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5740": {
+   "src": "meshes-hd/swaps/upper-k7-set8.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5741": {
+   "src": "meshes-hd/extras/extras-g4-set8.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5742": {
+   "src": "meshes-hd/swaps/upper-k3-set8.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5743": {
+   "src": "meshes-hd/swaps/upper-k3-set8.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5744": {
+   "src": "meshes-hd/swaps/upper-k3-set8.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5745": {
+   "src": "meshes-hd/swaps/upper-k3-set8.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5746": {
+   "src": "meshes-hd/swaps/upper-k1-set8.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5747": {
+   "src": "meshes-hd/swaps/upper-k1-set8.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5748": {
+   "src": "meshes-hd/swaps/upper-k1-set8.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5749": {
+   "src": "meshes-hd/swaps/upper-k1-set8.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5750": {
+   "src": "meshes-hd/extras/extras-g3-set8.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5751": {
+   "src": "meshes-hd/swaps/ring-k7-set7.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5752": {
+   "src": "meshes-hd/swaps/ring-k7-set7.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5753": {
+   "src": "meshes-hd/swaps/ring-k7-set7.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5754": {
+   "src": "meshes-hd/swaps/ring-k7-set7.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5755": {
+   "src": "meshes-hd/swaps/upper-k4-set7.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5756": {
+   "src": "meshes-hd/swaps/upper-k4-set7.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5757": {
+   "src": "meshes-hd/swaps/upper-k4-set7.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5758": {
+   "src": "meshes-hd/swaps/upper-k4-set7.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5759": {
+   "src": "meshes-hd/swaps/upper-k11-set7.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5760": {
+   "src": "meshes-hd/swaps/upper-k11-set7.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5761": {
+   "src": "meshes-hd/swaps/upper-k11-set7.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5762": {
+   "src": "meshes-hd/swaps/upper-k11-set7.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5763": {
+   "src": "meshes-hd/swaps/entrance-k2-set7.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5764": {
+   "src": "meshes-hd/swaps/entrance-k2-set7.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5765": {
+   "src": "meshes-hd/swaps/entrance-k2-set7.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5766": {
+   "src": "meshes-hd/swaps/entrance-k2-set7.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5767": {
+   "src": "meshes-hd/swaps/upper-k1-set7.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5768": {
+   "src": "meshes-hd/swaps/upper-k1-set7.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5769": {
+   "src": "meshes-hd/swaps/entrance-k3-set7.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5770": {
+   "src": "meshes-hd/swaps/entrance-k3-set7.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5771": {
+   "src": "meshes-hd/swaps/entrance-k3-set7.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5772": {
+   "src": "meshes-hd/swaps/entrance-k3-set7.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5773": {
+   "src": "meshes-hd/swaps/ring-k8-set7.glb",
+   "node": "left_upper_arm",
+   "mode": "attire"
+  },
+  "5774": {
+   "src": "meshes-hd/swaps/ring-k8-set7.glb",
+   "node": "left_forearm",
+   "mode": "attire"
+  },
+  "5775": {
+   "src": "meshes-hd/swaps/ring-k8-set7.glb",
+   "node": "right_upper_arm",
+   "mode": "attire"
+  },
+  "5776": {
+   "src": "meshes-hd/swaps/ring-k8-set7.glb",
+   "node": "right_forearm",
+   "mode": "attire"
+  },
+  "5777": {
+   "src": "meshes-hd/swaps/upper-k10-set8.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5778": {
+   "src": "meshes-hd/swaps/upper-k10-set8.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5779": {
+   "src": "meshes-hd/swaps/upper-k10-set8.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5780": {
+   "src": "meshes-hd/swaps/upper-k10-set8.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5781": {
+   "src": "meshes-hd/extras/extras-g5-set8.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5782": {
+   "src": "meshes-hd/swaps/upper-k4-set7.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5783": {
+   "src": "meshes-hd/swaps/upper-k4-set7.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5784": {
+   "src": "meshes-hd/swaps/upper-k4-set7.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5785": {
+   "src": "meshes-hd/swaps/upper-k4-set7.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5786": {
+   "src": "meshes-hd/extras/extras-g2-set7.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5787": {
+   "src": "meshes-hd/swaps/upper-k7-set7.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5788": {
+   "src": "meshes-hd/swaps/upper-k7-set7.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5789": {
+   "src": "meshes-hd/swaps/upper-k7-set7.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5790": {
+   "src": "meshes-hd/swaps/upper-k7-set7.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5791": {
+   "src": "meshes-hd/extras/extras-g4-set7.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5792": {
+   "src": "meshes-hd/swaps/upper-k3-set7.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5793": {
+   "src": "meshes-hd/swaps/upper-k3-set7.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5794": {
+   "src": "meshes-hd/swaps/upper-k3-set7.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5795": {
+   "src": "meshes-hd/swaps/upper-k3-set7.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5796": {
+   "src": "meshes-hd/swaps/upper-k1-set7.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5797": {
+   "src": "meshes-hd/swaps/upper-k1-set7.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5798": {
+   "src": "meshes-hd/swaps/upper-k1-set7.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5799": {
+   "src": "meshes-hd/swaps/upper-k1-set7.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5800": {
+   "src": "meshes-hd/extras/extras-g3-set7.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5801": {
+   "src": "meshes-hd/swaps/upper-k10-set7.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5802": {
+   "src": "meshes-hd/swaps/upper-k10-set7.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5803": {
+   "src": "meshes-hd/swaps/upper-k10-set7.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5804": {
+   "src": "meshes-hd/swaps/upper-k10-set7.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5805": {
+   "src": "meshes-hd/extras/extras-g5-set7.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5806": {
+   "src": "meshes-hd/swaps/entrance-k5-set0.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5807": {
+   "src": "meshes-hd/swaps/entrance-k5-set0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5808": {
+   "src": "meshes-hd/swaps/entrance-k5-set6.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5809": {
+   "src": "meshes-hd/swaps/entrance-k5-set6.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5810": {
+   "src": "meshes-hd/swaps/entrance-k1-set3.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5811": {
+   "src": "meshes-hd/swaps/entrance-k1-set3.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5812": {
+   "src": "meshes-hd/swaps/entrance-k1-set3.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5813": {
+   "src": "meshes-hd/swaps/entrance-k1-set3.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5814": {
+   "src": "meshes-hd/swaps/entrance-k1-set3.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5815": {
+   "src": "meshes-hd/swaps/entrance-k1-set3.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5816": {
+   "src": "meshes-hd/swaps/entrance-k1-set3.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5817": {
+   "src": "meshes-hd/swaps/entrance-k1-set3.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "5818": {
+   "src": "meshes-hd/extras/extras-g6-set3.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5819": {
+   "src": "meshes-hd/extras/extras-g6-set3.glb",
+   "node": "extra_1",
+   "mode": "rigid"
+  },
+  "5820": {
+   "src": "meshes-hd/swaps/entrance-k1-set3.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5821": {
+   "src": "meshes-hd/swaps/entrance-k1-set3.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "5822": {
+   "src": "meshes-hd/swaps/entrance-k2-set3.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5823": {
+   "src": "meshes-hd/swaps/entrance-k2-set3.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5824": {
+   "src": "meshes-hd/swaps/entrance-k2-set3.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5825": {
+   "src": "meshes-hd/swaps/entrance-k2-set3.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5826": {
+   "src": "meshes-hd/swaps/entrance-k2-set3.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5827": {
+   "src": "meshes-hd/swaps/entrance-k2-set3.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5828": {
+   "src": "meshes-hd/swaps/entrance-k2-set3.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5829": {
+   "src": "meshes-hd/swaps/entrance-k2-set3.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "5830": {
+   "src": "meshes-hd/extras/extras-g7-set3.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5831": {
+   "src": "meshes-hd/extras/extras-g7-set3.glb",
+   "node": "extra_1",
+   "mode": "rigid"
+  },
+  "5832": {
+   "src": "meshes-hd/swaps/entrance-k2-set3.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5833": {
+   "src": "meshes-hd/swaps/entrance-k2-set3.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "5834": {
+   "src": "meshes-hd/swaps/entrance-k3-set3.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5835": {
+   "src": "meshes-hd/swaps/entrance-k3-set3.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5836": {
+   "src": "meshes-hd/swaps/entrance-k3-set3.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5837": {
+   "src": "meshes-hd/swaps/entrance-k3-set3.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5838": {
+   "src": "meshes-hd/swaps/entrance-k3-set3.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5839": {
+   "src": "meshes-hd/swaps/entrance-k3-set3.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5840": {
+   "src": "meshes-hd/swaps/entrance-k3-set3.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5841": {
+   "src": "meshes-hd/swaps/entrance-k4-set3.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5842": {
+   "src": "meshes-hd/swaps/entrance-k3-set3.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5843": {
+   "src": "meshes-hd/swaps/entrance-k3-set3.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "5844": {
+   "src": "meshes-hd/extras/extras-g8-set3.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5845": {
+   "src": "meshes-hd/extras/extras-g8-set3.glb",
+   "node": "extra_1",
+   "mode": "rigid"
+  },
+  "5846": {
+   "src": "meshes-hd/swaps/entrance-k3-set3.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5847": {
+   "src": "meshes-hd/swaps/entrance-k3-set3.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "5848": {
+   "src": "meshes-hd/swaps/ring-k9-set3.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5849": {
+   "src": "meshes-hd/swaps/ring-k9-set3.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5850": {
+   "src": "meshes-hd/swaps/ring-k9-set3.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5851": {
+   "src": "meshes-hd/swaps/ring-k9-set3.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5852": {
+   "src": "meshes-hd/swaps/ring-k9-set3.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5853": {
+   "src": "meshes-hd/swaps/ring-k9-set3.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5854": {
+   "src": "meshes-hd/swaps/ring-k9-set3.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5855": {
+   "src": "meshes-hd/extras/extras-g9-set3.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5856": {
+   "src": "meshes-hd/swaps/ring-k9-set3.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5857": {
+   "src": "meshes-hd/swaps/entrance-k1-set4.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5858": {
+   "src": "meshes-hd/swaps/entrance-k1-set4.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5859": {
+   "src": "meshes-hd/swaps/entrance-k1-set4.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5860": {
+   "src": "meshes-hd/swaps/entrance-k1-set4.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5861": {
+   "src": "meshes-hd/swaps/entrance-k1-set4.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5862": {
+   "src": "meshes-hd/swaps/entrance-k1-set4.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5863": {
+   "src": "meshes-hd/swaps/entrance-k1-set4.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5864": {
+   "src": "meshes-hd/swaps/entrance-k1-set4.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "5865": {
+   "src": "meshes-hd/extras/extras-g6-set4.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5866": {
+   "src": "meshes-hd/extras/extras-g6-set4.glb",
+   "node": "extra_1",
+   "mode": "rigid"
+  },
+  "5867": {
+   "src": "meshes-hd/swaps/entrance-k1-set4.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5868": {
+   "src": "meshes-hd/swaps/entrance-k1-set4.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "5869": {
+   "src": "meshes-hd/swaps/entrance-k2-set4.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5870": {
+   "src": "meshes-hd/swaps/entrance-k2-set4.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5871": {
+   "src": "meshes-hd/swaps/entrance-k2-set4.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5872": {
+   "src": "meshes-hd/swaps/entrance-k2-set4.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5873": {
+   "src": "meshes-hd/swaps/entrance-k2-set4.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5874": {
+   "src": "meshes-hd/swaps/entrance-k2-set4.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5875": {
+   "src": "meshes-hd/swaps/entrance-k2-set4.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5876": {
+   "src": "meshes-hd/swaps/entrance-k2-set4.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "5877": {
+   "src": "meshes-hd/extras/extras-g7-set4.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5878": {
+   "src": "meshes-hd/extras/extras-g7-set4.glb",
+   "node": "extra_1",
+   "mode": "rigid"
+  },
+  "5879": {
+   "src": "meshes-hd/swaps/entrance-k2-set4.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5880": {
+   "src": "meshes-hd/swaps/entrance-k2-set4.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "5881": {
+   "src": "meshes-hd/swaps/entrance-k3-set4.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5882": {
+   "src": "meshes-hd/swaps/entrance-k3-set4.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5883": {
+   "src": "meshes-hd/swaps/entrance-k3-set4.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5884": {
+   "src": "meshes-hd/swaps/entrance-k3-set4.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5885": {
+   "src": "meshes-hd/swaps/entrance-k3-set4.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5886": {
+   "src": "meshes-hd/swaps/entrance-k3-set4.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5887": {
+   "src": "meshes-hd/swaps/entrance-k3-set4.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5888": {
+   "src": "meshes-hd/swaps/entrance-k4-set4.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5889": {
+   "src": "meshes-hd/swaps/entrance-k3-set4.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5890": {
+   "src": "meshes-hd/swaps/entrance-k3-set4.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "5891": {
+   "src": "meshes-hd/extras/extras-g8-set4.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5892": {
+   "src": "meshes-hd/extras/extras-g8-set4.glb",
+   "node": "extra_1",
+   "mode": "rigid"
+  },
+  "5893": {
+   "src": "meshes-hd/swaps/entrance-k3-set4.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5894": {
+   "src": "meshes-hd/swaps/entrance-k3-set4.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "5895": {
+   "src": "meshes-hd/swaps/ring-k9-set4.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5896": {
+   "src": "meshes-hd/swaps/ring-k9-set4.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5897": {
+   "src": "meshes-hd/swaps/ring-k9-set4.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5898": {
+   "src": "meshes-hd/swaps/ring-k9-set4.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5899": {
+   "src": "meshes-hd/swaps/ring-k9-set4.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5900": {
+   "src": "meshes-hd/swaps/ring-k9-set4.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5901": {
+   "src": "meshes-hd/swaps/ring-k9-set4.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5902": {
+   "src": "meshes-hd/extras/extras-g9-set4.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5903": {
+   "src": "meshes-hd/swaps/ring-k9-set4.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5904": {
+   "src": "meshes-hd/swaps/entrance-k1-set1.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5905": {
+   "src": "meshes-hd/swaps/entrance-k1-set1.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5906": {
+   "src": "meshes-hd/swaps/entrance-k1-set1.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5907": {
+   "src": "meshes-hd/swaps/entrance-k1-set1.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5908": {
+   "src": "meshes-hd/swaps/entrance-k1-set1.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5909": {
+   "src": "meshes-hd/swaps/entrance-k1-set1.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5910": {
+   "src": "meshes-hd/swaps/entrance-k1-set1.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5911": {
+   "src": "meshes-hd/swaps/entrance-k1-set1.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "5912": {
+   "src": "meshes-hd/extras/extras-g6-set1.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5913": {
+   "src": "meshes-hd/extras/extras-g6-set1.glb",
+   "node": "extra_1",
+   "mode": "rigid"
+  },
+  "5914": {
+   "src": "meshes-hd/swaps/entrance-k1-set1.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5915": {
+   "src": "meshes-hd/swaps/entrance-k1-set1.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "5916": {
+   "src": "meshes-hd/swaps/entrance-k2-set0.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5917": {
+   "src": "meshes-hd/swaps/entrance-k2-set0.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5918": {
+   "src": "meshes-hd/swaps/entrance-k2-set0.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5919": {
+   "src": "meshes-hd/swaps/entrance-k2-set0.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5920": {
+   "src": "meshes-hd/swaps/entrance-k2-set0.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5921": {
+   "src": "meshes-hd/swaps/entrance-k2-set0.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5922": {
+   "src": "meshes-hd/swaps/entrance-k2-set0.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5923": {
+   "src": "meshes-hd/swaps/entrance-k2-set0.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "5924": {
+   "src": "meshes-hd/extras/extras-g7-set0.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5925": {
+   "src": "meshes-hd/extras/extras-g7-set0.glb",
+   "node": "extra_1",
+   "mode": "rigid"
+  },
+  "5926": {
+   "src": "meshes-hd/swaps/entrance-k2-set0.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5927": {
+   "src": "meshes-hd/swaps/entrance-k2-set0.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "5928": {
+   "src": "meshes-hd/swaps/entrance-k3-set0.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5929": {
+   "src": "meshes-hd/swaps/entrance-k3-set0.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5930": {
+   "src": "meshes-hd/swaps/entrance-k3-set0.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5931": {
+   "src": "meshes-hd/swaps/entrance-k3-set0.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5932": {
+   "src": "meshes-hd/swaps/entrance-k3-set0.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5933": {
+   "src": "meshes-hd/swaps/entrance-k3-set0.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5934": {
+   "src": "meshes-hd/swaps/entrance-k3-set0.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5935": {
+   "src": "meshes-hd/swaps/entrance-k3-set0.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "5936": {
+   "src": "meshes-hd/swaps/entrance-k3-set0.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5937": {
+   "src": "meshes-hd/swaps/entrance-k3-set0.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "5938": {
+   "src": "meshes-hd/extras/extras-g8-set0.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5939": {
+   "src": "meshes-hd/extras/extras-g8-set0.glb",
+   "node": "extra_1",
+   "mode": "rigid"
+  },
+  "5940": {
+   "src": "meshes-hd/swaps/entrance-k3-set0.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5941": {
+   "src": "meshes-hd/swaps/entrance-k3-set0.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "5942": {
+   "src": "meshes-hd/swaps/ring-k9-set1.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5943": {
+   "src": "meshes-hd/swaps/ring-k9-set1.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5944": {
+   "src": "meshes-hd/swaps/ring-k9-set1.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5945": {
+   "src": "meshes-hd/swaps/ring-k9-set1.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5946": {
+   "src": "meshes-hd/swaps/ring-k9-set1.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5947": {
+   "src": "meshes-hd/swaps/ring-k9-set1.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5948": {
+   "src": "meshes-hd/swaps/ring-k9-set1.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5949": {
+   "src": "meshes-hd/extras/extras-g9-set1.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5950": {
+   "src": "meshes-hd/swaps/ring-k9-set1.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5951": {
+   "src": "meshes-hd/swaps/entrance-k1-set0.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5952": {
+   "src": "meshes-hd/swaps/entrance-k1-set0.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5953": {
+   "src": "meshes-hd/swaps/entrance-k1-set0.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5954": {
+   "src": "meshes-hd/swaps/entrance-k1-set0.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5955": {
+   "src": "meshes-hd/swaps/entrance-k1-set0.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5956": {
+   "src": "meshes-hd/swaps/entrance-k1-set0.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5957": {
+   "src": "meshes-hd/swaps/entrance-k1-set0.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5958": {
+   "src": "meshes-hd/swaps/entrance-k1-set0.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "5959": {
+   "src": "meshes-hd/extras/extras-g6-set0.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5960": {
+   "src": "meshes-hd/extras/extras-g6-set0.glb",
+   "node": "extra_1",
+   "mode": "rigid"
+  },
+  "5961": {
+   "src": "meshes-hd/swaps/entrance-k1-set0.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5962": {
+   "src": "meshes-hd/swaps/entrance-k1-set0.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "5963": {
+   "src": "meshes-hd/swaps/ring-k9-set0.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5964": {
+   "src": "meshes-hd/swaps/ring-k9-set0.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5965": {
+   "src": "meshes-hd/swaps/ring-k9-set0.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5966": {
+   "src": "meshes-hd/swaps/ring-k9-set0.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5967": {
+   "src": "meshes-hd/swaps/ring-k9-set0.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5968": {
+   "src": "meshes-hd/swaps/ring-k9-set0.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5969": {
+   "src": "meshes-hd/swaps/ring-k9-set0.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5970": {
+   "src": "meshes-hd/extras/extras-g9-set0.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5971": {
+   "src": "meshes-hd/swaps/ring-k9-set0.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5972": {
+   "src": "meshes-hd/swaps/entrance-k1-set10.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5973": {
+   "src": "meshes-hd/swaps/entrance-k1-set10.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5974": {
+   "src": "meshes-hd/swaps/entrance-k1-set10.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5975": {
+   "src": "meshes-hd/swaps/entrance-k1-set10.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5976": {
+   "src": "meshes-hd/swaps/entrance-k1-set10.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5977": {
+   "src": "meshes-hd/swaps/entrance-k1-set10.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5978": {
+   "src": "meshes-hd/swaps/entrance-k1-set10.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5979": {
+   "src": "meshes-hd/swaps/entrance-k1-set10.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "5980": {
+   "src": "meshes-hd/extras/extras-g6-set10.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5981": {
+   "src": "meshes-hd/extras/extras-g6-set10.glb",
+   "node": "extra_1",
+   "mode": "rigid"
+  },
+  "5982": {
+   "src": "meshes-hd/swaps/entrance-k1-set10.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5983": {
+   "src": "meshes-hd/swaps/entrance-k1-set10.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "5984": {
+   "src": "meshes-hd/swaps/entrance-k2-set10.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5985": {
+   "src": "meshes-hd/swaps/entrance-k2-set10.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5986": {
+   "src": "meshes-hd/swaps/entrance-k2-set10.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "5987": {
+   "src": "meshes-hd/swaps/entrance-k2-set10.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "5988": {
+   "src": "meshes-hd/swaps/entrance-k2-set10.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "5989": {
+   "src": "meshes-hd/swaps/entrance-k2-set10.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "5990": {
+   "src": "meshes-hd/swaps/entrance-k2-set10.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "5991": {
+   "src": "meshes-hd/swaps/entrance-k2-set10.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "5992": {
+   "src": "meshes-hd/extras/extras-g7-set10.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "5993": {
+   "src": "meshes-hd/extras/extras-g7-set10.glb",
+   "node": "extra_1",
+   "mode": "rigid"
+  },
+  "5994": {
+   "src": "meshes-hd/swaps/entrance-k2-set10.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "5995": {
+   "src": "meshes-hd/swaps/entrance-k2-set10.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "5996": {
+   "src": "meshes-hd/swaps/entrance-k3-set10.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "5997": {
+   "src": "meshes-hd/swaps/entrance-k3-set10.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "5998": {
+   "src": "meshes-hd/swaps/entrance-k3-set10.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "5999": {
+   "src": "meshes-hd/swaps/entrance-k3-set10.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "6000": {
+   "src": "meshes-hd/swaps/entrance-k3-set10.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "6001": {
+   "src": "meshes-hd/swaps/entrance-k3-set10.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "6002": {
+   "src": "meshes-hd/swaps/entrance-k3-set10.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "6003": {
+   "src": "meshes-hd/swaps/entrance-k3-set10.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "6004": {
+   "src": "meshes-hd/swaps/entrance-k3-set10.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "6005": {
+   "src": "meshes-hd/swaps/entrance-k3-set10.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "6006": {
+   "src": "meshes-hd/extras/extras-g8-set10.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "6007": {
+   "src": "meshes-hd/extras/extras-g8-set10.glb",
+   "node": "extra_1",
+   "mode": "rigid"
+  },
+  "6008": {
+   "src": "meshes-hd/swaps/entrance-k3-set10.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "6009": {
+   "src": "meshes-hd/swaps/entrance-k3-set10.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "6010": {
+   "src": "meshes-hd/swaps/ring-k9-set10.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "6011": {
+   "src": "meshes-hd/swaps/ring-k9-set10.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "6012": {
+   "src": "meshes-hd/swaps/ring-k9-set10.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "6013": {
+   "src": "meshes-hd/swaps/ring-k9-set10.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "6014": {
+   "src": "meshes-hd/swaps/ring-k9-set10.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "6015": {
+   "src": "meshes-hd/swaps/ring-k9-set10.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "6016": {
+   "src": "meshes-hd/swaps/ring-k9-set10.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "6017": {
+   "src": "meshes-hd/extras/extras-g9-set10.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "6018": {
+   "src": "meshes-hd/swaps/ring-k9-set10.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "6019": {
+   "src": "meshes-hd/swaps/entrance-k1-set6.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "6020": {
+   "src": "meshes-hd/swaps/entrance-k1-set6.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "6021": {
+   "src": "meshes-hd/swaps/entrance-k1-set6.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "6022": {
+   "src": "meshes-hd/swaps/entrance-k1-set6.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "6023": {
+   "src": "meshes-hd/swaps/entrance-k1-set6.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "6024": {
+   "src": "meshes-hd/swaps/entrance-k1-set6.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "6025": {
+   "src": "meshes-hd/swaps/entrance-k1-set6.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "6026": {
+   "src": "meshes-hd/swaps/entrance-k1-set6.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "6027": {
+   "src": "meshes-hd/extras/extras-g6-set6.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "6028": {
+   "src": "meshes-hd/extras/extras-g6-set6.glb",
+   "node": "extra_1",
+   "mode": "rigid"
+  },
+  "6029": {
+   "src": "meshes-hd/swaps/entrance-k1-set6.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "6030": {
+   "src": "meshes-hd/swaps/entrance-k1-set6.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "6031": {
+   "src": "meshes-hd/swaps/ring-k9-set6.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "6032": {
+   "src": "meshes-hd/swaps/ring-k9-set6.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "6033": {
+   "src": "meshes-hd/swaps/ring-k9-set6.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "6034": {
+   "src": "meshes-hd/swaps/ring-k9-set6.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "6035": {
+   "src": "meshes-hd/swaps/ring-k9-set6.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "6036": {
+   "src": "meshes-hd/swaps/ring-k9-set6.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "6037": {
+   "src": "meshes-hd/swaps/ring-k9-set6.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "6038": {
+   "src": "meshes-hd/extras/extras-g9-set6.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "6039": {
+   "src": "meshes-hd/swaps/ring-k9-set6.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "6040": {
+   "src": "meshes-hd/swaps/entrance-k1-set8.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "6041": {
+   "src": "meshes-hd/swaps/entrance-k1-set8.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "6042": {
+   "src": "meshes-hd/swaps/entrance-k1-set8.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "6043": {
+   "src": "meshes-hd/swaps/entrance-k1-set8.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "6044": {
+   "src": "meshes-hd/swaps/entrance-k1-set8.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "6045": {
+   "src": "meshes-hd/swaps/entrance-k1-set8.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "6046": {
+   "src": "meshes-hd/swaps/entrance-k1-set8.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "6047": {
+   "src": "meshes-hd/swaps/entrance-k1-set8.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "6048": {
+   "src": "meshes-hd/extras/extras-g6-set8.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "6049": {
+   "src": "meshes-hd/extras/extras-g6-set8.glb",
+   "node": "extra_1",
+   "mode": "rigid"
+  },
+  "6050": {
+   "src": "meshes-hd/swaps/entrance-k1-set8.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "6051": {
+   "src": "meshes-hd/swaps/entrance-k1-set8.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "6052": {
+   "src": "meshes-hd/swaps/entrance-k2-set6.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "6053": {
+   "src": "meshes-hd/swaps/entrance-k2-set6.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "6054": {
+   "src": "meshes-hd/swaps/entrance-k2-set6.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "6055": {
+   "src": "meshes-hd/swaps/entrance-k2-set6.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "6056": {
+   "src": "meshes-hd/swaps/entrance-k2-set6.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "6057": {
+   "src": "meshes-hd/swaps/entrance-k2-set6.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "6058": {
+   "src": "meshes-hd/swaps/entrance-k2-set6.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "6059": {
+   "src": "meshes-hd/swaps/entrance-k2-set6.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "6060": {
+   "src": "meshes-hd/extras/extras-g7-set6.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "6061": {
+   "src": "meshes-hd/extras/extras-g7-set6.glb",
+   "node": "extra_1",
+   "mode": "rigid"
+  },
+  "6062": {
+   "src": "meshes-hd/swaps/entrance-k2-set6.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "6063": {
+   "src": "meshes-hd/swaps/entrance-k2-set6.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "6064": {
+   "src": "meshes-hd/swaps/entrance-k3-set6.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "6065": {
+   "src": "meshes-hd/swaps/entrance-k3-set6.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "6066": {
+   "src": "meshes-hd/swaps/entrance-k3-set6.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "6067": {
+   "src": "meshes-hd/swaps/entrance-k3-set6.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "6068": {
+   "src": "meshes-hd/swaps/entrance-k3-set6.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "6069": {
+   "src": "meshes-hd/swaps/entrance-k3-set6.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "6070": {
+   "src": "meshes-hd/swaps/entrance-k3-set6.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "6071": {
+   "src": "meshes-hd/swaps/entrance-k3-set6.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "6072": {
+   "src": "meshes-hd/swaps/entrance-k3-set6.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "6073": {
+   "src": "meshes-hd/swaps/entrance-k3-set6.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "6074": {
+   "src": "meshes-hd/extras/extras-g8-set6.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "6075": {
+   "src": "meshes-hd/extras/extras-g8-set6.glb",
+   "node": "extra_1",
+   "mode": "rigid"
+  },
+  "6076": {
+   "src": "meshes-hd/swaps/entrance-k3-set6.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "6077": {
+   "src": "meshes-hd/swaps/entrance-k3-set6.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "6078": {
+   "src": "meshes-hd/swaps/ring-k9-set8.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "6079": {
+   "src": "meshes-hd/swaps/ring-k9-set8.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "6080": {
+   "src": "meshes-hd/swaps/ring-k9-set8.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "6081": {
+   "src": "meshes-hd/swaps/ring-k9-set8.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "6082": {
+   "src": "meshes-hd/swaps/ring-k9-set8.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "6083": {
+   "src": "meshes-hd/swaps/ring-k9-set8.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "6084": {
+   "src": "meshes-hd/swaps/ring-k9-set8.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "6085": {
+   "src": "meshes-hd/extras/extras-g9-set8.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "6086": {
+   "src": "meshes-hd/swaps/ring-k9-set8.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "6087": {
+   "src": "meshes-hd/swaps/entrance-k1-set7.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "6088": {
+   "src": "meshes-hd/swaps/entrance-k1-set7.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "6089": {
+   "src": "meshes-hd/swaps/entrance-k1-set7.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "6090": {
+   "src": "meshes-hd/swaps/entrance-k1-set7.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "6091": {
+   "src": "meshes-hd/swaps/entrance-k1-set7.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "6092": {
+   "src": "meshes-hd/swaps/entrance-k1-set7.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "6093": {
+   "src": "meshes-hd/swaps/entrance-k1-set7.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "6094": {
+   "src": "meshes-hd/swaps/entrance-k1-set7.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "6095": {
+   "src": "meshes-hd/extras/extras-g6-set7.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "6096": {
+   "src": "meshes-hd/extras/extras-g6-set7.glb",
+   "node": "extra_1",
+   "mode": "rigid"
+  },
+  "6097": {
+   "src": "meshes-hd/swaps/entrance-k1-set7.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "6098": {
+   "src": "meshes-hd/swaps/entrance-k1-set7.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "6099": {
+   "src": "meshes-hd/swaps/entrance-k2-set7.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "6100": {
+   "src": "meshes-hd/swaps/entrance-k2-set7.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "6101": {
+   "src": "meshes-hd/swaps/entrance-k2-set7.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "6102": {
+   "src": "meshes-hd/swaps/entrance-k2-set7.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "6103": {
+   "src": "meshes-hd/swaps/entrance-k2-set7.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "6104": {
+   "src": "meshes-hd/swaps/entrance-k2-set7.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "6105": {
+   "src": "meshes-hd/swaps/entrance-k2-set7.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "6106": {
+   "src": "meshes-hd/swaps/entrance-k2-set7.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "6107": {
+   "src": "meshes-hd/extras/extras-g7-set7.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "6108": {
+   "src": "meshes-hd/extras/extras-g7-set7.glb",
+   "node": "extra_1",
+   "mode": "rigid"
+  },
+  "6109": {
+   "src": "meshes-hd/swaps/entrance-k2-set7.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "6110": {
+   "src": "meshes-hd/swaps/entrance-k2-set7.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "6111": {
+   "src": "meshes-hd/swaps/entrance-k3-set7.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "6112": {
+   "src": "meshes-hd/swaps/entrance-k3-set7.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "6113": {
+   "src": "meshes-hd/swaps/entrance-k3-set7.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "6114": {
+   "src": "meshes-hd/swaps/entrance-k3-set7.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "6115": {
+   "src": "meshes-hd/swaps/entrance-k3-set7.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "6116": {
+   "src": "meshes-hd/swaps/entrance-k3-set7.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "6117": {
+   "src": "meshes-hd/swaps/entrance-k3-set7.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "6118": {
+   "src": "meshes-hd/swaps/entrance-k3-set7.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "6119": {
+   "src": "meshes-hd/swaps/entrance-k3-set7.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "6120": {
+   "src": "meshes-hd/swaps/entrance-k3-set7.glb",
+   "node": "left_lower_leg",
+   "mode": "attire"
+  },
+  "6121": {
+   "src": "meshes-hd/extras/extras-g8-set7.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "6122": {
+   "src": "meshes-hd/extras/extras-g8-set7.glb",
+   "node": "extra_1",
+   "mode": "rigid"
+  },
+  "6123": {
+   "src": "meshes-hd/swaps/entrance-k3-set7.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "6124": {
+   "src": "meshes-hd/swaps/entrance-k3-set7.glb",
+   "node": "right_lower_leg",
+   "mode": "attire"
+  },
+  "6125": {
+   "src": "meshes-hd/swaps/ring-k9-set7.glb",
+   "node": "upper_body",
+   "mode": "attire"
+  },
+  "6126": {
+   "src": "meshes-hd/swaps/ring-k9-set7.glb",
+   "node": "lower_abdomen",
+   "mode": "attire"
+  },
+  "6127": {
+   "src": "meshes-hd/swaps/ring-k9-set7.glb",
+   "node": "pelvis",
+   "mode": "attire"
+  },
+  "6128": {
+   "src": "meshes-hd/swaps/ring-k9-set7.glb",
+   "node": "upper_body_2",
+   "mode": "attire"
+  },
+  "6129": {
+   "src": "meshes-hd/swaps/ring-k9-set7.glb",
+   "node": "lower_abdomen_2",
+   "mode": "attire"
+  },
+  "6130": {
+   "src": "meshes-hd/swaps/ring-k9-set7.glb",
+   "node": "pelvis_2",
+   "mode": "attire"
+  },
+  "6131": {
+   "src": "meshes-hd/swaps/ring-k9-set7.glb",
+   "node": "left_upper_leg",
+   "mode": "attire"
+  },
+  "6132": {
+   "src": "meshes-hd/extras/extras-g9-set7.glb",
+   "node": "extra_0",
+   "mode": "rigid"
+  },
+  "6133": {
+   "src": "meshes-hd/swaps/ring-k9-set7.glb",
+   "node": "right_upper_leg",
+   "mode": "attire"
+  },
+  "6134": {
+   "src": "meshes-hd/swaps/boots-k1-column1.glb",
+   "node": "left_foot",
+   "mode": "keep"
+  },
+  "6135": {
+   "src": "meshes-hd/swaps/boots-k1-column1.glb",
+   "node": "right_foot",
+   "mode": "keep"
+  },
+  "6136": {
+   "src": "meshes-hd/swaps/boots-k1-column0.glb",
+   "node": "left_foot",
+   "mode": "keep"
+  },
+  "6137": {
+   "src": "meshes-hd/swaps/boots-k1-column0.glb",
+   "node": "right_foot",
+   "mode": "keep"
+  },
+  "6138": {
+   "src": "meshes-hd/swaps/boots-k1-column2.glb",
+   "node": "left_foot",
+   "mode": "keep"
+  },
+  "6139": {
+   "src": "meshes-hd/swaps/boots-k1-column2.glb",
+   "node": "right_foot",
+   "mode": "keep"
+  },
+  "6140": {
+   "src": "meshes-hd/swaps/boots-k1-column3.glb",
+   "node": "left_foot",
+   "mode": "keep"
+  },
+  "6141": {
+   "src": "meshes-hd/swaps/boots-k1-column3.glb",
+   "node": "right_foot",
+   "mode": "keep"
+  },
+  "6142": {
+   "src": "meshes-hd/swaps/boots-k2-column2.glb",
+   "node": "left_foot",
+   "mode": "shell"
+  },
+  "6143": {
+   "src": "meshes-hd/swaps/boots-k2-column2.glb",
+   "node": "right_foot",
+   "mode": "shell"
+  },
+  "6144": {
+   "src": "meshes-hd/swaps/boots-k2-column3.glb",
+   "node": "left_foot",
+   "mode": "shell"
+  },
+  "6145": {
+   "src": "meshes-hd/swaps/boots-k2-column3.glb",
+   "node": "right_foot",
+   "mode": "shell"
+  },
+  "6146": {
+   "src": "meshes-hd/swaps/boots-k3-column2.glb",
+   "node": "left_foot",
+   "mode": "shell"
+  },
+  "6147": {
+   "src": "meshes-hd/swaps/boots-k3-column2.glb",
+   "node": "right_foot",
+   "mode": "shell"
+  },
+  "6148": {
+   "src": "meshes-hd/swaps/boots-k3-column3.glb",
+   "node": "left_foot",
+   "mode": "shell"
+  },
+  "6149": {
+   "src": "meshes-hd/swaps/boots-k3-column3.glb",
+   "node": "right_foot",
+   "mode": "shell"
+  }
+ }
+}
