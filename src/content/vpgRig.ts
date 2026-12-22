@@ -337,6 +337,60 @@ function computeArmChainTpose(
 }
 
 /**
+ * Resolves the 71 template bones at the given world head positions: rest rotations are always the
+ * template's, local translations and inverse bind matrices follow from the heads.
+ */
+function placeBones(heads: ReadonlyMap<string, Vec3>): Pick<VpgRigLayout, "bones" | "byName" | "inverseBindMatrices"> {
+  const bones: VpgBoneLayout[] = [];
+  const byName = new Map<string, VpgBoneLayout>();
+  const inverseBindMatrices = new Float32Array(VPG_RIG_TEMPLATE.length * 16);
+
+  for (const tmpl of VPG_RIG_TEMPLATE) {
+    const worldHead = heads.get(tmpl.name);
+    if (!worldHead) throw new Error(`Missing VPG bone head position for "${tmpl.name}"`);
+    const localRotation = normQuat(tmpl.rotation);
+    const parentLayout = tmpl.parent ? byName.get(tmpl.parent) ?? null : null;
+    const parentIndex = parentLayout ? parentLayout.jointIndex : -1;
+
+    let worldRotation: Quat;
+    let localTranslation: MutableVec3;
+    if (parentLayout) {
+      worldRotation = mulQuat(parentLayout.worldRotation, localRotation);
+      const deltaWorld = sub3(worldHead, parentLayout.worldHead);
+      localTranslation = rotateVecByQuat(conjQuat(parentLayout.worldRotation), deltaWorld);
+    } else {
+      worldRotation = localRotation;
+      localTranslation = [worldHead[0], worldHead[1], worldHead[2]];
+    }
+
+    writeRigidInverseMatrix(inverseBindMatrices, tmpl.jointIndex * 16, worldHead, worldRotation);
+
+    const entry: VpgBoneLayout = {
+      jointIndex: tmpl.jointIndex,
+      name: tmpl.name,
+      parent: tmpl.parent,
+      parentIndex,
+      localTranslation,
+      localRotation,
+      worldHead: [...worldHead],
+      worldRotation,
+    };
+    bones.push(entry);
+    byName.set(tmpl.name, entry);
+  }
+
+  return { bones, byName, inverseBindMatrices };
+}
+
+/**
+ * `layout` with its bones moved to other world head positions, e.g. the HD body's own joints
+ * (`hd-models.json`). The AKI conversion data stays that of the classic layout.
+ */
+export function withBoneHeads(layout: VpgRigLayout, heads: Readonly<Record<string, Vec3>>): VpgRigLayout {
+  return { ...layout, ...placeBones(new Map(Object.entries(heads))) };
+}
+
+/**
  * Computes the complete 71-bone VPG Rig 2.0 layout corresponding to an AKI skeleton,
  * following the exact rules of scripts/blender/convert_n64_to_vpg.py:
  *   - scale matches hip height to template thigh height with soles at y = 0,
@@ -507,44 +561,7 @@ export function computeVpgRigLayout(
   }
   N.set("socket_offhand_grip", [...N.get("ik_hand_l")!]);
 
-  // Build world rotations, glTF local translations, and 71x16 inverse bind matrices
-  const bones: VpgBoneLayout[] = [];
-  const byName = new Map<string, VpgBoneLayout>();
-  const inverseBindMatrices = new Float32Array(VPG_RIG_TEMPLATE.length * 16);
-
-  for (const tmpl of VPG_RIG_TEMPLATE) {
-    const worldHead = N.get(tmpl.name);
-    if (!worldHead) throw new Error(`Missing VPG bone head position for "${tmpl.name}"`);
-    const localRotation = normQuat(tmpl.rotation);
-    const parentLayout = tmpl.parent ? byName.get(tmpl.parent) ?? null : null;
-    const parentIndex = parentLayout ? parentLayout.jointIndex : -1;
-
-    let worldRotation: Quat;
-    let localTranslation: MutableVec3;
-    if (parentLayout) {
-      worldRotation = mulQuat(parentLayout.worldRotation, localRotation);
-      const deltaWorld = sub3(worldHead, parentLayout.worldHead);
-      localTranslation = rotateVecByQuat(conjQuat(parentLayout.worldRotation), deltaWorld);
-    } else {
-      worldRotation = localRotation;
-      localTranslation = [worldHead[0], worldHead[1], worldHead[2]];
-    }
-
-    writeRigidInverseMatrix(inverseBindMatrices, tmpl.jointIndex * 16, worldHead, worldRotation);
-
-    const entry: VpgBoneLayout = {
-      jointIndex: tmpl.jointIndex,
-      name: tmpl.name,
-      parent: tmpl.parent,
-      parentIndex,
-      localTranslation,
-      localRotation,
-      worldHead,
-      worldRotation,
-    };
-    bones.push(entry);
-    byName.set(tmpl.name, entry);
-  }
+  const { bones, byName, inverseBindMatrices } = placeBones(N);
 
   return {
     bones,

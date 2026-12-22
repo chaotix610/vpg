@@ -5,7 +5,386 @@
  "base": "assets/characters/models/quarternius/base-characters/superhero-male.glb",
  "rig": {
   "soleY": -88,
-  "scale": 0.009915957446808512
+  "scale": 0.009915957446808512,
+  "heads": {
+   "root": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "ik_hand_root": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "ik_hand_gun": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "ik_hand_l": [
+    0.728256,
+    1.396901,
+    -0.062767
+   ],
+   "ik_hand_r": [
+    -0.728256,
+    1.396902,
+    -0.062767
+   ],
+   "pelvis": [
+    -0.0,
+    0.9167,
+    -0.0501
+   ],
+   "spine_01": [
+    -0.0,
+    1.028842,
+    -0.006622
+   ],
+   "spine_02": [
+    0.0,
+    1.130383,
+    0.003743
+   ],
+   "spine_03": [
+    0.0,
+    1.258124,
+    0.006622
+   ],
+   "clavicle_l": [
+    0.030136,
+    1.4351,
+    0.032151
+   ],
+   "upperarm_l": [
+    0.203476,
+    1.396903,
+    -0.062767
+   ],
+   "lowerarm_l": [
+    0.444371,
+    1.396903,
+    -0.070061
+   ],
+   "hand_l": [
+    0.678045,
+    1.396903,
+    -0.062767
+   ],
+   "index_01_l": [
+    0.790721,
+    1.390032,
+    -0.02376
+   ],
+   "index_02_l": [
+    0.813863,
+    1.389147,
+    -0.024088
+   ],
+   "index_03_l": [
+    0.833669,
+    1.388389,
+    -0.02439
+   ],
+   "index_04_leaf_l": [
+    0.850778,
+    1.387734,
+    -0.024657
+   ],
+   "middle_01_l": [
+    0.788836,
+    1.392409,
+    -0.048262
+   ],
+   "middle_02_l": [
+    0.81546,
+    1.39139,
+    -0.048898
+   ],
+   "middle_03_l": [
+    0.83683,
+    1.390573,
+    -0.049321
+   ],
+   "middle_04_leaf_l": [
+    0.858484,
+    1.389745,
+    -0.049811
+   ],
+   "pinky_01_l": [
+    0.772619,
+    1.391108,
+    -0.095991
+   ],
+   "pinky_02_l": [
+    0.795056,
+    1.39025,
+    -0.096683
+   ],
+   "pinky_03_l": [
+    0.814512,
+    1.389506,
+    -0.097345
+   ],
+   "pinky_04_leaf_l": [
+    0.829779,
+    1.388921,
+    -0.09785
+   ],
+   "ring_01_l": [
+    0.783041,
+    1.392342,
+    -0.074639
+   ],
+   "ring_02_l": [
+    0.80859,
+    1.391365,
+    -0.074509
+   ],
+   "ring_03_l": [
+    0.828674,
+    1.390597,
+    -0.074309
+   ],
+   "ring_04_leaf_l": [
+    0.849327,
+    1.389807,
+    -0.074245
+   ],
+   "thumb_01_l": [
+    0.710497,
+    1.370528,
+    -0.023357
+   ],
+   "thumb_02_l": [
+    0.735575,
+    1.355047,
+    -0.011252
+   ],
+   "thumb_03_l": [
+    0.758096,
+    1.341144,
+    -0.000382
+   ],
+   "thumb_04_leaf_l": [
+    0.780025,
+    1.327606,
+    0.010203
+   ],
+   "clavicle_r": [
+    -0.030136,
+    1.435101,
+    0.032151
+   ],
+   "upperarm_r": [
+    -0.203476,
+    1.396903,
+    -0.062767
+   ],
+   "lowerarm_r": [
+    -0.444371,
+    1.396903,
+    -0.070061
+   ],
+   "hand_r": [
+    -0.678045,
+    1.396903,
+    -0.062767
+   ],
+   "index_01_r": [
+    -0.790721,
+    1.390032,
+    -0.02376
+   ],
+   "index_02_r": [
+    -0.813863,
+    1.389147,
+    -0.024088
+   ],
+   "index_03_r": [
+    -0.833669,
+    1.388389,
+    -0.02439
+   ],
+   "index_04_leaf_r": [
+    -0.850778,
+    1.387734,
+    -0.024657
+   ],
+   "middle_01_r": [
+    -0.788836,
+    1.392409,
+    -0.048262
+   ],
+   "middle_02_r": [
+    -0.81546,
+    1.39139,
+    -0.048898
+   ],
+   "middle_03_r": [
+    -0.83683,
+    1.390573,
+    -0.049321
+   ],
+   "middle_04_leaf_r": [
+    -0.858483,
+    1.389745,
+    -0.049811
+   ],
+   "pinky_01_r": [
+    -0.772619,
+    1.391108,
+    -0.095991
+   ],
+   "pinky_02_r": [
+    -0.795056,
+    1.39025,
+    -0.096683
+   ],
+   "pinky_03_r": [
+    -0.814512,
+    1.389506,
+    -0.097345
+   ],
+   "pinky_04_leaf_r": [
+    -0.829779,
+    1.388922,
+    -0.09785
+   ],
+   "ring_01_r": [
+    -0.783041,
+    1.392342,
+    -0.074639
+   ],
+   "ring_02_r": [
+    -0.80859,
+    1.391365,
+    -0.074509
+   ],
+   "ring_03_r": [
+    -0.828673,
+    1.390597,
+    -0.074309
+   ],
+   "ring_04_leaf_r": [
+    -0.849327,
+    1.389807,
+    -0.074245
+   ],
+   "thumb_01_r": [
+    -0.710497,
+    1.370528,
+    -0.023357
+   ],
+   "thumb_02_r": [
+    -0.735575,
+    1.355047,
+    -0.011252
+   ],
+   "thumb_03_r": [
+    -0.758096,
+    1.341144,
+    -0.000382
+   ],
+   "thumb_04_leaf_r": [
+    -0.780025,
+    1.327606,
+    0.010203
+   ],
+   "neck_01": [
+    0.0,
+    1.459286,
+    -0.039733
+   ],
+   "Head": [
+    -0.0,
+    1.535393,
+    -0.0167
+   ],
+   "thigh_l": [
+    0.109703,
+    0.9321,
+    -0.034551
+   ],
+   "calf_l": [
+    0.109703,
+    0.520563,
+    -0.034647
+   ],
+   "foot_l": [
+    0.109703,
+    0.083017,
+    -0.083978
+   ],
+   "ball_l": [
+    0.109703,
+    0.014588,
+    0.052497
+   ],
+   "ball_leaf_l": [
+    0.109703,
+    0.014588,
+    0.128221
+   ],
+   "thigh_r": [
+    -0.109703,
+    0.9321,
+    -0.034551
+   ],
+   "calf_r": [
+    -0.109703,
+    0.520563,
+    -0.034647
+   ],
+   "foot_r": [
+    -0.109703,
+    0.083017,
+    -0.083978
+   ],
+   "ball_r": [
+    -0.109703,
+    0.014588,
+    0.052497
+   ],
+   "ball_leaf_r": [
+    -0.109703,
+    0.014588,
+    0.128221
+   ],
+   "socket_offhand": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "socket_offhand_grip": [
+    0.728256,
+    1.396901,
+    -0.062767
+   ]
+  },
+  "head": {
+   "scale": [
+    1.0,
+    0.9,
+    0.92
+   ],
+   "offset": [
+    0.0,
+    0.1767,
+    -0.02
+   ]
+  },
+  "bootShaft": {
+   "centre": [
+    0.11596,
+    -0.07996
+   ],
+   "from": 0.105,
+   "to": 0.3,
+   "scale": 1.16
+  },
+  "waistY": 1.062
  },
  "models": {
   "4342": {
@@ -71,7 +450,7 @@
   "4354": {
    "src": "meshes-hd/bodies/set-00.glb",
    "node": "left_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4355": {
    "src": "meshes-hd/bodies/set-00.glb",
@@ -106,7 +485,7 @@
   "4361": {
    "src": "meshes-hd/bodies/set-00.glb",
    "node": "right_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4362": {
    "src": "meshes-hd/bodies/set-01.glb",
@@ -171,7 +550,7 @@
   "4374": {
    "src": "meshes-hd/bodies/set-01.glb",
    "node": "left_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4375": {
    "src": "meshes-hd/bodies/set-01.glb",
@@ -206,7 +585,7 @@
   "4381": {
    "src": "meshes-hd/bodies/set-01.glb",
    "node": "right_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4382": {
    "src": "meshes-hd/bodies/set-02.glb",
@@ -271,7 +650,7 @@
   "4394": {
    "src": "meshes-hd/bodies/set-02.glb",
    "node": "left_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4395": {
    "src": "meshes-hd/bodies/set-02.glb",
@@ -306,7 +685,7 @@
   "4401": {
    "src": "meshes-hd/bodies/set-02.glb",
    "node": "right_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4402": {
    "src": "meshes-hd/bodies/set-03.glb",
@@ -371,7 +750,7 @@
   "4414": {
    "src": "meshes-hd/bodies/set-03.glb",
    "node": "left_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4415": {
    "src": "meshes-hd/bodies/set-03.glb",
@@ -406,7 +785,7 @@
   "4421": {
    "src": "meshes-hd/bodies/set-03.glb",
    "node": "right_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4422": {
    "src": "meshes-hd/bodies/set-04.glb",
@@ -471,7 +850,7 @@
   "4434": {
    "src": "meshes-hd/bodies/set-04.glb",
    "node": "left_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4435": {
    "src": "meshes-hd/bodies/set-04.glb",
@@ -506,7 +885,7 @@
   "4441": {
    "src": "meshes-hd/bodies/set-04.glb",
    "node": "right_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4442": {
    "src": "meshes-hd/bodies/set-05.glb",
@@ -571,7 +950,7 @@
   "4454": {
    "src": "meshes-hd/bodies/set-05.glb",
    "node": "left_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4455": {
    "src": "meshes-hd/bodies/set-05.glb",
@@ -606,7 +985,7 @@
   "4461": {
    "src": "meshes-hd/bodies/set-05.glb",
    "node": "right_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4462": {
    "src": "meshes-hd/bodies/set-06.glb",
@@ -671,7 +1050,7 @@
   "4474": {
    "src": "meshes-hd/bodies/set-06.glb",
    "node": "left_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4475": {
    "src": "meshes-hd/bodies/set-06.glb",
@@ -706,7 +1085,7 @@
   "4481": {
    "src": "meshes-hd/bodies/set-06.glb",
    "node": "right_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4482": {
    "src": "meshes-hd/bodies/set-07.glb",
@@ -771,7 +1150,7 @@
   "4494": {
    "src": "meshes-hd/bodies/set-07.glb",
    "node": "left_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4495": {
    "src": "meshes-hd/bodies/set-07.glb",
@@ -806,7 +1185,7 @@
   "4501": {
    "src": "meshes-hd/bodies/set-07.glb",
    "node": "right_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4502": {
    "src": "meshes-hd/bodies/set-08.glb",
@@ -871,7 +1250,7 @@
   "4514": {
    "src": "meshes-hd/bodies/set-08.glb",
    "node": "left_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4515": {
    "src": "meshes-hd/bodies/set-08.glb",
@@ -906,7 +1285,7 @@
   "4521": {
    "src": "meshes-hd/bodies/set-08.glb",
    "node": "right_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4522": {
    "src": "meshes-hd/bodies/set-09.glb",
@@ -971,7 +1350,7 @@
   "4534": {
    "src": "meshes-hd/bodies/set-09.glb",
    "node": "left_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4535": {
    "src": "meshes-hd/bodies/set-09.glb",
@@ -1006,7 +1385,7 @@
   "4541": {
    "src": "meshes-hd/bodies/set-09.glb",
    "node": "right_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4542": {
    "src": "meshes-hd/bodies/set-10.glb",
@@ -1071,7 +1450,7 @@
   "4554": {
    "src": "meshes-hd/bodies/set-10.glb",
    "node": "left_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4555": {
    "src": "meshes-hd/bodies/set-10.glb",
@@ -1106,7 +1485,7 @@
   "4561": {
    "src": "meshes-hd/bodies/set-10.glb",
    "node": "right_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "4562": {
    "src": "meshes-hd/swaps/ring-k1-set3.glb",
@@ -4006,62 +4385,74 @@
   "5151": {
    "src": "meshes-hd/heads/female-s7-h22.glb",
    "node": "face",
-   "mode": "head"
+   "mode": "head",
+   "female": true
   },
   "5152": {
    "src": "meshes-hd/heads/female-s7-h23.glb",
    "node": "face",
-   "mode": "head"
+   "mode": "head",
+   "female": true
   },
   "5153": {
    "src": "meshes-hd/heads/female-s7-h24.glb",
    "node": "face",
-   "mode": "head"
+   "mode": "head",
+   "female": true
   },
   "5154": {
    "src": "meshes-hd/heads/female-s7-h25.glb",
    "node": "face",
-   "mode": "head"
+   "mode": "head",
+   "female": true
   },
   "5155": {
    "src": "meshes-hd/heads/female-s8-h22.glb",
    "node": "face",
-   "mode": "head"
+   "mode": "head",
+   "female": true
   },
   "5156": {
    "src": "meshes-hd/heads/female-s8-h23.glb",
    "node": "face",
-   "mode": "head"
+   "mode": "head",
+   "female": true
   },
   "5157": {
    "src": "meshes-hd/heads/female-s8-h24.glb",
    "node": "face",
-   "mode": "head"
+   "mode": "head",
+   "female": true
   },
   "5158": {
    "src": "meshes-hd/heads/female-s8-h25.glb",
    "node": "face",
-   "mode": "head"
+   "mode": "head",
+   "female": true
   },
   "5163": {
    "src": "meshes-hd/heads/female-s9-h22.glb",
    "node": "face",
-   "mode": "head"
+   "mode": "head",
+   "female": true
   },
   "5164": {
    "src": "meshes-hd/heads/female-s9-h23.glb",
    "node": "face",
-   "mode": "head"
+   "mode": "head",
+   "female": true
   },
   "5165": {
    "src": "meshes-hd/heads/female-s9-h24.glb",
    "node": "face",
-   "mode": "head"
+   "mode": "head",
+   "female": true
   },
   "5166": {
    "src": "meshes-hd/heads/female-s9-h25.glb",
    "node": "face",
-   "mode": "head"
+   "mode": "head",
+   "female": true
   },
   "5235": {
    "src": "meshes-hd/swaps/gloves-k7-column1.glb",
@@ -4526,17 +4917,20 @@
   "5344": {
    "src": "meshes-hd/hats/hat-5-0-0.glb",
    "node": "face",
-   "mode": "head"
+   "mode": "head",
+   "female": true
   },
   "5345": {
    "src": "meshes-hd/hats/hat-5-1-0.glb",
    "node": "face",
-   "mode": "head"
+   "mode": "head",
+   "female": true
   },
   "5346": {
    "src": "meshes-hd/hats/hat-5-2-0.glb",
    "node": "face",
-   "mode": "head"
+   "mode": "head",
+   "female": true
   },
   "5347": {
    "src": "meshes-hd/hats/hat-0-0-0.glb",
@@ -4681,7 +5075,8 @@
   "5375": {
    "src": "meshes-hd/heads/neck.glb",
    "node": "neck",
-   "mode": "keep"
+   "mode": "keep",
+   "femaleNode": "neck_female"
   },
   "5376": {
    "src": "meshes-hd/heads/male-s0-h00.glb",
@@ -8476,42 +8871,42 @@
   "6142": {
    "src": "meshes-hd/swaps/boots-k2-column2.glb",
    "node": "left_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "6143": {
    "src": "meshes-hd/swaps/boots-k2-column2.glb",
    "node": "right_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "6144": {
    "src": "meshes-hd/swaps/boots-k2-column3.glb",
    "node": "left_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "6145": {
    "src": "meshes-hd/swaps/boots-k2-column3.glb",
    "node": "right_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "6146": {
    "src": "meshes-hd/swaps/boots-k3-column2.glb",
    "node": "left_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "6147": {
    "src": "meshes-hd/swaps/boots-k3-column2.glb",
    "node": "right_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "6148": {
    "src": "meshes-hd/swaps/boots-k3-column3.glb",
    "node": "left_foot",
-   "mode": "shell"
+   "mode": "boot"
   },
   "6149": {
    "src": "meshes-hd/swaps/boots-k3-column3.glb",
    "node": "right_foot",
-   "mode": "shell"
+   "mode": "boot"
   }
  }
 }

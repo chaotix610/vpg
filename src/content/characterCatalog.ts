@@ -68,8 +68,29 @@ export interface HdModelEntry {
   /** Path relative to the creator folder, e.g. `meshes-hd/bodies/set-00.glb`. */
   readonly src: string;
   readonly node: string;
-  /** How the part was fitted: body, attire, shell, head, keep or rigid. */
+  /** How the part was made: body, attire, boot, head, keep (bare hands, feet and throat) or rigid. */
   readonly mode: string;
+  /** The neck part only: the node of the throat that fits under a female jaw. */
+  readonly femaleNode?: string;
+  /** A face on the smaller female jaw. */
+  readonly female?: boolean;
+}
+
+/** Where the HD body differs from the classic layout. */
+export interface HdRig {
+  readonly soleY: number;
+  readonly scale: number;
+  /** World head position of all 71 bones in the T-pose: the HD body's own joints. */
+  readonly heads: Readonly<Record<string, readonly [number, number, number]>>;
+  /** Puts something worn on the classic head onto the HD head: position * scale + offset. */
+  readonly head: { readonly scale: readonly [number, number, number]; readonly offset: readonly [number, number, number] };
+  /**
+   * Boots are wider than the bare ankle. With a boot on, the lower leg is scaled by `scale` around
+   * the ankle's `centre` (x of the left leg, z) at height `from`, fading out at height `to`.
+   */
+  readonly bootShaft: { readonly centre: readonly [number, number]; readonly from: number; readonly to: number; readonly scale: number };
+  /** Height of the level border between the abdomen and the pelvis. */
+  readonly waistY: number;
 }
 
 /**
@@ -84,7 +105,7 @@ export interface HdModelIndex {
   readonly version: number;
   readonly kind: "hd";
   readonly base: string;
-  readonly rig: { readonly soleY: number; readonly scale: number };
+  readonly rig: HdRig;
   readonly models: Readonly<Record<string, HdModelEntry>>;
 }
 

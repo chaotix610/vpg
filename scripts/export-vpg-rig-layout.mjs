@@ -5,8 +5,9 @@
  * The layout comes from `computeVpgRigLayout` in src/content/vpgRig.ts with the
  * creator manifest's skeleton and the default flat-sole settings, exactly as
  * VpgCharacterRig builds it before any part is loaded. The HD part builder
- * (scripts/blender/build_hd_creator_parts.py) fits the Quaternius body onto
- * this layout, so both sides share one source of truth.
+ * (scripts/blender/build_hd_creator_parts.py) takes the bones, their order and
+ * the floor from this layout and puts the joints where the Quaternius body has
+ * them, so both sides share one source of truth.
  *
  * Usage (Node 22.6+):
  *   node --experimental-strip-types --no-warnings scripts/export-vpg-rig-layout.mjs > layout.json

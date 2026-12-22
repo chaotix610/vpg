@@ -8,7 +8,7 @@ import type { VpgRigLayout } from "./vpgRig";
  *   - All 71 VPG Rig 2.0 joint nodes with exact rest translations and rotations,
  *   - One skin referencing all 71 joints in canonical order + 71x16 inverseBindMatrices,
  *   - One skinned mesh with one primitive per dressed slot (POSITION, NORMAL, TEXCOORD_0,
- *     JOINTS_0, WEIGHTS_0, indices) and embedded PNG textures with alpha-test double-sided materials.
+ *     optional COLOR_0, JOINTS_0, WEIGHTS_0, indices) and embedded PNG textures with alpha-test double-sided materials.
  *
  * Output GLBs load directly in Babylon.js, VPG's Animation Viewer, and Blender.
  */
@@ -20,6 +20,8 @@ export interface GlbExportPart {
   readonly positions: Float32Array;
   readonly normals: Float32Array;
   readonly uvs: Float32Array;
+  /** RGB factors on the texture's sRGB values, one per vertex. */
+  readonly colours?: Float32Array | null;
   readonly indices: Uint16Array | Uint32Array;
   readonly jointsUint8: Uint8Array;
   readonly weights: Float32Array;
@@ -182,6 +184,19 @@ export function buildVpgCharacterGlb(
     });
     const uvAcc = accessors.length - 1;
 
+    let colourAcc: number | null = null;
+    if (part.colours) {
+      // glTF vertex colours multiply the texture in linear light.
+      const linear = part.colours.map((value) => Math.min(Math.max(value, 0), 1) ** 2.2);
+      accessors.push({
+        bufferView: pushView(linear, 34962),
+        componentType: 5126,
+        count: vertCount,
+        type: "VEC3",
+      });
+      colourAcc = accessors.length - 1;
+    }
+
     const jointsView = pushView(part.jointsUint8, 34962);
     accessors.push({
       bufferView: jointsView,
@@ -249,6 +264,7 @@ export function buildVpgCharacterGlb(
         POSITION: posAcc,
         NORMAL: nrmAcc,
         TEXCOORD_0: uvAcc,
+        ...(colourAcc === null ? {} : { COLOR_0: colourAcc }),
         JOINTS_0: jointsAcc,
         WEIGHTS_0: weightsAcc,
       },

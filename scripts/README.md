@@ -10,10 +10,10 @@ Blender scripts and the `vpg_glb_tools.py` add-on live in `scripts/blender/`. Ru
 blender --background --factory-startup --python scripts/blender/convert_n64_to_vpg.py -- [FILE.glb ...]
 blender --background --factory-startup --python scripts/blender/convert_quaternius_to_vpg.py
 blender --background --factory-startup --python scripts/blender/replace_hands.py -- [FILE.glb ...]
-blender --background --factory-startup --python scripts/blender/build_hd_creator_parts.py [-- --only PATTERN ...]
+blender --background --factory-startup --python scripts/blender/build_hd_creator_parts.py [-- --jobs N --only PATTERN ...]
 ```
 
-`build_hd_creator_parts.py` writes the HD Character Editor's parts (`public/assets/characters/creator/meshes-hd/` and `hd-models.json`) from the Quaternius base male and the classic creator meshes. It calls `node --experimental-strip-types scripts/export-vpg-rig-layout.mjs` (Node 22.6 or later) for the default VPG Rig 2.0 layout; pass `-- --layout FILE.json` to use a saved copy instead. A full run replaces every HD part and removes stale ones; `--only` rebuilds the matching files and rewrites the index. See the HD Character Editor section of `docs/HANDOFF.md`.
+`build_hd_creator_parts.py` writes the HD Character Editor's parts (`public/assets/characters/creator/meshes-hd/` and `hd-models.json`) from the Quaternius base male and the classic creator meshes. It calls `node --experimental-strip-types scripts/export-vpg-rig-layout.mjs` (Node 22.6 or later) for the default VPG Rig 2.0 layout; pass `-- --layout FILE.json` to use a saved copy instead. A full run replaces every HD part and removes stale ones; `--only` rebuilds the matching files and rewrites the index, and `--jobs N` shares the files between N Blender processes. See the HD Character Editor section of `docs/HANDOFF.md`.
 
 N64 conversion defaults to input GLBs in `local/characters/conversion-jobs/` and exports to `public/assets/characters/models/`. Quaternius conversion reads `local/characters/quarternius/` and exports under `public/assets/characters/models/quarternius/`. Both use the runtime mannequin template. Hand replacement uses the runtime `aki-man.glb` donor and rewrites explicit targets unless `--out` is supplied. Existing outputs may be overwritten, as described in each script's usage text.
 
