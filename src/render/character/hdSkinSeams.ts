@@ -15,6 +15,12 @@ const FADE = 0.075;
 /** Vertices this close (metres) are the same point of the body. */
 const TOUCH = 0.004;
 
+/** Skin of one wrestler differs in tone, not in hue: a larger angle (cosine) is a print or a trim. */
+const SAME_HUE = 0.995;
+
+const sameHue = (a: Rgb, b: Rgb) =>
+  (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (Math.hypot(...a) * Math.hypot(...b)) > SAME_HUE;
+
 const cellOf = (x: number, y: number, z: number) => `${Math.round(x / TOUCH)},${Math.round(y / TOUCH)},${Math.round(z / TOUCH)}`;
 
 interface SeamPoint {
@@ -57,7 +63,9 @@ export function skinSeamFactors(parts: readonly TexturedPart[], skin: Rgb): (Flo
       if (colour) seen.set(part, { vertex, colour });
     }
     if (seen.size < 2) continue;
-    const common = [0, 1, 2].map((c) => Math.min(...[...seen.values()].map((entry) => entry.colour[c]))) as Rgb;
+    const colours = [...seen.values()].map((entry) => entry.colour);
+    if (!colours.every((colour) => sameHue(colour, colours[0]))) continue;
+    const common = [0, 1, 2].map((c) => Math.min(...colours.map((colour) => colour[c]))) as Rgb;
     for (const [part, { vertex, colour }] of seen) {
       const pos = parts[part].data.positions;
       seams[part].push({

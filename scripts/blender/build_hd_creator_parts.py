@@ -9,27 +9,36 @@ superhero-male.glb, so the HD creator draws the same wrestlers, with the same te
 smooth five-finger, five-toe body that is skinned with real weights to VPG Rig 2.0.
 
 How a part is made
-  1. Body. The Quaternius male keeps its own shape and its own joints; only the fingers are
-     shortened. hd-models.json hands those joint positions to the runtime (rig.heads), which
-     builds the HD skeleton from them.
-  2. Regions. The welded body is cut once into slot regions along the borders the classic parts
-     show, plus level cuts at ankles, wrists and waist. Regions are the same for every part, so
-     any combination meets along the same edges. The head region runs down the neck to the
-     collar as in the original; the neck part is only the throat below the jaw.
+  1. Space. Everything is built where the classic parts are, so a wrestler has the original's
+     size and outline. Hands, bare feet, arms and lower legs keep the Quaternius shape and are
+     moved onto the original's shoulder and hip joints (fingers are shortened). Torso, neck and
+     head lie on the classic surface itself. hd-models.json hands the joints to the runtime
+     (rig.heads), which builds the HD skeleton from them.
+  2. Regions. The welded body is cut into slot regions along the borders the classic parts show,
+     plus level cuts at ankles, wrists and waist. The first cut is good enough to fit the body;
+     the second one goes by where the skin then lies. Men and women differ in the border between
+     pelvis and thighs only, so parts of any build meet along the same edges. The head region
+     runs down the neck to the collar as in the original; the neck part is only the throat below
+     the jaw.
   3. Fitting.
-       body    a male build scales each cross-section by classic build / classic default build,
-               so build 0 is the Quaternius body itself; heavy builds go on to the classic
-               girth, and female builds move to the classic shape by a smoothed distance;
+       body    rays from the torso's axis put every point on the build's classic surface, whose
+               facets are then averaged away over about 3 cm of skin; the thighs pass into that
+               shape towards the hips. Arms and legs take on the build's girth: a man's
+               cross-sections are scaled by classic build / classic default build, a woman's
+               skin moves to the classic shape by a smoothed distance;
        attire  stands off the body as far as the classic piece stands off its classic build;
                skirts modelled over a leg become a second layer that swings with the thigh;
        boot    the classic boot, subdivided, on a flat edged sole, its collar on the HD ankle
                (rig.bootShaft tells the runtime how far to widen the lower leg above it);
-       head    the outer hull of the classic head and face, smoothed, flowing into the neck;
+       head    the outer hull of the classic head and face, smoothed, from the crown to the
+               original's neck opening;
        keep    hands, fingers and bare feet keep the Quaternius shape; the throat follows the jaw.
-  4. UVs. A limb or torso point looks up its texel with a ray from the limb's axis, at the same
-     body landmark in the classic parts' space; region ends are squeezed onto the classic part.
-     Triangles are cut exactly along the classic UV seams, so none spans one. UVs stay in the
-     original texel units. The throat is unwrapped over the neck tile, which the runtime paints.
+  4. UVs. A point of the torso or the hips looks up its texel where it is, along a ray from the
+     torso's axis; one of an arm or a leg at the same place along the classic limb. Borders are
+     matched to where one classic part covers the next (Builder.border_matched), and free ends
+     are squeezed onto the classic part. Triangles are cut exactly along the classic UV seams, so
+     none spans one. UVs stay in the original texel units. The throat is unwrapped over the neck
+     tile, which the runtime paints.
   5. Hats and extras (slots 21 and 25-27) have no body region: the original mesh gets two levels
      of Catmull-Clark subdivision, keeps its distance from the skin and is rigidly skinned.
 
@@ -402,23 +411,76 @@ def neighbours(edges, n):
     return lists
 
 
-def neighbour_sum(values, edges, n):
+def neighbour_sum(values, edges, n, pull=None):
     a, b = np.concatenate([edges[:, 0], edges[:, 1]]), np.concatenate([edges[:, 1], edges[:, 0]])
-    return np.stack([np.bincount(a, weights=values[b, k], minlength=n) for k in range(values.shape[1])], 1)
+    weigh = 1.0 if pull is None else np.concatenate([pull, pull])
+    return np.stack([np.bincount(a, weights=values[b, k] * weigh, minlength=n) for k in range(values.shape[1])], 1)
 
 
-def smooth_field(values, edges, n, iterations, movable=None, lam=0.5):
-    degree = np.maximum(np.bincount(edges.ravel(), minlength=n), 1).astype(np.float64)[:, None]
+def closeness(positions, edges):
+    """A pull per edge for smooth_field(): the shorter, the stronger.
+
+    Where the regions were cut, edges of a millimetre lie next to edges of centimetres. A field
+    that moves points has to be nearly the same at both ends of the short ones, or triangles flip.
+    """
+    return 1 / (np.linalg.norm(positions[edges[:, 0]] - positions[edges[:, 1]], axis=1) + 2e-4)
+
+
+def smooth_field(values, edges, n, iterations, movable=None, lam=0.5, pull=None):
+    degree = np.bincount(edges.ravel(), None if pull is None else np.repeat(pull, 2), minlength=n).astype(np.float64)[:, None]
+    alone = degree[:, 0] == 0  # points that none of the edges reach keep their value
+    degree[alone] = 1
     values = values.astype(np.float64)
     squeeze = values.ndim == 1
     if squeeze:
         values = values[:, None]
     for _ in range(iterations):
-        step = lam * (neighbour_sum(values, edges, n) / degree - values)
+        step = lam * (neighbour_sum(values, edges, n, pull) / degree - values)
+        step[alone] = 0
         if movable is not None:
             step[~movable] = 0
         values = values + step
     return values[:, 0] if squeeze else values
+
+
+def unfold(positions, faces, n, movable, rounds=40):
+    """Draws points of triangles that face into the body towards their neighbours until none does."""
+    edges, V = edges_of(faces), positions.copy()
+    for _ in range(rounds):
+        normal = np.cross(V[faces[:, 1]] - V[faces[:, 0]], V[faces[:, 2]] - V[faces[:, 0]])
+        around = np.stack([np.bincount(faces.T.ravel(), np.tile(normal[:, k], 3), minlength=n) for k in range(3)], 1)
+        for _ in range(3):
+            around = around + neighbour_sum(around, edges, n)
+        folded = faces[(normal * around[faces].sum(1)).sum(1) < 0]
+        touched = np.zeros(n, bool)
+        touched[folded] = True
+        touched &= movable
+        if not touched.any():
+            break
+        V = smooth_field(V, edges, n, 1, touched, 0.7)
+    return V
+
+
+def kernel(positions, faces, sel, reach):
+    """Weights that average a field over the skin within about `reach` metres of each vertex of `sel`.
+
+    Unlike smoothing along edges this does not depend on the mesh, which is much finer where the
+    regions were cut.
+    """
+    area = np.linalg.norm(np.cross(positions[faces[:, 1]] - positions[faces[:, 0]], positions[faces[:, 2]] - positions[faces[:, 0]]), axis=1)
+    share = np.zeros(len(positions))
+    for k in range(3):
+        share += np.bincount(faces[:, k], weights=area, minlength=len(positions))
+    P = positions[sel]
+    square = (P * P).sum(1)
+    weights = np.exp(-np.maximum(square[:, None] + square[None] - 2 * P @ P.T, 0) / (2 * reach * reach)) * share[sel]
+    return weights / weights.sum(1, keepdims=True)
+
+
+def rounded(values, weights):
+    """A field without the original's facets: averaged, with most of what that took off put back."""
+    low = weights @ values
+    return low + weights @ (values - low)
 
 
 def fill_field(values, valid, edges, n, iterations=60):
@@ -562,8 +624,8 @@ def top4(dense):
     return joints, weights
 
 
-def section_centre(pos, tris, axis, at):
-    """Middle of the bounding box of a mesh's cross-section at coordinate `at` of `axis`."""
+def section_bounds(pos, tris, axis, at):
+    """Bounding box of a mesh's cross-section at coordinate `at` of `axis`."""
     e = edges_of(tris)
     a, b = pos[e[:, 0]], pos[e[:, 1]]
     cross = (a[:, axis] - at) * (b[:, axis] - at) < 0
@@ -571,7 +633,12 @@ def section_centre(pos, tris, axis, at):
         return None
     a, b = a[cross], b[cross]
     q = a + (b - a) * ((at - a[:, axis]) / (b[:, axis] - a[:, axis]))[:, None]
-    return (q.min(0) + q.max(0)) / 2
+    return q.min(0), q.max(0)
+
+
+def section_centre(pos, tris, axis, at):
+    box = section_bounds(pos, tris, axis, at)
+    return None if box is None else (box[0] + box[1]) / 2
 
 # ---------------------------------------------------------------------------------- limb frames
 
@@ -651,20 +718,43 @@ class Limb:
         """Where the ray that finds a point's texel starts."""
         return self.classic_origin(classic_points)
 
-    def radii(self, tree, classic_points):
-        """Distance of a classic surface from the axis along each point's ray (nan: no surface)."""
-        origin = self.classic_origin(classic_points)
-        hits, face = cast_inward(tree, origin, unit(classic_points - origin))
-        return np.where(face >= 0, np.linalg.norm(hits - origin, axis=1), np.nan), face
-
 
 class Torso(Limb):
-    """The classic crotch hangs about 11 cm below the Quaternius one; only the middle is moved."""
-    DROP = 0.11
+    """The classic crotch hangs lower than the Quaternius one; only the middle is moved."""
+    SINK = 0.06
+
+    def __init__(self, *args, hd_hips, classic_hips, **options):
+        """The `hips` meshes are the torso with the thighs: between the legs it has no sides of its own."""
+        super().__init__(*args, **options)
+        # Half the width, the depth in front of the axis and the depth behind it, classic : HD.
+        own = self.extents(hd_hips, self.at, self.hd_centre)
+        self.stretch = self.extents(classic_hips, self.slide(self.at), self.classic_centre) / own
+
+    def extents(self, mesh, at, centre):
+        rows = []
+        for t, c in zip(at, centre):
+            lo, hi = section_bounds(mesh[0], mesh[1], 1, t)
+            rows.append([(hi[0] - lo[0]) / 2, hi[2] - c[2], c[2] - lo[2]])
+        rows = np.array(rows)
+        for _ in range(6):
+            rows[1:-1] = (rows[:-2] + 2 * rows[1:-1] + rows[2:]) / 4
+        return rows
+
+    @staticmethod
+    def middle(points):
+        """1 between the legs, fading out towards the hips and the waist."""
+        return (1 - smoothstep(0.02, 0.13, np.abs(points[:, 0]))) * (1 - smoothstep(0.84, 1.0, points[:, 1]))
 
     def to_classic(self, points):
+        """The same place across and through the body, not just the same direction from its axis."""
         out = super().to_classic(points)
-        out[:, 1] -= self.DROP * (1 - smoothstep(0.02, 0.13, np.abs(points[:, 0]))) * (1 - smoothstep(0.84, 1.0, points[:, 1]))
+        t = self.coordinate(points)
+        wide, front, back = (np.interp(t, self.at, self.stretch[:, k]) for k in range(3))
+        centre = self.centre(self.classic_centre, t)[:, 2]
+        deep = out[:, 2] - centre
+        out[:, 0] *= wide
+        out[:, 2] = centre + deep * np.where(deep > 0, front, back)
+        out[:, 1] -= self.SINK * self.middle(points)
         return out
 
     def texture_origin(self, classic_points):
@@ -676,26 +766,29 @@ class Torso(Limb):
 
 
 class HeadSpace:
-    """The classic head on the Quaternius neck: 10% shorter and 8% shallower, chin on chin."""
-    SCALE = np.array([1.0, 0.90, 0.92])
-    CHIN_HD, CHIN_CLASSIC = 1.515, 1.487
-    SHIFT_Z = -0.020
+    """The classic head, at its own size, a little higher so that some throat shows under the jaw.
+
+    The neck is stretched for it; its lower end stays on the original's collar.
+    """
+    LIFT = 0.012
     # Quaternius height -> classic height of the same feature (neck base, chin, eyes, crown).
     MARKS = np.array([[1.40, 1.370], [1.515, 1.487], [1.625, 1.638], [1.737, 1.755]])
+    # The Quaternius head is shallower and sits further back.
+    DEPTH, SHIFT_Z = 0.92, -0.020
 
     def __init__(self, layout):
         self.origin = np.array(layout["headCenter"])
 
     def to_hd(self, points):
-        out = points * self.SCALE
-        out[:, 1] = self.CHIN_HD + (points[:, 1] - self.CHIN_CLASSIC) * self.SCALE[1]
-        out[:, 2] += self.SHIFT_Z
+        out = points.copy()
+        out[:, 1] += self.LIFT * np.maximum(smoothstep(1.507, 1.575, points[:, 1]), smoothstep(0.02, 0.06, points[:, 2]))
         return out
 
     def to_classic(self, points):
+        """The place on the classic head for a point of the Quaternius one."""
         out = points.copy()
         out[:, 1] = np.interp(points[:, 1], self.MARKS[:, 0], self.MARKS[:, 1])
-        out[:, 2] = (points[:, 2] - self.SHIFT_Z) / self.SCALE[2]
+        out[:, 2] = (points[:, 2] - self.SHIFT_Z) / self.DEPTH
         return out
 
     @staticmethod
@@ -708,7 +801,11 @@ class HeadSpace:
         return out
 
     def classic_origin(self, classic_points):
-        return np.repeat(self.origin[None], len(classic_points), 0)
+        """The middle of the skull; for the neck below it, a point further down its axis."""
+        out = np.repeat(self.origin[None], len(classic_points), 0)
+        y, z = classic_points[:, 1], classic_points[:, 2]
+        out[:, 1] -= 0.8 * np.maximum(1.575 - y, 0) * (1 - smoothstep(0.01, 0.05, z))
+        return out
 
 
 class FootSpace:
@@ -751,7 +848,12 @@ def bone_group(name):
 
 
 class Body:
-    """The Quaternius male on its own joints, welded and cut into slot regions."""
+    """The Quaternius male, welded, cut into slot regions and set on the original's joints.
+
+    `source` holds the points of the Quaternius body itself, `positions` the same points on the
+    undressed default build: arms and legs moved onto the original's shoulders and hips as they
+    are, everything between and above them on the original's surface.
+    """
 
     # HD coordinate -> classic coordinate of the same landmark (see Limb).
     TORSO_MARKS = ((0.80, 0.79), (0.932, 0.935), (1.062, 1.080), (1.15, 1.17), (1.295, 1.296), (1.40, 1.43), (1.47, 1.50), (1.50, 1.54))
@@ -762,12 +864,18 @@ class Body:
     WRIST_X = 0.668
     WAIST_Y = 1.062
     CROTCH_Y = 0.862
+    LEG_GAP = 0.03  # least distance of the inner thighs from the middle, if they were that far apart
     NECK_CENTRE_Z = -0.045
+    LEG_FORWARD = 0.02
+    # The neck opening of the original's torso, from the back to the front of the left side: the head
+    # part starts there. Women's heads include more of the shoulders.
+    COLLARS = {"male": ((0.0, 1.477, -0.098), (0.05, 1.477, -0.098), (0.089, 1.507, -0.028), (0.079, 1.507, 0.011), (0.04, 1.470, 0.081), (0.0, 1.458, 0.088)),
+               "female": ((0.0, 1.487, -0.098), (0.05, 1.487, -0.088), (0.100, 1.462, -0.048), (0.095, 1.455, 0.011), (0.03, 1.440, 0.048), (0.0, 1.436, 0.052))}
     # The Quaternius fingers are long for the chunky classic builds: shortened with their joints.
     FINGER_LENGTH, FINGER_GIRTH, THUMB_LENGTH = 0.74, 1.08, 0.84
 
-    def __init__(self, rig, creator):
-        self.rig, self.creator = rig, creator
+    def __init__(self, rig, creator, default_set=0):
+        self.rig, self.creator, self.default_set = rig, creator, default_set
         doc, binary, nodes = glb_meshes(QUATERNIUS_MALE)
         body = next(v for k, v in nodes.items() if k.endswith("_body"))
         P = body["attrs"]["POSITION"].astype(np.float64)
@@ -788,10 +896,24 @@ class Body:
 
         self.faces = inverse[F]
         self.weights = dense
-        self.positions, self.heads = self.shorten_fingers(V, dense, heads)
+        self.source, self.heads = self.shorten_fingers(V, dense, heads)
         self.head_space = HeadSpace(rig.layout)
-        self.make_limbs()
-        self.make_regions()
+        self.uncut = self.source, self.faces, self.weights, self.heads
+        own = self.make_limbs(default_set)
+        self.limbs = self.make_limbs(0)
+        self.make_regions(0)
+        self.limbs = own
+        self.place()
+
+    def cut_again(self, positions):
+        """Cuts the regions a second time, by where the skin lies on the default build (`positions`).
+
+        The first cut only knows roughly where a point of the hips will end up; it is enough to fit
+        the body, which does not depend on those borders.
+        """
+        self.source, self.faces, self.weights, self.heads = self.uncut
+        self.make_regions(self.default_set, positions[:len(self.source)])
+        self.place()
 
     def shorten_fingers(self, V, dense, heads):
         rig = self.rig
@@ -809,39 +931,52 @@ class Body:
                     new[b] = new[a] + (heads[b] - heads[a]) * length
         return out, new
 
-    def make_limbs(self):
-        V, F, creator = self.positions, self.faces, self.creator
+    def make_limbs(self, set_index):
+        """The axes of torso, arms and legs, on the Quaternius body and on a classic build."""
+        V, F, creator = self.source, self.faces, self.creator
         groups = np.array([bone_group(b) for b in self.rig.bones])
         names = ("torso", "leg_l", "leg_r", "arm_l", "arm_r", "hand_l", "hand_r", "neck", "head")
         self.group_names = names
         self.group_weights = np.stack([self.weights[:, groups == g].sum(1) for g in names], 1)
         main = self.group_weights.argmax(1)
-        base = {p["slot"]: p for p in creator.parts("bodies/set-00.glb").values()}
+        base = {p["slot"]: p for p in creator.parts(f"bodies/set-{set_index:02d}.glb").values()}
 
         def limb(cls, name, axis, slots, marks, span, **kw):
             faces = F[(main[F] == names.index(name)).all(1)]
             pos, tris, _ = merged([base[s] for s in slots])
             return cls(name, axis, slots, marks, span, (V, faces), (pos, tris), **kw)
 
-        self.limbs = [
-            limb(Torso, "torso", 1, (1, 22, 2, 23, 3, 24), self.TORSO_MARKS, (0.86, 1.34), centred=True),
+        trunk = F[np.isin(main[F], [names.index(n) for n in ("torso", "leg_l", "leg_r")]).all(1)]
+        hips = {"hd_hips": (V, trunk), "classic_hips": merged([base[s] for s in (1, 22, 2, 23, 3, 24, 7, 14)])[:2]}
+        return [
+            limb(Torso, "torso", 1, (1, 22, 2, 23, 3, 24), self.TORSO_MARKS, (0.86, 1.34), centred=True, **hips),
             limb(Limb, "leg_l", 1, (7, 6), self.LEG_MARKS, (0.12, 0.76)),
             limb(Limb, "leg_r", 1, (14, 13), self.LEG_MARKS, (0.12, 0.76)),
             limb(Limb, "arm_l", 0, (12, 11), self.ARM_MARKS, (0.23, 0.66)),
             limb(Limb, "arm_r", 0, (19, 16), self.ARM_MARKS, (0.23, 0.66), sign=-1.0),
         ]
-        self.limb_of = {s: limb for limb in self.limbs for s in limb.slots}
+
+    @property
+    def limb_of(self):
+        """Slot -> the limb it belongs to."""
+        return {s: limb for limb in self.limbs for s in limb.slots}
 
     # -- regions
     def trap_height(self, P):
         """Height above the collar: the border between the neck and the torso."""
         return P[:, 1] - (1.505 - 0.35 * (P[:, 2] + 0.11))
 
-    def make_regions(self):
-        creator, V, F = self.creator, self.positions, self.faces
+    def make_regions(self, set_index, placed=None):
+        """Cuts the body into slots, by the borders between the parts of a classic build.
+
+        `placed` holds the points in the original's space, once they are known. Knees and elbows
+        keep the borders of the first cut, which is the same for both sexes: some shorts exist in
+        a man's size only, and have to meet a woman's calves.
+        """
+        creator, V, F = self.creator, self.source, self.faces
         n = len(V)
         edges = edges_of(F)
-        base = {p["slot"]: p for rel in ("bodies/set-00.glb", "heads/male-s0-h00.glb", "heads/neck.glb") for p in creator.parts(rel).values()}
+        base = {p["slot"]: p for rel in (f"bodies/set-{set_index:02d}.glb", "heads/male-s0-h00.glb", "heads/neck.glb") for p in creator.parts(rel).values()}
         slots = np.array(sorted(base))
         col = {s: k for k, s in enumerate(slots)}
         FAR = 10.0
@@ -853,7 +988,8 @@ class Body:
             limb_w[:, 3 + k] += gw[:, self.group_names.index("hand_" + side)]
         limb_w[:, 0] += gw[:, self.group_names.index("neck")] + gw[:, self.group_names.index("head")]
         limb_w /= limb_w.sum(1, keepdims=True)
-        matched = sum(limb_w[:, k:k + 1] * limb.to_classic(V) for k, limb in enumerate(self.limbs))
+        matched = sum(limb_w[:, k:k + 1] * (limb.to_classic(V) if placed is None or limb.name.startswith("arm") else placed)
+                      for k, limb in enumerate(self.limbs))
         body_slots = [s for limb in self.limbs for s in limb.slots]
         union = bvh(*merged([base[s] for s in body_slots])[:2])
         scores = np.full((n, len(slots)), FAR)
@@ -866,16 +1002,28 @@ class Body:
                 tree.balance()
                 scores[:, col[s]] = [tree.find(Vector(p))[2] for p in matched]
         body_cols = [col[s] for s in body_slots]
+        sharp = smooth_field(scores[:, body_cols], edges, n, 2)
         scores[:, body_cols] = smooth_field(scores[:, body_cols], edges, n, 10)
+        if placed is None:
+            self.common = scores[:, body_cols]
+        else:
+            for s in (1, 22, 7, 14):  # the border at the front of the hips has corners
+                scores[:, col[s]] = sharp[:, body_slots.index(s)]
+            x, y = np.abs(V[:, 0]), V[:, 1]
+            joint = np.maximum((1 - smoothstep(0.62, 0.70, y)), smoothstep(0.30, 0.36, x))[:, None]
+            scores[:, body_cols] = scores[:, body_cols] * (1 - joint) + self.common * joint
         # The waistband is level. Between the legs the pelvis ends at the crotch, along a line that
-        # rises to the front and falls to the back, instead of running down the inner thighs.
+        # rises to the front and falls to the back, instead of running down the inner thighs. In
+        # front of it the original's own border counts: the strip between the thighs.
         P, B, A, C, L, R = (col[s] for s in (1, 22, 2, 23, 7, 14))
         x, y, z = V.T
         pelvis = scores[:, [P, B]].min(1)
         thigh = scores[:, [L, R]].min(1)
         line = self.CROTCH_Y + 0.4 * np.clip(np.abs(x) - 0.015, 0, 0.08) * (2 * smoothstep(-0.06, 0.03, z) - 1)
         inner = (1 - smoothstep(0.05, 0.10, np.abs(x))) * (1 - smoothstep(0.92, 0.96, y))
-        lead = (1 - inner) * (thigh - pelvis) + inner * 0.5 * (y - line)
+        lead, above = thigh - pelvis, 0.5 * (y - line)
+        above += (np.minimum(lead, above) - above) * smoothstep(-0.03, 0.03, z)
+        lead = (1 - inner) * lead + inner * above
         low = y < 0.96
         best = np.minimum(pelvis, thigh)
         pelvis = np.where(low, best + np.maximum(-lead, 0), pelvis)
@@ -906,9 +1054,8 @@ class Body:
         # sides and back; only the throat, below the jaw, belongs to the neck part.
         up = g - self.trap_height(V) * 0.5
         P = self.head_space.to_classic(V)
-        centre = self.head_space.origin
-        _, hit_slot = radial_hull(P, centre, [base[HEAD], base[FACE]])
-        on_hull = radial_hull(P, centre, [base[HEAD], base[FACE]])[0]
+        centre = np.repeat(self.head_space.origin[None], len(P), 0)
+        on_hull, hit_slot = radial_hull(P, centre, [base[HEAD], base[FACE]])
         d_head = nearest(bvh(base[HEAD]["pos"], base[HEAD]["tris"]), on_hull)[1]
         d_face = nearest(bvh(base[FACE]["pos"], base[FACE]["tris"]), on_hull)[1]
         face = -smooth_field(np.where(hit_slot == FACE, -0.01, 0.01) + (d_face - d_head), edges, n, 4)
@@ -929,41 +1076,133 @@ class Body:
         labels = np.where((labels == 1) & (scores[:, col[22]] < scores[:, col[1]]), 22, labels)
         labels = np.where((labels == 2) & (scores[:, col[23]] < scores[:, col[2]]), 23, labels)
         self.faces, self.labels, created = cut(F, labels, lambda v, s: scores[v, col[s]], n, ((1, 22), (2, 23)))
-        self.positions = extend(V, created)
+        self.source, self.created = extend(V, created), created
         self.weights = extend(self.weights, created)
         self.limb_weights = extend(limb_w, created)
         self.off_throat = extend(-throat, created)  # how far a point is outside the throat
-        self.n = len(self.positions)
+        self.n = len(self.source)
         self.edges = edges_of(self.faces)
         self.member = {s: np.zeros(self.n, bool) for s in slots}
         for s in slots:
             self.member[s][np.unique(self.faces[self.labels == s])] = True
         self.face_border = np.nonzero(self.member[HEAD] & self.member[FACE])[0]
-        self.reference = {}
-        P0 = self.positions
-        # How far a build may move the skin: nothing at the shared collar, wrists and ankles.
-        self.freedom = (smoothstep(self.ANKLE_Y, self.ANKLE_Y + 0.10, P0[:, 1]) *
-                        (1 - smoothstep(self.WRIST_X - 0.10, self.WRIST_X, np.abs(P0[:, 0]))) *
-                        smoothstep(0.0, 0.09, -self.trap_height(P0)))
+        self.above_collar = self.member[HEAD] | self.member[FACE] | self.member[NECK]
+        # Where head and neck meet the torso.
+        self.collar = self.above_collar & np.any([m for s, m in self.member.items() if s not in HEAD_GROUP], axis=0)
 
-    def limb_rays(self, limb):
-        """Per limb: the vertices it moves, their classic points and their HD directions."""
-        if limb.name not in self.reference:
+    def place(self):
+        """Sets the joints, and how every point finds its place in the original's space."""
+        index, own, classic = self.rig.index, self.heads, self.rig.heads
+        self.shift = {}
+        for side in "lr":
+            arm, leg = (classic[index[b + side]] - own[index[b + side]] for b in ("upperarm_", "thigh_"))
+            # The original's legs are thicker in front of the joint than behind it.
+            self.shift["arm_" + side], self.shift["leg_" + side] = arm, leg * [0, 0, 1] + [0, 0, self.LEG_FORWARD]
+        torso = self.limbs[0]
+        self.heads = own.copy()
+        for i, name in enumerate(self.rig.bones):
+            limb = bone_group(name).replace("hand", "arm")
+            if limb in self.shift:
+                self.heads[i] += self.shift[limb]
+            elif abs(own[i, 0]) > 0.5:  # helpers in the hands
+                self.heads[i] += self.shift["arm_l" if own[i, 0] > 0 else "arm_r"]
+            elif name.startswith("spine"):
+                self.heads[i] = [0, torso.slide(own[i, 1:2])[0], classic[i, 2]]
+            elif name == "Head":  # the original nods about the middle of the skull
+                self.heads[i] = [0, own[i, 1], classic[i, 2]]
+            elif name == "neck_01" or name.startswith("clavicle"):
+                self.heads[i] = classic[i]
+        self.classic = {limb.name: limb.to_classic(self.source) for limb in self.limbs[1:]}
+        # The torso is seen from its axis without the folds of the Quaternius muscles. The points
+        # of the cuts follow their edges: smoothed themselves, their thin triangles would drift.
+        n = len(self.uncut[0])
+        moves = self.limb_weights[:n, 0] > 0.01
+        inside = edges_of(self.uncut[1])
+        inside = inside[moves[inside].all(1)]
+        # Its shoulders reach the original's neck opening, which is not the same for women.
+        points = torso.to_classic(self.source)
+        smooth = extend(smooth_field(points[:n], inside, n, 8, moves), self.created)
+        # no point crosses the level cut at the waist
+        level = smoothstep(0.0, 0.05, np.abs(self.source[:, 1] - self.WAIST_Y))
+        smooth[:, 1] = points[:, 1] + (smooth - points)[:, 1] * level
+        self.trunk = {sex: self.seat_collar(smooth, sex, 0.17) for sex in self.COLLARS}
+        self.reference, self.kernels = {}, {}
+        y = self.source[:, 1]
+        self.groin = np.nonzero((self.limb_weights[:, :3].sum(1) > 0.5) & (y > 0.60) & (y < 1.10))[0]
+        self.groin_fade = (smoothstep(0.66, 0.76, y) * (1 - smoothstep(0.96, 1.04, y)))[self.groin]
+        self.hip = smoothstep(0.46, 0.80, y)  # how far a leg takes on the original's shape
+        self.crotch = np.linalg.norm(self.source - [0, self.CROTCH_Y, -0.02], axis=1) < 0.12
+        self.groin_kernel = kernel(self.source, self.faces, self.groin, 0.036)
+        # How far a build may move the skin: nothing at the shared wrists and ankles.
+        P0 = self.source
+        self.freedom = (smoothstep(self.ANKLE_Y, self.ANKLE_Y + 0.10, P0[:, 1]) *
+                        (1 - smoothstep(self.WRIST_X - 0.10, self.WRIST_X, np.abs(P0[:, 0]))))
+        self.below_collar = smoothstep(0.0, 0.09, -self.trap_height(P0))
+
+    def classic_points(self, limb, sex):
+        """Every point of the body at the matching place along a limb of the original."""
+        return self.trunk[sex] if limb.name == "torso" else self.classic[limb.name]
+
+    def seat_collar(self, positions, sex, reach=0.075):
+        """Draws the top of a torso, down to `reach` below the collar, onto the original's neck opening."""
+        half = np.array(self.COLLARS[sex])
+        loop = np.concatenate([half, half[-2:0:-1] * [-1, 1, 1]])
+        middle = np.array([0.0, 0.0, half[:, 2].mean()])
+        around = lambda p: np.arctan2(p[:, 0] - middle[0], p[:, 2] - middle[2])
+        at = np.linspace(-np.pi, np.pi, 72, endpoint=False)
+        order = np.argsort(around(loop))
+        rows = np.stack([np.interp(at, around(loop)[order], loop[order, k], period=2 * np.pi) for k in range(3)], 1)
+        for _ in range(12):
+            rows = (np.roll(rows, 1, 0) + 2 * rows + np.roll(rows, -1, 0)) / 4
+        ring = np.nonzero(self.collar)[0]
+        own = around(self.source[ring] - [0, 0, self.NECK_CENTRE_Z - middle[2]])
+        move = np.zeros((self.n, 3))
+        move[ring] = np.stack([np.interp(own, at, rows[:, k], period=2 * np.pi) for k in range(3)], 1) - positions[ring]
+        near = ~self.above_collar & (self.trap_height(self.source) > -reach)
+        inside = self.edges[(~self.above_collar | self.collar)[self.edges].all(1)]
+        return positions + smooth_field(move, inside, self.n, 400, near, 0.9, closeness(self.source, inside))
+
+    def waist_level(self):
+        return float(self.limbs[0].slide(np.array([self.WAIST_Y]))[0])
+
+    def limb_rays(self, limb, sex="male"):
+        """Per limb: the vertices it moves, their classic points, and the way out from its axis."""
+        if (limb.name, sex) not in self.reference:
             k = self.limbs.index(limb)
             sel = np.nonzero(self.limb_weights[:, k] > 0.01)[0]
-            P = self.positions[sel]
-            origin = limb.hd_origin(P)
-            out = P - origin
-            self.reference[limb.name] = {"sel": sel, "classic": limb.to_classic(P), "direction": unit(out),
-                                         "radius": np.linalg.norm(out, axis=1), "weight": self.limb_weights[sel, k]}
-        return self.reference[limb.name]
+            P, classic = self.source[sel], self.classic_points(limb, sex)[sel]
+            origin = limb.classic_origin(classic)
+            if limb.name.startswith("leg"):  # the thigh's axis goes on up to the hip joint
+                origin[:, 1] = np.clip(classic[:, 1], origin[:, 1], 0.93)
+            own = P - limb.hd_origin(P)
+            direction = unit(classic - origin)
+            self.reference[limb.name, sex] = {"sel": sel, "classic": classic, "origin": origin, "outward": direction,
+                                              "direction": direction if limb.name == "torso" else unit(own),
+                                              "radius": np.linalg.norm(own, axis=1), "weight": self.limb_weights[sel, k],
+                                              "edges": self.edges[np.isin(self.edges, sel).all(1)]}
+        return self.reference[limb.name, sex]
 
-    def limb_radii(self, limb, parts):
+    ROUNDING = 0.030  # metres: rounds the facets off, keeps the edge of the chest
+
+    def limb_kernel(self, limb, sex):
+        """What rounds off the original's facets on a limb."""
+        if (limb.name, sex) not in self.kernels:
+            self.kernels[limb.name, sex] = kernel(self.classic_points(limb, sex), self.faces, self.limb_rays(limb, sex)["sel"], self.ROUNDING)
+        return self.kernels[limb.name, sex]
+
+    def limb_radii(self, limb, parts, sex="male", also=()):
         """Classic radius of `parts` (slot -> part) around the limb at each of its vertices."""
+        rays = self.limb_rays(limb, sex)
+        tree = bvh(*merged([parts[s] for s in limb.slots + also if s in parts])[:2])
+        hits, face = cast_inward(tree, rays["origin"], rays["outward"])
+        return np.where(face >= 0, np.linalg.norm(hits - rays["origin"], axis=1), np.nan)
+
+    def over_limb(self, limb, values, smoothing):
+        """Smooths a field over a limb's vertices; nan entries take their neighbours' values."""
         rays = self.limb_rays(limb)
-        tree = bvh(*merged([parts[s] for s in limb.slots if s in parts])[:2])
-        radius, _ = limb.radii(tree, rays["classic"])
-        return radius
+        full = np.zeros((self.n,) + values.shape[1:])
+        full[rays["sel"]] = self.fill(rays["sel"], values) if values.ndim == 1 else values
+        return smoothing(full, rays["edges"], self.n)[rays["sel"]]
 
     def fill(self, sel, values):
         """Fills nan entries of a field over the vertices `sel` from their neighbours."""
@@ -984,12 +1223,11 @@ def visible_samples(part, limb, union, grid=7):
     return points[seen] if any(seen) else points
 
 
-def radial_hull(points, centre, parts):
-    """Outermost hit of the ray from `centre` through each point on the union of `parts`."""
+def radial_hull(points, origin, parts):
+    """Outermost hit of the ray from each point's `origin` through it on the union of `parts`."""
     pos, tris, owner = merged(parts)
     tree = bvh(pos, tris)
-    direction = unit(points - centre)
-    hits, face = cast_inward(tree, np.repeat(centre[None], len(points), 0), direction, 1.0)
+    hits, face = cast_inward(tree, origin, unit(points - origin), 1.0)
     missed = np.nonzero(face < 0)[0]
     if len(missed):
         hits[missed], _, face[missed] = nearest(tree, points[missed])
@@ -997,42 +1235,67 @@ def radial_hull(points, centre, parts):
 
 # ---------------------------------------------------------------------------------- fitting
 
+# The hips are the pelvis and the thighs together, whichever stands out further.
+# The ends of the trunk's parts that no other part of the trunk joins (see Builder.border_matched).
+TRUNK_ENDS = {1: (-1,), 22: (-1,), 2: (), 23: (), 3: (1,), 24: (1,)}
+HIPS = {"torso": (7, 14), "leg_l": (22,), "leg_r": (1,)}
 FEMALE_SMOOTHING, BUILD_SMOOTHING, ATTIRE_SMOOTHING = 24, 16, 5
 
 
-def fit_build(body, parts, base, female):
-    """The Quaternius body with a build's girth.
+def fit_build(body, parts, base, sex):
+    """The body of one build, up to the collar.
 
-    A male build scales every cross-section by how much the classic build differs from the
-    classic default build, smoothed over the skin, so all the Quaternius anatomy survives and
-    build 0 is the Quaternius body itself. A female build differs too much for that: there the
-    skin moves by the smoothed distance to the classic shape.
+    The torso lies on the classic build's own surface, rounded, so it has the original's size and
+    outline. Arms and legs keep the Quaternius shape with the build's girth: a man's cross-sections
+    are scaled by how much the classic build differs from the classic default build, a woman's skin
+    moves by the smoothed distance to the classic shape. Towards the hips the thighs pass into the
+    original's shape too.
     """
-    move = np.zeros((body.n, 3))
+    V, total, female = np.zeros((body.n, 3)), np.zeros(body.n), sex == "female"
     for limb in body.limbs:
-        rays = body.limb_rays(limb)
-        classic = body.limb_radii(limb, parts)
-        if female:
-            origin = limb.classic_origin(rays["classic"])
-            by = classic - np.linalg.norm(rays["classic"] - origin, axis=1)
+        rays = body.limb_rays(limb, sex)
+        sel = rays["sel"]
+        classic = body.limb_radii(limb, parts, sex)
+        outline = body.limb_radii(limb, parts, sex, HIPS[limb.name]) if limb.name in HIPS else classic
+        surface = rounded(body.fill(sel, outline), body.limb_kernel(limb, sex))
+        surface = rays["origin"] + rays["outward"] * surface[:, None]
+        if limb.name == "torso":
+            at = surface
         else:
-            ratio = np.clip(classic / body.limb_radii(limb, base), 0.65, 1.8)
-            by = (ratio - 1) * rays["radius"]
-            # The classic default is itself thicker than the Quaternius body, so scaling alone
-            # leaves the big men short of their classic girth.
-            by += smoothstep(1.05, 1.35, ratio) * np.maximum(classic - rays["radius"] - by, 0)
-        by = body.fill(rays["sel"], by)
-        move[rays["sel"]] += rays["direction"] * (by * rays["weight"])[:, None]
-    move = smooth_field(move, body.edges, body.n, FEMALE_SMOOTHING if female else BUILD_SMOOTHING)
-    V = body.positions + move * body.freedom[:, None]
-    # The legs keep to their own side.
+            if female:
+                by = classic - np.linalg.norm(rays["classic"] - rays["origin"], axis=1)
+            else:
+                ratio = np.clip(classic / body.limb_radii(limb, base), 0.65, 1.8)
+                by = (ratio - 1) * rays["radius"]
+                # The classic default is itself thicker than the Quaternius body, so scaling alone
+                # leaves the big men short of their classic girth.
+                by += smoothstep(1.05, 1.35, ratio) * np.maximum(classic - rays["radius"] - by, 0)
+            smoothing = FEMALE_SMOOTHING if female else BUILD_SMOOTHING
+            by = body.over_limb(limb, by, lambda *f: smooth_field(*f, smoothing))
+            at = body.source[sel] + body.shift[limb.name] + rays["direction"] * (by * body.freedom[sel])[:, None]
+            if limb.name.startswith("leg"):
+                y, hip = body.source[sel, 1], body.hip[sel, None]
+                at = at * (1 - hip) + surface * hip
+                at[:, 1] -= Torso.SINK * Torso.middle(body.source[sel]) * smoothstep(0.60, 0.86, y)
+        weight = rays["weight"]
+        if limb.name == "torso":  # the thighs begin below the hip bone, not in a fold along the groin
+            x, y = np.abs(body.source[sel, 0]), body.source[sel, 1]
+            weight = np.maximum(weight * (1 - smoothstep(0.02, 0.07, x) * (1 - smoothstep(0.84, 0.97, y))), 1e-4)
+        V[sel] += at * weight[:, None]
+        total[sel] += weight
+    V /= np.maximum(total, 1e-9)[:, None]
+    # no fold between belly and thighs
+    groin = V[body.groin]
+    V[body.groin] = groin + (rounded(groin, body.groin_kernel) - groin) * body.groin_fade[:, None]
+    # The legs keep to their own side, as far apart at the crotch as they were: pressed together
+    # there, the skin between them would tear open when they part.
     for sign in (1, -1):
-        own = body.positions[:, 0] * sign > 0.002
-        V[own, 0] = sign * np.maximum(V[own, 0] * sign, 0.002)
-    return V
+        own = body.source[:, 0] * sign > 0
+        V[own, 0] = sign * np.maximum(V[own, 0] * sign, np.minimum(body.source[own, 0] * sign, body.LEG_GAP))
+    return unfold(V, body.faces, body.n, body.crotch)
 
 
-def fit_attire(body, start, parts, build_parts):
+def fit_attire(body, start, parts, build_parts, sex):
     """Lets costume pieces stand off the body as far as the classic pieces stand off its build.
 
     Differences of a few millimetres are ignored, so tights stay on the skin and meet the parts
@@ -1047,15 +1310,15 @@ def fit_attire(body, start, parts, build_parts):
     for limb in body.limbs:
         if not any(s in parts for s in limb.slots):
             continue
-        rays = body.limb_rays(limb)
+        rays = body.limb_rays(limb, sex)
         dressed = {s: parts.get(s) or build_parts.get(s) for s in limb.slots}
-        off = body.limb_radii(limb, {s: p for s, p in dressed.items() if p}) - body.limb_radii(limb, build_parts)
+        off = body.limb_radii(limb, {s: p for s, p in dressed.items() if p}, sex) - body.limb_radii(limb, build_parts, sex)
         off = np.clip(body.fill(rays["sel"], off), -0.012, 0.35)
         full = np.zeros(body.n)
         full[rays["sel"]] = off * smoothstep(0.004, 0.014, np.abs(off))
         full = smooth_field(full, inside, body.n, ATTIRE_SMOOTHING)
         away[rays["sel"]] += rays["direction"] * (full[rays["sel"]] * rays["weight"])[:, None]
-    away *= (member * smoothstep(0.0, 0.05, -body.trap_height(body.positions)))[:, None]
+    away *= (member * smoothstep(0.0, 0.05, -body.trap_height(body.source)))[:, None]
     V = start + away
     # Loose cloth does not show the muscles under it. It is smoothed along the way it stands
     # off only, because a point that slid along the surface would take its texture with it.
@@ -1079,55 +1342,63 @@ def split_layers(part, bare):
     return {**part, "tris": part["tris"][same]}, {**part, "tris": part["tris"][~same]}
 
 
-def fit_head(body, head, face, default, border=None, female=False):
-    """Head and face on the outer hull of the classic head, flowing into the Quaternius neck.
+HAIR_EDGE = 0.008
+HAIR_FRONT = 0.02  # metres beside the throat over which hair rises from the neck
 
-    The skull is the classic one (painted eyes, hair lines and masks only fit there), smoothed.
-    Below the jaw and the hairline it blends into the Quaternius neck, which is thickened only
-    where this head is bulkier than the default one, i.e. by long hair. `border` fixes the
-    vertices between head and face, so any head meets any face of the same sex. Also returns
-    the points of the classic surface the result shows, for its texture.
+
+def fit_head(body, collar, head, face, default, shared=None, female=False):
+    """Head, face and the neck's sides and back on the outer hull of the classic head, smoothed.
+
+    `collar` holds the torso's points: the neck ends on them, up to `HAIR_EDGE` outside where this
+    head's hair is thicker than the default one's. `shared` is the same fit of the sex's default head: it
+    fixes the border between head and face, so any head meets any face of that sex, and the neck
+    along the throat. Returns the points on the HD body and on the classic head (for the texture).
     """
-    space, P0 = body.head_space, body.positions
+    space, S = body.head_space, body.source
     movable = body.member[HEAD] | body.member[FACE]
     sel = np.nonzero(movable)[0]
-    start = space.to_classic(P0)
+    inside = body.edges[movable[body.edges].all(1)]
+    ring = movable & body.collar
+    start = space.to_classic(S)
     if female:
         start = space.on_female(start)
-    V = start.copy()
-    pinned = np.zeros(body.n, bool)
-    if border is not None:
-        pinned[body.face_border] = True
-    for iterations in (6, 5):
-        V[sel] = radial_hull(V[sel], space.origin, [head, face])[0]
-        if border is not None:
-            V[body.face_border] = border
-        V = taubin(V, body.edges, body.n, iterations, movable & ~pinned)
-    skull = space.to_hd(V)
-    # hair thicker than the default head's, over the neck
-    origin = np.repeat(space.origin[None], len(sel), 0)
-    direction = unit(start[sel] - space.origin)
+    # the neck reaches down to the collar
+    move = np.zeros((body.n, 3))
+    move[ring] = collar[ring] - start[ring]
+    free = movable & ~ring & ~body.member[FACE] & (S[:, 1] < 1.58)
+    start += smooth_field(move, inside, body.n, 200, free, 0.9, closeness(S, inside))
+    # hair thicker than the default head's
+    origin = space.classic_origin(start[sel])
+    direction = unit(start[sel] - origin)
     grow = np.full((2, len(sel)), np.nan)
     for k, parts in enumerate(((head, face), default)):
         hits, tri = cast_inward(bvh(*merged(parts)[:2]), origin, direction, 1.0)
         grow[k, tri >= 0] = np.linalg.norm(hits - origin, axis=1)[tri >= 0]
     extra = np.zeros(body.n)
     extra[sel] = np.clip(body.fill(sel, grow[0] - grow[1]), 0, 0.12)
-    extra *= smoothstep(0.003, 0.012, extra)
-    inside = body.edges[movable[body.edges].all(1)]
-    extra = smooth_field(extra, inside, body.n, 6)
+    extra = smooth_field(extra * smoothstep(0.003, 0.012, extra), inside, body.n, 6)
+    beside_throat = smoothstep(0.0, 0.055, body.off_throat)
     flat = np.zeros((body.n, 3))
-    flat[sel] = direction
-    flat[:, 1] *= 0.25
-    neck = P0 + unit(flat) * extra[:, None]
-    # The skull starts at the throat's edge, so the head does not flare out over the neck.
-    blend = smoothstep(1.535, 1.600, P0[:, 1]) * smoothstep(0.0, 0.055, body.off_throat)
-    blend[body.member[FACE]] = 1.0
-    blend = smooth_field(blend, inside, body.n, 30, movable & ~body.member[FACE])[:, None]
-    out, classic = P0.copy(), start.copy()
-    out[sel] = (neck * (1 - blend) + skull * blend)[sel]
-    classic[sel] = (start * (1 - blend) + V * blend)[sel]
-    return out, classic, V[body.face_border]
+    flat[sel] = direction * [1, 0.25, 1]
+    seat = start + unit(flat) * (np.minimum(extra, HAIR_EDGE) * beside_throat)[:, None]
+    V = start.copy()
+    pinned = ring.copy()
+    if shared is not None:
+        pinned[body.face_border] = True
+    for iterations in (6, 5):
+        V[sel] = radial_hull(V[sel], space.classic_origin(V[sel]), [head, face])[0]
+        V[ring] = seat[ring]
+        if shared is not None:
+            V[body.face_border] = shared[body.face_border]
+        V = taubin(V, inside, body.n, iterations, movable & ~pinned)  # the throat is not in place yet
+    if shared is not None:
+        own = np.where(body.member[FACE], 1.0, smoothstep(0.0, HAIR_FRONT, body.off_throat))
+        own[body.member[NECK]] = 0  # exactly: the throat is the same under every head
+        own = smooth_field(own, inside, body.n, 6, movable & ~body.member[FACE] & ~body.member[NECK])[:, None]
+        V = np.where(movable[:, None], shared * (1 - own) + V * own, V)
+    loose = body.member[HEAD] & ~ring & ~body.member[FACE]
+    V = unfold(V, body.faces[body.labels == HEAD], body.n, loose if shared is None else loose & ~body.member[NECK])
+    return np.where(movable[:, None], space.to_hd(V), collar), V
 
 # ---------------------------------------------------------------------------------- UV transfer
 
@@ -1143,17 +1414,22 @@ def uv_seams(part):
     return [(np.array(a), np.array(b)) for (a, b), edges in found.items() if len(edges) > 1 and a != b]
 
 
-def cut_along(F, H, seams, outward):
+def cut_along(F, H, seams, outward, in_sight=None):
     """Splits triangles along seam segments that lie on the surface the points `H` are on.
 
+    A seam may be the edge of a layer in front of another, as on an open jacket. Triangles then
+    reach from one layer to the other, so for seams that are `in_sight` from outside the step
+    between the two (up to `STEP`) does not count as distance from the seam.
     Returns the new triangles, the new vertices as (u, v, t) rows and all points on the surface.
     Cracks cannot open: an edge is split once, for both of its triangles.
     """
+    STEP = 0.07
     created = []
-    for a, b in seams:
+    for number, (a, b) in enumerate(seams):
         ab = b - a
         length2 = ab @ ab
-        normal = np.cross(ab, outward((a + b)[None] / 2)[0])
+        out = outward((a + b)[None] / 2)[0]
+        normal = np.cross(ab, out)
         size = np.linalg.norm(normal)
         if length2 < 1e-10 or size < 1e-9:
             continue
@@ -1168,7 +1444,11 @@ def cut_along(F, H, seams, outward):
         q = H[u] + (H[v] - H[u]) * t[:, None]
         along = (q - a) @ ab / length2
         gap = np.linalg.norm(H[v] - H[u], axis=1)
-        close = np.linalg.norm(q - (a + along[:, None] * ab), axis=1) < 0.004 + 0.3 * gap
+        apart = q - (a + along[:, None] * ab)
+        if in_sight is not None and in_sight[number]:
+            depth = apart @ out
+            apart = apart - np.where(np.abs(depth) < STEP, depth, 0)[:, None] * out
+        close = np.linalg.norm(apart, axis=1) < 0.004 + 0.3 * gap
         ok = (along > -0.03) & (along < 1.03) & close & (gap < 0.12)
         if not ok.any():
             continue
@@ -1206,13 +1486,14 @@ def cut_along(F, H, seams, outward):
     return F, created, H
 
 
-def within_part(points, halves, limb, covers=(), sectors=48, margin=0.002):
+def within_part(points, halves, limb, covers=(), ends=(1, -1), sectors=48, margin=0.002):
     """Squeezes the ends of a region onto the classic part along the limb.
 
     Where a region reaches past the end of its part (an inner thigh above the classic crotch, a
     belly below the classic hem) no texel belongs to it, and the last row would be smeared.
     `halves` is the part, with its other half if it has one, so the seam between them is no end.
     `covers` are parts that lie over this one's end: what they hide in the original stays unused.
+    `ends` are the ends to look at, 1 for the far one along the limb and -1 for the near one.
     """
     axis, (p, q), sign = limb.axis, limb.others, limb.sign
     pos, tris, _ = merged(halves)
@@ -1249,7 +1530,7 @@ def within_part(points, halves, limb, covers=(), sectors=48, margin=0.002):
 
     out = t.copy()
     present = np.isin(np.arange(sectors), sector)
-    for end in (1, -1):
+    for end in ends:
         part_end = np.array([(steps[h] * end).max() if h.any() else 0.0 for h in hit]) - margin
         part_end = np.minimum(part_end, np.minimum(np.where(np.roll(seen, 1), np.roll(part_end, 1), np.inf),
                                                    np.where(np.roll(seen, -1), np.roll(part_end, -1), np.inf)))
@@ -1271,7 +1552,7 @@ def within_part(points, halves, limb, covers=(), sectors=48, margin=0.002):
     return moved
 
 
-def textured_region(positions, normals, weights, matched, faces, part, space, rays=True, halves=(), covers=()):
+def textured_region(positions, normals, weights, matched, faces, part, space, rays=True, halves=(), covers=(), ends=(1, -1)):
     """Gives a region the texture coordinates of the classic part at the matching places.
 
     `matched` holds the vertices' places in the classic parts' space. They come from the
@@ -1281,7 +1562,7 @@ def textured_region(positions, normals, weights, matched, faces, part, space, ra
     used, F = np.unique(faces, return_inverse=True)
     F = F.reshape(-1, 3)
     P, N, W = positions[used], normals[used], weights[used]
-    C = within_part(matched[used], halves or [part], space, covers) if isinstance(space, Limb) else matched[used]
+    C = within_part(matched[used], halves or [part], space, covers, ends) if isinstance(space, Limb) else matched[used]
     tris, pos, uv = part["tris"], part["pos"], part["uv"]
     tree = bvh(pos, tris)
     origin_of = space.texture_origin if isinstance(space, Limb) else space.classic_origin
@@ -1297,7 +1578,12 @@ def textured_region(positions, normals, weights, matched, faces, part, space, ra
         return hits, face
 
     H, hit = on_part(C)
-    F, created, H = cut_along(F, H, uv_seams(part), lambda p: unit(p - origin_of(p)))
+    seams = uv_seams(part)
+    in_sight = None
+    if rays and seams and isinstance(space, Torso):
+        middles = np.array([(a + b) / 2 for a, b in seams])
+        in_sight = np.linalg.norm(on_part(middles)[0] - middles, axis=1) < 0.002
+    F, created, H = cut_along(F, H, seams, lambda p: unit(p - origin_of(p)), in_sight)
     if created:
         for u, v, t in created:
             P = np.concatenate([P, (P[u] * (1 - t) + P[v] * t)[None]])
@@ -1348,14 +1634,14 @@ class HandSpace:
         return out
 
 
-def throat_region(body, positions, normals, faces, rim=0.022):
+def throat_region(body, positions, normals, faces, rim=0.02):
     """The throat: unwrapped onto the whole 8x8 neck tile, which the runtime paints to match.
 
     Its upper and side edges go on under the jaw and the hair, so heads of every shape cover them.
     """
     used, F = np.unique(faces, return_inverse=True)
     F = F.reshape(-1, 3)
-    P, N, W, B = positions[used], normals[used], body.weights[used], body.positions[used]
+    P, N, W, B = positions[used], normals[used], body.weights[used], body.source[used]
     n = len(used)
     edges = edges_of(F)
     collar = np.zeros(n, bool)
@@ -1371,7 +1657,10 @@ def throat_region(body, positions, normals, faces, rim=0.022):
     rim_edges = pairs[(count == 1) & covered[pairs].all(1)]
     ring = np.unique(rim_edges)
     index = {int(v): n + i for i, v in enumerate(ring)}
-    inward = unit(np.array([0.0, 0.10, body.NECK_CENTRE_Z + 0.02]) + np.array([0, 1.52, 0]) - P[ring])
+    # Up behind the jaw, which is not the same for every face. Beside the neck, which is, that would
+    # come through the skin: there the edge turns towards the neck's axis.
+    jaw = body.member[FACE][used][ring][:, None]
+    inward = np.where(jaw, unit(np.array([0.0, 1.62, 0.02]) - P[ring]), unit(P[ring] * [0, 1, 0] + [0, 0.015, -0.01] - P[ring]))
     P = np.concatenate([P, P[ring] + inward * rim])
     extra = [t for a, b in rim_edges.tolist() for t in ((a, b, index[b]), (a, index[b], index[a]))]
     F = np.concatenate([F, np.array(extra, dtype=np.int64).reshape(-1, 3)])
@@ -1418,7 +1707,7 @@ def subdivided_rigid(part, levels=2):
     bpy.data.meshes.remove(mesh)
     # split per (vertex, uv)
     key = np.concatenate([loop_vertex[:, None].astype(np.float64), np.round(loop_uv, 5)], 1)
-    uniq, first_loop, inverse = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    _, first_loop, inverse = np.unique(key, axis=0, return_index=True, return_inverse=True)
     inverse = inverse.reshape(-1)
     out_vertex = loop_vertex[first_loop]
     positions = verts[out_vertex]
@@ -1619,7 +1908,9 @@ class BootMaker:
 
 
 class Builder:
-    def __init__(self, layout_path=None):
+    """Builds the files of one sex: the borders between pelvis and thighs are not the same for both."""
+
+    def __init__(self, layout_path=None, sex="male"):
         with open(os.path.join(CREATOR, "manifest.json")) as fh:
             manifest = json.load(fh)
         self.manifest = manifest
@@ -1627,14 +1918,17 @@ class Builder:
         self.rig = Rig(self.layout, manifest)
         self.creator = Creator(self.rig)
         t = time.time()
-        self.body = Body(self.rig, self.creator)
+        own = self.default_set(sex)
+        self.body = Body(self.rig, self.creator, own)
+        self.torsos, self.sets, self.borders = {}, {}, {}
+        self.body.cut_again(self.set_geometry(own))
+        self.torsos, self.sets, self.borders = {}, {}, {}
+        self.body.positions = self.set_geometry(0)
         self.hd_layout = hd_layout(self.layout, self.body.heads)
         self.boots = BootMaker(self.body)
         print(f"base body: {self.body.n} vertices, {len(self.body.faces)} faces ({time.time() - t:.1f}s)")
-        self.sets = {}
-        self.borders = {}
         self.surfaces = {}
-        self.waists = {}
+        self.edges = {}
         self.head_points = None  # classic points of the head fitted last
         self.barefoot = self.barefoot_models()
         self.face_sex = self.face_sexes()
@@ -1651,22 +1945,46 @@ class Builder:
     def set_parts(self, set_index):
         return {p["slot"]: p for p in self.creator.parts(f"bodies/set-{set_index:02d}.glb").values()}
 
+    def sex_of_set(self, set_index):
+        return "female" if set_index >= self.manifest["tables"]["femaleFromSet"] else "male"
+
+    def default_set(self, sex):
+        """The build whose collar and neck every build of that sex shares."""
+        return self.manifest["tables"]["femaleFromSet"] if sex == "female" else 0
+
+    def torso(self, set_index):
+        """A build up to the collar."""
+        if set_index not in self.torsos:
+            body, sex = self.body, self.sex_of_set(set_index)
+            V = body.seat_collar(fit_build(body, self.set_parts(set_index), self.set_parts(0), sex), sex)
+            if set_index != self.default_set(sex):
+                shared = self.torso(self.default_set(sex))
+                V = shared + (V - shared) * body.below_collar[:, None]
+            self.torsos[set_index] = V
+        return self.torsos[set_index]
+
     def set_geometry(self, set_index):
+        """A whole undressed build under its sex's default head."""
         if set_index not in self.sets:
-            female = set_index >= self.manifest["tables"]["femaleFromSet"]
-            self.sets[set_index] = self.body.positions if set_index == 0 else \
-                fit_build(self.body, self.set_parts(set_index), self.set_parts(0), female)
+            above = self.throat_geometry(self.sex_of_set(set_index))
+            self.sets[set_index] = np.where((self.body.above_collar & ~self.body.collar)[:, None], above, self.torso(set_index))
         return self.sets[set_index]
 
+    def texture_points(self, limb, set_index):
+        """Where every point of the body finds its limb's texture in the original's space.
+
+        Torso and hips lie on the original's surface, so that is simply where they are; arms and
+        legs, which keep the Quaternius shape, are laid along the original's.
+        """
+        if limb.name == "torso":
+            return self.set_geometry(set_index)
+        own = self.body.classic_points(limb, self.sex_of_set(set_index))
+        if limb.name.startswith("arm"):
+            return own
+        return own + (self.set_geometry(set_index) - own) * self.body.hip[:, None]
+
     def file_set(self, rel):
-        m = re.search(r"set-?(\d+)", rel)
-        if m:
-            return int(m.group(1))
-        m = re.search(r"(boots|gloves)-k\d+-column(\d+)", rel)
-        if m:
-            column_of = self.manifest["tables"][m.group(1)]["column"]
-            return min(int(s) for s, c in column_of.items() if c == int(m.group(2)))
-        return 0
+        return file_set(rel, self.manifest)
 
     def geometry_for(self, rel, parts):
         """Fitted body positions for every region a source file fills."""
@@ -1682,14 +2000,15 @@ class Builder:
             sex = self.sex_of(rel, by_slot)
             default = self.default_head(sex)
             head, face = by_slot.get(HEAD) or default["head"], by_slot.get(FACE) or default["face"]
-            fitted, self.head_points, _ = fit_head(body, head, face, self.hull_reference(), self.border(sex), sex == "female")
+            fitted, self.head_points = fit_head(body, self.torso(self.default_set(sex)), head, face, self.hull_reference(sex),
+                                                self.default_fit(sex)[1], sex == "female")
             on_head = body.member[HEAD] | body.member[FACE]
             V = np.where(on_head[:, None], fitted, V)
-            only_throat = body.member[NECK] & ~on_head  # for the shading along the jaw
-            V = np.where(only_throat[:, None], self.throat_geometry(sex), V)
+            # the throat itself for the shading along the jaw, its edge so that no gap opens
+            V = np.where((body.member[NECK] & ~body.member[FACE])[:, None], self.throat_geometry(sex), V)
         attire = {s: p for s, p in by_slot.items() if s in body.limb_of}
         if attire:
-            V = fit_attire(body, V, attire, self.set_parts(set_index))
+            V = fit_attire(body, V, attire, self.set_parts(set_index), self.sex_of_set(set_index))
         return V
 
     DEFAULT_HEADS = {"male": "heads/male-s0-h00.glb", "female": "heads/female-s7-h22.glb"}
@@ -1697,35 +2016,38 @@ class Builder:
     def default_head(self, sex):
         return {p["name"]: p for p in self.creator.parts(self.DEFAULT_HEADS[sex]).values()}
 
-    def hull_reference(self):
-        head = self.default_head("male")
+    def hull_reference(self, sex):
+        head = self.default_head(sex)
         return head["head"], head["face"]
 
     def default_fit(self, sex):
+        """The sex's default head on the HD body, the same in classic space, and with its throat."""
         if sex not in self.borders:
-            head = self.default_head(sex)
-            self.borders[sex] = fit_head(self.body, head["head"], head["face"], self.hull_reference(), None, sex == "female")
+            body, parts = self.body, self.hull_reference(sex)
+            fitted, classic = fit_head(body, self.torso(self.default_set(sex)), *parts, parts, None, sex == "female")
+            on_head = body.member[HEAD] | body.member[FACE]
+            # Where neck, throat and collar meet, the border itself has to give way too.
+            loose = (body.member[HEAD] | body.member[NECK]) & ~body.member[FACE] & ~body.collar
+            whole = unfold(self.with_throat(fitted), body.faces[np.isin(body.labels, (HEAD, NECK))], body.n, loose)
+            moved = np.where(on_head[:, None], whole - fitted, 0.0)
+            self.borders[sex] = fitted + moved, classic + moved, whole
         return self.borders[sex]
 
-    def border(self, sex):
-        """Head/face border of the sex's default head (classic space): shared by every head of that sex."""
-        return self.default_fit(sex)[2]
+    def with_throat(self, head):
+        """Draws the Quaternius throat between the jaw, the neck and the collar of a fitted head."""
+        body = self.body
+        throat = body.member[NECK]
+        fixed = throat & (body.member[HEAD] | body.member[FACE] | body.collar)
+        move = np.where(fixed[:, None], head - body.source, 0.0)
+        inside = body.edges[throat[body.edges].all(1)]
+        move = smooth_field(move, inside, body.n, 200, throat & ~fixed, 0.9, closeness(body.source, inside))
+        # The original's neck is short: at that height the Quaternius sinews would be ridges.
+        head = np.where((throat & ~fixed)[:, None], body.source + move, head)
+        return smooth_field(head, inside, body.n, 12, throat & ~fixed)
 
     def throat_geometry(self, sex):
-        """The Quaternius throat, its upper edge on the jaw all heads of that sex share."""
-        body = self.body
-        head = self.default_fit(sex)[0]
-        throat = body.member[NECK]
-        edge = throat & (body.member[HEAD] | body.member[FACE])
-        fixed = edge.copy()
-        for s, member in body.member.items():
-            if s not in HEAD_GROUP:
-                fixed |= throat & member
-        move = np.where(edge[:, None], head - body.positions, 0.0)
-        inside = body.edges[throat[body.edges].all(1)]
-        move = smooth_field(move, inside, body.n, 200, throat & ~fixed, 0.9)
-        on_head = body.member[HEAD] | body.member[FACE]
-        return np.where((on_head & ~throat)[:, None], head, body.positions + move)
+        """The sex's default head with its throat, over the torso every build of that sex shares."""
+        return self.default_fit(sex)[2]
 
     def sex_of(self, rel, by_slot):
         if rel.startswith("heads/"):
@@ -1771,30 +2093,31 @@ class Builder:
         Belts, tails and cloths keep their distance from the skin: they move by the difference
         between the classic and the HD body surface under them.
         """
-        body, pos = self.body, part["pos"]
+        pos = part["pos"]
         bone = self.rig.bones[int(np.bincount(part["joints"]).argmax())]
         if part["slot"] == HAT or bone in ("Head", "neck_01"):
-            return body.head_space.to_hd(pos)
+            return pos + [0, HeadSpace.LIFT, 0]
         hd_tree, classic_tree = self.surfaces_of(self.file_set(rel))
-        limb = body.limb_of[1]
-        t = np.clip(limb.slide_back(pos[:, 1]), 0.45, limb.hi)
-        origin = limb.centre(limb.hd_centre, t)
-        origin[:, 1] = t
-        classic = limb.centre(limb.classic_centre, t)
-        classic[:, 1] = limb.slide(t)
-        out = (pos - classic) * [1, 0, 1]
+        origin = self.torso_axis(pos)
+        out = (pos - origin) * [1, 0, 1]
         direction = unit(out)
         a, fa = cast_inward(hd_tree, origin, direction)
-        b, fb = cast_inward(classic_tree, classic, direction)
-        grow = np.linalg.norm(a - origin, axis=1) - np.linalg.norm(b - classic, axis=1)
+        b, fb = cast_inward(classic_tree, origin, direction)
+        grow = np.linalg.norm(a - origin, axis=1) - np.linalg.norm(b - origin, axis=1)
         known = (fa >= 0) & (fb >= 0)
         grow[~known] = np.median(grow[known]) if known.any() else 0.0
-        moved = origin + out + direction * grow[:, None]
-        moved[:, 1] = limb.slide_back(pos[:, 1])
+        moved = pos + direction * grow[:, None]
         top = pos[:, 1].max()
         if 1.05 < top < 1.10:  # a shirt tail or sash tucks up under the hem at the waist
             moved[:, 1] += 0.014 * smoothstep(top - 0.03, top, pos[:, 1])
         return moved
+
+    def torso_axis(self, points):
+        """The point of the torso's axis at each point's height."""
+        limb = self.body.limb_of[1]
+        out = limb.classic_origin(points)
+        out[:, 1] = points[:, 1]
+        return out
 
     def surfaces_of(self, set_index):
         """Hips, belly, chest and thighs of a build: the HD surface and the classic one."""
@@ -1818,7 +2141,7 @@ class Builder:
         out = (P - classic) * [1, 0, 1]
         direction = unit(out)
         t = limb.slide_back(P[:, 1])
-        origin = limb.centre(limb.hd_centre, t)
+        origin = limb.centre(limb.hd_centre, t) + body.shift[limb.name]
         origin[:, 1] = classic[:, 1] = t
         lifted = P.copy()
         lifted[:, 1] = np.clip(P[:, 1], limb.slide(limb.lo), limb.slide(limb.hi))
@@ -1840,46 +2163,47 @@ class Builder:
         joints, weights = top4(body.weights[skin[face]].mean(1))
         return {**mesh, "positions": positions, "joints": joints, "weights": weights}
 
-    def waist_matched(self, rel, parts, matched):
-        """Moves the matched points near the waist so the HD border falls on the classic one.
+    def border_matched(self, rel, parts, matched, over, under, band):
+        """Moves the matched points near a border around the trunk so it falls on the classic one.
 
-        In the original the abdomen covers the pelvis down to its own lower edge, which hangs
-        lower on heavy builds. That edge is where the HD pelvis begins and the abdomen ends.
+        In the original a part covers the next one down to its own lower edge, and where that edge
+        runs depends on the build and on what is worn: abdomens hang low on heavy men, jackets
+        reach further down in front. There the HD part `over` ends and `under` begins. `band` is
+        how far below and above the border the points move with it.
         """
-        limb = self.body.limb_of[2]
-        bare = self.set_parts(self.file_set(rel))
-        key = tuple((parts if s in parts else bare)[s]["model"] for s in (2, 23))
-        if key not in self.waists:
-            tree = bvh(*merged([(parts if s in parts else bare)[s] for s in (2, 23)])[:2])
-            heights = np.arange(1.00, 1.11, 0.003)
-            angles = np.linspace(-np.pi, np.pi, 49)
+        body, limb, bare = self.body, self.body.limb_of[2], self.set_parts(self.file_set(rel))
+        worn = {s: parts.get(s) or bare[s] for s in over + under}
+        key = tuple(worn[s]["model"] for s in worn)
+        angles = np.linspace(-np.pi, np.pi, 61)
+        both = np.any([body.member[s] for s in over], 0) & np.any([body.member[s] for s in under], 0)
+        origin = limb.classic_origin(matched)
+        angle = np.arctan2(matched[:, 0] - origin[:, 0], matched[:, 2] - origin[:, 2])
+        order = np.nonzero(both)[0][np.argsort(angle[both])]
+        own = np.interp(angles, angle[order], matched[order, 1], period=2 * np.pi)
+        if key not in self.edges:
+            pos, tris, _ = merged(list(worn.values()))
+            tree, first = bvh(pos, tris), sum(len(worn[s]["tris"]) for s in over)
+            heights = np.arange(own.min() - 0.09, own.max() + 0.09, 0.003)
             edge = np.full(len(angles), np.nan)
             for i, a in enumerate(angles):
-                origin = limb.classic_origin(np.stack([0 * heights, heights, 0 * heights], 1))
-                origin[:, 1] = heights
-                ray = np.repeat([[np.sin(a), 0.0, np.cos(a)]], len(heights), 0)
-                _, face = cast_inward(tree, origin, ray)
-                if (face >= 0).any():
-                    edge[i] = heights[face >= 0].min()
+                start = limb.classic_origin(np.stack([0 * heights, heights, 0 * heights], 1))
+                start[:, 1] = heights
+                _, face = cast_inward(tree, start, np.repeat([[np.sin(a), 0.0, np.cos(a)]], len(heights), 0))
+                covered = (face >= 0) & (face < first)
+                if covered.any() and not covered.all():
+                    edge[i] = heights[covered].min()
             ok = ~np.isnan(edge)
-            self.waists[key] = (angles, np.interp(angles, angles[ok], edge[ok]) if ok.any() else np.full(len(angles), 1.08))
-        angles, edge = self.waists[key]
+            self.edges[key] = np.interp(angles, angles[ok], edge[ok]) if ok.any() else own
+        level, border = (np.interp(angle, angles, values) for values in (own, self.edges[key]))
+        low, high, y = level - band[0], level + band[1], matched[:, 1]
+        moved = np.where(y < level, low + (y - low) * (border - low) / (level - low), high - (high - y) * (high - border) / (high - level))
         out = matched.copy()
-        origin = limb.classic_origin(matched)
-        border = np.interp(np.arctan2(matched[:, 0] - origin[:, 0], matched[:, 2] - origin[:, 2]), angles, edge)
-        level = limb.slide(np.array([Body.WAIST_Y]))[0]
-        y = matched[:, 1]
-        low, high = 0.93, 1.20
-        out[:, 1] = np.where(y < level, low + (y - low) * (border - low) / (level - low), high - (high - y) * (high - border) / (high - level))
-        out[:, 1] = np.where((y > low) & (y < high), out[:, 1], y)
+        out[:, 1] = np.where((y > low) & (y < high), moved, y)
         return out
 
     def keep_clear(self, rel, positions, gap=0.006):
         """Pushes a belt or skirt out wherever the skin would come through it."""
-        limb = self.body.limb_of[1]
-        t = np.clip(positions[:, 1], 0.45, limb.hi)
-        origin = limb.centre(limb.hd_centre, t)
-        origin[:, 1] = positions[:, 1]
+        origin = self.torso_axis(positions)
         out = positions - origin
         direction = unit(out)
         skin, face = cast_inward(self.surfaces_of(self.file_set(rel))[0], origin, direction)
@@ -1924,16 +2248,24 @@ class Builder:
                                     {"slot": slot, "partId": part["model"], "uv": "texels", "mode": mode, "source": f"meshes/{rel}"})
                 else:
                     space, rays = self.space_of(slot, part)
-                    matched = self.head_points if slot in (HEAD, FACE) else space.to_classic(body.positions)
+                    if slot in body.limb_of:
+                        matched = self.texture_points(space, self.file_set(rel))
+                    elif slot in (HEAD, FACE):
+                        matched = self.head_points
+                    else:
+                        matched = space.to_classic(body.positions if slot in FEET else body.source)
                     by_slot = {p["slot"]: p for p in parts.values()}
                     twin = by_slot.get({1: 22, 22: 1, 2: 23, 23: 2, 3: 24, 24: 3}.get(slot))
                     halves = [part, twin] if twin else [part]
                     covers = ()
                     if slot in (1, 22, 2, 23):
-                        matched = self.waist_matched(rel, by_slot, matched)
-                    elif slot in (7, 14):
+                        matched = self.border_matched(rel, by_slot, matched, (2, 23), (1, 22), (0.15, 0.12))
+                    if slot in (2, 23, 3, 24):
+                        matched = self.border_matched(rel, by_slot, matched, (3, 24), (2, 23), (0.11, 0.11))
+                    if slot in (7, 14):
                         covers = [by_slot.get(s) or self.set_parts(self.file_set(rel))[s] for s in (1, 22)]
-                    mesh = textured_region(fitted, normals, body.weights, matched, faces, part, space, rays, halves, covers)
+                    mesh = textured_region(fitted, normals, body.weights, matched, faces, part, space, rays, halves, covers,
+                                           TRUNK_ENDS.get(slot, (1, -1)))
             if skirts.get(name) is not None:
                 mesh = joined(mesh, self.place_skirt(rel, skirts[name]))
             writer.add_mesh(name, mesh, {"slot": slot, "partId": part["model"], "uv": "texels", "mode": mode,
@@ -1972,6 +2304,18 @@ def source_files():
             if name.endswith(".glb"):
                 out.append(f"{folder}/{name}")
     return out
+
+
+def file_set(rel, manifest):
+    """The build a source file is made for, 0 if it does not name one."""
+    m = re.search(r"set-?(\d+)", rel)
+    if m:
+        return int(m.group(1))
+    m = re.search(r"(boots|gloves)-k\d+-column(\d+)", rel)
+    if m:
+        column_of = manifest["tables"][m.group(1)]["column"]
+        return min(int(s) for s, c in column_of.items() if c == int(m.group(2)))
+    return 0
 
 
 def referenced_nodes(manifest):
@@ -2014,10 +2358,10 @@ def write_index(builder):
             # World position of every bone head (T-pose, metres): the HD body's own joints.
             "heads": {b["name"]: [round(x, 6) for x in b["worldHead"]] for b in builder.hd_layout["bones"]},
             # Classic T-pose position -> HD position of anything worn on the head: p * scale + offset.
-            "head": {"scale": HeadSpace.SCALE.tolist(),
-                     "offset": [round(float(x), 6) for x in builder.body.head_space.to_hd(np.zeros((1, 3)))[0]]},
+            "head": {"scale": [1.0, 1.0, 1.0],
+                     "offset": [0.0, HeadSpace.LIFT, 0.0]},
             "bootShaft": builder.boots.shaft(),
-            "waistY": Body.WAIST_Y,
+            "waistY": round(builder.body.waist_level(), 6),
         },
         "models": dict(sorted(models.items(), key=lambda kv: int(kv[0]))),
     }
@@ -2028,20 +2372,39 @@ def write_index(builder):
     return missing
 
 
+def sex_of_file(rel, manifest):
+    """The body a file is built on. What both sexes can wear (heads, hats) has no build: the male one."""
+    return "female" if file_set(rel, manifest) >= manifest["tables"]["femaleFromSet"] else "male"
+
+
+def shares(files, jobs):
+    """Deals the files out to the workers: (sex, files) each, as every worker makes one body."""
+    with open(os.path.join(CREATOR, "manifest.json")) as fh:
+        manifest = json.load(fh)
+    by_sex = {}
+    for rel in files:
+        by_sex.setdefault(sex_of_file(rel, manifest), []).append(rel)
+    out = []
+    for sex, own in by_sex.items():
+        workers = min(len(own), max(1, round(jobs * len(own) / len(files))))
+        out += [(sex, own[k::workers]) for k in range(workers)]
+    return out
+
+
 def run_workers(files, jobs, layout):
     """Builds `files` in several Blender processes at once; raises if any of them fails."""
     with tempfile.TemporaryDirectory(prefix="vpg-hd-parts-") as folder:
         workers = []
-        for k in range(jobs):
+        for k, share in enumerate(shares(files, jobs)):
             listing = os.path.join(folder, f"files-{k}.json")
             with open(listing, "w") as fh:
-                json.dump(files[k::jobs], fh)
+                json.dump(share, fh)
             command = [bpy.app.binary_path, "--background", "--factory-startup", "--python-exit-code", "1",
                        "--python", os.path.abspath(__file__), "--", "--files-from", listing]
             workers.append(subprocess.Popen(command + (["--layout", layout] if layout else [])))
         failed = [w.returncode for w in workers if w.wait() != 0]
     if failed:
-        raise SystemExit(f"{len(failed)} of {jobs} workers failed; hd-models.json was not rewritten")
+        raise SystemExit(f"{len(failed)} of {len(workers)} workers failed; hd-models.json was not rewritten")
 
 
 def main(argv=None):
@@ -2055,8 +2418,8 @@ def main(argv=None):
     started = time.time()
     if args.files_from:
         with open(args.files_from) as fh:
-            files = json.load(fh)
-        builder = Builder(args.layout)
+            sex, files = json.load(fh)
+        builder = Builder(args.layout, sex)
         refs = referenced_nodes(builder.manifest)
         for rel in files:
             t = time.time()

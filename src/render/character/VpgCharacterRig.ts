@@ -31,7 +31,8 @@ import type { RigTarget } from "@/render/viewer/retarget";
 import { CharacterComposer } from "./CharacterComposer";
 import { skinSeamFactors } from "./hdSkinSeams";
 import { paintThroat, skinColour } from "./hdThroat";
-import { closeWaist } from "./hdWaist";
+import { sharedNormals } from "./hdNormals";
+import { closeWaist, hangsFromWaist } from "./hdWaist";
 import { meetRim } from "./hdLimbRims";
 
 /**
@@ -51,7 +52,7 @@ import { meetRim } from "./hdLimbRims";
  * dress the HD parts from `meshes-hd/` instead: smooth Quaternius-based meshes
  * already in the T-pose and weighted to up to four VPG bones each. The bones are
  * then at the HD body's own joints and stay there; boots that reach below the
- * floor lift the whole character instead of re-laying out the skeleton.
+ * floor lift and shrink the whole character instead of re-laying out the skeleton.
  */
 
 export interface SlotTilePreview {
@@ -120,6 +121,8 @@ const KNEE_REACH = 0.13;
 const KNEE_FADE = 0.2;
 /** Slots around the throat (chest, upper back, head and face) that lend it their skin colour. */
 const THROAT_NEIGHBOURS = new Set([3, 24, 5, 20]);
+/** Hands, fingers, feet, head and face: small shapes whose shading must stay crisp. */
+const FINELY_MODELLED = new Set([5, 8, 9, 10, 15, 17, 18, 20]);
 /** Slots that meet at the waist: abdomen front and back, pelvis halves. */
 const ABDOMEN_SLOTS = new Set([2, 23]);
 const PELVIS_SLOTS = new Set([1, 22]);
@@ -186,6 +189,14 @@ function texelToTileUvs(texelUvs: ArrayLike<number>, tile: Pick<ComposedTile, "w
   return uvs;
 }
 
+/**
+ * Size of an HD character whose heels reach `lift` below the floor. As in the original, the hips
+ * stay at their height and the body shrinks to the longer leg: nobody is taller for wearing heels.
+ */
+export function heelScale(hipY: number, lift: number): number {
+  return hipY / (hipY + lift);
+}
+
 /** A lower leg widened above the ankle into a boot shaft that meets the boot's collar. */
 export function bootedLeg(positions: Float32Array, shaft: HdModelIndex["rig"]["bootShaft"]): Float32Array {
   const out = new Float32Array(positions);
@@ -217,6 +228,7 @@ export class VpgCharacterRig implements RigTarget {
   private readonly hdGeometryCache = new Map<string, Promise<Map<string, GlbMeshData>>>();
   /** Metres the HD character is raised so the lowest sole touches the floor. */
   private groundLift = 0;
+  private heelScale = 1;
   private rigLayout: VpgRigLayout;
   /** The layout classic parts are converted with; the same as rigLayout outside HD. */
   private classicLayout: VpgRigLayout;
@@ -392,12 +404,13 @@ export class VpgCharacterRig implements RigTarget {
   /** Uniformly scales the character height while keeping soles planted at y = 0. */
   setHeightScale(scale: number): void {
     this.heightScale = Math.min(1.25, Math.max(0.82, scale));
-    if (!this.scene.useRightHandedSystem) {
-      this.rootNode.scaling.set(this.heightScale, this.heightScale, -this.heightScale);
-    } else {
-      this.rootNode.scaling.set(this.heightScale, this.heightScale, this.heightScale);
-    }
-    this.rootNode.position.y = this.groundLift * this.heightScale;
+    this.placeRoot();
+  }
+
+  private placeRoot(): void {
+    const scale = this.heightScale * this.heelScale;
+    this.rootNode.scaling.set(scale, scale, this.scene.useRightHandedSystem ? scale : -scale);
+    this.rootNode.position.y = this.groundLift * scale;
   }
 
   setAppearance(options: { visible?: boolean; view?: MeshView }): void {
@@ -758,7 +771,12 @@ export class VpgCharacterRig implements RigTarget {
 
     const waist = loadedParts
       .filter(({ entry }) => ABDOMEN_SLOTS.has(entry.slot) || PELVIS_SLOTS.has(entry.slot) || EXTRA_SLOTS.has(entry.slot))
-      .map((part) => ({ part, positions: part.data.positions, bare: hd.models[String(part.entry.model)].mode === "body" }));
+      .map((part) => ({
+        part,
+        positions: part.data.positions,
+        indices: part.data.indices,
+        bare: hd.models[String(part.entry.model)].mode === "body",
+      }));
     closeWaist(
       waist.filter(({ part }) => ABDOMEN_SLOTS.has(part.entry.slot)),
       waist.filter(({ part }) => PELVIS_SLOTS.has(part.entry.slot)),
@@ -772,6 +790,18 @@ export class VpgCharacterRig implements RigTarget {
       if (!thigh || !calf) continue;
       thigh.data = { ...thigh.data, positions: meetRim(thigh.data, calf.data, hd.rig.heads[bone], KNEE_REACH, KNEE_FADE) };
     }
+
+    // Rigid pieces and boots have edges of their own; everything else is one skin, tails of shirts included.
+    const skinned = loadedParts.filter(
+      ({ entry, data }) =>
+        !["rigid", "boot"].includes(hd.models[String(entry.model)].mode) ||
+        (EXTRA_SLOTS.has(entry.slot) && hangsFromWaist(data.positions, hd.rig.waistY)),
+    );
+    sharedNormals(
+      skinned.map(({ entry, data }) => ({ ...data, broad: !FINELY_MODELLED.has(entry.slot) })),
+    ).forEach((normals, i) => {
+      skinned[i].data = { ...skinned[i].data, normals };
+    });
 
     const wrapOf = (tile: ComposedSlotTile) => m.pictures[String(tile.source)]?.wrap ?? (["repeat", "repeat"] as const);
     const throat = loadedParts.find((p) => p.entry.slot === NECK_SLOT);
@@ -817,7 +847,7 @@ export class VpgCharacterRig implements RigTarget {
     for (const part of ownGeometry) built.push({ geometry: this.classicPartGeometry(part), tile: part.tile });
     built.sort((a, b) => a.geometry.slot - b.geometry.slot);
 
-    // Heeled boots reach below the floor of the default layout: lift the character instead.
+    // Heeled boots reach below the floor of the default layout: lift the character and shrink it to match.
     let lowest = Infinity;
     for (const { geometry } of built) {
       if (!FOOT_SLOTS.has(geometry.slot)) continue;
@@ -826,7 +856,8 @@ export class VpgCharacterRig implements RigTarget {
     const lift = Number.isFinite(lowest) && lowest < 0 ? -lowest : 0;
     const rigChanged = Math.abs(lift - this.groundLift) > 1e-4;
     this.groundLift = lift;
-    this.rootNode.position.y = lift * this.heightScale;
+    this.heelScale = heelScale(hd.rig.heads.thigh_l[1], lift);
+    this.placeRoot();
 
     this.disposeParts();
     this.tiles = [];
@@ -876,7 +907,7 @@ export class VpgCharacterRig implements RigTarget {
     );
     return buildVpgCharacterGlb(this.rigLayout, glbParts, {
       name,
-      heightScale: this.heightScale,
+      heightScale: this.heightScale * this.heelScale,
       lift: this.groundLift,
     });
   }

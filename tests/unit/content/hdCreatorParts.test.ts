@@ -4,10 +4,17 @@ import { describe, expect, it } from "vitest";
 import type { HdModelIndex } from "@/content/characterCatalog";
 import { CharacterLookBook } from "@/content/characterLook";
 import { readGlbMeshes } from "@/content/glbReader";
-import { DEFAULT_AKI_SOLE_Y, DEFAULT_AKI_TOE_Z, computeVpgRigLayout, withBoneHeads } from "@/content/vpgRig";
+import {
+  DEFAULT_AKI_SOLE_Y,
+  DEFAULT_AKI_TOE_Z,
+  computeVpgRigLayout,
+  transformModularMeshToVpg,
+  withBoneHeads,
+} from "@/content/vpgRig";
 import { VPG_RIG_TEMPLATE } from "@/content/vpgRigTemplate";
 import { CharacterComposer } from "@/render/character/CharacterComposer";
-import { bootedLeg } from "@/render/character/VpgCharacterRig";
+import { bootedLeg, heelScale } from "@/render/character/VpgCharacterRig";
+import { sharedNormals } from "@/render/character/hdNormals";
 import { skinSeamFactors } from "@/render/character/hdSkinSeams";
 import { averageTileColour, looksLikeSkin, paintThroat, skinColour, type Rgb } from "@/render/character/hdThroat";
 import { closeWaist } from "@/render/character/hdWaist";
@@ -81,7 +88,7 @@ describe("HD Character Creator parts", () => {
     }
   });
 
-  it("is built on the HD rig layout the runtime uses: the Quaternius body's own joints", () => {
+  it("is built on the HD rig layout the runtime uses, with the HD body's own joints", () => {
     expect(Object.keys(hdIndex.rig.heads).sort()).toEqual(VPG_RIG_TEMPLATE.map((bone) => bone.name).sort());
     expect(hdIndex.rig.soleY).toBe(layout.soleY);
     expect(hdIndex.rig.scale).toBeCloseTo(layout.scale, 9);
@@ -144,7 +151,76 @@ describe("HD Character Creator parts", () => {
   });
 });
 
+/** A classic part where the classic rig puts it, in metres. */
+function classicPart(model: number, bone: number) {
+  const { src, node, influence } = manifest.models[String(model)];
+  const { positions, normals, indices } = hdMeshes(src).get(node)!;
+  const seams = manifest.skeleton.seams as unknown as Record<number, readonly [number, number] | undefined>;
+  return {
+    positions: transformModularMeshToVpg({ positions, normals: normals ?? [], partBone: bone, influence, seams, rig: classicLayout }).positions,
+    indices,
+  };
+}
+
+/** Width and depth of the parts at a height, null where they have no surface. */
+function sectionSize(parts: readonly { positions: Float32Array; indices: ArrayLike<number> }[], y: number) {
+  const [min, max] = [[Infinity, Infinity], [-Infinity, -Infinity]];
+  for (const { positions: p, indices } of parts) {
+    for (let t = 0; t < indices.length; t += 1) {
+      const a = indices[t] * 3;
+      const b = indices[t % 3 === 2 ? t - 2 : t + 1] * 3;
+      if (p[a + 1] < y === p[b + 1] < y) continue;
+      const f = (y - p[a + 1]) / (p[b + 1] - p[a + 1]);
+      [0, 2].forEach((axis, k) => {
+        const value = p[a + axis] + (p[b + axis] - p[a + axis]) * f;
+        min[k] = Math.min(min[k], value);
+        max[k] = Math.max(max[k], value);
+      });
+    }
+  }
+  return min[0] > max[0] ? null : [max[0] - min[0], max[1] - min[1]];
+}
+
 describe("HD body shape", () => {
+  it("has the size of the original's torso, from hips to chest, in every build", () => {
+    const look = new CharacterLookBook(manifest);
+    const costume = look.normalise(structuredClone(loadWrestler("default").look.costumes[0]));
+    const torso = look.recipe(costume).dressed.filter((entry) => [1, 22, 2, 23, 3, 24].includes(entry.slot));
+    const files = [...new Set(Object.values(manifest.models).map((model) => model.src))].filter((src) => src.includes("/bodies/"));
+    expect(files).toHaveLength(11);
+    for (const src of files) {
+      const models = torso.map(({ slot, model, bone }) => {
+        const { node } = manifest.models[String(model)];
+        const id = Object.keys(manifest.models).find((key) => manifest.models[key].src === src && manifest.models[key].node === node);
+        expect(id, `${src} slot ${slot}`).toBeDefined();
+        return { id: Number(id), bone };
+      });
+      const classic = models.map(({ id, bone }) => classicPart(id, bone));
+      const hd = models.map(({ id }) => hdPart(id));
+      const off = [0, 0];
+      const heights = Array.from({ length: 16 }, (_, i) => 0.96 + i * 0.03);
+      for (const y of heights) {
+        const [was, is] = [sectionSize(classic, y), sectionSize(hd, y)];
+        expect(was && is, `${src} at ${y}`).toBeTruthy();
+        for (const k of [0, 1]) off[k] += Math.abs(is![k] - was![k]) / heights.length;
+      }
+      expect(off[0], `${src} width`).toBeLessThan(0.016);
+      expect(off[1], `${src} depth`).toBeLessThan(0.01);
+    }
+  });
+
+  it("shrinks a body in heels as the original does, so the hips stay where they are", () => {
+    const boot = bounds(hdPart(dressedModels("tori").get(8)!).positions);
+    expect(boot.min[1]).toBeLessThan(-0.02);
+    const classicBoot = bounds(hdMeshes(manifest.models[String(dressedModels("tori").get(8)!)].src).get(manifest.models[String(dressedModels("tori").get(8)!)].node)!.positions);
+    const heeled = computeVpgRigLayout(manifest.skeleton.bones, manifest.skeleton.boneOrder, {
+      soleY: classicBoot.min[1],
+      headCenterAki: manifest.skeleton.headCenter,
+    });
+    expect(heelScale(hdIndex.rig.heads.thigh_l[1], -boot.min[1])).toBeCloseTo(heeled.scale / classicLayout.scale, 2);
+    expect(heelScale(1, 0)).toBe(1);
+  });
+
   it("has fingers in proportion to the hand", () => {
     const at = (bone: string) => hdIndex.rig.heads[bone];
     const span = (a: string, b: string) => Math.hypot(...at(a).map((value, k) => value - at(b)[k]));
@@ -273,6 +349,36 @@ describe("skinSeamFactors", () => {
   it("leaves cloth alone", () => {
     expect(skinSeamFactors([square(0.03, skin), square(-0.03, [20, 20, 40])], skin)).toEqual([null, null]);
   });
+
+  it("leaves a print alone that is as light as skin but has another hue", () => {
+    const gold: Rgb = [170, 130, 75];
+    expect(looksLikeSkin(gold, skin)).toBe(true);
+    expect(skinSeamFactors([square(0.03, skin), square(-0.03, gold)], skin)).toEqual([null, null]);
+  });
+});
+
+describe("sharedNormals", () => {
+  /** Two squares that share the edge x = 0, the right one tilted up by 45 degrees. */
+  const flat = { positions: new Float32Array([-1, 0, 0, 0, 0, 0, 0, 0, 1, -1, 0, 1]), indices: [0, 2, 1, 0, 3, 2] };
+  const tilted = { positions: new Float32Array([0, 0, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1]), indices: [0, 2, 1, 0, 3, 2] };
+  const at = (normals: Float32Array, v: number) => [...normals.subarray(v * 3, v * 3 + 3)];
+
+  it.each([true, false])("gives the points two parts share one normal (broad: %s)", (broad) => {
+    const [a, b] = sharedNormals([{ ...flat, broad }, { ...tilted, broad: false }]);
+    expect(at(a, 1)).toEqual(at(b, 0));
+    expect(at(a, 2)).toEqual(at(b, 3));
+    expect(at(a, 1)[0]).toBeLessThan(-0.1);
+    expect(at(a, 1)[1]).toBeGreaterThan(0.7);
+    expect(at(a, 0)).toEqual([0, 1, 0]);
+    for (const normals of [a, b]) for (let v = 0; v < 4; v += 1) expect(Math.hypot(...at(normals, v))).toBeCloseTo(1, 5);
+  });
+
+  it("does not mix the two sides of a thin sheet", () => {
+    const back = { positions: flat.positions.map((value, i) => (i % 3 === 1 ? -0.004 : value)), indices: [0, 1, 2, 0, 2, 3] };
+    const [front, behind] = sharedNormals([{ ...flat, broad: true }, { ...back, broad: true }]);
+    expect(at(front, 0)[1]).toBeCloseTo(1, 5);
+    expect(at(behind, 0)[1]).toBeCloseTo(-1, 5);
+  });
 });
 
 describe("closeWaist", () => {
@@ -299,6 +405,58 @@ describe("closeWaist", () => {
     expect(radius(top.positions)).toBeCloseTo(0.15, 3);
     expect(radius(bottom.positions)).toBeCloseTo(0.15, 3);
     expect(radius(shared)).toBeCloseTo(0.17, 3);
+  });
+
+  describe("with the tail of a shirt", () => {
+    /** A band from `from` up to `to`, hanging at the back between the two angles (in units of pi). */
+    const tail = (distance: number, from: number, to: number, start = 0, end = 2) => {
+      const steps = 96;
+      const positions: number[] = [];
+      const indices: number[] = [];
+      for (let k = 0; k <= steps; k += 1) {
+        const angle = (start + ((end - start) * k) / steps) * Math.PI;
+        for (const y of [from, to]) positions.push(Math.sin(angle) * distance, y, Math.cos(angle) * distance);
+        if (k < steps) indices.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2);
+      }
+      return { positions: new Float32Array(positions), indices };
+    };
+    const shirt = () => ({ positions: new Float32Array([...ring(0.16, 1), ...ring(0.18, 1.02), ...ring(0.2, 1.2)]), bare: false });
+    const radii = (positions: Float32Array, y: number) =>
+      Array.from({ length: positions.length / 3 }, (_, i) => i * 3)
+        .filter((i) => Math.abs(positions[i + 1] - y) < 1e-4)
+        .map((i) => ({ r: Math.hypot(positions[i], positions[i + 2]), front: positions[i + 2] > 0 }));
+
+    it("runs the shirt into the tail and leaves the trousers under it alone", () => {
+      const [top, bottom, worn] = [shirt(), { positions: ring(0.14, 1), bare: true }, tail(0.2, 0.8, 1.02)];
+      closeWaist([top], [bottom], [worn], 1);
+      for (const y of [1, 1.02]) for (const { r } of radii(top.positions, y)) expect(Math.abs(r - 0.2)).toBeLessThan(0.005);
+      for (const { r } of radii(top.positions, 1.2)) expect(r).toBeCloseTo(0.2, 5);
+      expect(radius(bottom.positions)).toBeCloseTo(0.14, 5);
+    });
+
+    it("closes an open jacket on the trousers at the front only", () => {
+      const [top, bottom, worn] = [shirt(), { positions: ring(0.14, 1), bare: true }, tail(0.2, 0.8, 1.02, 0.6, 1.4)];
+      closeWaist([top], [bottom], [worn], 1);
+      const [front, back] = [top.positions[2], -top.positions[48 * 3 + 2]];
+      expect(front).toBeCloseTo(0.14, 3);
+      expect(Math.abs(back - 0.2)).toBeLessThan(0.005);
+    });
+
+    it("lifts a tail that starts below the shirt's edge", () => {
+      const worn = tail(0.2, 0.8, 0.97);
+      closeWaist([shirt()], [{ positions: ring(0.14, 1), bare: true }], [worn], 1);
+      const heights = [...worn.positions].filter((_, i) => i % 3 === 1);
+      expect(Math.max(...heights)).toBeGreaterThan(1);
+      expect(Math.min(...heights)).toBeCloseTo(0.8, 5);
+    });
+
+    it("ignores extras that do not hang from the waist", () => {
+      const [top, cape] = [shirt(), tail(0.3, 0.5, 1.4)];
+      const before = cape.positions;
+      closeWaist([top], [{ positions: ring(0.14, 1), bare: true }], [cape], 1);
+      expect(cape.positions).toBe(before);
+      expect(radius(top.positions)).toBeCloseTo(0.14, 3);
+    });
   });
 });
 
