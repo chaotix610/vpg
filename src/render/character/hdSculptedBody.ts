@@ -19,6 +19,17 @@ const CELL = 0.02;
 const BLEND = 0.012;
 /** That distance at most goes this far beyond the nearest point, for places far off the skin. */
 const WIDEST_BLEND = 0.05;
+/**
+ * Cloth further off the skin than `CLOSE` hangs more and more freely, and from `LOOSE` on quite: it goes
+ * where the body around it goes on the whole (over `HANGING_BLEND` more), not into every hollow.
+ */
+const [CLOSE, LOOSE, HANGING_BLEND] = [0.015, 0.05, 0.1];
+/** A skirt hangs from the hips: from `HIPS` down to `THIGHS` (heights) cloth gets loose this much sooner. */
+const [HIPS, THIGHS, SOONER] = [0.98, 0.88, 0.5];
+const smoothstep = (low: number, high: number, value: number) => {
+  const t = Math.min(Math.max((value - low) / (high - low), 0), 1);
+  return t * t * (3 - 2 * t);
+};
 /** Cloth this close to the skin moves with the breasts; from `FREE` on it hangs from the chest. */
 const [HELD, FREE] = [0.03, 0.08];
 const FIRST_BREAST_JOINT = VPG_RIG_TEMPLATE.length;
@@ -193,7 +204,9 @@ export class BodyShape {
       let reach = CELL;
       for (this.near(x, y, z, reach, found, squares); !found.length; this.near(x, y, z, reach, found, squares)) reach *= 2;
       const closest = Math.sqrt(Math.min(...squares));
-      reach = closest + Math.min(closest * 0.5 + BLEND, WIDEST_BLEND);
+      const sooner = 1 - SOONER * (1 - smoothstep(THIGHS, HIPS, y));
+      const hangs = smoothstep(CLOSE * sooner, LOOSE * sooner, closest);
+      reach = closest + Math.min(closest * 0.5 + BLEND, WIDEST_BLEND) + hangs * HANGING_BLEND;
       this.near(x, y, z, reach, found, squares);
 
       matrix.fill(0);
@@ -203,11 +216,12 @@ export class BodyShape {
         const distance = Math.sqrt(squares[i]);
         // Falls to nothing at the end of the reach, and grows without limit at the point itself.
         const w = ((reach - distance) / (reach * Math.max(distance, 1e-7))) ** 2;
-        const [dx, dy, dz] = [x - from[p * 3], y - from[p * 3 + 1], z - from[p * 3 + 2]];
+        const away = [x - from[p * 3], y - from[p * 3 + 1], z - from[p * 3 + 2]];
+        const [dx, dy, dz] = away.map((d) => d * (1 - hangs));
         const m = p * 9;
-        px += w * (to[p * 3] + stretch[m] * dx + stretch[m + 1] * dy + stretch[m + 2] * dz);
-        py += w * (to[p * 3 + 1] + stretch[m + 3] * dx + stretch[m + 4] * dy + stretch[m + 5] * dz);
-        pz += w * (to[p * 3 + 2] + stretch[m + 6] * dx + stretch[m + 7] * dy + stretch[m + 8] * dz);
+        px += w * (to[p * 3] + away[0] * hangs + stretch[m] * dx + stretch[m + 1] * dy + stretch[m + 2] * dz);
+        py += w * (to[p * 3 + 1] + away[1] * hangs + stretch[m + 3] * dx + stretch[m + 4] * dy + stretch[m + 5] * dz);
+        pz += w * (to[p * 3 + 2] + away[2] * hangs + stretch[m + 6] * dx + stretch[m + 7] * dy + stretch[m + 8] * dz);
         for (let k = 0; k < 9; k += 1) matrix[k] += w * stretch[m + k];
         left += w * breasts[p * 2];
         right += w * breasts[p * 2 + 1];

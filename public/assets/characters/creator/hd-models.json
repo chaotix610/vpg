@@ -1735,7 +1735,7 @@
   "4611": {
    "src": "meshes-hd/extras/extras-g1-set3.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "4612": {
    "src": "meshes-hd/swaps/ring-k4-set3.glb",
@@ -1990,7 +1990,7 @@
   "4662": {
    "src": "meshes-hd/extras/extras-g1-set4.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "4663": {
    "src": "meshes-hd/swaps/ring-k4-set4.glb",
@@ -2245,7 +2245,7 @@
   "4713": {
    "src": "meshes-hd/extras/extras-g1-set2.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "4714": {
    "src": "meshes-hd/swaps/ring-k4-set2.glb",
@@ -2500,7 +2500,7 @@
   "4764": {
    "src": "meshes-hd/extras/extras-g1-set1.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "4765": {
    "src": "meshes-hd/swaps/ring-k4-set1.glb",
@@ -2885,7 +2885,7 @@
   "4841": {
    "src": "meshes-hd/extras/extras-g1-set0.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "4842": {
    "src": "meshes-hd/swaps/ring-k4-set0.glb",
@@ -3040,7 +3040,7 @@
   "4872": {
    "src": "meshes-hd/extras/extras-g10-set10.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "4873": {
    "src": "meshes-hd/swaps/ring-k10-set10.glb",
@@ -3145,7 +3145,7 @@
   "4893": {
    "src": "meshes-hd/extras/extras-g1-set10.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "4894": {
    "src": "meshes-hd/swaps/ring-k4-set10.glb",
@@ -3190,7 +3190,7 @@
   "4902": {
    "src": "meshes-hd/extras/extras-g11-set10.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "4903": {
    "src": "meshes-hd/swaps/ring-k12-set10.glb",
@@ -3295,7 +3295,7 @@
   "4923": {
    "src": "meshes-hd/extras/extras-g10-set6.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "4924": {
    "src": "meshes-hd/swaps/ring-k10-set6.glb",
@@ -3350,7 +3350,7 @@
   "4934": {
    "src": "meshes-hd/extras/extras-g1-set6.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "4935": {
    "src": "meshes-hd/swaps/ring-k4-set6.glb",
@@ -3395,7 +3395,7 @@
   "4943": {
    "src": "meshes-hd/extras/extras-g11-set6.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "4944": {
    "src": "meshes-hd/swaps/ring-k12-set6.glb",
@@ -3550,7 +3550,7 @@
   "4974": {
    "src": "meshes-hd/extras/extras-g10-set9.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "4975": {
    "src": "meshes-hd/swaps/ring-k10-set9.glb",
@@ -3655,7 +3655,7 @@
   "4995": {
    "src": "meshes-hd/extras/extras-g1-set9.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "4996": {
    "src": "meshes-hd/swaps/ring-k4-set9.glb",
@@ -3700,7 +3700,7 @@
   "5004": {
    "src": "meshes-hd/extras/extras-g11-set9.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5005": {
    "src": "meshes-hd/swaps/ring-k12-set9.glb",
@@ -3855,7 +3855,7 @@
   "5035": {
    "src": "meshes-hd/extras/extras-g10-set0.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5036": {
    "src": "meshes-hd/swaps/ring-k10-set0.glb",
@@ -3960,7 +3960,7 @@
   "5056": {
    "src": "meshes-hd/extras/extras-g1-set7.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5057": {
    "src": "meshes-hd/swaps/ring-k4-set7.glb",
@@ -4005,7 +4005,7 @@
   "5065": {
    "src": "meshes-hd/extras/extras-g11-set0.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5066": {
    "src": "meshes-hd/swaps/ring-k12-set0.glb",
@@ -4150,7 +4150,7 @@
   "5094": {
    "src": "meshes-hd/extras/extras-g11-set7.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5095": {
    "src": "meshes-hd/swaps/ring-k12-set7.glb",
@@ -7251,12 +7251,12 @@
   "5818": {
    "src": "meshes-hd/extras/extras-g6-set3.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5819": {
    "src": "meshes-hd/extras/extras-g6-set3.glb",
    "node": "extra_1",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5820": {
    "src": "meshes-hd/swaps/entrance-k1-set3.glb",
@@ -7311,12 +7311,12 @@
   "5830": {
    "src": "meshes-hd/extras/extras-g7-set3.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5831": {
    "src": "meshes-hd/extras/extras-g7-set3.glb",
    "node": "extra_1",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5832": {
    "src": "meshes-hd/swaps/entrance-k2-set3.glb",
@@ -7381,12 +7381,12 @@
   "5844": {
    "src": "meshes-hd/extras/extras-g8-set3.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5845": {
    "src": "meshes-hd/extras/extras-g8-set3.glb",
    "node": "extra_1",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5846": {
    "src": "meshes-hd/swaps/entrance-k3-set3.glb",
@@ -7436,7 +7436,7 @@
   "5855": {
    "src": "meshes-hd/extras/extras-g9-set3.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5856": {
    "src": "meshes-hd/swaps/ring-k9-set3.glb",
@@ -7486,12 +7486,12 @@
   "5865": {
    "src": "meshes-hd/extras/extras-g6-set4.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5866": {
    "src": "meshes-hd/extras/extras-g6-set4.glb",
    "node": "extra_1",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5867": {
    "src": "meshes-hd/swaps/entrance-k1-set4.glb",
@@ -7546,12 +7546,12 @@
   "5877": {
    "src": "meshes-hd/extras/extras-g7-set4.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5878": {
    "src": "meshes-hd/extras/extras-g7-set4.glb",
    "node": "extra_1",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5879": {
    "src": "meshes-hd/swaps/entrance-k2-set4.glb",
@@ -7616,12 +7616,12 @@
   "5891": {
    "src": "meshes-hd/extras/extras-g8-set4.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5892": {
    "src": "meshes-hd/extras/extras-g8-set4.glb",
    "node": "extra_1",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5893": {
    "src": "meshes-hd/swaps/entrance-k3-set4.glb",
@@ -7671,7 +7671,7 @@
   "5902": {
    "src": "meshes-hd/extras/extras-g9-set4.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5903": {
    "src": "meshes-hd/swaps/ring-k9-set4.glb",
@@ -7721,12 +7721,12 @@
   "5912": {
    "src": "meshes-hd/extras/extras-g6-set1.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5913": {
    "src": "meshes-hd/extras/extras-g6-set1.glb",
    "node": "extra_1",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5914": {
    "src": "meshes-hd/swaps/entrance-k1-set1.glb",
@@ -7781,12 +7781,12 @@
   "5924": {
    "src": "meshes-hd/extras/extras-g7-set0.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5925": {
    "src": "meshes-hd/extras/extras-g7-set0.glb",
    "node": "extra_1",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5926": {
    "src": "meshes-hd/swaps/entrance-k2-set0.glb",
@@ -7851,12 +7851,12 @@
   "5938": {
    "src": "meshes-hd/extras/extras-g8-set0.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5939": {
    "src": "meshes-hd/extras/extras-g8-set0.glb",
    "node": "extra_1",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5940": {
    "src": "meshes-hd/swaps/entrance-k3-set0.glb",
@@ -7906,7 +7906,7 @@
   "5949": {
    "src": "meshes-hd/extras/extras-g9-set1.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5950": {
    "src": "meshes-hd/swaps/ring-k9-set1.glb",
@@ -7956,12 +7956,12 @@
   "5959": {
    "src": "meshes-hd/extras/extras-g6-set0.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5960": {
    "src": "meshes-hd/extras/extras-g6-set0.glb",
    "node": "extra_1",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5961": {
    "src": "meshes-hd/swaps/entrance-k1-set0.glb",
@@ -8011,7 +8011,7 @@
   "5970": {
    "src": "meshes-hd/extras/extras-g9-set0.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5971": {
    "src": "meshes-hd/swaps/ring-k9-set0.glb",
@@ -8061,12 +8061,12 @@
   "5980": {
    "src": "meshes-hd/extras/extras-g6-set10.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5981": {
    "src": "meshes-hd/extras/extras-g6-set10.glb",
    "node": "extra_1",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5982": {
    "src": "meshes-hd/swaps/entrance-k1-set10.glb",
@@ -8121,12 +8121,12 @@
   "5992": {
    "src": "meshes-hd/extras/extras-g7-set10.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5993": {
    "src": "meshes-hd/extras/extras-g7-set10.glb",
    "node": "extra_1",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "5994": {
    "src": "meshes-hd/swaps/entrance-k2-set10.glb",
@@ -8191,12 +8191,12 @@
   "6006": {
    "src": "meshes-hd/extras/extras-g8-set10.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "6007": {
    "src": "meshes-hd/extras/extras-g8-set10.glb",
    "node": "extra_1",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "6008": {
    "src": "meshes-hd/swaps/entrance-k3-set10.glb",
@@ -8246,7 +8246,7 @@
   "6017": {
    "src": "meshes-hd/extras/extras-g9-set10.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "6018": {
    "src": "meshes-hd/swaps/ring-k9-set10.glb",
@@ -8296,12 +8296,12 @@
   "6027": {
    "src": "meshes-hd/extras/extras-g6-set6.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "6028": {
    "src": "meshes-hd/extras/extras-g6-set6.glb",
    "node": "extra_1",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "6029": {
    "src": "meshes-hd/swaps/entrance-k1-set6.glb",
@@ -8351,7 +8351,7 @@
   "6038": {
    "src": "meshes-hd/extras/extras-g9-set6.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "6039": {
    "src": "meshes-hd/swaps/ring-k9-set6.glb",
@@ -8401,12 +8401,12 @@
   "6048": {
    "src": "meshes-hd/extras/extras-g6-set8.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "6049": {
    "src": "meshes-hd/extras/extras-g6-set8.glb",
    "node": "extra_1",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "6050": {
    "src": "meshes-hd/swaps/entrance-k1-set8.glb",
@@ -8461,12 +8461,12 @@
   "6060": {
    "src": "meshes-hd/extras/extras-g7-set6.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "6061": {
    "src": "meshes-hd/extras/extras-g7-set6.glb",
    "node": "extra_1",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "6062": {
    "src": "meshes-hd/swaps/entrance-k2-set6.glb",
@@ -8531,12 +8531,12 @@
   "6074": {
    "src": "meshes-hd/extras/extras-g8-set6.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "6075": {
    "src": "meshes-hd/extras/extras-g8-set6.glb",
    "node": "extra_1",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "6076": {
    "src": "meshes-hd/swaps/entrance-k3-set6.glb",
@@ -8586,7 +8586,7 @@
   "6085": {
    "src": "meshes-hd/extras/extras-g9-set8.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "6086": {
    "src": "meshes-hd/swaps/ring-k9-set8.glb",
@@ -8636,12 +8636,12 @@
   "6095": {
    "src": "meshes-hd/extras/extras-g6-set7.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "6096": {
    "src": "meshes-hd/extras/extras-g6-set7.glb",
    "node": "extra_1",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "6097": {
    "src": "meshes-hd/swaps/entrance-k1-set7.glb",
@@ -8696,12 +8696,12 @@
   "6107": {
    "src": "meshes-hd/extras/extras-g7-set7.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "6108": {
    "src": "meshes-hd/extras/extras-g7-set7.glb",
    "node": "extra_1",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "6109": {
    "src": "meshes-hd/swaps/entrance-k2-set7.glb",
@@ -8766,12 +8766,12 @@
   "6121": {
    "src": "meshes-hd/extras/extras-g8-set7.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "6122": {
    "src": "meshes-hd/extras/extras-g8-set7.glb",
    "node": "extra_1",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "6123": {
    "src": "meshes-hd/swaps/entrance-k3-set7.glb",
@@ -8821,7 +8821,7 @@
   "6132": {
    "src": "meshes-hd/extras/extras-g9-set7.glb",
    "node": "extra_0",
-   "mode": "rigid"
+   "mode": "attire"
   },
   "6133": {
    "src": "meshes-hd/swaps/ring-k9-set7.glb",

@@ -13,11 +13,15 @@ export interface ShadedPart {
   readonly indices: ArrayLike<number>;
   /** For the whole part, or for each of its vertices. */
   readonly broad: boolean | ArrayLike<number>;
+  /** Vertices of a flap that goes on out of sight: it has normals of its own and does not shade the skin it hangs on. */
+  readonly hidden?: ArrayLike<number>;
 }
 
 interface Place {
   /** Touched by a broad surface: every part that meets there shades it the same way. */
   broad: boolean;
+  /** Only on a flap. */
+  readonly hidden: boolean;
   readonly at: readonly [number, number, number];
   readonly sum: [number, number, number];
 }
@@ -33,25 +37,28 @@ const cell = (value: number) => Math.floor(value / PATCH);
 
 export function sharedNormals(parts: readonly ShadedPart[]): Float32Array[] {
   const places = new Map<string, Place>();
-  const placesOf = parts.map(({ positions: p, broad }) =>
+  const placesOf = parts.map(({ positions: p, broad, hidden }) =>
     Array.from({ length: p.length / 3 }, (_, v) => {
       const at = [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]] as const;
       const key = at.map((value) => Math.round(value / WELD)).join();
       const wide = typeof broad === "boolean" ? broad : Boolean(broad[v]);
+      if (hidden?.[v]) return { broad: false, hidden: true, at, sum: [0, 0, 0] } satisfies Place;
       let place = places.get(key);
-      if (!place) places.set(key, (place = { broad: wide, at, sum: [0, 0, 0] }));
+      if (!place) places.set(key, (place = { broad: wide, hidden: false, at, sum: [0, 0, 0] }));
       place.broad ||= wide;
       return place;
     }),
   );
-  parts.forEach(({ positions: p, indices }, part) => {
+  parts.forEach(({ positions: p, indices, hidden }, part) => {
     for (let t = 0; t < indices.length; t += 3) {
+      const flap = Boolean(hidden && (hidden[indices[t]] || hidden[indices[t + 1]] || hidden[indices[t + 2]]));
       const [a, b, c] = [indices[t] * 3, indices[t + 1] * 3, indices[t + 2] * 3];
       const [ux, uy, uz] = [p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]];
       const [vx, vy, vz] = [p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2]];
       const normal = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
       for (let k = 0; k < 3; k += 1) {
-        const { sum } = placesOf[part][indices[t + k]];
+        const { sum, hidden: onFlap } = placesOf[part][indices[t + k]];
+        if (flap && !onFlap) continue;
         for (let i = 0; i < 3; i += 1) sum[i] += normal[i];
       }
     }
@@ -90,8 +97,9 @@ export function sharedNormals(parts: readonly ShadedPart[]): Float32Array[] {
     const normals = new Float32Array(own.length * 3);
     own.forEach((place, v) => {
       const sum = place.broad ? average(place) : place.sum;
-      const length = Math.hypot(...sum) || 1;
-      for (let i = 0; i < 3; i += 1) normals[v * 3 + i] = sum[i] / length;
+      const length = Math.hypot(...sum);
+      // A point with triangles of no size only faces up: shaders cannot take a normal of no length.
+      for (let i = 0; i < 3; i += 1) normals[v * 3 + i] = length ? sum[i] / length : i === 1 ? 1 : 0;
     });
     return normals;
   });

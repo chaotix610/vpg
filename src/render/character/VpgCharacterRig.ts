@@ -34,7 +34,7 @@ import { CharacterComposer } from "./CharacterComposer";
 import { BodyShape } from "./hdSculptedBody";
 import { bareTriangles, collarSkin, headgearPicture, hexRgb, neckVertices, paintHead, tuckedUnder, type HeadPaint } from "./hdSculptedHead";
 import { skinSeamFactors } from "./hdSkinSeams";
-import { paintThroat, skinColour } from "./hdThroat";
+import { flapVertices, paintThroat, skinColour } from "./hdThroat";
 import { sharedNormals } from "./hdNormals";
 import { closeWaist, hangsFromWaist } from "./hdWaist";
 import { meetRim } from "./hdLimbRims";
@@ -226,14 +226,18 @@ export function heelScale(hipY: number, lift: number): number {
   return hipY / (hipY + lift);
 }
 
+/** Cloth further from the middle of the ankle than this (metres) hangs over the boot: no part of it is widened. */
+const [IN_SHAFT, OVER_SHAFT] = [0.075, 0.1];
+
 /** A lower leg widened above the ankle into a boot shaft that meets the boot's collar. */
 export function bootedLeg(positions: Float32Array, shaft: HdModelIndex["rig"]["bootShaft"]): Float32Array {
   const out = new Float32Array(positions);
   const [centreX, centreZ] = shaft.centre;
   for (let i = 0; i < out.length; i += 3) {
     const t = Math.min(Math.max((out[i + 1] - shaft.from) / (shaft.to - shaft.from), 0), 1);
-    const grow = (shaft.scale - 1) * (1 - t * t * (3 - 2 * t));
     const x = out[i] < 0 ? -centreX : centreX;
+    const over = Math.min(Math.max((Math.hypot(out[i] - x, out[i + 2] - centreZ) - IN_SHAFT) / (OVER_SHAFT - IN_SHAFT), 0), 1);
+    const grow = (shaft.scale - 1) * (1 - t * t * (3 - 2 * t)) * (1 - over);
     out[i] += (out[i] - x) * grow;
     out[i + 2] += (out[i + 2] - centreZ) * grow;
   }
@@ -1039,6 +1043,7 @@ export class VpgCharacterRig implements RigTarget {
       skinned.map(({ entry, data }) => ({
         ...data,
         broad: sculptedHead && entry.slot === HEAD_SLOT ? neckVertices(data.positions) : !FINELY_MODELLED.has(entry.slot),
+        hidden: entry.slot === NECK_SLOT && data.uvs ? flapVertices(data.uvs) : undefined,
       })),
     ).forEach((normals, i) => {
       skinned[i].data = { ...skinned[i].data, normals };

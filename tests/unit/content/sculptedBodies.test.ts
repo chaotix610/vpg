@@ -159,11 +159,26 @@ describe("bending parts onto a sculpted body", () => {
     expect(gaps[Math.floor(gaps.length * 0.05)]).toBeGreaterThan(0.005);
   });
 
+  it.each(bodies)("$name lets a robe hang in front of the legs instead of dipping between them", ({ shape }) => {
+    // A sheet of cloth in front of the thighs, one point per centimetre.
+    const [columns, rows] = [25, 40];
+    const positions = new Float32Array(columns * rows * 3);
+    for (let r = 0; r < rows; r += 1) for (let c = 0; c < columns; c += 1) positions.set([(c - 12) / 100, 0.4 + r / 100, 0.16], (r * columns + c) * 3);
+    const bent = shape.bend({ positions, normals: null, joints: null, weights: null }).positions;
+    const z = (r: number, c: number) => bent[(r * columns + c) * 3 + 2];
+    let crease = 0;
+    for (let r = 0; r < rows; r += 1) for (let c = 2; c < columns - 2; c += 1) crease = Math.max(crease, Math.abs(z(r, c - 2) - 2 * z(r, c) + z(r, c + 2)));
+    expect(crease).toBeLessThan(0.0025);
+  });
+
   it.each(bodies)("$name leaves heads, and what is worn on them, where they are", ({ shape }) => {
     for (const [name, spec] of Object.entries(heads.heads)) {
       const { positions } = read(spec.src).get(spec.skin)!;
       const bent = shape.bend({ positions, normals: null, joints: null, weights: null }).positions;
-      expect(furthestMove(positions, bent), name).toBeLessThan(1.5e-3);
+      expect(furthestMove(positions, bent), name).toBeLessThan(3e-3);
+      // Only the foot of the neck, right above the collar, gives way a little to the chest.
+      const above = positions.map((value, i) => (positions[i - (i % 3) + 1] > 1.46 ? value : 0));
+      expect(furthestMove(above, bent.map((value, i) => (positions[i - (i % 3) + 1] > 1.46 ? value : 0))), name).toBeLessThan(1.5e-3);
     }
   });
 

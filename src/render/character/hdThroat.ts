@@ -27,6 +27,14 @@ const TILE_SIZE = 64;
 const REACH = 0.03;
 const BLEND_STEPS = 400;
 
+/** The skin of the throat fills the neck tile down to this row; the flap behind the jaw lies below it. */
+const SKIN_ROWS = 6;
+
+/** The vertices of the throat's flap, which goes on out of sight behind the jaw and in the neck. */
+export function flapVertices(uvs: ArrayLike<number>): Uint8Array {
+  return Uint8Array.from({ length: uvs.length / 2 }, (_, v) => (uvs[v * 2 + 1] > SKIN_ROWS + 0.5 ? 1 : 0));
+}
+
 const wrapCoordinate = (value: number, size: number, mode: WrapMode): number => {
   const i = Math.floor(value);
   if (mode === "clamp") return Math.min(Math.max(i, 0), size - 1);

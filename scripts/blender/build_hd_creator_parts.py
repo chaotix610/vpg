@@ -27,11 +27,15 @@ How a part is made
                cross-sections are scaled by classic build / classic default build, a woman's
                skin moves to the classic shape by a smoothed distance;
        attire  stands off the body as far as the classic piece stands off its classic build;
-               skirts modelled over a leg become a second layer that swings with the thigh;
+               trouser legs have the classic outline from the knee down; layers modelled over a
+               leg become a second layer that swings with the thigh;
+       garment (skirts, robes, coats) the classic panels on the legs and the strips between them
+               become one shell with the classic outline, seen from the body's axis, that swings
+               with both legs; hips and legs under it are fitted as if it were not there;
        boot    the classic boot, subdivided, on a flat edged sole, its collar on the HD ankle
                (rig.bootShaft tells the runtime how far to widen the lower leg above it);
        head    the outer hull of the classic head and face, smoothed, from the crown to the
-               original's neck opening;
+               original's neck opening; the lips, which would fold over, are spread out first;
        keep    hands, fingers and bare feet keep the Quaternius shape; the throat follows the jaw.
   4. UVs. A point of the torso or the hips looks up its texel where it is, along a ray from the
      torso's axis; one of an arm or a leg at the same place along the classic limb. Borders are
@@ -39,7 +43,7 @@ How a part is made
      are squeezed onto the classic part. Triangles are cut exactly along the classic UV seams, so
      none spans one. UVs stay in the original texel units. The throat is unwrapped over the neck
      tile, which the runtime paints.
-  5. Hats and extras (slots 21 and 25-27) have no body region: the original mesh gets two levels
+  5. Hats and other extras (slots 21 and 25-27) have no body region: the original mesh gets two levels
      of Catmull-Clark subdivision, keeps its distance from the skin and is rigidly skinned.
      Hats keep the original's size, or the head would come through them.
 
@@ -460,6 +464,25 @@ def unfold(positions, faces, n, movable, rounds=40):
             break
         V = smooth_field(V, edges, n, 1, touched, 0.7)
     return V
+
+
+def untangled(directions, faces, movable, rounds=8):
+    """Spreads the points around folds, like the lips, until every place is seen from the middle once.
+
+    Points of unit length. The wider the fold, the more of its surroundings give way.
+    """
+    edges, n, out = edges_of(faces), len(directions), directions.copy()
+    for rings in range(2, 2 + rounds):
+        corners = out[faces]
+        folded = np.einsum("ij,ij->i", np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]), corners.sum(1)) <= 0
+        if not folded.any():
+            break
+        region = np.zeros(n)
+        region[faces[folded]] = 1
+        for _ in range(rings):
+            region += neighbour_sum(region[:, None], edges, n)[:, 0]
+        out = unit(smooth_field(out, edges, n, 150, (region > 0) & movable))
+    return out
 
 
 def kernel(positions, faces, sel, reach):
@@ -1090,6 +1113,9 @@ class Body:
         self.above_collar = self.member[HEAD] | self.member[FACE] | self.member[NECK]
         # Where head and neck meet the torso.
         self.collar = self.above_collar & np.any([m for s, m in self.member.items() if s not in HEAD_GROUP], axis=0)
+        # The top of the torso, with the skin around it that shows which way is out there.
+        self.shoulders = ~self.above_collar & (self.trap_height(self.source) > -0.075)
+        self.around_collar = self.faces[~np.isin(self.labels, HEAD_GROUP) & self.shoulders[self.faces].any(1)]
 
     def place(self):
         """Sets the joints, and how every point finds its place in the original's space."""
@@ -1162,6 +1188,34 @@ class Body:
         near = ~self.above_collar & (self.trap_height(self.source) > -reach)
         inside = self.edges[(~self.above_collar | self.collar)[self.edges].all(1)]
         return positions + smooth_field(move, inside, self.n, 400, near, 0.9, closeness(self.source, inside))
+
+    def eased_to_collar(self, V, near=0.006, reach=0.020):
+        """Lays the skin right below the collar out from the collar's own line.
+
+        Some of its points are only a millimetre away from that line on the Quaternius body. Moved like
+        their surroundings they would end up on its other side, and their triangles would face inwards.
+        """
+        rim = self.edges[self.collar[self.edges].all(1)]
+        used = np.concatenate([np.sort(self.faces[~np.isin(self.labels, HEAD_GROUP)][:, k], 1) for k in ([0, 1], [1, 2], [2, 0])])
+        rim = rim[np.isin(rim @ [self.n, 1], used @ [self.n, 1])]
+        sel = np.nonzero(~self.above_collar & (self.trap_height(self.source) > -0.06))[0]
+        a, b = self.source[rim[:, 0]], self.source[rim[:, 1]]
+        along = np.clip(((self.source[sel][:, None] - a) * (b - a)).sum(2) / ((b - a) ** 2).sum(1), 0, 1)
+        away = np.linalg.norm(self.source[sel][:, None] - (a + (b - a) * along[..., None]), axis=2)
+        nearest_rim = away.argmin(1)
+        own = np.arange(len(sel))
+        t, away = along[own, nearest_rim][:, None], away[own, nearest_rim]
+        ends = rim[nearest_rim]
+        foot = V[ends[:, 0]] * (1 - t) + V[ends[:, 1]] * t
+        # the slope of the skin a little further out, averaged along the collar
+        out = (away > reach / 2) & (away < 2 * reach)
+        slope = (V[sel] - foot)[out] / away[out, None]
+        share = np.exp(-(np.linalg.norm(foot[:, None] - foot[out][None], axis=2) / 0.012) ** 2 / 2)
+        slope = share @ slope / share.sum(1)[:, None]
+        blend = smoothstep(near, reach, away)[:, None]
+        moved = V.copy()
+        moved[sel] = V[sel] * blend + (foot + slope * away[:, None]) * (1 - blend)
+        return moved
 
     def waist_level(self):
         return float(self.limbs[0].slide(np.array([self.WAIST_Y]))[0])
@@ -1296,12 +1350,38 @@ def fit_build(body, parts, base, sex):
     return unfold(V, body.faces, body.n, body.crotch)
 
 
-def fit_attire(body, start, parts, build_parts, sex):
+def open_ends(part, below):
+    """Points along the edges of a part that no second triangle joins, under a height."""
+    pos = np.round(part["pos"], 4)
+    _, first, inverse = np.unique(pos, axis=0, return_index=True, return_inverse=True)
+    F = inverse.reshape(-1)[part["tris"]]
+    pairs, count = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0, return_counts=True)
+    ends = pos[first][pairs[count == 1]]
+    ends = ends[(ends[..., 1] < below).all(1)]
+    return np.concatenate([ends[:, 0] + (ends[:, 1] - ends[:, 0]) * t for t in np.linspace(0, 1, 9)]) if len(ends) else np.empty((0, 3))
+
+
+def down_to_hem(points, limb, part, top=0.30):
+    """Lower legs, in the original's space, drawn out over the boots to the hem of the trousers `part`."""
+    hem = open_ends(part, 0.2)
+    if not len(hem):
+        return points
+    low = float(limb.slide(np.array([Body.ANKLE_Y]))[0])
+    angle = lambda p: np.arctan2(*((p - limb.classic_origin(p))[:, k] for k in (0, 2)))
+    order = np.argsort(angle(hem))
+    edge = np.interp(angle(points), angle(hem)[order], hem[order, 1], period=2 * np.pi) + 0.002
+    out = points.copy()
+    out[:, 1] = np.where(points[:, 1] < top, top + (points[:, 1] - top) * (top - np.minimum(edge, low)) / (top - low), points[:, 1])
+    return out
+
+
+def fit_attire(body, start, parts, build_parts, sex, trousers=False):
     """Lets costume pieces stand off the body as far as the classic pieces stand off its build.
 
     Differences of a few millimetres are ignored, so tights stay on the skin and meet the parts
     next to them; loose clothes keep their hems, which hang free over boots and hands. Tops and
     trousers come from different files; the runtime closes the waist between them.
+    From the knee down `trousers` take the original's own outline, which hides the shape of the calf.
     """
     member = np.zeros(body.n, bool)
     for s in parts:
@@ -1326,7 +1406,22 @@ def fit_attire(body, start, parts, build_parts, sex):
     stand = np.linalg.norm(away, axis=1)
     direction = away / np.maximum(stand, 1e-9)[:, None]
     relief = ((taubin(V, inside, body.n, 14, member) - V) * direction).sum(1)
-    return V + direction * (relief * smoothstep(0.004, 0.016, stand))[:, None]
+    V = V + direction * (relief * smoothstep(0.004, 0.016, stand))[:, None]
+    for limb in body.limbs if trousers else ():
+        if not limb.name.startswith("leg"):
+            continue
+        rays = body.limb_rays(limb, sex)
+        sel, lower = rays["sel"], parts[limb.slots[1]]
+        classic = down_to_hem(rays["classic"], limb, lower)
+        origin = limb.classic_origin(classic)
+        origin[:, 1] = classic[:, 1]
+        outward = unit((classic - origin) * [1, 0, 1])
+        hits, face = cast_inward(bvh(*merged([parts[s] for s in limb.slots])[:2]), origin, outward)
+        radius = np.where(face >= 0, np.linalg.norm(hits - origin, axis=1), np.nan)
+        radius = rounded(body.fill(sel, radius), body.limb_kernel(limb, sex))
+        loose = (1 - smoothstep(0.48, 0.70, body.source[sel, 1])) * member[sel] * rays["weight"]
+        V[sel] += (origin + outward * radius[:, None] - V[sel]) * loose[:, None]
+    return V
 
 
 def split_layers(part, bare):
@@ -1343,6 +1438,20 @@ def split_layers(part, bare):
     return {**part, "tris": part["tris"][same]}, {**part, "tris": part["tris"][~same]}
 
 
+def hanging_ends(part, limb):
+    """Separates the ends of a sash from the trouser leg they hang over: (leg, ends)."""
+    P, T = part["pos"], part["tris"]
+    tree, middle = bvh(P, T), P[T].mean(1)
+    axis = limb.classic_origin(middle)
+    axis[:, 1] = middle[:, 1]
+    depth = np.linalg.norm(axis - middle, axis=1) - 0.004
+    inward = unit(axis - middle)
+    over = np.array([tree.ray_cast(Vector(m + d * 0.004), Vector(d), max(far, 0))[0] is not None
+                     for m, d, far in zip(middle, inward, depth)])
+    return {**part, "tris": T[~over]}, {**part, "tris": T[over]}
+
+
+CHIN_EDGE = 0.025  # metres above the throat over which a face runs into the edge that all faces share
 HAIR_EDGE = 0.008
 HAIR_FRONT = 0.02  # metres beside the throat over which hair rises from the neck
 
@@ -1368,6 +1477,12 @@ def fit_head(body, collar, head, face, default, shared=None, female=False):
     move[ring] = collar[ring] - start[ring]
     free = movable & ~ring & ~body.member[FACE] & (S[:, 1] < 1.58)
     start += smooth_field(move, inside, body.n, 200, free, 0.9, closeness(S, inside))
+    # The lips of the Quaternius face fold over; the original's face has no mouth.
+    skull = space.classic_origin(start)
+    far = np.linalg.norm(start - skull, axis=1, keepdims=True)
+    at_face = body.member[FACE] & ~body.member[HEAD] & ~body.member[NECK]
+    spread = untangled(unit(start - skull), body.faces[body.labels == FACE], at_face)
+    start = np.where(at_face[:, None], skull + spread * far, start)
     # hair thicker than the default head's
     origin = space.classic_origin(start[sel])
     direction = unit(start[sel] - origin)
@@ -1393,12 +1508,18 @@ def fit_head(body, collar, head, face, default, shared=None, female=False):
             V[body.face_border] = shared[body.face_border]
         V = taubin(V, inside, body.n, iterations, movable & ~pinned)  # the throat is not in place yet
     if shared is not None:
-        own = np.where(body.member[FACE], 1.0, smoothstep(0.0, HAIR_FRONT, body.off_throat))
+        jaw = shared[body.member[FACE] & body.member[NECK]]
+        off_jaw = np.full(body.n, np.inf)
+        off_jaw[body.member[FACE]] = np.linalg.norm(shared[body.member[FACE]][:, None] - jaw[None], axis=2).min(1)
+        own = np.where(body.member[FACE], smoothstep(0.0, CHIN_EDGE, off_jaw), smoothstep(0.0, HAIR_FRONT, body.off_throat))
         own[body.member[NECK]] = 0  # exactly: the throat is the same under every head
         own = smooth_field(own, inside, body.n, 6, movable & ~body.member[FACE] & ~body.member[NECK])[:, None]
         V = np.where(movable[:, None], shared * (1 - own) + V * own, V)
     loose = body.member[HEAD] & ~ring & ~body.member[FACE]
-    V = unfold(V, body.faces[body.labels == HEAD], body.n, loose if shared is None else loose & ~body.member[NECK])
+    V = np.where(movable[:, None], V, collar)
+    V = unfold(V, np.concatenate([body.faces[body.labels == HEAD], body.around_collar]), body.n,
+               loose if shared is None else loose & ~body.member[NECK])
+    V = unfold(V, body.faces[body.labels == FACE], body.n, at_face)
     return np.where(movable[:, None], space.to_hd(V), collar), V
 
 # ---------------------------------------------------------------------------------- UV transfer
@@ -1809,6 +1930,336 @@ def joined(a, b):
     out["tris"] = np.concatenate([a["tris"], b["tris"] + len(a["positions"])])
     return out
 
+# ---------------------------------------------------------------------------------- garments
+
+# Skirts, robes and coats. In the original each is a shell round both legs: panels that belong to the
+# legs, and the strips between them, which are extras. Leg file -> file of the strips, for each build.
+GARMENTS = {"swaps/entrance-k1-": "extras/extras-g6-",    # coats, open in front
+            "swaps/entrance-k2-": "extras/extras-g7-",    # robes
+            "swaps/entrance-k3-": "extras/extras-g8-",
+            "swaps/ring-k4-": "extras/extras-g1-",        # skirts to the knee
+            "swaps/ring-k9-": "extras/extras-g9-",
+            "swaps/ring-k10-": "extras/extras-g10-",      # miniskirts
+            "swaps/ring-k12-": "extras/extras-g11-"}
+COAT = "swaps/entrance-k1-"
+ROBES = ("swaps/entrance-k2-", "swaps/entrance-k3-")
+TROUSERS = tuple(f"swaps/ring-k{kind}-" for kind in (2, 3, 6, 7, 8))  # loose below the knee
+SASHES = ("swaps/ring-k6-", "swaps/ring-k7-")  # trousers with the ends of a sash hanging over them
+# Pieces that fit another build than the file's name says, to a fifth of a millimetre.
+MADE_FOR = {"swaps/ring-k10-set0.glb": 7, "swaps/ring-k12-set0.glb": 7,
+            "extras/extras-g10-set0.glb": 7, "extras/extras-g11-set0.glb": 7}
+LEGS = (7, 14, 6, 13)
+
+
+def garment_of(rel):
+    """The files of the garment `rel` belongs to: (hips and legs, strips), or None."""
+    for legs, strips in GARMENTS.items():
+        for start in (legs, strips):
+            if rel.startswith(start):
+                return legs + rel[len(start):], strips + rel[len(start):]
+    return None
+
+
+def picked(part, keep):
+    return {**part, "tris": part["tris"][keep]}
+
+
+def evenly_split(part, pieces=8):
+    """The part with every triangle cut into `pieces` squared, flat: positions, texels and triangles."""
+    steps = [(i, j) for i in range(pieces + 1) for j in range(pieces + 1 - i)]
+    at = {s: k for k, s in enumerate(steps)}
+    small = [(at[i, j], at[i + 1, j], at[i, j + 1]) for i, j in steps if i + j < pieces]
+    small += [(at[i + 1, j], at[i + 1, j + 1], at[i, j + 1]) for i, j in steps if i + j < pieces - 1]
+    share = np.array([(pieces - i - j, i, j) for i, j in steps]) / pieces
+    pos, uv = (np.einsum("sk,tkc->tsc", share, part[k][part["tris"]]).reshape(-1, part[k].shape[1]) for k in ("pos", "uv"))
+    tris = (np.array(small)[None] + np.arange(len(part["tris"]))[:, None, None] * len(steps)).reshape(-1, 3)
+    _, first, inverse = np.unique(np.round(np.concatenate([pos * 1e5, uv * 64], 1)), axis=0, return_index=True, return_inverse=True)
+    return pos[first], uv[first], inverse.reshape(-1)[tris]
+
+
+def level_cut(pos, uv, tris, level):
+    """Cuts off what is above a height: positions, texels and triangles."""
+    pos, uv, out = [*pos], [*uv], []
+    made = {}
+
+    def crossing(i, j):
+        key = (min(i, j), max(i, j))
+        if key not in made:
+            t = (level - pos[i][1]) / (pos[j][1] - pos[i][1])
+            made[key] = len(pos)
+            pos.append(np.array([*(pos[i] + (pos[j] - pos[i]) * t)]) * [1, 0, 1] + [0, level, 0])
+            uv.append(uv[i] + (uv[j] - uv[i]) * t)
+        return made[key]
+
+    for tri in tris.tolist():
+        corners = []
+        for i, j in zip(tri, tri[1:] + tri[:1]):
+            if pos[i][1] <= level:
+                corners.append(i)
+            if (pos[i][1] - level) * (pos[j][1] - level) < 0:
+                corners.append(crossing(i, j))
+        out += [(corners[0], corners[k], corners[k + 1]) for k in range(1, len(corners) - 1)]
+    used, tris = np.unique(np.array(out), return_inverse=True)
+    return np.array(pos)[used], np.array(uv)[used], tris.reshape(-1, 3)
+
+
+class Garment:
+    """A skirt, robe or coat as one shell from the waist to the hem, over ordinary HD hips and legs.
+
+    The shell has the original's outline. It is seen from the body's axis: a radius for every
+    direction and height. All its pieces are rounded by the same field and swing with the same blend
+    of both legs, so the seams between them stay shut.
+    """
+
+    SECTORS, ROW = 120, 0.005
+    ROUNDING = 0.030      # metres over which the original's facets are averaged
+    SWING = 0.045         # and the pull of the two legs
+    ROOM = 0.008          # between the shell and the skin, less at the waist
+    WAIST_ROOM = 0.002
+    OFF_BODY = 0.008      # a coat's cloth stands off the body by more than this
+    LID = 0.025           # under a hem the original closes the skirt with triangles no higher than this
+    FACET = 0.025         # rounding moves the cloth by less than this; more is the step to what lies behind it
+    LINING = 0.003        # the inner side of cloth that has one is this far behind the outer side
+
+    def __init__(self, builder, legs, strips):
+        self.builder, body = builder, builder.body
+        self.set_index, creator = builder.file_set(legs), builder.creator
+        self.by_slot = {p["slot"]: p for p in creator.parts(legs).values()}
+        self.worn = {s: self.by_slot[s] for s in (1, 22) + LEGS if s in self.by_slot}
+        self.bare = builder.set_parts(self.set_index)
+        self.waist = body.waist_level()
+        self.hem = None  # of a skirt: the height down to which it covers the legs all round
+        self.under, self.cloth, self.lining = {}, {}, {}  # model -> what is painted on the skin, and the cloth over it
+        self.split(legs, list(creator.parts(strips).values()))
+        dressed = {s: p for s, p in self.by_slot.items() if s in body.limb_of and s not in self.worn}
+        V = self.fitted = builder.set_geometry(self.set_index)
+        if dressed:
+            self.fitted = fit_attire(body, V, dressed, self.bare, builder.sex_of_set(self.set_index))
+        self.skin = V, body.faces[np.isin(body.labels, (1, 22) + LEGS)]
+        self.labels = self.hips_covered(V)
+
+        low = min(p["pos"][p["tris"], 1].min() for p in self.cloth.values())
+        self.heights = np.arange(low - 2 * self.ROW, 1.13, self.ROW)
+        angles = np.arange(self.SECTORS) * 2 * np.pi / self.SECTORS
+        self.outward = np.stack([np.sin(angles), 0 * angles, np.cos(angles)], 1)
+        skin = np.nan_to_num(self.outline(*self.skin))
+        for model, part in self.cloth.items():  # walls between a panel and the leg lie inside the leg here
+            middle = part["pos"][part["tris"]].mean(1)
+            radius = np.linalg.norm(middle - self.builder.torso_axis(middle), axis=1)
+            self.cloth[model] = picked(part, radius > 0.75 * self.at(skin, middle))
+        shape = self.outline(*merged(list(self.cloth.values()))[:2])
+        smooth = self.averaged(shape, self.ROUNDING)
+        smooth = self.filled(np.where(np.isnan(shape), np.nan, smooth + self.averaged(shape - smooth, self.ROUNDING)))
+        self.room = skin + self.WAIST_ROOM
+        self.room += (self.ROOM - self.WAIST_ROOM) * smoothstep(0.01, 0.08, self.waist - self.heights)[:, None]
+        # Where the HD body is thicker the cloth goes round it; a robe falls straight past a calf.
+        push = np.maximum(self.room - smooth, 0)
+        push = self.averaged(self.widened(push, 24), 0.05) if legs.startswith(ROBES) else self.averaged(self.widened(push), 0.02)
+        facets = smooth - np.nan_to_num(shape)
+        self.move = self.filled(np.where(np.isnan(shape) | (np.abs(facets) > self.FACET), np.nan, facets)) + push
+        self.pull = self.swing(smooth + push)
+        self.edge = self.open_edge() if legs.startswith(COAT) else None
+
+    # -- which triangles are cloth
+    def split(self, legs, strips):
+        """Cloth ends where the strips end, in front and behind. Under a skirt's hem there is a leg."""
+        axis_of = self.builder.torso_axis
+        points = np.concatenate([p["pos"] for p in strips])
+        ahead = points[:, 2] > axis_of(points)[:, 2]
+        hems = [points[side, 1].min() if side.any() else None for side in (ahead, ~ahead)]
+        front, back = (h if h is not None else hems[1 - i] for i, h in enumerate(hems))
+        if not legs.startswith((COAT,) + ROBES):
+            self.hem = max(front, back)
+        tree = bvh(*merged([self.bare[s] for s in (1, 22) + LEGS])[:2])
+        for slot, part in self.worn.items():
+            model, P, T = part["model"], part["pos"], part["tris"]
+            self.under[model] = self.cloth[model] = part
+            if legs.startswith(ROBES) or (slot in (1, 22) and not legs.startswith(COAT)):
+                continue
+            middle = P[T].mean(1)
+            hem = np.where(middle[:, 2] > axis_of(middle)[:, 2], front, back)
+            low, high = P[T][..., 1].min(1), P[T][..., 1].max(1)
+            lid = (low > hem - 0.012) & (high < hem + self.LID)
+            cloth = (low > hem - 0.012) & ~lid
+            if legs.startswith(COAT):
+                cloth &= nearest(tree, P)[1][T].max(1) > self.OFF_BODY
+            self.under[model], self.cloth[model] = picked(part, ~cloth & ~lid), picked(part, cloth)
+        for part in strips:
+            P, T = part["pos"], part["tris"]
+            sides = [tuple(sorted(map(tuple, k))) for k in np.round(P[T], 4).tolist()]
+            normal, middle = unit(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]])), P[T].mean(1)
+            lid = np.abs(normal[:, 1]) > 0.7  # between the front strip and the back one
+            inner = np.array([sides.count(k) > 1 for k in sides]) & ((normal * (middle - axis_of(middle))).sum(1) < 0)
+            self.cloth[part["model"]] = picked(part, ~inner & ~lid)
+            if inner.any():
+                self.lining[part["model"]] = picked(part, inner)
+
+    def hips_covered(self, V):
+        """The body's areas, with the buttocks that show under a short skirt counted as thighs: hips have its colour."""
+        labels = self.builder.body.labels.copy()
+        if self.hem:
+            corners = V[self.builder.body.faces]
+            middle = corners.mean(1)
+            behind = middle[:, 2] < self.builder.torso_axis(middle)[:, 2]
+            out = np.isin(labels, (1, 22)) & (corners[..., 1].min(1) < self.hem + 0.004) & behind
+            labels[out] = np.where(middle[out, 0] > 0, 7, 14)
+        return labels
+
+    def below_hem(self, points):
+        """Where a leg looks up its texture: not in the row of the skirt's own colour at its upper end."""
+        out = points.copy()
+        if self.hem:
+            out[:, 1] = np.minimum(points[:, 1], self.hem - 0.035)
+        return out
+
+    # -- fields over direction and height
+    def outline(self, pos, tris):
+        """The outermost radius of a mesh in every direction and at every height."""
+        origins = np.repeat(self.axis(), self.SECTORS, 0)
+        hits, face = cast_inward(bvh(pos, tris), origins, np.tile(self.outward, (len(self.heights), 1)))
+        return np.where(face >= 0, np.linalg.norm(hits - origins, axis=1), np.nan).reshape(len(self.heights), -1)
+
+    def axis(self):
+        return self.builder.torso_axis(np.stack([0 * self.heights, self.heights, 0 * self.heights], 1))
+
+    def averaged(self, field, reach):
+        """A field averaged over about `reach` metres of cloth, leaving out what is unknown."""
+        def blur(values):
+            for axis, cell in ((0, self.ROW), (1, 0.17 * 2 * np.pi / self.SECTORS)):
+                n = values.shape[axis]
+                away = np.abs(np.arange(n)[:, None] - np.arange(n)[None])
+                if axis == 1:
+                    away = np.minimum(away, n - away)
+                weights = np.exp(-(away * cell) ** 2 / (2 * reach * reach))
+                values = np.moveaxis(np.tensordot(weights, values, (1, axis)), 0, axis)
+            return values
+        known = ~np.isnan(field)
+        return blur(np.where(known, field, 0.0)) / np.maximum(blur(known * 1.0), 1e-12)
+
+    def filled(self, field):
+        """Unknown places take the values of the nearest known ones: up and down past a hem, then sideways."""
+        out = field.copy()
+        for step in range(1, 9):
+            above, below = (np.full_like(field, np.nan) for _ in range(2))
+            above[step:], below[:-step] = field[:-step], field[step:]
+            out = np.where(np.isnan(out), np.where(np.isnan(above), below, above), out)
+        field = out.copy()
+        for step in range(1, self.SECTORS // 2 + 1):
+            for way in (step, -step):
+                out = np.where(np.isnan(out), np.roll(field, way, 1), out)
+        rows = np.nonzero(~np.isnan(out[:, 0]))[0]
+        return out[rows[np.abs(np.arange(len(out))[:, None] - rows[None]).argmin(1)]]
+
+    @staticmethod
+    def widened(field, cells=3, sideways=3):
+        """Every place takes the largest value around it."""
+        out = np.max([np.roll(field, k, 1) for k in range(-sideways, sideways + 1)], 0)
+        padded = np.pad(out, ((cells, cells), (0, 0)), mode="edge")
+        return np.max([padded[k:k + len(out)] for k in range(2 * cells + 1)], 0)
+
+    def at(self, field, points):
+        """Reads a field at places between its cells."""
+        away = points - self.builder.torso_axis(points)
+        s = (np.arctan2(away[:, 0], away[:, 2]) / (2 * np.pi) * self.SECTORS) % self.SECTORS
+        r = np.clip((points[:, 1] - self.heights[0]) / self.ROW, 0, len(self.heights) - 1.001)
+        i, j = np.floor(r).astype(int), np.floor(s).astype(int) % self.SECTORS
+        k, f, g = (j + 1) % self.SECTORS, r - i, s - np.floor(s)
+        if field.ndim == 3:
+            f, g = f[:, None], g[:, None]
+        return (field[i, j] * (1 - g) + field[i, k] * g) * (1 - f) + (field[i + 1, j] * (1 - g) + field[i + 1, k] * g) * f
+
+    # -- the shell
+    def swing(self, shell):
+        """The bones that move every place of the shell: those of the skin under it, blended across the gap between the legs."""
+        body, index = self.builder.body, self.builder.rig.index
+        places = (self.axis()[:, None] + self.outward[None] * shell[..., None]).reshape(-1, 3)
+        weights = self.weights_at(places)
+        for side in "lr":  # a hem does not hang from the foot
+            for bone in ("foot_", "ball_"):
+                weights[:, index["calf_" + side]] += weights[:, index[bone + side]]
+                weights[:, index[bone + side]] = 0
+        weights = weights.reshape(shell.shape + (-1,))
+        for k in np.nonzero(weights.max((0, 1)) > 1e-3)[0]:
+            weights[..., k] = self.averaged(weights[..., k], self.SWING)
+        return weights
+
+    def weights_at(self, places):
+        """The weights of the nearest skin."""
+        V, faces = self.skin
+        points, _, face = nearest(bvh(V, faces), places)
+        corners = faces[face]
+        share = np.clip(barycentric(points, *(V[corners[:, k]] for k in range(3))), 0, 1)
+        return (self.builder.body.weights[corners] * share[..., None]).sum(1)
+
+    def rounded(self, points):
+        """Places on the original's cloth, on the shell."""
+        axis = self.builder.torso_axis(points)
+        away = points - axis
+        radius = np.maximum(np.linalg.norm(away, axis=1), 1e-9)
+        return axis + away * ((radius + self.at(self.move, points)) / radius)[:, None]
+
+    def open_edge(self):
+        """Where a coat's cloth joins what is painted on the body: the points, and their way to the HD skin."""
+        def corners(parts):
+            return {tuple(q) for p in parts for q in np.round(p["pos"][np.unique(p["tris"])], 4).tolist()}
+        shared = corners(self.under.values()) & corners([self.cloth[m] for m in self.under])
+        points = []
+        for model in self.under:
+            pos, T = self.cloth[model]["pos"], self.cloth[model]["tris"]
+            for a, b in pos[np.unique(np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1), axis=0)]:
+                if tuple(np.round(a, 4).tolist()) in shared and tuple(np.round(b, 4).tolist()) in shared:
+                    points += [a + (b - a) * t for t in np.linspace(0, 1, 9)]
+        moved, (V, faces) = self.rounded(np.array(points)), self.skin
+        on_skin, _, face = nearest(bvh(V, faces), moved)
+        normal = unit(np.cross(V[faces[face, 1]] - V[faces[face, 0]], V[faces[face, 2]] - V[faces[face, 0]]))
+        return moved, on_skin + normal * 0.0015 - moved
+
+    def drawn_to_skin(self, points, reach=0.05):
+        """An open coat's cloth comes to lie on the HD skin where it joins what is painted there."""
+        ends, by = self.edge
+        away = np.linalg.norm(points[:, None] - ends[None], axis=2)
+        near = np.maximum(away, 1e-4) ** -3
+        pull = (near[..., None] * by[None]).sum(1) / near.sum(1)[:, None]
+        return points + pull * (1 - smoothstep(0, reach, away.min(1)))[:, None]
+
+    def on_waist(self, points):
+        """Cloth of the hips at the height it has below the HD waist (see Builder.border_matched)."""
+        if not {2, 23} & set(self.by_slot):
+            above = {s: self.bare[s] for s in (2, 23)}
+        else:
+            above = {s: self.by_slot[s] for s in (2, 23)}
+        angles, edge = self.builder.waist_edge({**above, 1: self.by_slot[1], 22: self.by_slot[22]})
+        away = points - self.builder.torso_axis(points)
+        edge = np.interp(np.arctan2(away[:, 0], away[:, 2]), angles, edge)
+        low, out = self.waist - 0.15, points.copy()
+        out[:, 1] = np.where(points[:, 1] > low, low + (points[:, 1] - low) * (self.waist - low) / (edge - low), points[:, 1])
+        return out
+
+    def side(self, part, hips, inset=0.0):
+        pos, uv, tris = evenly_split(part)
+        P = self.rounded(pos)
+        if hips:
+            P, uv, tris = level_cut(self.on_waist(P), uv, tris, self.waist)
+        if self.edge:
+            P = self.drawn_to_skin(P)
+        if inset:
+            P = P - unit((P - self.builder.torso_axis(P)) * [1, 0, 1]) * inset
+        weights = self.at(self.pull, P)
+        high = smoothstep(self.waist - 0.05, self.waist - 0.01, P[:, 1])[:, None]
+        if high.any():  # like the skin at the waist, where the cloth meets another part
+            weights = weights * (1 - high) + self.weights_at(P) * high
+        joints, weights = top4(weights)
+        _, first, inverse = np.unique(np.round(P, 5), axis=0, return_index=True, return_inverse=True)
+        inverse = inverse.reshape(-1)
+        return {"positions": P, "normals": vertex_normals(P[first], inverse[tris])[inverse], "uvs": uv, "joints": joints, "weights": weights, "tris": tris}
+
+    def mesh(self, part):
+        """The HD cloth of one of the original's parts."""
+        model, hips = part["model"], part["slot"] in (1, 22)
+        out = self.side(self.cloth[model], hips)
+        return joined(out, self.side(self.lining[model], hips, self.LINING)) if model in self.lining else out
+
+
 # ---------------------------------------------------------------------------------- boots
 
 
@@ -1999,7 +2450,7 @@ class Builder:
         self.hd_layout = hd_layout(self.layout, self.body.heads)
         self.boots = BootMaker(self.body)
         print(f"base body: {self.body.n} vertices, {len(self.body.faces)} faces ({time.time() - t:.1f}s)")
-        self.surfaces = {}
+        self.surfaces, self.garments, self.source_files = {}, {}, set(source_files())
         self.edges = {}
         self.head_points = None  # classic points of the head fitted last
         self.barefoot = self.barefoot_models()
@@ -2029,6 +2480,7 @@ class Builder:
         if set_index not in self.torsos:
             body, sex = self.body, self.sex_of_set(set_index)
             V = body.seat_collar(fit_build(body, self.set_parts(set_index), self.set_parts(0), sex), sex)
+            V = body.eased_to_collar(V)
             if set_index != self.default_set(sex):
                 shared = self.torso(self.default_set(sex))
                 V = shared + (V - shared) * body.below_collar[:, None]
@@ -2079,9 +2531,21 @@ class Builder:
             # the throat itself for the shading along the jaw, its edge so that no gap opens
             V = np.where((body.member[NECK] & ~body.member[FACE])[:, None], self.throat_geometry(sex), V)
         attire = {s: p for s, p in by_slot.items() if s in body.limb_of}
-        if attire:
-            V = fit_attire(body, V, attire, self.set_parts(set_index), self.sex_of_set(set_index))
+        garment = self.garment(rel)
+        if garment:
+            V = np.where((body.above_collar & ~body.collar)[:, None], V, garment.fitted)
+        elif attire:
+            V = fit_attire(body, V, attire, self.set_parts(set_index), self.sex_of_set(set_index), rel.startswith(TROUSERS))
         return V
+
+    def garment(self, rel):
+        """The skirt, robe or coat a file belongs to, if any."""
+        files = garment_of(rel)
+        if files and files[1] not in self.source_files:  # sleeves alone, for a build that shares its robe
+            return None
+        if files and files not in self.garments:
+            self.garments[files] = Garment(self, *files)
+        return self.garments.get(files)
 
     DEFAULT_HEADS = {"male": "heads/male-s0-h00.glb", "female": "heads/female-s7-h22.glb"}
 
@@ -2100,7 +2564,8 @@ class Builder:
             on_head = body.member[HEAD] | body.member[FACE]
             # Where neck, throat and collar meet, the border itself has to give way too.
             loose = (body.member[HEAD] | body.member[NECK]) & ~body.member[FACE] & ~body.collar
-            whole = unfold(self.with_throat(fitted), body.faces[np.isin(body.labels, (HEAD, NECK))], body.n, loose)
+            skin = np.concatenate([body.faces[np.isin(body.labels, (HEAD, NECK))], body.around_collar])
+            whole = unfold(self.neck_smoothed(self.with_throat(fitted)), skin, body.n, loose)
             moved = np.where(on_head[:, None], whole - fitted, 0.0)
             self.borders[sex] = fitted + moved, classic + moved, whole
         return self.borders[sex]
@@ -2116,6 +2581,16 @@ class Builder:
         # The original's neck is short: at that height the Quaternius sinews would be ridges.
         head = np.where((throat & ~fixed)[:, None], body.source + move, head)
         return smooth_field(head, inside, body.n, 12, throat & ~fixed)
+
+    def neck_smoothed(self, head):
+        """Evens out the seam between the neck's sides and the throat, up to the corner of the jaw."""
+        body, S = self.body, self.body.source
+        away = lambda points: np.linalg.norm(S[:, None] - S[points][None], axis=2).min(1)
+        seam = body.member[HEAD] & body.member[NECK]
+        along = (body.member[HEAD] | body.member[NECK]) & ~body.member[FACE] & (away(seam) < 0.030)
+        corner = body.above_collar & (away(seam & body.member[FACE]) < 0.015)
+        inside = body.edges[body.above_collar[body.edges].all(1)]
+        return taubin(head, inside, body.n, 40, (along | corner) & ~body.collar)  # as thick as it was
 
     def throat_geometry(self, sex):
         """The sex's default head with its throat, over the torso every build of that sex shares."""
@@ -2235,6 +2710,28 @@ class Builder:
         joints, weights = top4(body.weights[skin[face]].mean(1))
         return {**mesh, "positions": positions, "joints": joints, "weights": weights}
 
+    def lower_edge(self, worn, over, angles, own):
+        """How far down the parts `over` cover the others of `worn` in every direction; `own` where they do not end."""
+        limb = self.body.limb_of[2]
+        pos, tris, _ = merged(list(worn.values()))
+        tree, first = bvh(pos, tris), sum(len(worn[s]["tris"]) for s in over)
+        heights = np.arange(own.min() - 0.09, own.max() + 0.09, 0.003)
+        edge = np.full(len(angles), np.nan)
+        for i, a in enumerate(angles):
+            start = limb.classic_origin(np.stack([0 * heights, heights, 0 * heights], 1))
+            start[:, 1] = heights
+            _, face = cast_inward(tree, start, np.repeat([[np.sin(a), 0.0, np.cos(a)]], len(heights), 0))
+            covered = (face >= 0) & (face < first)
+            if covered.any() and not covered.all():
+                edge[i] = heights[covered].min()
+        ok = ~np.isnan(edge)
+        return np.interp(angles, angles[ok], edge[ok]) if ok.any() else own
+
+    def waist_edge(self, worn):
+        """The original's border between abdomen and pelvis: angles around the body, and heights."""
+        angles = np.linspace(-np.pi, np.pi, 61)
+        return angles, self.lower_edge(worn, (2, 23), angles, np.full(len(angles), self.body.waist_level()))
+
     def border_matched(self, rel, parts, matched, over, under, band):
         """Moves the matched points near a border around the trunk so it falls on the classic one.
 
@@ -2253,19 +2750,7 @@ class Builder:
         order = np.nonzero(both)[0][np.argsort(angle[both])]
         own = np.interp(angles, angle[order], matched[order, 1], period=2 * np.pi)
         if key not in self.edges:
-            pos, tris, _ = merged(list(worn.values()))
-            tree, first = bvh(pos, tris), sum(len(worn[s]["tris"]) for s in over)
-            heights = np.arange(own.min() - 0.09, own.max() + 0.09, 0.003)
-            edge = np.full(len(angles), np.nan)
-            for i, a in enumerate(angles):
-                start = limb.classic_origin(np.stack([0 * heights, heights, 0 * heights], 1))
-                start[:, 1] = heights
-                _, face = cast_inward(tree, start, np.repeat([[np.sin(a), 0.0, np.cos(a)]], len(heights), 0))
-                covered = (face >= 0) & (face < first)
-                if covered.any() and not covered.all():
-                    edge[i] = heights[covered].min()
-            ok = ~np.isnan(edge)
-            self.edges[key] = np.interp(angles, angles[ok], edge[ok]) if ok.any() else own
+            self.edges[key] = self.lower_edge(worn, over, angles, own)
         level, border = (np.interp(angle, angles, values) for values in (own, self.edges[key]))
         low, high, y = level - band[0], level + band[1], matched[:, 1]
         moved = np.where(y < level, low + (y - low) * (border - low) / (level - low), high - (high - y) * (high - border) / (high - level))
@@ -2288,8 +2773,12 @@ class Builder:
         The fit uses every slot of the file, so pieces that come together (a robe, a head with
         its face) are fitted together even when another file is the one the manifest uses.
         """
-        parts, skirts = dict(self.creator.parts(rel)), {}
-        if rel.startswith("swaps/"):
+        parts, skirts, garment = dict(self.creator.parts(rel)), {}, self.garment(rel)
+        if rel.startswith(SASHES):
+            for name, part in parts.items():
+                if part["slot"] in (7, 14):
+                    parts[name], skirts[name] = hanging_ends(part, self.body.limb_of[part["slot"]])
+        elif rel.startswith("swaps/") and not garment:
             bare = self.set_parts(self.file_set(rel))
             for name, part in parts.items():
                 if part["slot"] in (7, 14):
@@ -2302,7 +2791,9 @@ class Builder:
                 continue
             slot = part["slot"]
             mode = self.mode_of(rel, part)
-            if mode == "rigid":
+            if garment and slot in RIGID and slot != HAT:
+                mesh = garment.mesh(part)
+            elif mode == "rigid":
                 if slot == HAT and rel.startswith(WIDE_BRIM):
                     part = closed_brim(part, next(p for p in parts.values() if p["slot"] == FACE))
                 mesh = subdivided_rigid({**part, "pos": self.place_rigid(rel, part)}, keep_size=slot == HAT, soft=rel.startswith(SOFT_HATS))
@@ -2314,7 +2805,7 @@ class Builder:
                 if fitted is None:
                     fitted = self.geometry_for(rel, parts)
                     normals = vertex_normals(fitted, body.faces)
-                faces = body.faces[body.labels == slot]
+                faces = body.faces[(garment.labels if garment else body.labels) == slot]
                 if slot == NECK:
                     mesh = throat_region(body, fitted, normals, faces)
                     female = self.throat_geometry("female")
@@ -2328,6 +2819,10 @@ class Builder:
                         matched = self.head_points
                     else:
                         matched = space.to_classic(body.positions if slot in FEET else body.source)
+                    if slot in (6, 13) and rel.startswith(TROUSERS):
+                        matched = down_to_hem(matched, space, part)
+                    if garment and slot in (7, 14):
+                        matched = garment.below_hem(matched)
                     by_slot = {p["slot"]: p for p in parts.values()}
                     twin = by_slot.get({1: 22, 22: 1, 2: 23, 23: 2, 3: 24, 24: 3}.get(slot))
                     halves = [part, twin] if twin else [part]
@@ -2338,8 +2833,13 @@ class Builder:
                         matched = self.border_matched(rel, by_slot, matched, (3, 24), (2, 23), (0.11, 0.11))
                     if slot in (7, 14):
                         covers = [by_slot.get(s) or self.set_parts(self.file_set(rel))[s] for s in (1, 22)]
-                    mesh = textured_region(fitted, normals, body.weights, matched, faces, part, space, rays, halves, covers,
+                    dressed = garment and slot in garment.worn
+                    # Hips look like the cloth over them: bent far, they may touch it from inside.
+                    painted = garment.under[part["model"]] if dressed and slot in LEGS else part
+                    mesh = textured_region(fitted, normals, body.weights, matched, faces, painted, space, rays, halves, covers,
                                            TRUNK_ENDS.get(slot, (1, -1)))
+                    if dressed:
+                        mesh = joined(mesh, garment.mesh(part))
             if skirts.get(name) is not None:
                 mesh = joined(mesh, self.place_skirt(rel, skirts[name]))
             writer.add_mesh(name, mesh, {"slot": slot, "partId": part["model"], "uv": "texels", "mode": mode,
@@ -2348,7 +2848,7 @@ class Builder:
 
     def mode_of(self, rel, part):
         s = part["slot"]
-        if s in RIGID:
+        if s in RIGID and (s == HAT or not garment_of(rel)):
             return "rigid"
         if s in HANDS or s == NECK or (s in FEET and part["model"] in self.barefoot):
             return "keep"
@@ -2382,6 +2882,8 @@ def source_files():
 
 def file_set(rel, manifest):
     """The build a source file is made for, 0 if it does not name one."""
+    if rel in MADE_FOR:
+        return MADE_FOR[rel]
     m = re.search(r"set-?(\d+)", rel)
     if m:
         return int(m.group(1))

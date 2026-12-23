@@ -16,7 +16,7 @@ import { CharacterComposer } from "@/render/character/CharacterComposer";
 import { bootedLeg, heelScale } from "@/render/character/VpgCharacterRig";
 import { sharedNormals } from "@/render/character/hdNormals";
 import { skinSeamFactors } from "@/render/character/hdSkinSeams";
-import { averageTileColour, looksLikeSkin, paintThroat, skinColour, type Rgb } from "@/render/character/hdThroat";
+import { averageTileColour, flapVertices, looksLikeSkin, paintThroat, skinColour, type Rgb } from "@/render/character/hdThroat";
 import { closeWaist } from "@/render/character/hdWaist";
 import { meetRim } from "@/render/character/hdLimbRims";
 import { ROOT, loadWrestler, manifest } from "./creatorFiles";
@@ -175,6 +175,30 @@ function classicPart(model: number, bone: number) {
   };
 }
 
+/** Triangles that face the other way than the surface around them. */
+function foldedTriangles({ positions: p, indices }: { positions: Float32Array; indices: ArrayLike<number> }): number {
+  const places = new Map<string, number[]>();
+  const placeOf = Array.from({ length: p.length / 3 }, (_, v) => {
+    const key = [0, 1, 2].map((k) => Math.round(p[v * 3 + k] * 1e5)).join();
+    let sum = places.get(key);
+    if (!sum) places.set(key, (sum = [0, 0, 0]));
+    return sum;
+  });
+  const triangles = Array.from({ length: indices.length / 3 }, (_, t) => {
+    const [a, b, c] = [0, 1, 2].map((k) => indices[t * 3 + k]);
+    const [e, f] = [b, c].map((v) => [0, 1, 2].map((k) => p[v * 3 + k] - p[a * 3 + k]));
+    const normal = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+    for (const v of [a, b, c]) normal.forEach((value, k) => (placeOf[v][k] += value));
+    return { corners: [a, b, c], normal };
+  });
+  return triangles.filter(({ corners, normal }) => {
+    const around = [0, 1, 2].map((k) => corners.reduce((sum, v) => sum + placeOf[v][k], 0));
+    const size = Math.hypot(...normal);
+    const cosine = normal.reduce((sum, value, k) => sum + value * around[k], 0) / (size * Math.hypot(...around) || 1);
+    return size > 2e-7 && cosine < -0.1;
+  }).length;
+}
+
 /** Width and depth of the parts at a height, null where they have no surface. */
 function sectionSize(parts: readonly { positions: Float32Array; indices: ArrayLike<number> }[], y: number) {
   const [min, max] = [[Infinity, Infinity], [-Infinity, -Infinity]];
@@ -298,6 +322,9 @@ describe("HD body shape", () => {
     expect(out[0]).toBeCloseTo(x + 0.04 * shaft.scale, 5);
     expect(out[3]).toBeCloseTo(-x - 0.04 * shaft.scale, 5);
     expect(out[6]).toBeCloseTo(x + 0.05, 5);
+    // the hem of a robe hangs over the boot, further out than any shaft
+    const hem = new Float32Array([x + 0.11, shaft.from, z, x, shaft.from, z - 0.12]);
+    expect(bootedLeg(hem, shaft)).toEqual(hem);
   });
 
   it("has no triangle that spans a texture seam of the lower legs", () => {
@@ -316,6 +343,93 @@ describe("HD body shape", () => {
       }
     }
     expect(worst).toBeLessThan(6);
+  });
+});
+
+describe("HD faces", () => {
+  it("have no triangle that is folded over, which would show as a dark mark", () => {
+    const folded: string[] = [];
+    let faces = 0;
+    for (const [id, { node, src }] of Object.entries(hdIndex.models)) {
+      if (node !== "face" || manifest.models[id].src.includes("/swaps/")) continue;
+      faces += 1;
+      const count = foldedTriangles(hdPart(Number(id)));
+      if (count) folded.push(`${src}: ${count}`);
+    }
+    expect(faces).toBeGreaterThan(100);
+    expect(folded.length, folded.join("; ")).toBeLessThan(2);
+  });
+});
+
+describe("HD skirts, robes and coats", () => {
+  const look = new CharacterLookBook(manifest);
+  /** Hips, legs and hanging strips of the default man (or Trish Stratus) in an outfit. */
+  const worn = (id: string, field: "ring_attire" | "entrance_attire", item: number) => {
+    const costume = look.normalise(structuredClone(loadWrestler(id).look.costumes[0]));
+    costume.fields[field] = { ...costume.fields[field], value: item };
+    return look
+      .recipe(look.normalise(costume), { entrance: field === "entrance_attire" })
+      .dressed.filter(({ slot, model }) => model && ([1, 22, 7, 14, 6, 13].includes(slot) || slot >= 25))
+      .filter(({ slot, model }) => slot < 25 || hdIndex.models[String(model)].mode === "attire");
+  };
+
+  it.each([
+    ["a robe", "entrance_attire", 24, 0.03, [0.15, 0.3, 0.45, 0.6, 0.75]],
+    ["a knee-length skirt", "entrance_attire", 25, 0.03, [0.65, 0.7, 0.75, 0.8]],
+    ["a kilt", "ring_attire", 99, 0.03, [0.65, 0.7, 0.75, 0.8]],
+    // open in front, where its edge lies against the leg
+    ["a long coat", "entrance_attire", 23, 0.045, [0.3, 0.4, 0.5, 0.6, 0.7]],
+  ] as const)("hang as wide as the original's: %s", (_, field, item, narrower, heights) => {
+    for (const id of ["default", "trish-stratus"]) {
+      const parts = worn(id, field, item);
+      expect(parts.some(({ slot }) => slot >= 25), `${id} wears the strips between the legs`).toBe(true);
+      const classic = parts.map(({ model, bone }) => classicPart(model, bone));
+      const hd = parts.map(({ model }) => hdPart(model));
+      for (const y of heights) {
+        const [was, is] = [sectionSize(classic, y)!, sectionSize(hd, y)!];
+        for (const k of [0, 1]) {
+          expect(is[k] - was[k], `${id} at ${y} m, ${k ? "depth" : "width"}`).toBeGreaterThan(-narrower);
+          expect(is[k] - was[k], `${id} at ${y} m, ${k ? "depth" : "width"}`).toBeLessThan(0.045);
+        }
+      }
+    }
+  });
+
+  it("swing in one piece: the panels on the legs and the strips between them share the bones where they meet", () => {
+    for (const item of [23, 24, 25]) {
+      const places = new Map<string, { slot: number; pull: Map<number, number> }>();
+      let shared = 0;
+      for (const { slot, model } of worn("default", "entrance_attire", item)) {
+        const { positions, joints, weights } = hdPart(model);
+        for (let v = 0; v < positions.length / 3; v += 1) {
+          if (positions[v * 3 + 1] > 0.8) continue;
+          const key = [0, 1, 2].map((k) => Math.round(positions[v * 3 + k] * 1e4)).join();
+          const pull = new Map<number, number>();
+          for (let k = v * 4; k < v * 4 + 4; k += 1) if (weights![k]) pull.set(joints![k], weights![k]);
+          const met = places.get(key);
+          if (!met) places.set(key, { slot, pull });
+          else if (met.slot !== slot && (slot >= 25 || met.slot >= 25)) {
+            shared += 1;
+            for (const [joint, weight] of pull) expect(Math.abs(weight - (met.pull.get(joint) ?? 0))).toBeLessThan(0.02);
+          }
+        }
+      }
+      expect(shared, `entrance attire ${item}`).toBeGreaterThan(20);
+    }
+  });
+
+  it("let trousers fall over the boot as wide as the original's", () => {
+    const legs = (item: number) => worn("default", "ring_attire", item).filter(({ slot }) => slot === 6);
+    for (const item of [9, 73, 105]) {
+      const classic = legs(item).map(({ model, bone }) => classicPart(model, bone));
+      const hd = legs(item).map(({ model }) => hdPart(model));
+      expect(bounds(hd[0].positions).min[1]).toBeLessThan(0.07);
+      for (const y of [0.12, 0.2, 0.3]) {
+        const [was, is] = [sectionSize(classic, y)!, sectionSize(hd, y)!];
+        // The original's legs are square boxes; round ones are a little narrower.
+        for (const k of [0, 1]) expect(Math.abs(is[k] - was[k]), `ring attire ${item} at ${y} m`).toBeLessThan(0.035);
+      }
+    }
   });
 });
 
@@ -391,6 +505,29 @@ describe("sharedNormals", () => {
     const [front, behind] = sharedNormals([{ ...flat, broad: true }, { ...back, broad: true }]);
     expect(at(front, 0)[1]).toBeCloseTo(1, 5);
     expect(at(behind, 0)[1]).toBeCloseTo(-1, 5);
+  });
+});
+
+describe("flapVertices", () => {
+  it("keeps the throat's hidden flap out of the shading of the jaw it hangs on", () => {
+    const flap = { positions: new Float32Array([0, 0, 0, 0, -1, 0, 0, -1, 1, 0, 0, 1]), indices: [0, 1, 2, 0, 2, 3] };
+    const skin = { positions: new Float32Array([-1, 0, 0, 0, 0, 0, 0, 0, 1, -1, 0, 1]), indices: [0, 2, 1, 0, 3, 2], broad: false };
+    const hidden = flapVertices([4, 6, 4, 7, 5, 7, 5, 6]);
+    expect([...hidden]).toEqual([0, 1, 1, 0]);
+    const [mixed, apart] = [undefined, hidden].map((flag) => sharedNormals([skin, { ...flap, broad: true, hidden: flag }]));
+    expect(Math.abs(mixed[0][3])).toBeGreaterThan(0.3);
+    expect([...apart[0].subarray(3, 6)]).toEqual([0, 1, 0]);
+    // The flap's own points need a normal too: without one the shadow shader makes invalid positions of them.
+    for (let v = 0; v < 4; v += 1) expect(Math.hypot(...apart[1].subarray(v * 3, v * 3 + 3))).toBeCloseTo(1, 5);
+  });
+
+  it("finds the flap of both throats", () => {
+    for (const node of ["neck", "neck_female"]) {
+      const { uvs } = hdMeshes("meshes-hd/heads/neck.glb").get(node)!;
+      const flap = flapVertices(uvs!).reduce((sum, value) => sum + value, 0);
+      expect(flap).toBeGreaterThan(30);
+      expect(flap).toBeLessThan(uvs!.length / 4);
+    }
   });
 });
 
@@ -489,9 +626,10 @@ describe("meetRim", () => {
       return nearest;
     }));
 
-  it("closes shorts made for a man's leg on a woman's knee and leaves the hip alone", () => {
-    const { thigh, calf } = legs("ho");
-    const own = hdMeshes("meshes-hd/bodies/set-08.glb").get("left_upper_leg")!.positions;
+  it("closes a skirt's legs, made for a woman, on a man's knee and leaves the hip alone", () => {
+    const { thigh } = legs("ho");
+    const { calf } = legs("default");
+    const own = legs("default").thigh.positions;
     const edge: number[] = [];
     for (let i = 0; i < calf.positions.length; i += 3) {
       for (let j = 0; j < own.length; j += 3) {
