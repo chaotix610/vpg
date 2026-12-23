@@ -41,6 +41,7 @@ How a part is made
      tile, which the runtime paints.
   5. Hats and extras (slots 21 and 25-27) have no body region: the original mesh gets two levels
      of Catmull-Clark subdivision, keeps its distance from the skin and is rigidly skinned.
+     Hats keep the original's size, or the head would come through them.
 
 Output
   public/assets/characters/creator/meshes-hd/<same path as the source GLB> with the same node
@@ -1673,8 +1674,53 @@ def throat_region(body, positions, normals, faces, rim=0.02):
 # ---------------------------------------------------------------------------------- rigid parts
 
 
-def subdivided_rigid(part, levels=2):
-    """Catmull-Clark subdivision of a T-posed original part, UV seams preserved, rigidly skinned."""
+WIDE_BRIM = "hats/hat-5-"  # the files of the hat whose brim continues in the face's mesh
+BRIM_ROWS = 20  # of the face's picture, from the top
+
+
+def closed_brim(hat, face):
+    """A hat with the sides of its brim that belong to the face's mesh: the HD face cannot follow such a thin shelf.
+
+    Those triangles show the brim, have two corners on the hat and lie wholly beside the face. The third
+    corner takes the texel of one of them.
+    """
+    def key(point):
+        return tuple(np.round(point, 4))
+    own = {key(p): i for i, p in enumerate(hat["pos"])}
+    added = {name: [] for name in ("pos", "uv", "joints")}
+    tris = []
+    middle = hat["pos"][:, 0].mean()
+    for tri in face["tris"]:
+        points = face["pos"][tri]
+        there = [own.get(key(p)) for p in points]
+        side = points[:, 0] - middle
+        painted = face["uv"][tri][:, 1].max() < BRIM_ROWS
+        if not painted or sum(i is not None for i in there) != 2 or side.min() * side.max() <= 0 or np.abs(side).min() < 0.02:
+            continue
+        like = next(i for i in there if i is not None)
+        for k, i in enumerate(there):
+            if i is None:
+                there[k] = len(hat["pos"]) + len(added["pos"])
+                for name, value in (("pos", points[k]), ("uv", hat["uv"][like]), ("joints", hat["joints"][like])):
+                    added[name].append(value)
+        tris.append(there)
+    if not tris:
+        return hat
+    return {**hat, "tris": np.concatenate([hat["tris"], tris]),
+            **{name: np.concatenate([hat[name], np.array(values, dtype=hat[name].dtype)]) for name, values in added.items()}}
+
+
+FOLD = (40, 80)  # degrees between two faces of a stiff hat: rounded off up to the first, a sharp edge from the second
+SOFT_HATS = ("hats/hat-0-", "hats/hat-1-", "hats/hat-6-")  # a bandana and two caps
+
+
+def subdivided_rigid(part, levels=2, keep_size=False, soft=False):
+    """Catmull-Clark subdivision of a T-posed original part, UV seams preserved, rigidly skinned.
+
+    The subdivided surface lies inside the original's corners. With `keep_size` it goes through them,
+    its open rim stays on the original's, where it meets a painted brim, and folds stay firm (FOLD)
+    unless it is `soft`.
+    """
     pos = part["pos"]
     _, first, inverse = np.unique(np.round(pos, 7), axis=0, return_index=True, return_inverse=True)
     inverse = inverse.reshape(-1)
@@ -1695,6 +1741,32 @@ def subdivided_rigid(part, levels=2):
     mod.uv_smooth = "PRESERVE_BOUNDARIES"
     mod.boundary_smooth = "PRESERVE_CORNERS"
     depsgraph = bpy.context.evaluated_depsgraph_get()
+    if keep_size:
+        firm = np.zeros(len(mesh.edges))
+        rim = np.zeros(len(welded))
+        ways = {}
+        for polygon in mesh.polygons:
+            for key in polygon.edge_keys:
+                ways.setdefault(key, []).append(polygon.normal.copy())
+        for edge in mesh.edges:
+            normals = ways[tuple(sorted(edge.vertices))]
+            if len(normals) == 1:
+                rim[list(edge.vertices)] = 1
+            elif len(normals) == 2 and not soft:
+                fold = np.degrees(normals[0].angle(normals[1], 0.0))
+                firm[edge.index] = np.clip((fold - FOLD[0]) / (FOLD[1] - FOLD[0]), 0, 1)
+        for name, domain, values in (("crease_edge", "EDGE", firm), ("crease_vert", "POINT", rim)):
+            mesh.attributes.new(name, "FLOAT", domain).data.foreach_set("value", values.astype(np.float32))
+        mesh.update()
+        depsgraph.update()
+        cage = welded.copy()
+        for _ in range(4):
+            smooth = obj.evaluated_get(depsgraph).to_mesh()  # the original's corners come first
+            cage += welded - np.array([v.co[:] for v in smooth.vertices[:len(welded)]])
+            obj.to_mesh_clear()
+            mesh.vertices.foreach_set("co", cage.reshape(-1).astype(np.float32))
+            mesh.update()
+            depsgraph.update()
     evaluated = obj.evaluated_get(depsgraph).to_mesh()
     evaluated.calc_loop_triangles()
     verts = np.array([v.co[:] for v in evaluated.vertices])
@@ -2231,7 +2303,9 @@ class Builder:
             slot = part["slot"]
             mode = self.mode_of(rel, part)
             if mode == "rigid":
-                mesh = subdivided_rigid({**part, "pos": self.place_rigid(rel, part)})
+                if slot == HAT and rel.startswith(WIDE_BRIM):
+                    part = closed_brim(part, next(p for p in parts.values() if p["slot"] == FACE))
+                mesh = subdivided_rigid({**part, "pos": self.place_rigid(rel, part)}, keep_size=slot == HAT, soft=rel.startswith(SOFT_HATS))
                 if slot != HAT and self.rig.bones[int(np.bincount(part["joints"]).argmax())] in ("pelvis", "spine_01", "spine_02"):
                     mesh["positions"] = self.keep_clear(rel, mesh["positions"])
             elif mode == "boot":

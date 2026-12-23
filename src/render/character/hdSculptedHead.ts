@@ -77,6 +77,8 @@ const GAP = { hair: 0.005, buriedHair: 0.012, skin: 0.01 } as const;
 const OFF_SKIN = 0.004;
 /** Skin further below the middle of the head than this belongs to the jaw and neck, in metres. */
 const LOWEST = -0.1;
+/** What stands out this much further than the hat is a bill or brim that belongs to the head's own mesh, in metres. */
+const BRIM = 0.03;
 /** How much further out hair and skin may stand for every cell that they come down from under a hat, in metres. */
 const FLARE = { hair: 0.012, skin: 0.02 } as const;
 
@@ -155,13 +157,14 @@ function hatReach(hats: readonly Headgear[]): Float32Array {
   return reach;
 }
 
-function heldIn(positions: Float32Array, limits: ArrayLike<number>, lowest: number): Float32Array {
+/** Draws points in to the limit of their cell, but for those `beyond` a second one. */
+function heldIn(positions: Float32Array, limits: ArrayLike<number>, lowest: number, beyond?: ArrayLike<number>): Float32Array {
   const out = new Float32Array(positions);
   for (let at = 0; at < out.length; at += 3) {
     if (out[at + 1] - CENTRE[1] < lowest) continue;
     const { far, cell } = direction(out, at);
     const limit = limits[cell];
-    if (far <= limit) continue;
+    if (far <= limit || (beyond && far > beyond[cell])) continue;
     for (let k = 0; k < 3; k += 1) out[at + k] = CENTRE[k] + ((out[at + k] - CENTRE[k]) * limit) / far;
   }
   return out;
@@ -192,19 +195,24 @@ export function tuckedUnder(
   const covered = hatReach(hats);
   const painted = hatReach(hats.filter((hat) => hat.painted)).map((far) => (far < Infinity ? 1 : 0));
   const skinLimit = hatReach(hats.filter((hat) => !hat.painted));
+  // Next to what is painted on it the head only gives way well inside a hat, not at its edge.
+  const brims = skinLimit.map((far, cell) => {
+    if (!painted[cell]) return Infinity;
+    return [cell, ...neighbours(cell)].every((other) => skinLimit[other] < Infinity) ? far + BRIM : 0;
+  });
   levelled(skinLimit, FLARE.skin, 4);
   const bare = new Float32Array(COLUMNS * ROWS);
   if (skull) overSurface(skull, (far, cell) => (bare[cell] = Math.max(bare[cell], far)));
   skinLimit.forEach((far, cell) => {
-    skinLimit[cell] = painted[cell] ? Infinity : Math.min(far - GAP.skin, bare[cell] || Infinity);
+    skinLimit[cell] = Math.min(far - GAP.skin, (!painted[cell] && bare[cell]) || Infinity);
   });
-  if (!hair) return { head: heldIn(head.positions, skinLimit, LOWEST), hair: null };
+  if (!hair) return { head: heldIn(head.positions, skinLimit, LOWEST, brims), hair: null };
 
   const hairy = new Uint8Array(COLUMNS * ROWS);
   overSurface(hair, (_, cell) => (hairy[cell] = 1));
   const hidden = hairy.map((over, cell) => (over && neighbours(cell).every((other) => hairy[other]) ? 1 : 0));
   const surface = new Float32Array(COLUMNS * ROWS);
-  overSurface({ positions: heldIn(head.positions, skinLimit, LOWEST), indices: head.indices }, (far, cell) => {
+  overSurface({ positions: heldIn(head.positions, skinLimit, LOWEST, brims), indices: head.indices }, (far, cell) => {
     surface[cell] = Math.max(surface[cell], far);
   });
   const hairLimit = covered.slice();
@@ -221,7 +229,96 @@ export function tuckedUnder(
       hairLimit[cell] = Math.max(hairLimit[cell], skin + OFF_SKIN);
     }
   });
-  return { head: heldIn(head.positions, skinLimit, LOWEST), hair: heldIn(hair.positions, hairLimit, -Infinity) };
+  return { head: heldIn(head.positions, skinLimit, LOWEST, brims), hair: heldIn(hair.positions, hairLimit, -Infinity) };
+}
+
+/** Whether a mesh lies above a point. */
+function isOver({ positions: p, indices }: Pick<Headgear, "positions" | "indices">, [x, y, z]: Rgb): boolean {
+  for (let t = 0; t < indices.length; t += 3) {
+    const [a, b, c] = [indices[t] * 3, indices[t + 1] * 3, indices[t + 2] * 3];
+    const whole = (p[b] - p[a]) * (p[c + 2] - p[a + 2]) - (p[c] - p[a]) * (p[b + 2] - p[a + 2]);
+    if (Math.abs(whole) < 1e-12) continue;
+    const second = ((x - p[a]) * (p[c + 2] - p[a + 2]) - (p[c] - p[a]) * (z - p[a + 2])) / whole;
+    const third = ((p[b] - p[a]) * (z - p[a + 2]) - (x - p[a]) * (p[b + 2] - p[a + 2])) / whole;
+    if (second < -1e-6 || third < -1e-6 || second + third > 1 + 1e-6) continue;
+    if (p[a + 1] + (p[b + 1] - p[a + 1]) * second + (p[c + 1] - p[a + 1]) * third > y) return true;
+  }
+  return false;
+}
+
+/** Directions around a head for which the edge of a hat is worked out. */
+const SIDES = 120;
+
+/** How far down a mesh reaches in every direction around the head. */
+function edgeAround({ positions: p, indices }: Pick<Headgear, "positions" | "indices">): Float32Array {
+  return new Float32Array(SIDES).map((_, side) => {
+    const [dx, dz] = [Math.sin((side / SIDES) * 2 * Math.PI), Math.cos((side / SIDES) * 2 * Math.PI)];
+    const across = (at: number) => (p[at] - CENTRE[0]) * dz - (p[at + 2] - CENTRE[2]) * dx;
+    const along = (at: number) => (p[at] - CENTRE[0]) * dx + (p[at + 2] - CENTRE[2]) * dz;
+    let lowest = Infinity;
+    for (let t = 0; t < indices.length; t += 1) {
+      const [a, b] = [indices[t] * 3, indices[t % 3 === 2 ? t - 2 : t + 1] * 3];
+      const [from, to] = [across(a), across(b)];
+      if (from === to || from * to > 0) continue;
+      const share = from / (from - to);
+      if (along(a) + (along(b) - along(a)) * share > 0) lowest = Math.min(lowest, p[a + 1] + (p[b + 1] - p[a + 1]) * share);
+    }
+    return lowest;
+  });
+}
+
+/** Metres inside the surface of a head from which to look for the hat: a painted band can lie just inside it. */
+const INSIDE = 0.005;
+/** Metres above the edge of a hat up to which one can look in under it. */
+const LOOK_IN = 0.015;
+
+/** The triangles that show a hat, where only part of a picture is one. */
+function hatTriangles(hat: Headgear): Pick<Headgear, "positions" | "indices"> {
+  const shows = (vertex: number) => {
+    const pixel = (axis: number, size: number) => {
+      const value = hat.uvs[vertex * 2 + axis];
+      return Math.min(size - 1, Math.floor((value - Math.floor(value)) * size));
+    };
+    return hat.rgba[(pixel(1, hat.height) * hat.width + pixel(0, hat.width)) * 4 + 3] >= 128;
+  };
+  const kept: number[] = [];
+  for (let t = 0; t < hat.indices.length; t += 3) {
+    const corners = [hat.indices[t], hat.indices[t + 1], hat.indices[t + 2]];
+    if (corners.every(shows)) kept.push(...corners);
+  }
+  return { positions: hat.positions, indices: kept };
+}
+
+/**
+ * The triangles of a head that are not wholly under a hat. The original leaves that part of a head
+ * out too: where a painted brim does not quite meet the hat, hair would show through the gap.
+ */
+export function bareTriangles(
+  head: Pick<Headgear, "positions" | "indices">,
+  hats: readonly Headgear[],
+): Uint32Array {
+  const { positions, indices } = head;
+  const all = hats.map(hatTriangles);
+  const edges = all.map(edgeAround);
+  const under = new Map<number, boolean>();
+  const isUnder = (vertex: number) => {
+    let known = under.get(vertex);
+    if (known === undefined) {
+      const { far } = direction(positions, vertex * 3);
+      const from = CENTRE.map((middle, k) => middle + (positions[vertex * 3 + k] - middle) * (1 - INSIDE / far)) as Rgb;
+      const turn = Math.atan2(from[0] - CENTRE[0], from[2] - CENTRE[2]) / (2 * Math.PI) + 1;
+      const side = Math.round(turn * SIDES) % SIDES;
+      known = all.some((hat) => isOver(hat, from)) && edges.some((lowest) => lowest[side] < from[1] - LOOK_IN);
+      under.set(vertex, known);
+    }
+    return known;
+  };
+  const kept: number[] = [];
+  for (let t = 0; t < indices.length; t += 3) {
+    const corners = [indices[t], indices[t + 1], indices[t + 2]];
+    if (!corners.every(isUnder)) kept.push(...corners);
+  }
+  return Uint32Array.from(kept);
 }
 
 /**

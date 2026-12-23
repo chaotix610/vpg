@@ -428,6 +428,8 @@ export interface LayerSlotEntry {
   slot: number;
   texture: number;
   colours: [number, number];
+  /** Rows of the tile above this one stay as they are. */
+  firstRow?: number;
 }
 
 export interface CostumePlan {
@@ -525,6 +527,9 @@ const PAINTED_ON_HEADS = new Set(["face_number", "front_hair", "facial_hair"]);
 /** The original hairstyles with the least hair modelled into the head. Hair of the HD creator is fitted to these. */
 const BARE_HAIR = { male: 0, female: 22 } as const;
 
+/** Women's heads take the skin beside the neck from the tile's top rows, which men's hats are painted over. */
+const WOMEN_CROWN_ROW = 5;
+
 const layerList = (
   list: readonly number[] | undefined | null,
   slots: readonly number[],
@@ -593,7 +598,8 @@ export function planCostume(
     Object.assign(slots[t.hats.slot], { model: hatModel, modelFields: [field] });
     Object.assign(slots[5], { model: headModel, modelFields: [field, "head_shape", "hair_type"] });
     Object.assign(slots[20], { model: faceModel, modelFields: [field, "head_shape", "hair_type"] });
-    return layerList(t.hats.textures[index], t.hats.slots, colours);
+    const list = layerList(t.hats.textures[index], t.hats.slots, colours);
+    return female ? list.map((entry) => (entry.slot === 5 ? { ...entry, firstRow: WOMEN_CROWN_ROW } : entry)) : list;
   };
 
   const hat = record.hats_caps;
@@ -2015,13 +2021,18 @@ function runSlotComposition(
   const apply = (field: string, entries: readonly LayerSlotEntry[] | undefined | null, base: number, offset = 0) => {
     for (const entry of entries ?? []) {
       if (!entry.texture || !layered(entry.slot)) continue;
+      const target = out[entry.slot];
+      const kept = (entry.firstRow ?? 0) * target.width;
+      const [indices, rgba] = [target.indices.slice(0, kept), target.rgba?.slice(0, kept * scale * scale * 4)];
       if (
-        draw(field, entry.slot, out[entry.slot], entry.texture + 1, entry.texture, base, entry.slot === 20 ? offset : 0, {
+        draw(field, entry.slot, target, entry.texture + 1, entry.texture, base, entry.slot === 20 ? offset : 0, {
           kind: "costume",
           colours: entry.colours,
         })
       ) {
-        recolour(manifest, out[entry.slot], entry.colours, base);
+        recolour(manifest, target, entry.colours, base);
+        target.indices.set(indices);
+        if (rgba) target.rgba?.set(rgba);
       }
     }
   };

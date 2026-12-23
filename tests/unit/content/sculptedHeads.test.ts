@@ -6,7 +6,7 @@ import { CharacterLookBook, decodePngRgba, type WrestlerCostume } from "@/conten
 import { compactWrestler, expandWrestler } from "@/content/creatorCatalog";
 import { readGlbMeshes, type GlbMeshData } from "@/content/glbReader";
 import { CharacterComposer } from "@/render/character/CharacterComposer";
-import { collarSkin, headgearPicture, hexRgb, neckVertices, paintHead, tuckedUnder } from "@/render/character/hdSculptedHead";
+import { bareTriangles, collarSkin, headgearPicture, hexRgb, neckVertices, paintHead, tuckedUnder } from "@/render/character/hdSculptedHead";
 import { ROOT, catalog, idOf, loadWrestler, manifest } from "./creatorFiles";
 
 /** The sculpted heads, hairstyles and beard written by scripts/build-sculpted-heads.py, and how the HD creator uses them. */
@@ -337,6 +337,26 @@ describe("hats on sculpted heads", () => {
     far(fitted.head).forEach((value, v) => {
       if (head.positions[v * 3 + 1] > 1.55) expect(value).toBeLessThan(0.1001);
     });
+  });
+
+  it("makes room for a hat over a head with original hair", () => {
+    const head = ball(0.11);
+    const fitted = tuckedUnder([cap(255)], head, null);
+    expect(fitted.hair).toBeNull();
+    far(fitted.head).forEach((value, v) => {
+      if (head.positions[v * 3 + 1] > 1.645) expect(value).toBeLessThan(0.1);
+      if (head.positions[v * 3 + 1] < 1.55) expect(value).toBeCloseTo(0.11, 4);
+    });
+  });
+
+  it("leaves out what is wholly under a hat, but not what one sees when looking in", () => {
+    const head = ball(0.09);
+    const highest = (indices: ArrayLike<number>) => Math.max(...Array.from(indices, (v) => head.positions[v * 3 + 1]));
+    const kept = bareTriangles(head, [cap(255)]);
+    const below = head.indices.filter((v) => head.positions[v * 3 + 1] < 1.65).length;
+    expect(highest(kept)).toBeLessThan(1.68);
+    expect(kept.filter((v) => head.positions[v * 3 + 1] < 1.65)).toHaveLength(below);
+    expect(bareTriangles(head, [cap(0)])).toEqual(head.indices);
   });
 
   it("ignores the see-through parts of a hat", () => {

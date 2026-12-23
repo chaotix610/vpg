@@ -32,7 +32,7 @@ import { buildVpgCharacterGlb, type GlbExportPart } from "@/content/vpgGlbExport
 import type { RigTarget } from "@/render/viewer/retarget";
 import { CharacterComposer } from "./CharacterComposer";
 import { BodyShape } from "./hdSculptedBody";
-import { collarSkin, headgearPicture, hexRgb, neckVertices, paintHead, tuckedUnder, type HeadPaint } from "./hdSculptedHead";
+import { bareTriangles, collarSkin, headgearPicture, hexRgb, neckVertices, paintHead, tuckedUnder, type HeadPaint } from "./hdSculptedHead";
 import { skinSeamFactors } from "./hdSkinSeams";
 import { paintThroat, skinColour } from "./hdThroat";
 import { sharedNormals } from "./hdNormals";
@@ -1085,28 +1085,42 @@ export class VpgCharacterRig implements RigTarget {
     }
     for (const part of ownGeometry) built.push({ geometry: this.classicPartGeometry(part, layout), tile: part.tile });
     built.push(...softParts);
-    if (look) {
-      const skullModel = look.skull ? hd.models[String(look.skull)] : undefined;
+    // Smoothing draws an HD hat in, so a head with its original hair has to make room under it as well.
+    if (look || built.some(({ geometry }) => geometry.slot === HAT_SLOT)) {
+      const skullModel = look?.skull ? hd.models[String(look.skull)] : undefined;
       const [headgear, skull] = await Promise.all([
         this.loadHeadgear(recipe, tiles, hd, problems),
         // Without it the hair only fits less closely under some hats.
         skullModel && this.loadHdGeometry(skullModel.src).then((nodes) => nodes.get(skullModel.node), () => undefined),
       ]);
       if (ticket !== this.buildTicket) return null;
-      const hats = [...built.filter(({ geometry }) => geometry.slot === HAT_SLOT), ...headgear].map(({ geometry, tile }) => ({
+      const wornHats = built.filter(({ geometry }) => geometry.slot === HAT_SLOT);
+      const asHats = (painted: boolean) => [...wornHats, ...headgear].map(({ geometry, tile }) => ({
         ...geometry,
-        painted: !sculptedHead && geometry.slot !== HAT_SLOT,
+        painted: painted && geometry.slot !== HAT_SLOT,
         rgba: tile.rgba,
         width: tile.pixelWidth ?? tile.width,
         height: tile.pixelHeight ?? tile.height,
       }));
       const head = built.flatMap(({ geometry }) => (geometry.slot === HEAD_SLOT || geometry.slot === FACE_SLOT ? [geometry] : []));
       const hair = built.find(({ geometry }) => geometry.name === "hair")?.geometry;
-      if (hats.length) {
-        const fitted = tuckedUnder(hats, joined(head), hair ?? null, skull);
+      const tuck = (hats: ReturnType<typeof asHats>, parts: PartGeometry[], over?: PartGeometry) => {
+        const fitted = tuckedUnder(hats, joined(parts), over ?? null, over && skull);
         let from = 0;
-        for (const part of head) part.positions = fitted.head.slice(from, (from += part.positions.length));
-        if (hair && fitted.hair) hair.positions = fitted.hair;
+        for (const part of parts) part.positions = fitted.head.slice(from, (from += part.positions.length));
+        if (over && fitted.hair) over.positions = fitted.hair;
+      };
+      // On a sculpted head the painted part is worn like a hat, but it still belongs under the hat's own mesh.
+      if (sculptedHead && wornHats.length && headgear.length) tuck(asHats(true), headgear.map(({ geometry }) => geometry));
+      const hats = asHats(!sculptedHead);
+      if (hats.length) {
+        tuck(hats, head, hair);
+        if (hats.some(({ slot }) => slot === HAT_SLOT)) {
+          const covering = hats.filter(({ slot, name }) => slot === HAT_SLOT || name === "headgear_front");
+          for (const part of [...head.filter(({ slot }) => slot === HEAD_SLOT), ...(hair ? [hair] : [])]) {
+            part.indices = bareTriangles(part, covering);
+          }
+        }
       }
       // An original head has it painted on already.
       if (sculptedHead) built.push(...headgear);

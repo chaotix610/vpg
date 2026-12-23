@@ -8907,6 +8907,547 @@
    "src": "meshes-hd/swaps/boots-k3-column3.glb",
    "node": "right_foot",
    "mode": "boot"
+  },
+  "20000": {
+   "src": "meshes-hd/hats/hat-0-5-0-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20001": {
+   "src": "meshes-hd/hats/hat-0-5-0-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20002": {
+   "src": "meshes-hd/hats/hat-0-5-1-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20003": {
+   "src": "meshes-hd/hats/hat-0-5-1-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20004": {
+   "src": "meshes-hd/hats/hat-0-5-2-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20005": {
+   "src": "meshes-hd/hats/hat-0-5-2-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20006": {
+   "src": "meshes-hd/hats/hat-0-5-3-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20007": {
+   "src": "meshes-hd/hats/hat-0-5-3-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20008": {
+   "src": "meshes-hd/hats/hat-0-6-0-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20009": {
+   "src": "meshes-hd/hats/hat-0-6-1-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20010": {
+   "src": "meshes-hd/hats/hat-0-6-2-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20011": {
+   "src": "meshes-hd/hats/hat-0-6-3-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20012": {
+   "src": "meshes-hd/hats/hat-0-7-0-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20013": {
+   "src": "meshes-hd/hats/hat-0-7-0-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20014": {
+   "src": "meshes-hd/hats/hat-0-7-1-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20015": {
+   "src": "meshes-hd/hats/hat-0-7-1-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20016": {
+   "src": "meshes-hd/hats/hat-0-7-2-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20017": {
+   "src": "meshes-hd/hats/hat-0-7-2-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20018": {
+   "src": "meshes-hd/hats/hat-0-7-3-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20019": {
+   "src": "meshes-hd/hats/hat-0-7-3-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20020": {
+   "src": "meshes-hd/hats/hat-1-5-0-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20021": {
+   "src": "meshes-hd/hats/hat-1-5-0-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20022": {
+   "src": "meshes-hd/hats/hat-1-5-1-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20023": {
+   "src": "meshes-hd/hats/hat-1-5-1-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20024": {
+   "src": "meshes-hd/hats/hat-1-5-2-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20025": {
+   "src": "meshes-hd/hats/hat-1-5-2-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20026": {
+   "src": "meshes-hd/hats/hat-1-5-3-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20027": {
+   "src": "meshes-hd/hats/hat-1-5-3-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20028": {
+   "src": "meshes-hd/hats/hat-1-6-0-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20029": {
+   "src": "meshes-hd/hats/hat-1-6-0-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20030": {
+   "src": "meshes-hd/hats/hat-1-6-1-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20031": {
+   "src": "meshes-hd/hats/hat-1-6-2-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20032": {
+   "src": "meshes-hd/hats/hat-1-6-3-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20033": {
+   "src": "meshes-hd/hats/hat-1-7-0-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20034": {
+   "src": "meshes-hd/hats/hat-1-7-1-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20035": {
+   "src": "meshes-hd/hats/hat-1-7-2-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20036": {
+   "src": "meshes-hd/hats/hat-1-7-3-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20037": {
+   "src": "meshes-hd/hats/hat-2-5-0-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20038": {
+   "src": "meshes-hd/hats/hat-2-5-0-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20039": {
+   "src": "meshes-hd/hats/hat-2-6-0-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20040": {
+   "src": "meshes-hd/hats/hat-2-6-0-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20041": {
+   "src": "meshes-hd/hats/hat-2-7-0-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20042": {
+   "src": "meshes-hd/hats/hat-4-5-0-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20043": {
+   "src": "meshes-hd/hats/hat-4-5-0-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20044": {
+   "src": "meshes-hd/hats/hat-4-5-1-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20045": {
+   "src": "meshes-hd/hats/hat-4-5-1-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20046": {
+   "src": "meshes-hd/hats/hat-4-5-2-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20047": {
+   "src": "meshes-hd/hats/hat-4-5-2-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20048": {
+   "src": "meshes-hd/hats/hat-4-5-3-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20049": {
+   "src": "meshes-hd/hats/hat-4-5-3-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20050": {
+   "src": "meshes-hd/hats/hat-4-6-0-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20051": {
+   "src": "meshes-hd/hats/hat-4-6-0-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20052": {
+   "src": "meshes-hd/hats/hat-4-6-1-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20053": {
+   "src": "meshes-hd/hats/hat-4-6-1-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20054": {
+   "src": "meshes-hd/hats/hat-4-6-2-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20055": {
+   "src": "meshes-hd/hats/hat-4-6-3-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20056": {
+   "src": "meshes-hd/hats/hat-4-7-0-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20057": {
+   "src": "meshes-hd/hats/hat-4-7-0-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20058": {
+   "src": "meshes-hd/hats/hat-4-7-1-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20059": {
+   "src": "meshes-hd/hats/hat-4-7-1-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20060": {
+   "src": "meshes-hd/hats/hat-4-7-2-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20061": {
+   "src": "meshes-hd/hats/hat-4-7-2-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20062": {
+   "src": "meshes-hd/hats/hat-4-7-3-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20063": {
+   "src": "meshes-hd/hats/hat-4-7-3-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20064": {
+   "src": "meshes-hd/hats/hat-6-5-0-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20065": {
+   "src": "meshes-hd/hats/hat-6-5-0-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20066": {
+   "src": "meshes-hd/hats/hat-6-5-1-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20067": {
+   "src": "meshes-hd/hats/hat-6-5-1-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20068": {
+   "src": "meshes-hd/hats/hat-6-5-2-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20069": {
+   "src": "meshes-hd/hats/hat-6-5-2-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20070": {
+   "src": "meshes-hd/hats/hat-6-5-2-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20071": {
+   "src": "meshes-hd/hats/hat-6-5-3-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20072": {
+   "src": "meshes-hd/hats/hat-6-5-3-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20073": {
+   "src": "meshes-hd/hats/hat-6-5-3-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20074": {
+   "src": "meshes-hd/hats/hat-6-6-0-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20075": {
+   "src": "meshes-hd/hats/hat-6-6-0-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20076": {
+   "src": "meshes-hd/hats/hat-6-6-1-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20077": {
+   "src": "meshes-hd/hats/hat-6-6-2-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20078": {
+   "src": "meshes-hd/hats/hat-6-6-3-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20079": {
+   "src": "meshes-hd/hats/hat-6-7-0-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20080": {
+   "src": "meshes-hd/hats/hat-6-7-0-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20081": {
+   "src": "meshes-hd/hats/hat-6-7-1-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20082": {
+   "src": "meshes-hd/hats/hat-6-7-1-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20083": {
+   "src": "meshes-hd/hats/hat-6-7-2-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20084": {
+   "src": "meshes-hd/hats/hat-6-7-2-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20085": {
+   "src": "meshes-hd/hats/hat-6-7-2-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20086": {
+   "src": "meshes-hd/hats/hat-6-7-3-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20087": {
+   "src": "meshes-hd/hats/hat-6-7-3-refit.glb",
+   "node": "head",
+   "mode": "head"
+  },
+  "20088": {
+   "src": "meshes-hd/hats/hat-6-7-3-refit.glb",
+   "node": "face",
+   "mode": "head",
+   "female": true
+  },
+  "20089": {
+   "src": "meshes-hd/hats/hat-7-5-0-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20090": {
+   "src": "meshes-hd/hats/hat-7-6-0-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20091": {
+   "src": "meshes-hd/hats/hat-8-5-0-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20092": {
+   "src": "meshes-hd/hats/hat-8-6-0-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20093": {
+   "src": "meshes-hd/hats/hat-5-0-0-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20094": {
+   "src": "meshes-hd/hats/hat-5-0-0-refit.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "20095": {
+   "src": "meshes-hd/hats/hat-5-1-0-refit.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "20096": {
+   "src": "meshes-hd/hats/hat-5-2-0-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20097": {
+   "src": "meshes-hd/hats/hat-5-2-0-refit.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "20098": {
+   "src": "meshes-hd/hats/hat-5-3-0-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20099": {
+   "src": "meshes-hd/hats/hat-5-3-0-refit.glb",
+   "node": "face",
+   "mode": "head"
+  },
+  "20100": {
+   "src": "meshes-hd/hats/hat-5-4-0-refit.glb",
+   "node": "hat",
+   "mode": "rigid"
+  },
+  "20101": {
+   "src": "meshes-hd/hats/hat-5-4-0-refit.glb",
+   "node": "face",
+   "mode": "head"
   }
  }
 }
