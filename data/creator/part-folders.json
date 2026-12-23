@@ -58,7 +58,11 @@
     "masks_etc": [
       {
         "id": "general",
-        "label": "All Masks/Etc"
+        "label": "Masks"
+      },
+      {
+        "id": "folder-24954f1c-07d9-4384-8574-80ad4088e0f9",
+        "label": "Accessories"
       }
     ],
     "hats_caps": [
