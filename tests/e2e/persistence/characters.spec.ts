@@ -260,8 +260,14 @@ test("character editor creates via D-Pad, persists, exports 71-bone VPG GLB, pla
   await page.getByRole("button", { name: "Animation Viewer", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Animation Viewer" })).toBeVisible();
   await page.locator(".row", { hasText: "Character" }).click();
-  await expect(page.getByRole("option", { name: "VPG CHAMPION (Custom)" })).toBeVisible();
-  await page.getByRole("option", { name: "VPG CHAMPION (Custom)" }).click();
+  // Custom wrestlers come last, so page through the list until this one shows.
+  const customOption = page.getByRole("option", { name: "VPG CHAMPION (Custom)" });
+  await expect(page.getByRole("listbox", { name: "Character" })).toBeVisible();
+  await expect(async () => {
+    if (!(await customOption.isVisible())) await page.keyboard.press("ArrowRight");
+    await expect(customOption).toBeVisible({ timeout: 250 });
+  }).toPass({ timeout: 5000 });
+  await customOption.click();
   await expect(page.locator(".row", { hasText: "Character" })).toContainText("VPG CHAMPION (Custom)");
   await page.getByRole("button", { name: "Back to Menu", exact: true }).click();
 

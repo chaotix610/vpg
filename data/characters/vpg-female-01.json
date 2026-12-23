@@ -1,0 +1,5 @@
+{
+  "$schema": "../../schemas/characters.schema.json",
+  "name": "VPG Female 01",
+  "glb": "assets/characters/models/generic/base-characters/vpg-female-01.glb"
+}

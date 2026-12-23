@@ -416,7 +416,7 @@ spine_03
 - Both bones start inside the chest, 7 cm behind the most forward point of the breast. In the rest pose their local Y points forward, local Z points down and local X points to the character's left.
 - No clip keys them, so every clip plays on both rigs. `src/render/character/breastPhysics.ts` moves them at runtime with a damped spring, after the clip and before rendering.
 - `src/content/vpgFemaleRig.ts` defines the bones. `scripts/add-breast-bones.mjs` adds them, and their skin weights, to a character that is already on VPG Rig 2.0.
-- Used by `quarternius/base-characters/superhero-female.glb`. Male characters stay on the 71-bone rig.
+- Used by `quarternius/base-characters/superhero-female.glb`, `generic/base-characters/vpg-female-01.glb` and `vpg-female-02.glb`. Male characters stay on the 71-bone rig.
 
 ---
 
