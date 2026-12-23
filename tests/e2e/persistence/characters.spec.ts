@@ -494,3 +494,50 @@ for (const editor of ["Character Editor", "HD Character Editor"]) {
     expect(errors).toEqual([]);
   });
 }
+
+for (const editor of ["Character Editor", "HD Character Editor"]) {
+  test(`${editor} keeps the camera on the head while parts change, and at mid-body when the height does`, async ({ page }) => {
+    const errors = trackErrors(page);
+    const canvas = page.locator(".stage-canvas");
+    const cameraY = () => canvas.evaluate((el: HTMLCanvasElement) => Number(el.dataset.camTargetY));
+    /** Waits for the camera to arrive at a view, which its distance tells. */
+    const arrived = (radius: number) =>
+      expect.poll(async () => Number(await canvas.getAttribute("data-cam-radius"))).toBeCloseTo(radius, 3);
+    await page.goto("./");
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("button", { name: editor, exact: true }).click();
+    await expect(page.locator('.stage-canvas[data-active="true"]')).toBeVisible({ timeout: 60_000 });
+    await page.locator('[data-wrestler-id="the-rock"]').click();
+    await page.locator('[data-option-id="appearance"]').click();
+    await page.locator('[data-appearance-cat="hair"]').click();
+
+    await arrived(1.12);
+    const head = await cameraY();
+    expect(head).toBeGreaterThan(1.4);
+
+    const hair = page.locator('[data-field-row="look:hair_type"]');
+    const before = (await hair.textContent()) ?? "";
+    await page.keyboard.press("ArrowRight");
+    await expect(hair).not.toHaveText(before);
+    await expect(page.locator('.stage-canvas[data-active="true"]')).toBeVisible();
+    expect(await cameraY()).toBeCloseTo(head, 3);
+
+    // Leaving the category shows the whole wrestler again. A new height moves the camera in proportion.
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await arrived(3.55);
+    await page.locator('[data-option-id="profile"]').click();
+    const middle = await cameraY();
+    expect(middle).toBeLessThan(1);
+    const height = page.locator('[data-profile-row="height"]');
+    const inches = async () => {
+      const [, feet, rest] = /(\d+)\D+(\d+)/.exec((await height.textContent()) ?? "")!;
+      return Number(feet) * 12 + Number(rest);
+    };
+    const tall = await inches();
+    await height.getByRole("button", { name: "Previous HEIGHT", exact: true }).click();
+    await expect.poll(inches).not.toBe(tall);
+    expect((await cameraY()) / middle).toBeCloseTo((await inches()) / tall, 3);
+    expect(errors).toEqual([]);
+  });
+}

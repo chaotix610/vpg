@@ -386,11 +386,7 @@ export class CharacterStage {
   // ------------------------------------------------------------------ character & animation
 
   async build(recipe: CostumeRecipe, heightScale: number): Promise<CharacterBuildSummary | null> {
-    this.rig.setHeightScale(heightScale);
-    if (!this.state.showRing) {
-      this.camera.target.y = CAMERA_TARGET_Y * this.rig.heightScaleValue;
-    }
-    this.shadowDisc.scaling.setAll(this.rig.heightScaleValue);
+    this.setHeightScale(heightScale);
 
     const summary = await this.rig.build(recipe);
     if (!summary || this.disposed) return null;
@@ -403,12 +399,14 @@ export class CharacterStage {
     return summary;
   }
 
+  /** Scales the wrestler. The camera stays on the part of the body it was on, so a close-up of the head stays one. */
   setHeightScale(heightScale: number): void {
+    const before = this.rig.heightScaleValue;
     this.rig.setHeightScale(heightScale);
-    if (!this.state.showRing) {
-      this.camera.target.y = CAMERA_TARGET_Y * this.rig.heightScaleValue;
-    }
-    this.shadowDisc.scaling.setAll(this.rig.heightScaleValue);
+    const after = this.rig.heightScaleValue;
+    if (!this.state.showRing) this.camera.target.y *= after / before;
+    this.shadowDisc.scaling.setAll(after);
+    this.syncCameraDataset();
   }
 
   setShowRing(enabled: boolean): void {
@@ -609,6 +607,7 @@ export class CharacterStage {
   private syncCameraDataset(): void {
     this.canvas.dataset.camAlpha = this.camera.alpha.toFixed(4);
     this.canvas.dataset.camRadius = this.camera.radius.toFixed(4);
+    this.canvas.dataset.camTargetY = this.camera.target.y.toFixed(4);
   }
 
   resize(): void {

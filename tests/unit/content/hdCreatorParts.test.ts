@@ -119,6 +119,19 @@ describe("HD Character Creator parts", () => {
     }
   });
 
+  it("ends every face at the chin of the face picture, also under a hat", () => {
+    for (const { models } of [manifest, hdIndex]) {
+      const faces = Object.entries(models).filter(([, entry]) => entry.node === "face");
+      expect(faces.length).toBeGreaterThan(50);
+      const misplaced = faces.flatMap(([model, entry]) => {
+        const rows = hdMeshes(entry.src).get("face")!.uvs!.filter((_, i) => i % 2 === 1);
+        const last = Math.max(...rows);
+        return last > 61 && last < 64 ? [] : [`${model} (${entry.src}) ends at row ${last.toFixed(1)}`];
+      });
+      expect(misplaced).toEqual([]);
+    }
+  });
+
   it("gives the default wrestler five-fingered hands and five-toed bare feet", () => {
     const look = new CharacterLookBook(manifest);
     const costume = look.normalise(structuredClone(loadWrestler("default").look.costumes[0]));
