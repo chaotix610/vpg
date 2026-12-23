@@ -353,7 +353,8 @@ const pickerItems = computed<Option[]>(() => {
 
 const pickerCurrent = computed(() => {
   const kind = picker.value?.kind;
-  if (kind === "character") return vs.character;
+  // While the first character loads, the list opens where the row already says it is.
+  if (kind === "character") return vs.character ?? catalog.value?.startCharacter;
   if (kind === "folder") return folder.value;
   return vs.clip;
 });
