@@ -135,6 +135,26 @@ if (!existsSync(hdIndexFile)) {
   }
 }
 
+// Sculpted heads and their hair (scripts/build-sculpted-heads.py).
+const sculptedFile = "characters/creator/sculpted/heads.json";
+const sculptedKeys = { heads: new Set(), hair: new Set(["bald"]), "facial-hair": new Set() };
+if (!existsSync(path.join(assetRoot, sculptedFile))) {
+  errors.push(`${sculptedFile} is missing: run scripts/build-sculpted-heads.py`);
+} else {
+  const sculpted = JSON.parse(readFileSync(path.join(assetRoot, sculptedFile), "utf8"));
+  for (const key of Object.keys(sculpted.heads)) sculptedKeys.heads.add(key);
+  for (const key of Object.keys(sculpted.hair)) sculptedKeys.hair.add(key);
+  for (const key of Object.keys(sculpted.beards)) sculptedKeys["facial-hair"].add(key);
+  const pieces = [...Object.values(sculpted.heads), ...Object.values(sculpted.hair), ...Object.values(sculpted.beards)];
+  const files = pieces.flatMap(({ src, texture, mask }) => [src, texture, ...(mask ? [mask] : [])]);
+  for (const file of files) if (!existsSync(path.join(creatorDir, file))) errors.push(`${sculptedFile}: missing file ${file}`);
+  const originalHeads = Object.values(creatorManifest.tables.head.lists).flatMap((shapes) => Object.keys(shapes)).map((shape) => `original-${shape}`);
+  for (const [key, { heads }] of [...Object.entries(sculpted.hair), ...Object.entries(sculpted.beards)]) {
+    const missing = [...(sculpted.hair[key] ? sculptedKeys.heads : []), ...originalHeads].filter((head) => !heads.includes(head));
+    if (missing.length) errors.push(`${sculptedFile}: ${key} does not fit ${missing.join(", ")}`);
+  }
+}
+
 const lookFields = new Map(creatorManifest.fields.map((field) => [field.name, field]));
 const layoutFile = "data/creator/costume-layout.json";
 const layout = domainFiles.get(layoutFile)?.parts ?? [];
@@ -223,6 +243,9 @@ for (const [id, { file, list }] of partLists) {
     if (item.frame !== frameOf(field, item.pack)) {
       const want = frameOf(field, item.pack);
       errors.push(`${file}: ${item.id} must ${want ? `have "frame": "${want}"` : "leave out frame"}`);
+    }
+    if (item.hd && (!item.custom || !sculptedKeys[id]?.has(item.hd))) {
+      errors.push(`${file}: ${item.id} needs "custom": true and a key of ${sculptedFile} as "hd" (${item.hd})`);
     }
     if (item.subcategory && !folderIds.get(category)?.has(item.subcategory)) {
       errors.push(`${file}: ${item.id} uses unknown folder ${item.subcategory}`);

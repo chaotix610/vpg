@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "kind": "sculpted-heads",
+  "notes": "Written by scripts/build-sculpted-heads.py; do not hand-edit.",
+  "skin": "#deaa8c",
+  "grey": 128,
+  "heads": {
+    "superhero-female": {
+      "src": "sculpted/superhero-female.glb",
+      "texture": "sculpted/superhero-female.png",
+      "mask": "sculpted/superhero-female-mask.png",
+      "skin": "skin"
+    },
+    "vpg-female-01": {
+      "src": "sculpted/vpg-female-01.glb",
+      "texture": "sculpted/vpg-female-01.png",
+      "mask": "sculpted/vpg-female-01-mask.png",
+      "skin": "skin",
+      "details": "details"
+    },
+    "vpg-female-02": {
+      "src": "sculpted/vpg-female-02.glb",
+      "texture": "sculpted/vpg-female-02.png",
+      "mask": "sculpted/vpg-female-02-mask.png",
+      "skin": "skin"
+    }
+  },
+  "hair": {
+    "bob-fringe": {
+      "src": "sculpted/hair-bob-fringe.glb",
+      "texture": "sculpted/hair-bob-fringe.png",
+      "heads": [
+        "superhero-female",
+        "vpg-female-01",
+        "vpg-female-02",
+        "original-0",
+        "original-1",
+        "original-2",
+        "original-3",
+        "original-4",
+        "original-5",
+        "original-6",
+        "original-7",
+        "original-8",
+        "original-9"
+      ]
+    },
+    "bob-parted": {
+      "src": "sculpted/hair-bob-parted.glb",
+      "texture": "sculpted/hair-bob-parted.png",
+      "heads": [
+        "superhero-female",
+        "vpg-female-01",
+        "vpg-female-02",
+        "original-0",
+        "original-1",
+        "original-2",
+        "original-3",
+        "original-4",
+        "original-5",
+        "original-6",
+        "original-7",
+        "original-8",
+        "original-9"
+      ]
+    },
+    "long": {
+      "src": "sculpted/hair-long.glb",
+      "texture": "sculpted/hair-long.png",
+      "heads": [
+        "superhero-female",
+        "vpg-female-01",
+        "vpg-female-02",
+        "original-0",
+        "original-1",
+        "original-2",
+        "original-3",
+        "original-4",
+        "original-5",
+        "original-6",
+        "original-7",
+        "original-8",
+        "original-9"
+      ]
+    },
+    "buns": {
+      "src": "sculpted/hair-buns.glb",
+      "texture": "sculpted/hair-buns.png",
+      "heads": [
+        "superhero-female",
+        "vpg-female-01",
+        "vpg-female-02",
+        "original-0",
+        "original-1",
+        "original-2",
+        "original-3",
+        "original-4",
+        "original-5",
+        "original-6",
+        "original-7",
+        "original-8",
+        "original-9"
+      ]
+    },
+    "parted": {
+      "src": "sculpted/hair-parted.glb",
+      "texture": "sculpted/hair-parted.png",
+      "heads": [
+        "superhero-female",
+        "vpg-female-01",
+        "vpg-female-02",
+        "original-0",
+        "original-1",
+        "original-2",
+        "original-3",
+        "original-4",
+        "original-5",
+        "original-6",
+        "original-7",
+        "original-8",
+        "original-9"
+      ]
+    },
+    "buzzed": {
+      "src": "sculpted/hair-buzzed.glb",
+      "texture": "sculpted/hair-buzzed.png",
+      "heads": [
+        "superhero-female",
+        "vpg-female-01",
+        "vpg-female-02",
+        "original-0",
+        "original-1",
+        "original-2",
+        "original-3",
+        "original-4",
+        "original-5",
+        "original-6",
+        "original-7",
+        "original-8",
+        "original-9"
+      ]
+    }
+  },
+  "beards": {
+    "beard": {
+      "src": "sculpted/hair-beard.glb",
+      "texture": "sculpted/hair-beard.png",
+      "heads": [
+        "original-0",
+        "original-1",
+        "original-2",
+        "original-3",
+        "original-4",
+        "original-5",
+        "original-6",
+        "original-7",
+        "original-8",
+        "original-9"
+      ]
+    }
+  }
+}

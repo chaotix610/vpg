@@ -102,6 +102,8 @@ export interface HdRig {
  * the classic part, so the classic composed slot tiles texture it unchanged.
  */
 export interface HdModelIndex {
+  /** Heads with a sculpted face of their own, and hair for every head, from `sculpted/heads.json`. */
+  readonly sculpted?: SculptedHeadIndex;
   readonly version: number;
   readonly kind: "hd";
   readonly base: string;
@@ -110,6 +112,40 @@ export interface HdModelIndex {
 }
 
 export const HD_MODEL_INDEX = "hd-models.json";
+export const SCULPTED_HEAD_INDEX = "sculpted/heads.json";
+
+/** One sculpted head. Its GLB is skinned to VPG Rig 2.0 at the HD body's joints, with UVs from 0 to 1. */
+export interface SculptedHead {
+  readonly src: string;
+  readonly texture: string;
+  /** Red marks skin and green marks hair: what takes the wrestler's colours. */
+  readonly mask: string;
+  /** Node of the head from the crown to the collar line of the HD women's bodies, with eyes. */
+  readonly skin: string;
+  /** Node of see-through details, such as eyelashes. */
+  readonly details?: string;
+}
+
+/** One hairstyle or beard, with a node of its GLB for every head that it was fitted to. */
+export interface SculptedHair {
+  readonly src: string;
+  readonly texture: string;
+  /** Sculpted heads by name, and the original head shapes as `original-<head_shape>`. */
+  readonly heads: readonly string[];
+}
+
+/** `sculpted/heads.json`, written by scripts/build-sculpted-heads.py. */
+export interface SculptedHeadIndex {
+  readonly version: number;
+  readonly kind: "sculpted-heads";
+  /** Hex skin colour that every head picture is painted in. */
+  readonly skin: string;
+  /** The middle shade of every hair picture. */
+  readonly grey: number;
+  readonly heads: Readonly<Record<string, SculptedHead>>;
+  readonly hair: Readonly<Record<string, SculptedHair>>;
+  readonly beards: Readonly<Record<string, SculptedHair>>;
+}
 
 let manifestPromise: Promise<CharacterManifest> | null = null;
 let hdIndexPromise: Promise<HdModelIndex> | null = null;
@@ -119,11 +155,16 @@ let localCatalog: { revision: string; catalog: CreatorCatalog } | undefined;
 /** The HD part index, loaded once when the HD Character Editor opens. */
 export function loadHdModelIndex(): Promise<HdModelIndex> {
   hdIndexPromise ??= (async () => {
-    const response = await fetch(creatorAssetUrl(HD_MODEL_INDEX));
-    if (!response.ok) throw new Error(`HD character parts could not be loaded (${response.status})`);
-    const index = (await response.json()) as HdModelIndex;
+    const [index, sculpted] = await Promise.all(
+      [HD_MODEL_INDEX, SCULPTED_HEAD_INDEX].map(async (file) => {
+        const response = await fetch(creatorAssetUrl(file));
+        if (!response.ok) throw new Error(`HD character parts could not be loaded (${file}: ${response.status})`);
+        return response.json();
+      }),
+    ) as [HdModelIndex, SculptedHeadIndex];
     if (index.kind !== "hd" || !index.models) throw new Error(`${HD_MODEL_INDEX} is not an HD part index`);
-    return index;
+    if (sculpted.kind !== "sculpted-heads") throw new Error(`${SCULPTED_HEAD_INDEX} is not a sculpted head index`);
+    return { ...index, sculpted };
   })().catch((err) => {
     hdIndexPromise = null;
     throw err;

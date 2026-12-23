@@ -11,7 +11,8 @@
 export interface ShadedPart {
   readonly positions: Float32Array;
   readonly indices: ArrayLike<number>;
-  readonly broad: boolean;
+  /** For the whole part, or for each of its vertices. */
+  readonly broad: boolean | ArrayLike<number>;
 }
 
 interface Place {
@@ -36,9 +37,10 @@ export function sharedNormals(parts: readonly ShadedPart[]): Float32Array[] {
     Array.from({ length: p.length / 3 }, (_, v) => {
       const at = [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]] as const;
       const key = at.map((value) => Math.round(value / WELD)).join();
+      const wide = typeof broad === "boolean" ? broad : Boolean(broad[v]);
       let place = places.get(key);
-      if (!place) places.set(key, (place = { broad, at, sum: [0, 0, 0] }));
-      place.broad ||= broad;
+      if (!place) places.set(key, (place = { broad: wide, at, sum: [0, 0, 0] }));
+      place.broad ||= wide;
       return place;
     }),
   );

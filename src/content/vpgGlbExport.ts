@@ -28,6 +28,8 @@ export interface GlbExportPart {
   readonly pngBytes: Uint8Array;
   readonly wrapU: WrapModeName;
   readonly wrapV: WrapModeName;
+  /** Hair and eyelashes: transparency fades instead of being cut off. */
+  readonly blend?: boolean;
 }
 
 const GLTF_WRAP: Record<WrapModeName, number> = {
@@ -249,8 +251,7 @@ export function buildVpgCharacterGlb(
     materials.push({
       name: `${part.name}_mat`,
       doubleSided: true,
-      alphaMode: "MASK",
-      alphaCutoff: 0.5,
+      ...(part.blend ? { alphaMode: "BLEND" } : { alphaMode: "MASK", alphaCutoff: 0.5 }),
       pbrMetallicRoughness: {
         baseColorTexture: { index: texIdx },
         metallicFactor: 0,

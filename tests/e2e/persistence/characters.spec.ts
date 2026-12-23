@@ -327,6 +327,83 @@ test("HD character editor sits beside the classic one and dresses wrestlers with
   expect(errors).toEqual([]);
 });
 
+test("HD character editor gives a woman a sculpted head with its own hair, and keeps and exports it", async ({ page }) => {
+  const errors = trackErrors(page);
+  const openHair = async () => {
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("button", { name: "HD Character Editor", exact: true }).click();
+    await expect(page.locator('.stage-canvas[data-active="true"]')).toBeVisible({ timeout: 60_000 });
+    await page.locator('[data-wrestler-id="trish-stratus"]').click();
+    await page.locator('[data-option-id="appearance"]').click();
+  };
+  const pick = async (row: string, title: string, option: string) => {
+    await page.locator(`[data-field-row="look:${row}"]`).click();
+    const picker = page.getByRole("dialog", { name: title });
+    await picker.getByRole("tab", { name: "Sculpted", exact: true }).click();
+    await picker.getByRole("button", { name: option, exact: true }).click();
+    await expect(page.locator(".picker-box")).toHaveCount(0);
+  };
+  await page.goto("./");
+  await openHair();
+  await page.locator('[data-appearance-cat="head"]').click();
+  const headFile = page.waitForResponse((response) => response.url().endsWith("/creator/sculpted/vpg-female-01.glb"));
+  await pick("head_shape", "Head shape", "Generic 01");
+  expect((await headFile).ok()).toBe(true);
+  await expect(page.locator('[data-field-row="look:head_shape"]')).toContainText("GENERIC 01");
+  await page.keyboard.press("Escape");
+  await page.locator('[data-appearance-cat="face"]').click();
+  await expect(page.locator('[data-field-row="look:face_number"]')).toContainText("PART OF THE HEAD");
+  await page.keyboard.press("Escape");
+  await page.locator('[data-appearance-cat="hair"]').click();
+  await pick("hair_type", "Hair style", "Buns");
+  await expect(page.locator('[data-field-row="look:hair_type"]')).toContainText("BUNS");
+  await expect.poll(() => canvasHasContent(page, ".stage-canvas")).toBe(true);
+
+  await page.reload();
+  await openHair();
+  await page.locator('[data-appearance-cat="hair"]').click();
+  await expect(page.locator('[data-field-row="look:hair_type"]')).toContainText("BUNS");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.locator('[data-option-id="profile"]').click();
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator('[data-profile-row="exportGlb"]').click();
+  const glbBuf = readFileSync((await (await downloadPromise).path())!);
+  const gltf = JSON.parse(glbBuf.subarray(20, 20 + glbBuf.readUInt32LE(12)).toString("utf8"));
+  const alphaModes = Object.fromEntries(gltf.materials.map((material: { name: string; alphaMode: string }) => [material.name, material.alphaMode]));
+  expect(alphaModes).toMatchObject({ head_mat: "MASK", hair_mat: "BLEND", face_details_mat: "BLEND" });
+  expect(alphaModes).not.toHaveProperty("face_mat");
+  expect(gltf.skins[0].joints).toHaveLength(71);
+  expect(errors).toEqual([]);
+});
+
+test("HD character editor gives a man a sculpted hairstyle and beard on his original head", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("./");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "HD Character Editor", exact: true }).click();
+  await expect(page.locator('.stage-canvas[data-active="true"]')).toBeVisible({ timeout: 60_000 });
+  await page.locator('[data-wrestler-id="the-rock"]').click();
+  await page.locator('[data-option-id="appearance"]').click();
+  for (const { category, row, title, option, file } of [
+    { category: "hair", row: "hair_type", title: "Hair style", option: "Long", file: "hair-long" },
+    { category: "facial_hair", row: "facial_hair", title: "Facial hair", option: "Full beard", file: "hair-beard" },
+  ]) {
+    await page.locator(`[data-appearance-cat="${category}"]`).click();
+    await page.locator(`[data-field-row="look:${row}"]`).click();
+    const picker = page.getByRole("dialog", { name: title });
+    await picker.getByRole("tab", { name: "Sculpted", exact: true }).click();
+    const loaded = page.waitForResponse((response) => response.url().endsWith(`/creator/sculpted/${file}.glb`));
+    await picker.getByRole("button", { name: option, exact: true }).click();
+    expect((await loaded).ok()).toBe(true);
+    await expect(page.locator(`[data-field-row="look:${row}"]`)).toContainText(option.toUpperCase());
+    if (category === "hair") await expect(page.locator('[data-field-row="look:front_hair"]')).toContainText("PART OF THE HAIRSTYLE");
+    await page.keyboard.press("Escape");
+  }
+  await expect.poll(() => canvasHasContent(page, ".stage-canvas")).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 /** What the preview canvas draws, as shares of its pixels, and how colourful the drawn part is. */
 async function drawn(page: Page): Promise<{ solid: number; colour: number; wire: number; bones: number }> {
   return page.locator(".stage-canvas").evaluate((canvas: HTMLCanvasElement) => {

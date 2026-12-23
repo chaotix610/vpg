@@ -15,6 +15,10 @@
       {
         "id": "general",
         "label": "All Head Shapes"
+      },
+      {
+        "id": "sculpted",
+        "label": "Sculpted"
       }
     ],
     "face": [
@@ -31,12 +35,20 @@
       {
         "id": "general",
         "label": "All Hair Styles"
+      },
+      {
+        "id": "sculpted",
+        "label": "Sculpted"
       }
     ],
     "facial_hair": [
       {
         "id": "general",
         "label": "All Facial Hair"
+      },
+      {
+        "id": "sculpted",
+        "label": "Sculpted"
       }
     ],
     "masks_etc": [

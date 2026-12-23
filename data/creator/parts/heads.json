@@ -11,6 +11,9 @@
     { "id": "head-06", "label": "Style 6", "pack": 6, "frame": "male", "subcategory": "general" },
     { "id": "head-07", "label": "Style 7", "pack": 7, "frame": "female", "subcategory": "general" },
     { "id": "head-08", "label": "Style 8", "pack": 8, "frame": "female", "subcategory": "general" },
-    { "id": "head-09", "label": "Style 9", "pack": 9, "frame": "female", "subcategory": "general" }
+    { "id": "head-09", "label": "Style 9", "pack": 9, "frame": "female", "subcategory": "general" },
+    { "id": "head-superhero", "label": "Superhero", "pack": 7, "frame": "female", "custom": true, "hd": "superhero-female", "subcategory": "sculpted" },
+    { "id": "head-generic-01", "label": "Generic 01", "pack": 8, "frame": "female", "custom": true, "hd": "vpg-female-01", "subcategory": "sculpted" },
+    { "id": "head-generic-02", "label": "Generic 02", "pack": 9, "frame": "female", "custom": true, "hd": "vpg-female-02", "subcategory": "sculpted" }
   ]
 }

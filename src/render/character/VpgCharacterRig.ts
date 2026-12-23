@@ -15,8 +15,8 @@ import type { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGener
 import { GLTFLoaderAnimationStartMode } from "@babylonjs/loaders/glTF/glTFFileLoader.pure";
 import "../registerLoaders";
 
-import { creatorAssetUrl, type HdModelIndex } from "@/content/characterCatalog";
-import type { CharacterManifest, ComposedTile, CostumeRecipe, WrapMode } from "@/content/characterLook";
+import { creatorAssetUrl, type HdModelIndex, type SculptedHeadIndex } from "@/content/characterCatalog";
+import type { CharacterManifest, ComposedTile, CostumeRecipe, HdLook, WrapMode } from "@/content/characterLook";
 import { readGlbMeshes, type GlbMeshData } from "@/content/glbReader";
 import {
   DEFAULT_AKI_SOLE_Y,
@@ -29,6 +29,7 @@ import {
 import { buildVpgCharacterGlb, type GlbExportPart } from "@/content/vpgGlbExport";
 import type { RigTarget } from "@/render/viewer/retarget";
 import { CharacterComposer } from "./CharacterComposer";
+import { collarSkin, headgearPicture, hexRgb, neckVertices, paintHead, tuckedUnder, type HeadPaint } from "./hdSculptedHead";
 import { skinSeamFactors } from "./hdSkinSeams";
 import { paintThroat, skinColour } from "./hdThroat";
 import { sharedNormals } from "./hdNormals";
@@ -94,6 +95,7 @@ interface ExportableSlotData {
   rgba: Uint8ClampedArray;
   wrapU: WrapMode;
   wrapV: WrapMode;
+  blend: boolean;
 }
 
 const WRAP_MODE: Record<WrapMode, number> = {
@@ -114,7 +116,11 @@ export type MeshView = "texture" | "clay" | "wireframe";
 /** Slots whose HD parts set where the soles are. */
 const FOOT_SLOTS = new Set([8, 15]);
 const NECK_SLOT = 4;
+const HEAD_SLOT = 5;
 const FACE_SLOT = 20;
+const HAT_SLOT = 21;
+/** What a sculpted head replaces. */
+const HEAD_SLOTS = new Set([NECK_SLOT, HEAD_SLOT, FACE_SLOT]);
 /** Upper leg, lower leg and the bone of the knee between them. */
 const KNEES = [[7, 6, "calf_l"], [14, 13, "calf_r"]] as const;
 const KNEE_REACH = 0.13;
@@ -142,6 +148,12 @@ interface ClassicPart {
 
 interface PartGeometry {
   slot: number;
+  /** Set for pieces that are no creator slot of their own. */
+  name?: string;
+  /** Hair and eyelashes: edges fade out, and pictures are large enough to need smaller copies from afar. */
+  soft?: "hair" | "details";
+  /** A few pictures on a larger, otherwise see-through mesh: only makes sense with its texture. */
+  cutOut?: boolean;
   model: number;
   positions: Float32Array;
   normals: Float32Array;
@@ -180,6 +192,19 @@ async function rgbaToPngBytes(rgba: Uint8ClampedArray, width: number, height: nu
 }
 
 /** Converts part UVs in original texel units to normalized tile UVs. */
+/** Several meshes as one. */
+function joined(parts: readonly Pick<PartGeometry, "positions" | "indices">[]): { positions: Float32Array; indices: Uint32Array } {
+  const positions = new Float32Array(parts.reduce((sum, part) => sum + part.positions.length, 0));
+  const indices: number[] = [];
+  let at = 0;
+  for (const part of parts) {
+    positions.set(part.positions, at * 3);
+    for (const index of part.indices) indices.push(index + at);
+    at += part.positions.length / 3;
+  }
+  return { positions, indices: Uint32Array.from(indices) };
+}
+
 function texelToTileUvs(texelUvs: ArrayLike<number>, tile: Pick<ComposedTile, "width" | "height">): Float32Array {
   const uvs = new Float32Array(texelUvs.length);
   for (let at = 0; at < texelUvs.length; at += 2) {
@@ -232,7 +257,7 @@ export class VpgCharacterRig implements RigTarget {
   private rigLayout: VpgRigLayout;
   /** The layout classic parts are converted with; the same as rigLayout outside HD. */
   private classicLayout: VpgRigLayout;
-  private parts: { mesh: Mesh; material: StandardMaterial; texture: RawTexture }[] = [];
+  private parts: { mesh: Mesh; material: StandardMaterial; texture: RawTexture; cutOut: boolean }[] = [];
   private tiles: SlotTilePreview[] = [];
   private exportParts: ExportableSlotData[] = [];
   private heightScale = 1;
@@ -419,10 +444,11 @@ export class VpgCharacterRig implements RigTarget {
     for (const part of this.parts) this.applyAppearance(part);
   }
 
-  private applyAppearance({ mesh, material, texture }: (typeof this.parts)[number]): void {
+  private applyAppearance({ mesh, material, texture, cutOut }: (typeof this.parts)[number]): void {
     const textured = this.meshView === "texture";
     const wire = this.meshView === "wireframe";
-    mesh.isVisible = this.visible;
+    // Eyelashes and painted caps have their shape in their picture.
+    mesh.isVisible = this.visible && (textured || !cutOut);
     // The HD parts' vertex colours even out painted skin, so they belong to the texture.
     mesh.useVertexColors = textured;
     material.diffuseTexture = textured ? texture : null;
@@ -647,7 +673,7 @@ export class VpgCharacterRig implements RigTarget {
   /** Creates one dressed slot mesh with its composed tile texture and keeps its export data. */
   private addPart(part: PartGeometry, tile: ComposedSlotTile): void {
     const m = this.manifest;
-    const name = part.slot === m.slots.count ? "held_prop" : m.slots.names[part.slot] ?? `slot_${part.slot}`;
+    const name = part.name ?? (part.slot === m.slots.count ? "held_prop" : m.slots.names[part.slot] ?? `slot_${part.slot}`);
     const vertexData = new VertexData();
     vertexData.positions = part.positions;
     vertexData.normals = part.normals;
@@ -674,6 +700,7 @@ export class VpgCharacterRig implements RigTarget {
     const pixelWidth = tile.pixelWidth ?? tile.width;
     const pixelHeight = tile.pixelHeight ?? tile.height;
 
+    const detailed = Boolean(part.name);
     const rgba = tile.rgba;
     const rgbaCopy = new Uint8Array(rgba.byteLength);
     rgbaCopy.set(rgba);
@@ -682,9 +709,9 @@ export class VpgCharacterRig implements RigTarget {
       pixelWidth,
       pixelHeight,
       this.scene,
+      detailed,
       false,
-      false,
-      Texture.BILINEAR_SAMPLINGMODE,
+      detailed ? Texture.TRILINEAR_SAMPLINGMODE : Texture.BILINEAR_SAMPLINGMODE,
     );
     texture.wrapU = WRAP_MODE[wrapU];
     texture.wrapV = WRAP_MODE[wrapV];
@@ -694,14 +721,21 @@ export class VpgCharacterRig implements RigTarget {
     material.backFaceCulling = false;
     material.transparencyMode = Material.MATERIAL_ALPHATEST;
     material.alphaCutOff = 0.5;
+    material.useAlphaFromDiffuseTexture = detailed;
+    if (part.soft) {
+      material.transparencyMode = part.soft === "hair" ? Material.MATERIAL_ALPHATESTANDBLEND : Material.MATERIAL_ALPHABLEND;
+      material.alphaCutOff = 0.3;
+      // Strands hide the ones behind them, whatever order they are drawn in.
+      material.forceDepthWrite = part.soft === "hair";
+    }
     material.specularColor = new Color3(0.08, 0.08, 0.08);
     material.specularPower = 24;
     material.ambientColor = new Color3(0.45, 0.45, 0.48);
     mesh.material = material;
 
-    if (this.shadows) this.shadows.addShadowCaster(mesh, false);
+    if (this.shadows && !part.cutOut) this.shadows.addShadowCaster(mesh, false);
 
-    const drawn = { mesh, material, texture };
+    const drawn = { mesh, material, texture, cutOut: Boolean(part.cutOut) };
     this.applyAppearance(drawn);
     this.parts.push(drawn);
     this.tiles.push({
@@ -727,7 +761,121 @@ export class VpgCharacterRig implements RigTarget {
       rgba,
       wrapU,
       wrapV,
+      blend: Boolean(part.soft),
     });
+  }
+
+  /** One node of a GLB in `sculpted/`, skinned and with UVs from 0 to 1. */
+  private async loadSculptedNode(src: string, node: string): Promise<GlbMeshData> {
+    const data = (await this.loadHdGeometry(src)).get(node);
+    if (!data?.uvs || !data.normals || !data.joints || !data.weights) throw new Error(`${src} has no skinned node ${node}`);
+    return data;
+  }
+
+  private softPart(name: string, slot: number, kind: "hair" | "details", data: GlbMeshData): PartGeometry {
+    return {
+      slot: this.manifest.slots.count + slot,
+      name,
+      soft: kind,
+      cutOut: kind === "details",
+      model: 0,
+      positions: data.positions,
+      normals: data.normals!,
+      uvs: data.uvs!,
+      indices: data.indices,
+      matricesIndices: Float32Array.from(data.joints!),
+      matricesWeights: data.weights!,
+      jointsUint8: data.joints!,
+      influencers: 4,
+    };
+  }
+
+  /** Loads a sculpted head and paints it in the wrestler's colours. */
+  private async loadSculptedHead(
+    head: string,
+    index: SculptedHeadIndex,
+    colours: Pick<HeadPaint, "skin" | "hair">,
+  ): Promise<{ tile: ComposedSlotTile; data: GlbMeshData; details: PartGeometry | null }> {
+    const spec = index.heads[head];
+    if (!spec) throw new Error(`there is no sculpted head ${head}`);
+    const paint: HeadPaint = { ...colours, paintedSkin: hexRgb(index.skin), grey: index.grey };
+    const [own, details, mask] = await Promise.all([
+      this.loadSculptedNode(spec.src, spec.skin),
+      spec.details ? this.loadSculptedNode(spec.src, spec.details) : null,
+      this.composer.loadPartPicture(spec.mask),
+    ]);
+    const tile = await this.composer.pictureTile(spec.texture, (picture) => paintHead(picture, mask, paint));
+    return {
+      tile,
+      // Everything that looks at neighbouring skin reads UVs in texels, as the slot tiles have them.
+      data: { ...own, uvs: own.uvs!.map((value, i) => value * (i % 2 ? tile.height : tile.width)) },
+      details: details && this.softPart("face_details", 1, "details", details),
+    };
+  }
+
+  /** Loads the hair and beard of a look in the shape that was fitted to `head`, in the wrestler's colour. */
+  private loadSculptedHair(look: HdLook, head: string, index: SculptedHeadIndex): Promise<{ geometry: PartGeometry; tile: ComposedSlotTile }[]> {
+    const pieces = [
+      { name: "hair", slot: 2, spec: look.hair && index.hair[look.hair] },
+      { name: "beard", slot: 3, spec: look.beard && index.beards[look.beard] },
+    ];
+    const paint: HeadPaint = { skin: [0, 0, 0], hair: hexRgb(look.hairColour), paintedSkin: [1, 1, 1], grey: index.grey };
+    return Promise.all(
+      pieces.flatMap(({ name, slot, spec }) => {
+        if (!spec) return [];
+        const piece = Promise.all([
+          this.loadSculptedNode(spec.src, head),
+          this.composer.pictureTile(spec.texture, (picture) => paintHead(picture, null, paint)),
+        ]);
+        return [piece.then(([data, tile]) => ({ geometry: this.softPart(name, slot, "hair", data), tile }))];
+      }),
+    );
+  }
+
+  /** The part of a hat or hood that is painted on the original head and face, as a piece of its own. */
+  private async loadHeadgear(
+    recipe: CostumeRecipe,
+    tiles: Readonly<Record<number, ComposedSlotTile>>,
+    hd: HdModelIndex,
+    problems: string[],
+  ): Promise<{ geometry: PartGeometry; tile: ComposedSlotTile }[]> {
+    const out: { geometry: PartGeometry; tile: ComposedSlotTile }[] = [];
+    const wornBy = recipe.plan.slots[HEAD_SLOT].modelFields?.[0];
+    if (wornBy !== "hats_caps" && wornBy !== "entrance_attire") return out;
+    const { hats: _hats, entrance: _entrance, ...layers } = recipe.plan.layers;
+    const bare = await this.composer.compose({ ...recipe.plan, layers });
+    for (const entry of recipe.dressed) {
+      // What entrance attire paints on a face are glasses, which only fit that face.
+      if (entry.slot !== HEAD_SLOT && (entry.slot !== FACE_SLOT || wornBy === "entrance_attire")) continue;
+      const tile = tiles[entry.slot];
+      const part = hd.models[String(entry.model)];
+      const rgba = tile && part && !entry.mesh && bare.tiles[entry.slot] && headgearPicture(tile, bare.tiles[entry.slot]);
+      if (!rgba) continue;
+      try {
+        const data = (await this.loadHdGeometry(part.src)).get(part.node);
+        if (!data?.uvs || !data.normals || !data.joints || !data.weights) throw new Error(`no skinned node ${part.node}`);
+        out.push({
+          tile: { ...tile, rgba },
+          geometry: {
+            slot: this.manifest.slots.count + 4,
+            name: entry.slot === HEAD_SLOT ? "headgear" : "headgear_front",
+            cutOut: true,
+            model: entry.model,
+            positions: data.positions,
+            normals: data.normals,
+            uvs: texelToTileUvs(data.uvs, tile),
+            indices: data.indices,
+            matricesIndices: Float32Array.from(data.joints),
+            matricesWeights: data.weights,
+            jointsUint8: data.joints,
+            influencers: 4,
+          },
+        });
+      } catch (err) {
+        problems.push(`${part.src}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    return out;
   }
 
   /** The HD path of build(): HD parts, already T-posed and skinned, dressed with the same tiles. */
@@ -740,8 +888,12 @@ export class VpgCharacterRig implements RigTarget {
     // Imported meshes and the held prop have no HD version: they keep their own geometry.
     const ownGeometry: ClassicPart[] = [];
     const female = recipe.dressed.some((entry) => entry.slot === FACE_SLOT && !entry.mesh && hd.models[String(entry.model)]?.female);
+    const look = hd.sculpted ? recipe.hd : undefined;
+    const sculptedHead = look?.head;
+    const dressed = sculptedHead ? recipe.dressed.filter((entry) => !HEAD_SLOTS.has(entry.slot)) : recipe.dressed;
+    const bodySkin = tiles[NECK_SLOT] ? skinColour(tiles[NECK_SLOT].colours) : null;
     await Promise.all(
-      recipe.dressed.map(async (entry) => {
+      dressed.map(async (entry) => {
         const tile = tiles[entry.slot];
         if (!tile) return;
         if (entry.mesh) {
@@ -764,6 +916,23 @@ export class VpgCharacterRig implements RigTarget {
         }
       }),
     );
+    const wrapOf = (tile: ComposedSlotTile) => m.pictures[String(tile.source)]?.wrap ?? (["repeat", "repeat"] as const);
+    const softParts: { geometry: PartGeometry; tile: ComposedSlotTile }[] = [];
+    if (look) {
+      const torso = loadedParts.filter(({ entry }) => THROAT_NEIGHBOURS.has(entry.slot)).map((part) => ({ ...part, wrap: wrapOf(part.tile) }));
+      try {
+        if (sculptedHead && bodySkin) {
+          const colours = { skin: collarSkin(torso, bodySkin), hair: hexRgb(look.hairColour) };
+          const { details, ...head } = await this.loadSculptedHead(sculptedHead, hd.sculpted!, colours);
+          loadedParts.push({ entry: { slot: HEAD_SLOT, bone: 0, model: 0, pixels: 0, palette: 0 }, ...head });
+          if (details) softParts.push({ geometry: details, tile: head.tile });
+        }
+        const fit = sculptedHead ?? `original-${recipe.record.head_shape}`;
+        softParts.push(...(await this.loadSculptedHair(look, fit, hd.sculpted!)));
+      } catch (err) {
+        problems.push(err instanceof Error ? err.message : String(err));
+      }
+    }
     const prop = await this.loadPropPart(recipe, problems);
     if (prop) ownGeometry.push(prop);
 
@@ -791,34 +960,39 @@ export class VpgCharacterRig implements RigTarget {
       thigh.data = { ...thigh.data, positions: meetRim(thigh.data, calf.data, hd.rig.heads[bone], KNEE_REACH, KNEE_FADE) };
     }
 
+    const modeOf = (model: number) => hd.models[String(model)]?.mode ?? "sculpted";
     // Rigid pieces and boots have edges of their own; everything else is one skin, tails of shirts included.
     const skinned = loadedParts.filter(
       ({ entry, data }) =>
-        !["rigid", "boot"].includes(hd.models[String(entry.model)].mode) ||
+        !["rigid", "boot"].includes(modeOf(entry.model)) ||
         (EXTRA_SLOTS.has(entry.slot) && hangsFromWaist(data.positions, hd.rig.waistY)),
     );
     sharedNormals(
-      skinned.map(({ entry, data }) => ({ ...data, broad: !FINELY_MODELLED.has(entry.slot) })),
+      skinned.map(({ entry, data }) => ({
+        ...data,
+        broad: sculptedHead && entry.slot === HEAD_SLOT ? neckVertices(data.positions) : !FINELY_MODELLED.has(entry.slot),
+      })),
     ).forEach((normals, i) => {
       skinned[i].data = { ...skinned[i].data, normals };
     });
 
-    const wrapOf = (tile: ComposedSlotTile) => m.pictures[String(tile.source)]?.wrap ?? (["repeat", "repeat"] as const);
     const throat = loadedParts.find((p) => p.entry.slot === NECK_SLOT);
     const colours = new Map<number, Float32Array>();
-    if (throat) {
-      const skin = skinColour(throat.tile.colours);
+    if (bodySkin) {
+      const skin = bodySkin;
       const others = loadedParts.filter((p) => p !== throat).map((p) => ({ ...p, wrap: wrapOf(p.tile) }));
       skinSeamFactors(others, skin).forEach((factors, i) => {
         if (factors) colours.set(others[i].entry.slot, factors);
       });
-      const around = others
-        .filter((p) => THROAT_NEIGHBOURS.has(p.entry.slot))
-        .map((p) => ({ ...p, factors: colours.get(p.entry.slot) }));
-      throat.tile = paintThroat(throat.data, throat.tile, around, skin);
+      if (throat) {
+        const around = others
+          .filter((p) => THROAT_NEIGHBOURS.has(p.entry.slot))
+          .map((p) => ({ ...p, factors: colours.get(p.entry.slot) }));
+        throat.tile = paintThroat(throat.data, throat.tile, around, skin);
+      }
     }
     const booted = new Set(
-      loadedParts.filter(({ entry }) => hd.models[String(entry.model)].mode === "boot").map(({ entry }) => entry.slot),
+      loadedParts.filter(({ entry }) => modeOf(entry.model) === "boot").map(({ entry }) => entry.slot),
     );
 
     const built: { geometry: PartGeometry; tile: ComposedSlotTile }[] = [];
@@ -830,6 +1004,7 @@ export class VpgCharacterRig implements RigTarget {
       built.push({
         geometry: {
           slot: entry.slot,
+          ...(sculptedHead && entry.slot === HEAD_SLOT && { name: "head" }),
           model: entry.model,
           positions: booted.has(FOOT_OF_LEG[entry.slot]) ? bootedLeg(data.positions, hd.rig.bootShaft) : data.positions,
           normals: data.normals ?? new Float32Array(count * 3),
@@ -845,6 +1020,33 @@ export class VpgCharacterRig implements RigTarget {
       });
     }
     for (const part of ownGeometry) built.push({ geometry: this.classicPartGeometry(part), tile: part.tile });
+    built.push(...softParts);
+    if (look) {
+      const skullModel = look.skull ? hd.models[String(look.skull)] : undefined;
+      const [headgear, skull] = await Promise.all([
+        this.loadHeadgear(recipe, tiles, hd, problems),
+        // Without it the hair only fits less closely under some hats.
+        skullModel && this.loadHdGeometry(skullModel.src).then((nodes) => nodes.get(skullModel.node), () => undefined),
+      ]);
+      if (ticket !== this.buildTicket) return null;
+      const hats = [...built.filter(({ geometry }) => geometry.slot === HAT_SLOT), ...headgear].map(({ geometry, tile }) => ({
+        ...geometry,
+        painted: !sculptedHead && geometry.slot !== HAT_SLOT,
+        rgba: tile.rgba,
+        width: tile.pixelWidth ?? tile.width,
+        height: tile.pixelHeight ?? tile.height,
+      }));
+      const head = built.flatMap(({ geometry }) => (geometry.slot === HEAD_SLOT || geometry.slot === FACE_SLOT ? [geometry] : []));
+      const hair = built.find(({ geometry }) => geometry.name === "hair")?.geometry;
+      if (hats.length) {
+        const fitted = tuckedUnder(hats, joined(head), hair ?? null, skull);
+        let from = 0;
+        for (const part of head) part.positions = fitted.head.slice(from, (from += part.positions.length));
+        if (hair && fitted.hair) hair.positions = fitted.hair;
+      }
+      // An original head has it painted on already.
+      if (sculptedHead) built.push(...headgear);
+    }
     built.sort((a, b) => a.geometry.slot - b.geometry.slot);
 
     // Heeled boots reach below the floor of the default layout: lift the character and shrink it to match.
@@ -903,6 +1105,7 @@ export class VpgCharacterRig implements RigTarget {
         pngBytes: await rgbaToPngBytes(part.rgba, part.width, part.height),
         wrapU: part.wrapU,
         wrapV: part.wrapV,
+        blend: part.blend,
       })),
     );
     return buildVpgCharacterGlb(this.rigLayout, glbParts, {

@@ -28,6 +28,11 @@ export interface CatalogItemFile {
   readonly frame?: Frame;
   readonly hidden?: boolean;
   readonly custom?: true;
+  /**
+   * A sculpted head, hairstyle or beard: its key in `sculpted/heads.json` (`bald` for no hair).
+   * Offered by the HD creator only; elsewhere the item looks like its `pack`.
+   */
+  readonly hd?: string;
   readonly subcategory?: string;
   readonly assets?: PartAssets;
 }
@@ -126,6 +131,7 @@ export interface CatalogOption {
   readonly hidden: boolean;
   readonly frame?: Frame;
   readonly custom?: true;
+  readonly hd?: string;
   readonly subcategory?: string;
   readonly assets?: PartAssets;
 }
@@ -148,6 +154,7 @@ function choices(label: string, none: boolean, items: readonly CatalogItemFile[]
     hidden: Boolean(item.hidden),
     frame: item.frame,
     custom: item.custom,
+    hd: item.hd,
     subcategory: item.subcategory,
     assets: item.assets,
   }));

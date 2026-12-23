@@ -103,7 +103,7 @@ export class CharacterComposer {
     return pending;
   }
 
-  private loadPartPicture(src: string): Promise<DecodedRgbaPng> {
+  loadPartPicture(src: string): Promise<DecodedRgbaPng> {
     let pending = this.partPictures.get(src);
     if (!pending) {
       pending = this.loadBytes(src).then(decodePngRgba).catch((error) => {
@@ -122,6 +122,13 @@ export class CharacterComposer {
     const height = picture?.height ?? 1;
     const rgba = picture?.rgba ?? new Uint8ClampedArray([255, 255, 255, 255]);
     return { width, height, rgba, source: 0, indices: new Uint8Array(), colours: new Uint16Array() };
+  }
+
+  /** A picture as a tile of its own, at full size. */
+  async pictureTile(src: string, paint: (picture: DecodedRgbaPng) => Uint8ClampedArray): Promise<ComposedTile & { rgba: Uint8ClampedArray }> {
+    const picture = await this.loadPartPicture(src);
+    const { width, height } = picture;
+    return { width, height, rgba: paint(picture), source: 0, indices: new Uint8Array(), colours: new Uint16Array() };
   }
 
   /** Composes every active slot tile of a costume plan into 4x HD RGBA pixel buffers. */

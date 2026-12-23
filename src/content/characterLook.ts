@@ -501,7 +501,27 @@ export interface CostumeRecipe {
   notes: string[];
   entrance: boolean;
   prop?: { mesh: PartMesh; texture?: PartTexture };
+  /** HD creator only: sculpted pieces that are worn beside the plan's parts, or instead of them. */
+  hd?: HdLook;
 }
+
+/** Keys in `sculpted/heads.json`. A hairstyle it does not have means a bald head. */
+export interface HdLook {
+  /** Replaces the plan's neck, head and face. */
+  readonly head?: string;
+  /** The plan has the barest original head when this is set. */
+  readonly hair?: string;
+  /** Model of the bare original head that wears the hair. Some hats bring a larger head of their own. */
+  readonly skull?: number;
+  readonly beard?: string;
+  /** Hex colour of the hair. */
+  readonly hairColour: string;
+}
+
+/** Painted on the original heads, so sculpted heads have their own instead. */
+const PAINTED_ON_HEADS = new Set(["face_number", "front_hair", "facial_hair"]);
+/** The original hairstyles with the least hair modelled into the head. Hair of the HD creator is fitted to these. */
+const BARE_HAIR = { male: 0, female: 22 } as const;
 
 const layerList = (
   list: readonly number[] | undefined | null,
@@ -822,13 +842,16 @@ export class CharacterLookBook {
   readonly swatches: CharacterManifest["swatches"];
   /** Names, menu order and hidden items from `data/creator/`. Without it, every value in range is offered by number. */
   readonly catalog: CreatorCatalog | null;
+  /** The HD creator's book: it offers the sculpted heads, hair and beard and puts them in recipes. */
+  readonly hd: boolean;
 
-  constructor(manifest: CharacterManifest, catalog: CreatorCatalog | null = null) {
+  constructor(manifest: CharacterManifest, catalog: CreatorCatalog | null = null, { hd = false } = {}) {
     this.manifest = manifest;
     this.fields = manifest.fields;
     this.byName = new Map(manifest.fields.map((field) => [field.name, field]));
     this.swatches = manifest.swatches;
     this.catalog = catalog;
+    this.hd = hd;
   }
 
   field(name: string): LookFieldSpec | undefined {
@@ -878,6 +901,59 @@ export class CharacterLookBook {
     return selected?.value === value ? selected : choices?.byValue.get(value);
   }
 
+  /** The sculpted piece that brings this feature itself, so that the field changes nothing. */
+  builtIn(costume: WrestlerCostume, field: string): "head" | "hairstyle" | null {
+    const look = this.hdLook(costume);
+    if (look?.head && PAINTED_ON_HEADS.has(field)) return "head";
+    return look?.hair && field === "front_hair" ? "hairstyle" : null;
+  }
+
+  private sex(costume: WrestlerCostume): "male" | "female" {
+    return this.female(costume) ? "female" : "male";
+  }
+
+  /** The sculpted pieces the HD creator shows on this costume. */
+  private hdLook(costume: WrestlerCostume): HdLook | null {
+    if (!this.hd) return null;
+    // Masks are painted on the original heads, so a masked wrestler wears one of those, without a beard over it.
+    const masked = this.value(costume, "masks_etc") > 0;
+    const head = masked ? undefined : this.part(costume, "head_shape")?.hd;
+    const hair = this.part(costume, "hair_type")?.hd ?? (head && "bald");
+    const beard = masked || head ? undefined : this.part(costume, "facial_hair")?.hd;
+    if (!head && !hair && !beard) return null;
+    const sex = this.sex(costume);
+    const skull = this.manifest.tables.head.lists[sex][signed(this.value(costume, "head_shape"))]?.[BARE_HAIR[sex]]?.[0];
+    return {
+      ...(head && { head }),
+      ...(hair && { hair }),
+      ...(hair && !head && skull && { skull }),
+      ...(beard && { beard }),
+      hairColour: this.swatches.hair[this.value(costume, "hair_color")] ?? "#000000",
+    };
+  }
+
+  /**
+   * The original hairstyles are part of the original heads, so a sculpted head needs a sculpted
+   * one, which fit every head. After one of the two fields changed, the other one follows:
+   * hair to the sculpted style with the same `pack`, or else the first.
+   */
+  private matchHeadAndHair(costume: WrestlerCostume, changed: "head_shape" | "hair_type"): void {
+    if (!this.part(costume, "head_shape")?.hd || this.part(costume, "hair_type")?.hd) return;
+    const other = changed === "head_shape" ? "hair_type" : "head_shape";
+    const [field, entry] = [this.byName.get(other)!, costume.fields[other]];
+    if (!entry) return;
+    delete entry.partId;
+    if (changed === "head_shape") {
+      const [first, last] = this.range(costume, field);
+      const styles = this.catalog?.byField.get(other)?.options.filter(
+        (option) => option.hd && !option.hidden && option.value >= first && option.value <= last,
+      );
+      const match = styles?.find((option) => option.value === this.value(costume, other)) ?? styles?.[0];
+      if (match) Object.assign(entry, { value: match.value, partId: match.id });
+    }
+    entry.display = this.selectionLabel(costume, field);
+  }
+
   selectionLabel(costume: WrestlerCostume, field: LookFieldSpec): string {
     return this.part(costume, field.name)?.label ?? this.label(field, this.value(costume, field.name));
   }
@@ -894,11 +970,15 @@ export class CharacterLookBook {
       return Array.from({ length: last - first + 1 }, (_, index) => ({ value: first + index, label: this.label(field, first + index) }));
     }
     const current = this.part(costume, field.name);
+    const sculptedHead = Boolean(this.part(costume, "head_shape")?.hd);
     const out: LookOption[] = [];
     if (choices.none && first === 0) out.push({ value: 0, label: "None" });
     for (const option of choices.options) {
       if (option.value < first || option.value > last) continue;
-      if (option.hidden && !(keepCurrent && option.id === current?.id)) continue;
+      const kept = keepCurrent && option.id === current?.id;
+      if (option.hidden && !kept) continue;
+      if (option.hd && !this.hd && !kept) continue;
+      if (this.hd && field.name === "hair_type" && sculptedHead && !option.hd && !kept) continue;
       out.push({
         value: option.value,
         label: option.label,
@@ -963,7 +1043,12 @@ export class CharacterLookBook {
   ): CostumeRecipe {
     const m = this.manifest;
     const record = this.record(costume);
-    const plan = planCostume(m, record, { entrance });
+    const hd = this.hdLook(costume);
+    const bare = BARE_HAIR[this.sex(costume)];
+    const plan = planCostume(m, hd?.hair ? { ...record, hair_type: bare } : record, { entrance });
+    // The original hairstyles are partly painted on, down to the shoulders.
+    if (hd?.hair) Object.assign(plan, { layers: { ...plan.layers, hair: [] }, frontHair: null });
+    if (hd?.head || hd?.beard) plan.facial = null;
     plan.assets = Object.fromEntries(this.fields.flatMap((field) => {
       const assets = this.part(costume, field.name)?.assets;
       return assets ? [[field.name, assets]] : [];
@@ -983,6 +1068,9 @@ export class CharacterLookBook {
     if (plan.hatBlocked) notes.push("the entrance attire covers the hat");
     if (plan.entranceHat) notes.push("the entrance attire brings its own hat");
     if (m.rules.coversWaist[plan.entrance]) notes.push("the entrance attire covers the waist prop");
+    if (this.hd && !hd?.head && this.part(costume, "head_shape")?.hd) {
+      notes.push("masks are made for the original heads, so one of those is worn under it");
+    }
     const value = record.body_type;
     return {
       record,
@@ -997,6 +1085,7 @@ export class CharacterLookBook {
       notes,
       entrance: plan.entrance > 0,
       ...(propMesh && { prop: { mesh: propMesh, texture: propTexture } }),
+      ...(hd && { hd }),
     };
   }
 
@@ -1012,6 +1101,7 @@ export class CharacterLookBook {
       costume.fields[field.name] = entry;
       entry.display = this.selectionLabel(costume, field);
     }
+    this.matchHeadAndHair(costume, "head_shape");
     costume.female = this.female(costume);
     return costume;
   }
@@ -1046,6 +1136,7 @@ export class CharacterLookBook {
         current.range = [low, high];
       }
     }
+    if (name === "head_shape" || name === "hair_type") this.matchHeadAndHair(costume, name);
   }
 
   /** Randomizes a costume among the offered (not hidden) options, preserving male/female build ranges. */

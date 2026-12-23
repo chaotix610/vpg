@@ -910,11 +910,12 @@ const detailRows = computed<DetailRow[]>(() => {
   for (const fieldName of cat.fields) {
     const field = lb.field(fieldName);
     if (!field) continue;
+    const builtIn = lb.builtIn(costume, fieldName);
     rows.push({
       key: `look:${fieldName}`,
       label: (appearanceFieldLabel(fieldName) ?? field.label).toUpperCase(),
-      display: lb.selectionLabel(costume, field).toUpperCase(),
-      adjustable: true,
+      display: (builtIn ? `part of the ${builtIn}` : lb.selectionLabel(costume, field)).toUpperCase(),
+      adjustable: !builtIn,
       fieldName,
       swatch: lb.swatch(costume, field),
     });
@@ -1467,6 +1468,12 @@ function activateDetailRow(idx: number): void {
   if (row.fieldName) {
     const field = lb.field(row.fieldName);
     if (!field) return;
+    if (!row.adjustable) {
+      playMenuCue("deny");
+      const original = lb.builtIn(costume, row.fieldName) === "head" ? "HEAD SHAPE" : "HAIR STYLE";
+      showToast(`THIS ${original} HAS ITS OWN. CHOOSE AN ORIGINAL ${original} TO CHANGE IT`);
+      return;
+    }
     const isColour = field.kind === "colour" || Boolean(field.swatch);
     const current = lb.part(costume, row.fieldName)?.id ?? lb.value(costume, row.fieldName);
     const items = lb.options(costume, field).map((option) => {
@@ -2548,7 +2555,7 @@ onMounted(async () => {
     if (disposed) return;
 
     manifest.value = m;
-    lookBook.value = new CharacterLookBook(m, catalog);
+    lookBook.value = new CharacterLookBook(m, catalog, { hd: props.hd });
     bundledSummaries.value = [...rosterIdx.summaries];
     templateId.value = rosterIdx.template;
     defaultTemplate.value = plainClone(defDoc);

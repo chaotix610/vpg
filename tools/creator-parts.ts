@@ -65,7 +65,7 @@ function keepExistingIds(old: CreatorPartsSnapshot, draft: SaveRequest): void {
     const next = new Map(draft.lists[id].items.map((item) => [item.id, item]));
     for (const item of list.items) {
       const update = next.get(item.id);
-      if (!update || update.pack !== item.pack || update.custom !== item.custom) {
+      if (!update || update.pack !== item.pack || update.custom !== item.custom || update.hd !== item.hd) {
         throw new RequestError(422, `The identity of ${item.id} is permanent. Hide it to remove it from the picker.`);
       }
     }

@@ -33,6 +33,7 @@
     { "id": "facial-hair-28", "label": "Style 28", "pack": 28, "subcategory": "general" },
     { "id": "facial-hair-29", "label": "Style 29", "pack": 29, "subcategory": "general" },
     { "id": "facial-hair-30", "label": "Style 30", "pack": 30, "subcategory": "general" },
-    { "id": "facial-hair-31", "label": "Style 31", "pack": 31, "subcategory": "general" }
+    { "id": "facial-hair-31", "label": "Style 31", "pack": 31, "subcategory": "general" },
+    { "id": "facial-hair-beard", "label": "Full beard", "pack": 1, "custom": true, "hd": "beard", "subcategory": "sculpted" }
   ]
 }

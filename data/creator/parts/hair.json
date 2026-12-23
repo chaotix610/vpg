@@ -33,6 +33,17 @@
     { "id": "hair-28", "label": "Style 28", "pack": 28, "frame": "female", "subcategory": "general" },
     { "id": "hair-29", "label": "Style 29", "pack": 29, "frame": "female", "subcategory": "general" },
     { "id": "hair-30", "label": "Style 30", "pack": 30, "frame": "female", "subcategory": "general" },
-    { "id": "hair-31", "label": "Style 31", "pack": 31, "frame": "female", "subcategory": "general" }
+    { "id": "hair-31", "label": "Style 31", "pack": 31, "frame": "female", "subcategory": "general" },
+    { "id": "hair-long", "label": "Long", "pack": 27, "frame": "female", "custom": true, "hd": "long", "subcategory": "sculpted" },
+    { "id": "hair-bob-fringe", "label": "Bob with fringe", "pack": 26, "frame": "female", "custom": true, "hd": "bob-fringe", "subcategory": "sculpted" },
+    { "id": "hair-bob-parted", "label": "Bob, parted", "pack": 25, "frame": "female", "custom": true, "hd": "bob-parted", "subcategory": "sculpted" },
+    { "id": "hair-buns", "label": "Buns", "pack": 24, "frame": "female", "custom": true, "hd": "buns", "subcategory": "sculpted" },
+    { "id": "hair-parted", "label": "Short, swept", "pack": 23, "frame": "female", "custom": true, "hd": "parted", "subcategory": "sculpted" },
+    { "id": "hair-buzzed", "label": "Buzz cut", "pack": 22, "frame": "female", "custom": true, "hd": "buzzed", "subcategory": "sculpted" },
+    { "id": "hair-bald", "label": "Bald", "pack": 22, "frame": "female", "custom": true, "hd": "bald", "subcategory": "sculpted" },
+    { "id": "hair-men-long", "label": "Long", "pack": 5, "frame": "male", "custom": true, "hd": "long", "subcategory": "sculpted" },
+    { "id": "hair-men-buns", "label": "Buns", "pack": 13, "frame": "male", "custom": true, "hd": "buns", "subcategory": "sculpted" },
+    { "id": "hair-men-parted", "label": "Short, swept", "pack": 4, "frame": "male", "custom": true, "hd": "parted", "subcategory": "sculpted" },
+    { "id": "hair-men-buzzed", "label": "Buzz cut", "pack": 1, "frame": "male", "custom": true, "hd": "buzzed", "subcategory": "sculpted" }
   ]
 }
