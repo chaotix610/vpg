@@ -33,7 +33,7 @@
         "label": { "type": "string", "pattern": "\\S" },
         "gapBefore": { "description": "Leave a gap above this category.", "type": "boolean" },
         "camera": {
-          "description": "Where the preview camera looks while editing.",
+          "description": "Where the preview on the Creator Parts screen looks. The character editors keep their camera still.",
           "enum": ["front", "side", "back", "head", "feet", "ring"]
         },
         "entrance": { "description": "Show the entrance attire while editing.", "type": "boolean" },

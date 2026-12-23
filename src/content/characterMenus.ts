@@ -44,7 +44,7 @@ export interface AppearanceCategorySpec {
   readonly gapBefore?: boolean;
   /** Look field names from manifest.json edited in this category. */
   readonly fields: readonly string[];
-  /** Suggested camera framing when editing this category. */
+  /** Where the Creator Parts preview looks for this category. The editors keep their camera still. */
   readonly camera: StageViewPreset;
   /** Switches preview into Entrance attire while editing. */
   readonly entrance?: boolean;

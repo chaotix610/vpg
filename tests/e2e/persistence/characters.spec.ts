@@ -547,36 +547,42 @@ for (const editor of ["Character Editor", "HD Character Editor"]) {
 }
 
 for (const editor of ["Character Editor", "HD Character Editor"]) {
-  test(`${editor} keeps the camera on the head while parts change, and at mid-body when the height does`, async ({ page }) => {
+  test(`${editor} keeps the camera still while parts are edited, and at mid-body when the height changes`, async ({ page }) => {
     const errors = trackErrors(page);
     const canvas = page.locator(".stage-canvas");
     const cameraY = () => canvas.evaluate((el: HTMLCanvasElement) => Number(el.dataset.camTargetY));
-    /** Waits for the camera to arrive at a view, which its distance tells. */
-    const arrived = (radius: number) =>
-      expect.poll(async () => Number(await canvas.getAttribute("data-cam-radius"))).toBeCloseTo(radius, 3);
+    const camera = () => canvas.evaluate(({ dataset: d }: HTMLCanvasElement) => `${d.camAlpha} ${d.camRadius} ${d.camTargetY}`);
+    /** Longer than the camera takes to move to another view. */
+    const settle = () => page.waitForTimeout(500);
     await page.goto("./");
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await page.getByRole("button", { name: editor, exact: true }).click();
     await expect(page.locator('.stage-canvas[data-active="true"]')).toBeVisible({ timeout: 60_000 });
     await page.locator('[data-wrestler-id="the-rock"]').click();
     await page.locator('[data-option-id="appearance"]').click();
-    await page.locator('[data-appearance-cat="hair"]').click();
+    await settle();
 
-    await arrived(1.12);
-    const head = await cameraY();
-    expect(head).toBeGreaterThan(1.4);
+    // Turned and brought closer by hand: that view stays too.
+    await page.keyboard.press("KeyA", { delay: 200 });
+    await page.keyboard.press("KeyW", { delay: 200 });
+    await settle();
+    const before = await camera();
+    for (const [category, field] of [["face", "face_number"], ["hair", "hair_type"], ["feet", "boots"]]) {
+      await page.locator(`[data-appearance-cat="${category}"]`).click();
+      const row = page.locator(`[data-field-row="look:${field}"]`);
+      const old = (await row.textContent()) ?? "";
+      await page.keyboard.press("ArrowRight");
+      await expect(row).not.toHaveText(old);
+      await settle();
+      expect(await camera(), `${category} open`).toBe(before);
+      await page.keyboard.press("Escape");
+      await settle();
+      expect(await camera(), `${category} closed`).toBe(before);
+    }
 
-    const hair = page.locator('[data-field-row="look:hair_type"]');
-    const before = (await hair.textContent()) ?? "";
-    await page.keyboard.press("ArrowRight");
-    await expect(hair).not.toHaveText(before);
-    await expect(page.locator('.stage-canvas[data-active="true"]')).toBeVisible();
-    expect(await cameraY()).toBeCloseTo(head, 3);
-
-    // Leaving the category shows the whole wrestler again. A new height moves the camera in proportion.
+    // Leaving APPEARANCE shows the whole wrestler from the front. A new height moves the camera in proportion.
     await page.keyboard.press("Escape");
-    await page.keyboard.press("Escape");
-    await arrived(3.55);
+    await expect.poll(async () => Number(await canvas.getAttribute("data-cam-radius"))).toBeCloseTo(3.55, 3);
     await page.locator('[data-option-id="profile"]').click();
     const middle = await cameraY();
     expect(middle).toBeLessThan(1);

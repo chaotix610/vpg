@@ -1228,7 +1228,8 @@ function transitionTo(next: ScreenId): void {
     } else if (!willBeMoves && wasMoves) {
       stage.setShowRing(false);
       void stage.setAnimation(CREATOR_PREVIEW_ANIMATIONS[stancePresetIndex.value].clip);
-    } else if (next === "appearance" || next === "parameter" || next === "options" || next === "roster") {
+    } else if (next === "parameter" || next === "options" || next === "roster") {
+      // The APPEARANCE screens leave the camera where it is, whatever part is edited.
       stage.view("front");
     }
     void nextTick(() => stage?.resize());
@@ -1410,7 +1411,6 @@ function openAppearanceCategory(cat: AppearanceCategorySpec): void {
     void refreshFigure();
   }
   transitionTo("appearanceDetail");
-  stage?.view(cat.camera);
 }
 
 function hoverDetail(idx: number): void {
