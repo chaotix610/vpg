@@ -104,6 +104,8 @@ export interface HdRig {
 export interface HdModelIndex {
   /** Heads with a sculpted face of their own, and hair for every head, from `sculpted/heads.json`. */
   readonly sculpted?: SculptedHeadIndex;
+  /** Additional women's bodies, from `sculpted/bodies.json`. */
+  readonly bodies?: SculptedBodyIndex;
   readonly version: number;
   readonly kind: "hd";
   readonly base: string;
@@ -113,6 +115,7 @@ export interface HdModelIndex {
 
 export const HD_MODEL_INDEX = "hd-models.json";
 export const SCULPTED_HEAD_INDEX = "sculpted/heads.json";
+export const SCULPTED_BODY_INDEX = "sculpted/bodies.json";
 
 /** One sculpted head. Its GLB is skinned to VPG Rig 2.0 at the HD body's joints, with UVs from 0 to 1. */
 export interface SculptedHead {
@@ -147,6 +150,22 @@ export interface SculptedHeadIndex {
   readonly beards: Readonly<Record<string, SculptedHair>>;
 }
 
+/** `sculpted/bodies.json`, written by scripts/blender/build_sculpted_bodies.py. */
+export interface SculptedBodyIndex {
+  readonly version: number;
+  readonly kind: "sculpted-bodies";
+  /** The body set whose HD parts the bodies are made from; an item in builds.json needs a `pack` of this set. */
+  readonly set: number;
+  readonly bodies: Readonly<Record<string, SculptedBody>>;
+}
+
+export interface SculptedBody {
+  /** GLB whose nodes `from` and `to` are the skin of the set's HD body before and after. */
+  readonly src: string;
+  /** World head position of all 73 bones of the female VPG rig in the T-pose. */
+  readonly heads: Readonly<Record<string, readonly [number, number, number]>>;
+}
+
 let manifestPromise: Promise<CharacterManifest> | null = null;
 let hdIndexPromise: Promise<HdModelIndex> | null = null;
 const wrestlerCache = new Map<string, WrestlerDocument>();
@@ -155,16 +174,17 @@ let localCatalog: { revision: string; catalog: CreatorCatalog } | undefined;
 /** The HD part index, loaded once when the HD Character Editor opens. */
 export function loadHdModelIndex(): Promise<HdModelIndex> {
   hdIndexPromise ??= (async () => {
-    const [index, sculpted] = await Promise.all(
-      [HD_MODEL_INDEX, SCULPTED_HEAD_INDEX].map(async (file) => {
+    const [index, sculpted, bodies] = await Promise.all(
+      [HD_MODEL_INDEX, SCULPTED_HEAD_INDEX, SCULPTED_BODY_INDEX].map(async (file) => {
         const response = await fetch(creatorAssetUrl(file));
         if (!response.ok) throw new Error(`HD character parts could not be loaded (${file}: ${response.status})`);
         return response.json();
       }),
-    ) as [HdModelIndex, SculptedHeadIndex];
+    ) as [HdModelIndex, SculptedHeadIndex, SculptedBodyIndex];
     if (index.kind !== "hd" || !index.models) throw new Error(`${HD_MODEL_INDEX} is not an HD part index`);
     if (sculpted.kind !== "sculpted-heads") throw new Error(`${SCULPTED_HEAD_INDEX} is not a sculpted head index`);
-    return { ...index, sculpted };
+    if (bodies.kind !== "sculpted-bodies") throw new Error(`${SCULPTED_BODY_INDEX} is not a sculpted body index`);
+    return { ...index, sculpted, bodies };
   })().catch((err) => {
     hdIndexPromise = null;
     throw err;

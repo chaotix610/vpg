@@ -22,13 +22,16 @@ import {
   DEFAULT_AKI_SOLE_Y,
   DEFAULT_AKI_TOE_Z,
   computeVpgRigLayout,
+  isVpgHelperBone,
   transformModularMeshToVpg,
   withBoneHeads,
   type VpgRigLayout,
 } from "@/content/vpgRig";
+import { BREAST_BONES } from "@/content/vpgFemaleRig";
 import { buildVpgCharacterGlb, type GlbExportPart } from "@/content/vpgGlbExport";
 import type { RigTarget } from "@/render/viewer/retarget";
 import { CharacterComposer } from "./CharacterComposer";
+import { BodyShape } from "./hdSculptedBody";
 import { collarSkin, headgearPicture, hexRgb, neckVertices, paintHead, tuckedUnder, type HeadPaint } from "./hdSculptedHead";
 import { skinSeamFactors } from "./hdSkinSeams";
 import { paintThroat, skinColour } from "./hdThroat";
@@ -53,7 +56,8 @@ import { meetRim } from "./hdLimbRims";
  * dress the HD parts from `meshes-hd/` instead: smooth Quaternius-based meshes
  * already in the T-pose and weighted to up to four VPG bones each. The bones are
  * then at the HD body's own joints and stay there; boots that reach below the
- * floor lift and shrink the whole character instead of re-laying out the skeleton.
+ * floor lift and shrink the whole character instead of re-laying out the skeleton. Only the
+ * additional women's bodies (`hdSculptedBody.ts`) have joints of their own, on the female rig.
  */
 
 export interface SlotTilePreview {
@@ -257,6 +261,9 @@ export class VpgCharacterRig implements RigTarget {
   private rigLayout: VpgRigLayout;
   /** The layout classic parts are converted with; the same as rigLayout outside HD. */
   private classicLayout: VpgRigLayout;
+  /** The layouts of the HD body (under "") and of the additional women's bodies. */
+  private readonly hdLayouts = new Map<string, VpgRigLayout>();
+  private readonly bodyShapes = new Map<string, Promise<BodyShape>>();
   private parts: { mesh: Mesh; material: StandardMaterial; texture: RawTexture; cutOut: boolean }[] = [];
   private tiles: SlotTilePreview[] = [];
   private exportParts: ExportableSlotData[] = [];
@@ -298,20 +305,44 @@ export class VpgCharacterRig implements RigTarget {
       manifest.skeleton.boneOrder,
       { soleY: DEFAULT_AKI_SOLE_Y, toeZL: DEFAULT_AKI_TOE_Z, toeZR: DEFAULT_AKI_TOE_Z, headCenterAki: manifest.skeleton.headCenter },
     );
-    this.rigLayout = this.hd ? withBoneHeads(this.classicLayout, this.hd.rig.heads) : this.classicLayout;
+    this.rigLayout = this.hd ? this.hdLayout(undefined, this.hd) : this.classicLayout;
 
     this.skeleton = new Skeleton("VPG_Rig_2_0", "VPG_Rig_2_0", scene);
-    this.buildVpgSkeletonNodes();
+    const women = Object.keys(this.hd?.bodies?.bodies ?? {});
+    // With additional women's bodies the skeleton always has the breast bones; nothing hangs on them otherwise.
+    this.buildVpgSkeletonNodes(women.length ? this.hdLayout(women[0], this.hd!) : this.rigLayout);
+    this.placeSkeleton(this.rigLayout);
   }
 
-  private buildVpgSkeletonNodes(): void {
+  /** Where the bones are on the HD body, or on one of the additional women's bodies. */
+  private hdLayout(body: string | undefined, hd: HdModelIndex): VpgRigLayout {
+    const known = this.hdLayouts.get(body ?? "");
+    if (known) return known;
+    const layout = withBoneHeads(this.classicLayout, body ? hd.bodies!.bodies[body].heads : hd.rig.heads);
+    this.hdLayouts.set(body ?? "", layout);
+    return layout;
+  }
+
+  private bodyShape(body: string, hd: HdModelIndex): Promise<BodyShape> {
+    let pending = this.bodyShapes.get(body);
+    if (!pending) {
+      const spec = hd.bodies?.bodies[body];
+      if (!spec) return Promise.reject(new Error(`there is no sculpted body ${body}`));
+      pending = this.loadHdGeometry(spec.src).then((nodes) => new BodyShape(nodes.get("from")!, nodes.get("to")!));
+      this.bodyShapes.set(body, pending);
+      pending.catch(() => this.bodyShapes.delete(body));
+    }
+    return pending;
+  }
+
+  private buildVpgSkeletonNodes(layout: VpgRigLayout): void {
     this.nodes.set("__root__", this.rootNode);
     this.nodes.set("Armature", this.armature);
     this.rest.set("__root__", this.rootNode.position.clone());
     this.rest.set("Armature", this.armature.position.clone());
 
     const boneByName = new Map<string, Bone>();
-    for (const boneSpec of this.rigLayout.bones) {
+    for (const boneSpec of layout.bones) {
       const node = new TransformNode(boneSpec.name, this.scene);
       const parentNode = boneSpec.parent ? this.boneNodes.get(boneSpec.parent)! : this.armature;
       node.parent = parentNode;
@@ -347,7 +378,6 @@ export class VpgCharacterRig implements RigTarget {
       boneByName.set(boneSpec.name, babylonBone);
       this.babylonBones.push(babylonBone);
     }
-    this.syncBindMatrices();
   }
 
   private syncBindMatrices(): void {
@@ -370,8 +400,13 @@ export class VpgCharacterRig implements RigTarget {
   }
 
   private applyRigLayout(next: VpgRigLayout): void {
-    this.rigLayout = next;
     this.classicLayout = next;
+    this.placeSkeleton(next);
+  }
+
+  /** Puts every bone where a layout has it. */
+  private placeSkeleton(next: VpgRigLayout): void {
+    this.rigLayout = next;
     for (const boneSpec of next.bones) {
       const node = this.boneNodes.get(boneSpec.name);
       if (!node) continue;
@@ -394,6 +429,11 @@ export class VpgCharacterRig implements RigTarget {
 
   get heightScaleValue(): number {
     return this.heightScale;
+  }
+
+  /** Whether the character now has the breast bones of the female rig. */
+  get isFemaleRig(): boolean {
+    return BREAST_BONES.every((name) => this.rigLayout.byName.has(name));
   }
 
   /** True when this rig dresses the HD parts. */
@@ -501,7 +541,7 @@ export class VpgCharacterRig implements RigTarget {
 
   /**
    * Rebuilds all modular meshes and slot textures for `recipe`, skinned to the
-   * 71-bone VPG Rig 2.0 skeleton.
+   * VPG Rig 2.0 skeleton.
    */
   async build(recipe: CostumeRecipe): Promise<CharacterBuildSummary | null> {
     if (this.hd) return this.buildHd(recipe, this.hd);
@@ -618,8 +658,8 @@ export class VpgCharacterRig implements RigTarget {
     return null;
   }
 
-  /** Puts a classic part into the T-pose of the current layout, rigidly skinned to its bones. */
-  private classicPartGeometry({ entry, tile, model, data }: ClassicPart): PartGeometry {
+  /** Puts a classic part into the T-pose of the given layout, rigidly skinned to its bones. */
+  private classicPartGeometry({ entry, tile, model, data }: ClassicPart, layout = this.classicLayout): PartGeometry {
     const m = this.manifest;
     const positions = data.positions!;
     const texelUvs = data.uvs!;
@@ -632,7 +672,7 @@ export class VpgCharacterRig implements RigTarget {
       seams: this.seamsByBone,
       rig: this.classicLayout,
     });
-    if (this.hd) this.moveToHdBody(skinned.positions, skinned.jointsUint8, this.hd);
+    if (this.hd) this.moveToHdBody(skinned.positions, skinned.jointsUint8, this.hd, layout);
     // UVs are stored in logical N64 texels in the modular GLBs; convert to normalized [0, 1] tile
     // UVs. Imported meshes and held props already carry normalized UVs.
     const normalized = entry.mesh?.normalizedUvs || entry.slot === m.slots.count;
@@ -658,11 +698,11 @@ export class VpgCharacterRig implements RigTarget {
   }
 
   /** Moves classic geometry, rigid on one bone per vertex, from the classic joints to the HD body's. */
-  private moveToHdBody(positions: Float32Array, joints: Uint8Array, hd: HdModelIndex): void {
+  private moveToHdBody(positions: Float32Array, joints: Uint8Array, hd: HdModelIndex, layout: VpgRigLayout): void {
     const { scale, offset } = hd.rig.head;
     for (let v = 0; v < positions.length / 3; v += 1) {
       const bone = this.classicLayout.bones[joints[v * 4]];
-      const target = this.rigLayout.bones[joints[v * 4]].worldHead;
+      const target = layout.bones[joints[v * 4]].worldHead;
       for (let k = 0; k < 3; k += 1) {
         const at = v * 3 + k;
         positions[at] = bone.name === "Head" ? positions[at] * scale[k] + offset[k] : positions[at] + target[k] - bone.worldHead[k];
@@ -888,8 +928,11 @@ export class VpgCharacterRig implements RigTarget {
     // Imported meshes and the held prop have no HD version: they keep their own geometry.
     const ownGeometry: ClassicPart[] = [];
     const female = recipe.dressed.some((entry) => entry.slot === FACE_SLOT && !entry.mesh && hd.models[String(entry.model)]?.female);
-    const look = hd.sculpted ? recipe.hd : undefined;
+    const { hd: worn } = recipe;
+    const body = worn?.body;
+    const look = hd.sculpted && (worn?.head || worn?.hair || worn?.beard) ? worn : undefined;
     const sculptedHead = look?.head;
+    let shape: BodyShape | null = null;
     const dressed = sculptedHead ? recipe.dressed.filter((entry) => !HEAD_SLOTS.has(entry.slot)) : recipe.dressed;
     const bodySkin = tiles[NECK_SLOT] ? skinColour(tiles[NECK_SLOT].colours) : null;
     await Promise.all(
@@ -935,8 +978,16 @@ export class VpgCharacterRig implements RigTarget {
     }
     const prop = await this.loadPropPart(recipe, problems);
     if (prop) ownGeometry.push(prop);
+    if (body) {
+      try {
+        shape = await this.bodyShape(body, hd);
+      } catch (err) {
+        problems.push(err instanceof Error ? err.message : String(err));
+      }
+    }
 
     if (ticket !== this.buildTicket) return null;
+    const layout = this.hdLayout(shape ? body : undefined, hd);
 
     const waist = loadedParts
       .filter(({ entry }) => ABDOMEN_SLOTS.has(entry.slot) || PELVIS_SLOTS.has(entry.slot) || EXTRA_SLOTS.has(entry.slot))
@@ -967,6 +1018,23 @@ export class VpgCharacterRig implements RigTarget {
         !["rigid", "boot"].includes(modeOf(entry.model)) ||
         (EXTRA_SLOTS.has(entry.slot) && hangsFromWaist(data.positions, hd.rig.waistY)),
     );
+    const booted = new Set(
+      loadedParts.filter(({ entry }) => modeOf(entry.model) === "boot").map(({ entry }) => entry.slot),
+    );
+    const legOf = (slot: number, positions: Float32Array) =>
+      booted.has(FOOT_OF_LEG[slot]) ? bootedLeg(positions, hd.rig.bootShaft) : positions;
+    // So far everything fits the HD women's body. Hats stay with the head, which no body moves.
+    if (shape) {
+      for (const part of loadedParts) {
+        const { slot } = part.entry;
+        if (slot !== HAT_SLOT) part.data = shape.bend({ ...part.data, positions: legOf(slot, part.data.positions) });
+      }
+      for (const { geometry } of softParts) {
+        if (geometry.soft !== "hair") continue;
+        const bent = shape.bend({ ...geometry, joints: geometry.jointsUint8, weights: geometry.matricesWeights });
+        Object.assign(geometry, { positions: bent.positions, normals: bent.normals });
+      }
+    }
     sharedNormals(
       skinned.map(({ entry, data }) => ({
         ...data,
@@ -991,10 +1059,6 @@ export class VpgCharacterRig implements RigTarget {
         throat.tile = paintThroat(throat.data, throat.tile, around, skin);
       }
     }
-    const booted = new Set(
-      loadedParts.filter(({ entry }) => modeOf(entry.model) === "boot").map(({ entry }) => entry.slot),
-    );
-
     const built: { geometry: PartGeometry; tile: ComposedSlotTile }[] = [];
     for (const { entry, tile, data } of loadedParts) {
       const count = data.positions.length / 3;
@@ -1006,7 +1070,7 @@ export class VpgCharacterRig implements RigTarget {
           slot: entry.slot,
           ...(sculptedHead && entry.slot === HEAD_SLOT && { name: "head" }),
           model: entry.model,
-          positions: booted.has(FOOT_OF_LEG[entry.slot]) ? bootedLeg(data.positions, hd.rig.bootShaft) : data.positions,
+          positions: shape ? data.positions : legOf(entry.slot, data.positions),
           normals: data.normals ?? new Float32Array(count * 3),
           uvs: texelToTileUvs(data.uvs!, tile),
           colours: colours.get(entry.slot) ?? null,
@@ -1019,7 +1083,7 @@ export class VpgCharacterRig implements RigTarget {
         tile,
       });
     }
-    for (const part of ownGeometry) built.push({ geometry: this.classicPartGeometry(part), tile: part.tile });
+    for (const part of ownGeometry) built.push({ geometry: this.classicPartGeometry(part, layout), tile: part.tile });
     built.push(...softParts);
     if (look) {
       const skullModel = look.skull ? hd.models[String(look.skull)] : undefined;
@@ -1056,9 +1120,11 @@ export class VpgCharacterRig implements RigTarget {
       for (let i = 1; i < geometry.positions.length; i += 3) lowest = Math.min(lowest, geometry.positions[i]);
     }
     const lift = Number.isFinite(lowest) && lowest < 0 ? -lowest : 0;
-    const rigChanged = Math.abs(lift - this.groundLift) > 1e-4;
+    const bonesMoved = layout !== this.rigLayout;
+    const rigChanged = bonesMoved || Math.abs(lift - this.groundLift) > 1e-4;
+    if (bonesMoved) this.placeSkeleton(layout);
     this.groundLift = lift;
-    this.heelScale = heelScale(hd.rig.heads.thigh_l[1], lift);
+    this.heelScale = heelScale(layout.byName.get("thigh_l")!.worldHead[1], lift);
     this.placeRoot();
 
     this.disposeParts();
@@ -1086,7 +1152,7 @@ export class VpgCharacterRig implements RigTarget {
       vertices,
       faces,
       bones: this.rigLayout.bones.length,
-      deformingBones: 52,
+      deformingBones: this.rigLayout.bones.filter((bone) => !isVpgHelperBone(bone.name)).length,
     };
   }
 

@@ -2,7 +2,8 @@
   Game-style, D-Pad-navigable Character Creator / Editor for Virtual Pro Grappler (VPG).
   Composed from the reusable `src/ui/configuration-menus/` UI kit
   (`docs/ui/configuration-menus.md`) while assembling every wrestler onto the
-  canonical 71-bone VPG Rig 2.0 skeleton.
+  canonical 71-bone VPG Rig 2.0 skeleton, or the 73-bone female one for the HD
+  creator's sculpted women's builds.
 -->
 <template>
   <ConfigScreenShell
@@ -35,8 +36,8 @@
         />
 
         <template #hud-bottom>
-          <span class="booth-pill" :data-rig-bones="rigDiagnostics?.totalBones ?? 71">
-            <template v-if="hd">HD &middot; </template>VPG RIG 2.0 &middot; {{ rigDiagnostics?.totalBones ?? 71 }} BONES
+          <span class="booth-pill" :data-rig-bones="boneCount">
+            <template v-if="hd">HD &middot; </template>VPG RIG 2.0 &middot; {{ boneCount }} BONES
           </span>
           <span v-if="currentDoc" class="booth-pill booth-pill--name" data-wrestler-title>
             {{ currentDoc.profile.fullName }}
@@ -609,6 +610,7 @@ const entranceMode = ref(false);
 const recipe = shallowRef<CostumeRecipe | null>(null);
 const facts = ref<CharacterFacts | null>(null);
 const rigDiagnostics = ref<VpgRigDiagnostics | null>(null);
+const boneCount = computed(() => rigDiagnostics.value?.totalBones ?? 71);
 
 // Per-screen D-Pad cursors
 const rosterSearch = ref("");
@@ -1008,7 +1010,7 @@ const profileRows = computed<ProfileRow[]>(() => {
     { key: "height", label: "HEIGHT", display: heightText(doc.profile.heightRaw ?? 13).toUpperCase(), adjustable: true },
     { key: "weight", label: "WEIGHT", display: weightText(doc.profile.weightRaw ?? 140).toUpperCase(), adjustable: true },
     { key: "costume", label: "COSTUME SLOT", display: `COSTUME ${costumeIndex.value + 1} / ${doc.look.costumes.length}`, adjustable: true },
-    { key: "exportGlb", label: "EXPORT VPG GLB", display: exportingGlb.value ? "BUILDING…" : "71-BONE .GLB", adjustable: false },
+    { key: "exportGlb", label: "EXPORT VPG GLB", display: exportingGlb.value ? "BUILDING…" : `${boneCount.value}-BONE .GLB`, adjustable: false },
     { key: "downloadJson", label: "DOWNLOAD JSON", display: `${doc.id}.json`, adjustable: false },
     { key: "copyJson", label: "COPY JSON", display: "CLIPBOARD", adjustable: false },
     { key: "pasteJson", label: "PASTE JSON", display: "FROM CLIPBOARD", adjustable: false },
@@ -1047,8 +1049,8 @@ const styleRows = computed<StyleRow[]>(() => {
   const rigOverlay = !stageState.skeleton
     ? "OFF"
     : stageState.showHelpers
-      ? "ALL 71 BONES"
-      : "BODY 52 BONES";
+      ? `ALL ${boneCount.value} BONES`
+      : `BODY ${rigDiagnostics.value?.deformingBones ?? 52} BONES`;
   return [
     { key: "style", label: "FIGHTING STYLE", display: (doc.profile.style?.name ?? "Wrestling").toUpperCase(), adjustable: true },
     { key: "stance", label: "PREVIEW STANCE", display: CREATOR_PREVIEW_ANIMATIONS[stancePresetIndex.value].label.toUpperCase(), adjustable: true },
@@ -1794,7 +1796,7 @@ function adjustStyleRow(idx: number, delta: number): void {
     void stage?.setAnimation(CREATOR_PREVIEW_ANIMATIONS[stancePresetIndex.value].clip);
     playMenuCue("move");
   } else if (row.key === "rig") {
-    // 3 states: Off -> Body 52 -> All 71
+    // 3 states: Off -> body bones -> all bones
     const stateIdx = !stageState.skeleton ? 0 : stageState.showHelpers ? 2 : 1;
     const next = (stateIdx + delta + 3) % 3;
     stageState.showHelpers = next === 2;
@@ -1995,7 +1997,7 @@ async function exportCharacterGlb(): Promise<void> {
     bytes.set(glb);
     downloadBlob(`${stem}-c${costumeIndex.value + 1}-vpg.glb`, new Blob([bytes], { type: "model/gltf-binary" }));
     playMenuCue("confirm");
-    showToast(`EXPORTED ${stem}-c${costumeIndex.value + 1}-vpg.glb (71 BONES)`);
+    showToast(`EXPORTED ${stem}-c${costumeIndex.value + 1}-vpg.glb (${boneCount.value} BONES)`);
   } catch (err) {
     showToast(err instanceof Error ? err.message : "GLB export failed", true);
   } finally {

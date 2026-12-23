@@ -23,6 +23,9 @@
     { "id": "build-18", "label": "Build 18", "pack": 18, "frame": "female", "subcategory": "female" },
     { "id": "build-19", "label": "Build 19", "pack": 19, "frame": "female", "subcategory": "female" },
     { "id": "build-20", "label": "Build 20", "pack": 20, "frame": "female", "subcategory": "female" },
-    { "id": "build-21", "label": "Build 21", "pack": 21, "frame": "female", "subcategory": "female" }
+    { "id": "build-21", "label": "Build 21", "pack": 21, "frame": "female", "subcategory": "female" },
+    { "id": "build-superhero-female", "label": "Superhero", "pack": 13, "frame": "female", "subcategory": "sculpted", "custom": true, "hd": "superhero-female" },
+    { "id": "build-vpg-female-01", "label": "Generic 01", "pack": 13, "frame": "female", "subcategory": "sculpted", "custom": true, "hd": "vpg-female-01" },
+    { "id": "build-vpg-female-02", "label": "Generic 02", "pack": 13, "frame": "female", "subcategory": "sculpted", "custom": true, "hd": "vpg-female-02" }
   ]
 }

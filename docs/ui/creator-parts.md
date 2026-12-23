@@ -2,9 +2,9 @@
 
 Run `npm run dev`, open the game at localhost, and choose **Settings → Creator Parts**. The sidebar follows the Character Editor's Appearance categories. **All** shows the entire category, including hidden parts. The table supports search by id or label, inline renaming, and moving checked rows to a folder. When you delete a folder, choose where to move its parts.
 
-Each folder becomes a tab in the game's Appearance picker. **Body → Build** starts with Male for Build 0–12 and Female for Build 13–21. Head and Face start with one folder each. Hair styles and front hair share sidebar folders and appear in their respective game pickers.
+Each folder becomes a tab in the game's Appearance picker. **Body → Build** starts with Male for Build 0–12, Female for Build 13–21 and Sculpted for the HD bodies. Head and Face start with one folder each. Hair styles and front hair share sidebar folders and appear in their respective game pickers.
 
-Items with an `hd` key (the "Sculpted" folders of Head, Hair and Facial hair) are the HD Character Editor's sculpted heads, hairstyles and beard. They can be renamed, moved, reordered and hidden here; their shape comes from `scripts/build-sculpted-heads.py`, and the preview shows the original part they stand in for.
+Items with an `hd` key (the "Sculpted" folders of Build, Head, Hair and Facial hair) are the HD Character Editor's sculpted bodies, heads, hairstyles and beard. They can be renamed, moved, reordered and hidden here; their shape comes from `scripts/blender/build_sculpted_bodies.py` and `scripts/build-sculpted-heads.py`, and the preview shows the original part they stand in for.
 
 ## Add, clone, or replace a part
 

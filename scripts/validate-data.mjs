@@ -137,7 +137,7 @@ if (!existsSync(hdIndexFile)) {
 
 // Sculpted heads and their hair (scripts/build-sculpted-heads.py).
 const sculptedFile = "characters/creator/sculpted/heads.json";
-const sculptedKeys = { heads: new Set(), hair: new Set(["bald"]), "facial-hair": new Set() };
+const sculptedKeys = { heads: new Set(), hair: new Set(["bald"]), "facial-hair": new Set(), builds: new Set() };
 if (!existsSync(path.join(assetRoot, sculptedFile))) {
   errors.push(`${sculptedFile} is missing: run scripts/build-sculpted-heads.py`);
 } else {
@@ -152,6 +152,20 @@ if (!existsSync(path.join(assetRoot, sculptedFile))) {
   for (const [key, { heads }] of [...Object.entries(sculpted.hair), ...Object.entries(sculpted.beards)]) {
     const missing = [...(sculpted.hair[key] ? sculptedKeys.heads : []), ...originalHeads].filter((head) => !heads.includes(head));
     if (missing.length) errors.push(`${sculptedFile}: ${key} does not fit ${missing.join(", ")}`);
+  }
+}
+
+// Additional women's bodies (scripts/blender/build_sculpted_bodies.py).
+const bodyFile = "characters/creator/sculpted/bodies.json";
+let sculptedSet = null;
+if (!existsSync(path.join(assetRoot, bodyFile))) {
+  errors.push(`${bodyFile} is missing: run scripts/blender/build_sculpted_bodies.py`);
+} else {
+  const { set, bodies } = JSON.parse(readFileSync(path.join(assetRoot, bodyFile), "utf8"));
+  sculptedSet = set;
+  for (const [key, { src }] of Object.entries(bodies)) {
+    sculptedKeys.builds.add(key);
+    if (!existsSync(path.join(creatorDir, src))) errors.push(`${bodyFile}: missing file ${src}`);
   }
 }
 
@@ -245,7 +259,10 @@ for (const [id, { file, list }] of partLists) {
       errors.push(`${file}: ${item.id} must ${want ? `have "frame": "${want}"` : "leave out frame"}`);
     }
     if (item.hd && (!item.custom || !sculptedKeys[id]?.has(item.hd))) {
-      errors.push(`${file}: ${item.id} needs "custom": true and a key of ${sculptedFile} as "hd" (${item.hd})`);
+      errors.push(`${file}: ${item.id} needs "custom": true and a key of ${id === "builds" ? bodyFile : sculptedFile} as "hd" (${item.hd})`);
+    }
+    if (id === "builds" && item.hd && creatorManifest.tables.typeToSet[item.pack] !== sculptedSet) {
+      errors.push(`${file}: ${item.id} needs a pack of body set ${sculptedSet}, which ${bodyFile} is made for`);
     }
     if (item.subcategory && !folderIds.get(category)?.has(item.subcategory)) {
       errors.push(`${file}: ${item.id} uses unknown folder ${item.subcategory}`);

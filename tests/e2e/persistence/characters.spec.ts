@@ -377,6 +377,57 @@ test("HD character editor gives a woman a sculpted head with its own hair, and k
   expect(errors).toEqual([]);
 });
 
+test("HD character editor puts a woman on a sculpted body with the female rig, and keeps and exports it", async ({ page }) => {
+  const errors = trackErrors(page);
+  const openBody = async () => {
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("button", { name: "HD Character Editor", exact: true }).click();
+    await expect(page.locator('.stage-canvas[data-active="true"]')).toBeVisible({ timeout: 60_000 });
+    await page.locator('[data-wrestler-id="lita"]').click();
+    await page.locator('[data-option-id="appearance"]').click();
+    await page.locator('[data-appearance-cat="body"]').click();
+  };
+  const pick = async (folder: string, option: string) => {
+    await page.locator('[data-field-row="look:body_type"]').click();
+    const picker = page.getByRole("dialog", { name: "Build" });
+    await picker.getByRole("tab", { name: folder, exact: true }).click();
+    await picker.getByRole("button", { name: option, exact: true }).click();
+    await expect(page.locator(".picker-box")).toHaveCount(0);
+  };
+  const bones = page.locator("[data-rig-bones]");
+  await page.goto("./");
+  await openBody();
+  await expect(bones).toHaveAttribute("data-rig-bones", "71");
+  const bodyFile = page.waitForResponse((response) => response.url().endsWith("/creator/sculpted/body-vpg-female-01.glb"));
+  await pick("Sculpted", "Generic 01");
+  expect((await bodyFile).ok()).toBe(true);
+  await expect(bones).toHaveAttribute("data-rig-bones", "73");
+  await expect(page.locator('[data-field-row="look:body_type"]')).toContainText("GENERIC 01");
+  await expect.poll(() => canvasHasContent(page, ".stage-canvas")).toBe(true);
+  // One of the original builds takes the two bones away again.
+  await pick("Female", "Build 15");
+  await expect(bones).toHaveAttribute("data-rig-bones", "71");
+  await pick("Sculpted", "Superhero");
+  await expect(bones).toHaveAttribute("data-rig-bones", "73");
+
+  await page.reload();
+  await openBody();
+  await expect(page.locator('[data-field-row="look:body_type"]')).toContainText("SUPERHERO");
+  await expect(bones).toHaveAttribute("data-rig-bones", "73");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.locator('[data-option-id="profile"]').click();
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator('[data-profile-row="exportGlb"]').click();
+  const glbBuf = readFileSync((await (await downloadPromise).path())!);
+  const gltf = JSON.parse(glbBuf.subarray(20, 20 + glbBuf.readUInt32LE(12)).toString("utf8"));
+  const joints = gltf.skins[0].joints.map((joint: number) => gltf.nodes[joint].name);
+  expect(joints).toHaveLength(73);
+  expect(joints.slice(71)).toEqual(["breast_l", "breast_r"]);
+  expect(gltf.nodes.find((node: { name: string }) => node.name === "spine_03").children).toEqual(expect.arrayContaining([71, 72]));
+  expect(errors).toEqual([]);
+});
+
 test("HD character editor gives a man a sculpted hairstyle and beard on his original head", async ({ page }) => {
   const errors = trackErrors(page);
   await page.goto("./");

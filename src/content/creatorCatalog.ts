@@ -30,6 +30,7 @@ export interface CatalogItemFile {
   readonly custom?: true;
   /**
    * A sculpted head, hairstyle or beard: its key in `sculpted/heads.json` (`bald` for no hair).
+   * For a build: a sculpted body, by its key in `sculpted/bodies.json`.
    * Offered by the HD creator only; elsewhere the item looks like its `pack`.
    */
   readonly hd?: string;

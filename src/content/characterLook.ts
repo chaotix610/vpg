@@ -505,8 +505,10 @@ export interface CostumeRecipe {
   hd?: HdLook;
 }
 
-/** Keys in `sculpted/heads.json`. A hairstyle it does not have means a bald head. */
+/** Keys in `sculpted/heads.json` and `sculpted/bodies.json`. A hairstyle the first does not have means a bald head. */
 export interface HdLook {
+  /** Bends the plan's parts, which are those of the default women's build, onto another body. */
+  readonly body?: string;
   /** Replaces the plan's neck, head and face. */
   readonly head?: string;
   /** The plan has the barest original head when this is set. */
@@ -920,10 +922,12 @@ export class CharacterLookBook {
     const head = masked ? undefined : this.part(costume, "head_shape")?.hd;
     const hair = this.part(costume, "hair_type")?.hd ?? (head && "bald");
     const beard = masked || head ? undefined : this.part(costume, "facial_hair")?.hd;
-    if (!head && !hair && !beard) return null;
+    const body = this.part(costume, "body_type")?.hd;
+    if (!body && !head && !hair && !beard) return null;
     const sex = this.sex(costume);
     const skull = this.manifest.tables.head.lists[sex][signed(this.value(costume, "head_shape"))]?.[BARE_HAIR[sex]]?.[0];
     return {
+      ...(body && { body }),
       ...(head && { head }),
       ...(hair && { hair }),
       ...(hair && !head && skull && { skull }),

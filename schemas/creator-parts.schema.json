@@ -71,7 +71,7 @@
           "description": "This item has an independent id and uses pack as its renderer template."
         },
         "hd": {
-          "description": "A sculpted head, hairstyle or beard, by its key in public/assets/characters/creator/sculpted/heads.json (hair may also be bald). Only the HD creator offers it; elsewhere the item looks like its pack.",
+          "description": "A sculpted head, hairstyle or beard, by its key in public/assets/characters/creator/sculpted/heads.json (hair may also be bald), or a sculpted build, by its key in sculpted/bodies.json. Only the HD creator offers it; elsewhere the item looks like its pack.",
           "$ref": "#/$defs/id"
         },
         "assets": {

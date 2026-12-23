@@ -5,8 +5,8 @@ import type { VpgRigLayout } from "./vpgRig";
  *
  * Writes a self-contained, spec-compliant .glb with:
  *   - Scene root node "Armature" (matching docs/animations/VPG-RIG.md),
- *   - All 71 VPG Rig 2.0 joint nodes with exact rest translations and rotations,
- *   - One skin referencing all 71 joints in canonical order + 71x16 inverseBindMatrices,
+ *   - All VPG Rig 2.0 joint nodes (71, or 73 on the female rig) with exact rest translations and rotations,
+ *   - One skin referencing all joints in canonical order + their inverseBindMatrices,
  *   - One skinned mesh with one primitive per dressed slot (POSITION, NORMAL, TEXCOORD_0,
  *     optional COLOR_0, JOINTS_0, WEIGHTS_0, indices) and embedded PNG textures with alpha-test double-sided materials.
  *
@@ -126,7 +126,7 @@ export function buildVpgCharacterGlb(
     return bufferViews.length - 1;
   };
 
-  // Inverse bind matrices for all 71 VPG Rig 2.0 joints
+  // Inverse bind matrices for all joints
   const ibmView = pushView(rig.inverseBindMatrices);
   accessors.push({
     bufferView: ibmView,
@@ -275,9 +275,9 @@ export function buildVpgCharacterGlb(
   }
 
   // Build glTF node hierarchy:
-  //   node 0..70 : 71 VPG Rig 2.0 joint nodes (in canonical joint order)
-  //   node 71    : skinned mesh node (<stem>_mesh)
-  //   node 72    : Armature (root container node with children [71, 0])
+  //   first      : VPG Rig 2.0 joint nodes (in canonical joint order; node 0 is root)
+  //   then       : skinned mesh node (<stem>_mesh)
+  //   last       : Armature (root container node of the mesh and root)
   const childMap = new Map<number, number[]>();
   for (const bone of rig.bones) {
     if (bone.parentIndex >= 0) {
@@ -298,14 +298,14 @@ export function buildVpgCharacterGlb(
     return node;
   });
 
-  const meshNodeIndex = nodes.length; // 71
+  const meshNodeIndex = nodes.length;
   nodes.push({
     name: `${stem}_mesh`,
     mesh: 0,
     skin: 0,
   });
 
-  const armatureIndex = nodes.length; // 72
+  const armatureIndex = nodes.length;
   const armatureNode: Record<string, unknown> = {
     name: "Armature",
     children: [meshNodeIndex, 0],

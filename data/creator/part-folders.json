@@ -9,6 +9,10 @@
       {
         "id": "female",
         "label": "Female"
+      },
+      {
+        "id": "sculpted",
+        "label": "Sculpted"
       }
     ],
     "head": [

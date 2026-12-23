@@ -5,6 +5,7 @@ import {
   type Vec3,
   type VpgBoneTemplate,
 } from "./vpgRigTemplate";
+import { BREAST_BONES, BREAST_PARENT, BREAST_REST_ROTATION } from "./vpgFemaleRig";
 
 export type { Quat, Vec3, VpgBoneTemplate };
 
@@ -337,19 +338,27 @@ function computeArmChainTpose(
 }
 
 /**
- * Resolves the 71 template bones at the given world head positions: rest rotations are always the
- * template's, local translations and inverse bind matrices follow from the heads.
+ * Resolves the 71 template bones at the given world head positions, and the female rig's breast
+ * bones when they have one too: rest rotations are always the template's, local translations and
+ * inverse bind matrices follow from the heads.
  */
 function placeBones(heads: ReadonlyMap<string, Vec3>): Pick<VpgRigLayout, "bones" | "byName" | "inverseBindMatrices"> {
   const bones: VpgBoneLayout[] = [];
   const byName = new Map<string, VpgBoneLayout>();
-  const inverseBindMatrices = new Float32Array(VPG_RIG_TEMPLATE.length * 16);
+  const standard = VPG_RIG_TEMPLATE.length;
+  const added = BREAST_BONES.every((name) => heads.has(name))
+    ? BREAST_BONES.map((name, i) => ({ jointIndex: standard + i, name, parent: BREAST_PARENT, rotation: BREAST_REST_ROTATION }))
+    : [];
+  const template: readonly Omit<VpgBoneTemplate, "worldHead">[] = [...VPG_RIG_TEMPLATE, ...added];
+  const inverseBindMatrices = new Float32Array(template.length * 16);
 
-  for (const tmpl of VPG_RIG_TEMPLATE) {
+  for (const tmpl of template) {
     const worldHead = heads.get(tmpl.name);
     if (!worldHead) throw new Error(`Missing VPG bone head position for "${tmpl.name}"`);
-    const localRotation = normQuat(tmpl.rotation);
     const parentLayout = tmpl.parent ? byName.get(tmpl.parent) ?? null : null;
+    // The breast bones are given in world axes, the template's bones in their parent's.
+    const localRotation =
+      parentLayout && tmpl.jointIndex >= standard ? mulQuat(conjQuat(parentLayout.worldRotation), tmpl.rotation) : normQuat(tmpl.rotation);
     const parentIndex = parentLayout ? parentLayout.jointIndex : -1;
 
     let worldRotation: Quat;
@@ -384,7 +393,8 @@ function placeBones(heads: ReadonlyMap<string, Vec3>): Pick<VpgRigLayout, "bones
 
 /**
  * `layout` with its bones moved to other world head positions, e.g. the HD body's own joints
- * (`hd-models.json`). The AKI conversion data stays that of the classic layout.
+ * (`hd-models.json`). With `breast_l` and `breast_r` among the heads it is the female rig, with 73
+ * bones. The AKI conversion data stays that of the classic layout.
  */
 export function withBoneHeads(layout: VpgRigLayout, heads: Readonly<Record<string, Vec3>>): VpgRigLayout {
   return { ...layout, ...placeBones(new Map(Object.entries(heads))) };

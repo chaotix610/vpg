@@ -29,8 +29,11 @@ import { ANIM_DIR, encodePath } from "@/content/animationLibrary";
 import { resolveModel } from "@/content/assets";
 import type { HdModelIndex } from "@/content/characterCatalog";
 import type { CharacterManifest, CostumeRecipe } from "@/content/characterLook";
+import { BREAST_BONES, BREAST_PARENT } from "@/content/vpgFemaleRig";
 import { VPG_SKELETON_LINKS, isVpgHelperBone } from "@/content/vpgRig";
+import { VPG_RIG_TEMPLATE } from "@/content/vpgRigTemplate";
 import { describeAsset, retarget, type LoadedAsset } from "@/render/viewer/retarget";
+import { BreastPhysics } from "./breastPhysics";
 import {
   VpgCharacterRig,
   type CharacterBuildSummary,
@@ -102,6 +105,8 @@ export class CharacterStage {
   private activeClip: LoadedAsset | null = null;
   private activeClipPath: string | null = null;
   private activeGroup: AnimationGroup | null = null;
+  /** Moves the breast bones of the HD creator's additional women's bodies. */
+  private breasts: BreastPhysics | null = null;
   private activeFps = 60;
   private clipToken = 0;
   private loadingClip = false;
@@ -365,7 +370,9 @@ export class CharacterStage {
     this.headMark.isVisible = false;
     this.headMark.isPickable = false;
 
-    this.sticks = VPG_SKELETON_LINKS.map((link) => {
+    const added = this.rig.isHd ? BREAST_BONES : [];
+    const links = [...VPG_SKELETON_LINKS, ...added.map((to) => ({ from: BREAST_PARENT, to, helper: false }))];
+    this.sticks = links.map((link) => {
       const base = link.helper ? this.helperStickBase : this.stickBase;
       const mesh = base.createInstance(`vpgStick_${link.from}_${link.to}`);
       mesh.isPickable = false;
@@ -373,11 +380,11 @@ export class CharacterStage {
       return { ...link, mesh };
     });
 
-    this.jointMarks = this.rig.layout.bones.map((bone) => {
-      const mesh = this.jointBase.createInstance(`vpgJoint_${bone.name}`);
+    this.jointMarks = [...VPG_RIG_TEMPLATE.map((bone) => bone.name), ...added].map((bone) => {
+      const mesh = this.jointBase.createInstance(`vpgJoint_${bone}`);
       mesh.isPickable = false;
       mesh.isVisible = false;
-      return { bone: bone.name, helper: isVpgHelperBone(bone.name), mesh };
+      return { bone, helper: isVpgHelperBone(bone), mesh };
     });
 
     this.scene.setRenderingAutoClearDepthStencil(1, true);
@@ -391,10 +398,11 @@ export class CharacterStage {
     const summary = await this.rig.build(recipe);
     if (!summary || this.disposed) return null;
 
-    if (summary.rigChanged && this.activeClip) {
-      this.applyActiveClip(true);
-    } else if (!this.activeClip) {
-      this.rig.resetToRestPose();
+    if (summary.rigChanged || !this.activeClip) this.rig.resetToRestPose();
+    if (summary.rigChanged) {
+      // Takes the pose that the bones are in now as the rest pose.
+      this.breasts = this.rig.isFemaleRig ? BreastPhysics.forRig(this.rig) : null;
+      if (this.activeClip) this.applyActiveClip(true);
     }
     return summary;
   }
@@ -534,6 +542,7 @@ export class CharacterStage {
     }
     this.state.playing = false;
     g.pause();
+    this.breasts?.settle();
     g.goToFrame(Math.min(Math.max(frame, g.from), g.to));
     this.emitPlayback();
   }
@@ -675,6 +684,10 @@ export class CharacterStage {
       this.camera.alpha += dt * 0.45;
     }
 
+    // On the clip's clock, as in the Animation Viewer: a pause holds it, slow motion slows it down.
+    const paused = this.activeGroup?.isStarted && !this.activeGroup.isPlaying;
+    this.breasts?.update(paused ? 0 : dt * this.state.speed);
+
     if (this.activeGroup?.isPlaying) {
       const now = performance.now();
       if (now - this.lastEmitMs > 60) {
@@ -712,8 +725,10 @@ export class CharacterStage {
     const h = this.rig.heightScaleValue;
     const baseThickness = 0.014 * this.state.boneScale * h;
 
+    // The women's bodies have two bones that the others do without.
+    const { byName } = this.rig.layout;
     for (const stick of this.sticks) {
-      const visible = showSkel && (!stick.helper || showHelpers);
+      const visible = byName.has(stick.to) && (!stick.helper || showHelpers);
       stick.mesh.isVisible = visible;
       if (!visible) continue;
       const a = worldOf(stick.from);
@@ -740,7 +755,7 @@ export class CharacterStage {
     }
 
     for (const mark of this.jointMarks) {
-      const visible = showSkel && (!mark.helper || showHelpers);
+      const visible = byName.has(mark.bone) && (!mark.helper || showHelpers);
       mark.mesh.isVisible = visible;
       if (!visible) continue;
       const isFinger = /index_|middle_|ring_|pinky_|thumb_/.test(mark.bone);
