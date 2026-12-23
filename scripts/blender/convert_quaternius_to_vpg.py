@@ -20,6 +20,9 @@ Per file:
   4. Re-skin every mesh to the new armature (vertex group names already match).
   5. Export <out>/<stem>.glb: armature node = <stem>, meshes = <stem>_<part>.
 
+superhero-female.glb comes out on the standard 71-bone rig; run scripts/add-breast-bones.mjs on it
+afterwards to put it back on the female rig.
+
 Hair "Rigged to Head Bone" files carry the full skeleton of the body they were modelled on
 (female or male), so the same steps put them on exactly the converted body's rig.
 

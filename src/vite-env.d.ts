@@ -5,7 +5,7 @@ declare module "virtual:asset-manifest" {
   export const CHAR_DIR: string;
   /** Folder holding the animation clips, relative to the asset base. */
   export const ANIM_DIR: string;
-  /** Character model file names directly inside CHAR_DIR. */
+  /** Character model paths relative to CHAR_DIR: those directly inside it and the Quaternius base characters. */
   export const characters: string[];
   /** Animation clip paths relative to ANIM_DIR. */
   export const animations: string[];

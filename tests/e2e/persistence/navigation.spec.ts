@@ -162,3 +162,24 @@ test("animation viewer has a clickable Back to Menu button", async ({ page }) =>
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByRole("button", { name: "Multi Play", exact: true })).toBeVisible();
 });
+
+test("animation viewer offers the jiggle setting only for characters on the female rig", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Animation Viewer", exact: true }).click();
+  const character = page.locator(".row", { hasText: "Character" });
+  const jiggle = page.locator(".row", { hasText: "Jiggle" });
+  await expect(character).toContainText("mannequin-blue");
+  await expect(jiggle).toHaveCount(0);
+
+  await character.click();
+  await page.getByRole("option", { name: "superhero-female" }).click();
+  await expect(jiggle).toContainText("Normal");
+  await jiggle.click();
+  await expect(jiggle).toContainText("Strong");
+
+  await character.click();
+  await page.getByRole("option", { name: "superhero-male" }).click();
+  await expect(character).toContainText("superhero-male");
+  await expect(jiggle).toHaveCount(0);
+});

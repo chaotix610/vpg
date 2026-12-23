@@ -4,6 +4,7 @@ import { ANIM_DIR, CHAR_DIR, dirName, encodePath, naturalSort, resolveAssets } f
 import { loadBundledWrestler, loadCreatorCatalog, loadCreatorManifest } from "@/content/characterCatalog";
 import { CharacterLookBook, heightScaleFor } from "@/content/characterLook";
 import { savedBundledEdit, savedCreatedById, savedCustomCharactersForViewer } from "@/save/characterStore";
+import { BreastPhysics } from "@/render/character/breastPhysics";
 import { VpgCharacterRig } from "@/render/character/VpgCharacterRig";
 import { describeAsset, retarget, type LoadedAsset, type RigTarget } from "./retarget";
 import { CAMERA_HOME, createViewer } from "./scene";
@@ -28,8 +29,10 @@ export interface ViewerCatalog {
 export interface ViewerState {
   status: string;
   error: boolean;
-  /** Character file name within CHAR_DIR, once loaded. */
+  /** Character path within CHAR_DIR, once loaded. */
   character: string | null;
+  /** The character is on the female rig, so `setJiggle()` shows. */
+  canJiggle: boolean;
   /** Clip path within ANIM_DIR, once loaded. */
   clip: string | null;
   /** Display name of the playing clip. */
@@ -46,6 +49,8 @@ export interface PlaybackOptions {
   speed: number;
   loop: boolean;
   follow: boolean;
+  /** Strength of the breast movement: 0 is off, 1 is normal. */
+  jiggle: number;
 }
 
 export interface AnimationViewerHandle {
@@ -62,6 +67,7 @@ export interface AnimationViewerHandle {
   setSpeed(speed: number): void;
   setLoop(loop: boolean): void;
   setFollow(follow: boolean): void;
+  setJiggle(strength: number): void;
   /** Orbits the camera, in radians. */
   orbit(alpha: number, beta: number): void;
   /** Scales the camera distance; below 1 moves in. */
@@ -90,6 +96,7 @@ export function startAnimationViewer(
     assetBase: "",
     char: null as LoadedAsset | null,
     customChar: null as { path: string; rig: VpgCharacterRig } | null,
+    breasts: null as BreastPhysics | null,
     clip: null as LoadedAsset | null,
     group: null as AnimationGroup | null,     // retargeted clip playing on the character
     fps: 60,
@@ -101,6 +108,7 @@ export function startAnimationViewer(
     status: "Starting…",
     error: false,
     character: null,
+    canJiggle: false,
     clip: null,
     clipName: "",
     hasClip: false,
@@ -121,6 +129,7 @@ export function startAnimationViewer(
     if (state.disposed) return;
     const g = state.group;
     view.character = activeCharPath();
+    view.canJiggle = !!state.breasts;
     view.clip = state.clip?.path ?? null;
     view.hasClip = !!g;
     view.clipName = g?.name ?? "";
@@ -203,6 +212,8 @@ export function startAnimationViewer(
         }
         state.char = char;
       }
+      state.breasts = BreastPhysics.forRig(activeRig()!);
+      if (state.breasts) state.breasts.strength = playback.jiggle;
       const carried = state.clipFrame;
       state.clipFrame = null;
       applyClip();
@@ -268,13 +279,22 @@ export function startAnimationViewer(
     emit();
   }
 
-  function seek(frame: number) {
-    const g = state.group;
-    if (!g) return;
+  /** Seconds of the clip passed by stepping since the last frame was drawn. */
+  let stepped = 0;
+
+  function pauseAt(g: AnimationGroup, frame: number) {
     ensureStarted(g);
     g.pause();
     g.goToFrame(Math.min(Math.max(frame, g.from), g.to));
     emit();
+  }
+
+  function seek(frame: number) {
+    const g = state.group;
+    if (!g) return;
+    stepped = 0;
+    state.breasts?.settle();
+    pauseAt(g, frame);
   }
 
   function stepFrame(delta: number) {
@@ -287,7 +307,10 @@ export function startAnimationViewer(
     let next = current + delta;
     if (next < 0) next = count;          // wrap, so the pose loops like the clip
     else if (next > count) next = 0;
-    seek(g.from + next * step);
+    // One frame on is the clip playing, so the breasts move with it. Any other jump starts them from rest.
+    if (next !== current + 1) return seek(g.from + next * step);
+    stepped += 1 / 30;
+    pauseAt(g, g.from + next * step);
   }
 
   // -------------------------------------------------------------- URL hash (bookmarkable)
@@ -310,13 +333,19 @@ export function startAnimationViewer(
 
   const followTarget = new Vector3();
   scene.onBeforeRenderObservable.add(() => {
+    const playing = !!state.group?.isPlaying;
+    const paused = !playing && !!state.group?.isStarted;
+    // On the clip's clock: slow motion slows the bounce down too and a pause holds it. After the
+    // last frame of a clip that does not loop, it swings out.
+    state.breasts?.update(paused ? stepped : (viewer.engine.getDeltaTime() / 1000) * playback.speed);
+    stepped = 0;
     const pelvis = activeRig()?.nodes.get("pelvis");
     if (playback.follow && pelvis && state.group) {
       const p = pelvis.getAbsolutePosition();
       followTarget.set(p.x, CAMERA_HOME.y, p.z);
       Vector3.LerpToRef(camera.target, followTarget, 0.08, camera.target);
     }
-    if (state.group?.isPlaying) emit();
+    if (playing) emit();
   });
 
   // -------------------------------------------------------------- start up
@@ -393,6 +422,10 @@ export function startAnimationViewer(
     setFollow(follow) {
       playback.follow = follow;
       if (!follow) camera.target.copyFrom(CAMERA_HOME);
+    },
+    setJiggle(strength) {
+      playback.jiggle = strength;
+      if (state.breasts) state.breasts.strength = strength;
     },
     orbit(alpha, beta) {
       camera.alpha += alpha;

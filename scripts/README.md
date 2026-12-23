@@ -13,6 +13,12 @@ blender --background --factory-startup --python scripts/blender/replace_hands.py
 blender --background --factory-startup --python scripts/blender/build_hd_creator_parts.py [-- --jobs N --only PATTERN ...]
 ```
 
+```sh
+node --experimental-strip-types --no-warnings scripts/add-breast-bones.mjs FILE.glb [--out OUT.glb]
+```
+
+`add-breast-bones.mjs` puts a female character that is already on VPG Rig 2.0 on the female rig: it adds `breast_l` and `breast_r` and their skin weights, and changes nothing else in the file (Node 22.6 or later). See the Female Rig section of `docs/animations/VPG-RIG.md`. The Quaternius conversion writes `superhero-female.glb` without these bones, so run this on it afterwards.
+
 `build_hd_creator_parts.py` writes the HD Character Editor's parts (`public/assets/characters/creator/meshes-hd/` and `hd-models.json`) from the Quaternius base male and the classic creator meshes. It calls `node --experimental-strip-types scripts/export-vpg-rig-layout.mjs` (Node 22.6 or later) for the default VPG Rig 2.0 layout; pass `-- --layout FILE.json` to use a saved copy instead. A full run replaces every HD part and removes stale ones; `--only` rebuilds the matching files and rewrites the index, and `--jobs N` shares the files between N Blender processes. See the HD Character Editor section of `docs/HANDOFF.md`.
 
 N64 conversion defaults to input GLBs in `local/characters/conversion-jobs/` and exports to `public/assets/characters/models/`. Quaternius conversion reads `local/characters/quarternius/` and exports under `public/assets/characters/models/quarternius/`. Both use the runtime mannequin template. Hand replacement uses the runtime `aki-man.glb` donor and rewrites explicit targets unless `--out` is supplied. Existing outputs may be overwritten, as described in each script's usage text.

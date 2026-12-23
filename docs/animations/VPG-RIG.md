@@ -402,6 +402,24 @@ Child of `socket_offhand`. Refined grip position used during two-handed interact
 
 ---
 
+# Female Rig
+
+The female VPG rig is the 71 bones above, with the same names, order, parents and rest rotations, followed by two more:
+
+```text
+spine_03
+├─ breast_l                       (skin joint 71)
+└─ breast_r                       (skin joint 72)
+```
+
+- Each body keeps its own joint positions, as on the standard rig.
+- Both bones start inside the chest, 7 cm behind the most forward point of the breast. In the rest pose their local Y points forward, local Z points down and local X points to the character's left.
+- No clip keys them, so every clip plays on both rigs. `src/render/character/breastPhysics.ts` moves them at runtime with a damped spring, after the clip and before rendering.
+- `src/content/vpgFemaleRig.ts` defines the bones. `scripts/add-breast-bones.mjs` adds them, and their skin weights, to a character that is already on VPG Rig 2.0.
+- Used by `quarternius/base-characters/superhero-female.glb`. Male characters stay on the 71-bone rig.
+
+---
+
 # Converted Animation Conventions
 
 These apply to the retargeted GLBs in `public/assets/animations/`. They describe how the pipeline animates the rig, not the rig itself.

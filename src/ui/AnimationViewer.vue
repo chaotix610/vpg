@@ -192,6 +192,13 @@ const icons = loadControllerIcons();
 
 const ALL = "*";
 const SPEEDS = [0.1, 0.25, 0.5, 1, 1.5, 2];
+/** Breast movement of a character on the female rig. */
+const JIGGLES = [
+  { label: "Off", strength: 0 },
+  { label: "Light", strength: 0.6 },
+  { label: "Normal", strength: 1 },
+  { label: "Strong", strength: 1.4 },
+];
 /** Rows the picker shows at once. Lists run to thousands of clips, so only a window is drawn. */
 const PICKER_ROWS = 11;
 /** How far ◀/▶ jump in the picker. */
@@ -200,7 +207,7 @@ const PICKER_PAGE = 10;
 const ORBIT_RATE = 1.8;   // radians per second
 const ZOOM_RATE = 1.6;    // radius scale per second
 
-type RowKey = "character" | "folder" | "animation" | "search" | "playback" | "speed" | "loop" | "follow" | "back";
+type RowKey = "character" | "folder" | "animation" | "search" | "playback" | "speed" | "loop" | "follow" | "jiggle" | "back";
 type PickerKind = "character" | "folder" | "animation";
 
 interface Row {
@@ -227,6 +234,7 @@ const vs = reactive<ViewerState>({
   status: "Starting…",
   error: false,
   character: null,
+  canJiggle: false,
   clip: null,
   clipName: "",
   hasClip: false,
@@ -245,6 +253,7 @@ const panelHidden = ref(false);
 const speedIndex = ref(SPEEDS.indexOf(1));
 const loop = ref(true);
 const follow = ref(true);
+const jiggleIndex = ref(JIGGLES.findIndex((j) => j.strength === 1));
 const picker = ref<{ kind: PickerKind; cursor: number; offset: number } | null>(null);
 
 let handle: AnimationViewerHandle | null = null;
@@ -294,6 +303,7 @@ const rows = computed<Row[]>(() => {
     { key: "speed", label: "Speed", value: `${SPEEDS[speedIndex.value]}×`, adjustable: true },
     { key: "loop", label: "Loop", value: loop.value ? "On" : "Off", adjustable: true },
     { key: "follow", label: "Camera Follow", value: follow.value ? "On" : "Off", adjustable: true },
+    ...(vs.canJiggle ? [{ key: "jiggle" as const, label: "Jiggle", value: JIGGLES[jiggleIndex.value].label, adjustable: true }] : []),
     { key: "back", label: "Back to Menu", value: "", adjustable: false },
   ];
 });
@@ -478,6 +488,9 @@ function adjust(index: number, delta: number) {
     case "follow":
       follow.value = !follow.value;
       return playMenuCue("toggle");
+    case "jiggle":
+      jiggleIndex.value = (jiggleIndex.value + delta + JIGGLES.length) % JIGGLES.length;
+      return playMenuCue("move");
     case "back":
       return playMenuCue("deny");
   }
@@ -501,6 +514,7 @@ function activate(index: number) {
       return playMenuCue("move");
     case "loop":
     case "follow":
+    case "jiggle":
       return adjust(index, 1);
     case "back":
       return back();
@@ -673,6 +687,7 @@ function back() {
 watch(speedIndex, (i) => handle?.setSpeed(SPEEDS[i]));
 watch(loop, (value) => handle?.setLoop(value));
 watch(follow, (value) => handle?.setFollow(value));
+watch(jiggleIndex, (i) => handle?.setJiggle(JIGGLES[i].strength));
 
 const cleanups: (() => void)[] = [];
 
@@ -681,6 +696,7 @@ onMounted(() => {
     speed: SPEEDS[speedIndex.value],
     loop: loop.value,
     follow: follow.value,
+    jiggle: JIGGLES[jiggleIndex.value].strength,
   });
   void handle.ready.then((cat) => {
     if (!cat) return;

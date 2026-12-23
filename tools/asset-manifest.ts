@@ -4,6 +4,8 @@ import type { Plugin, ResolvedConfig } from "vite";
 
 // Browser paths omit public/; Vite serves and copies that directory as-is.
 export const CHAR_DIR = "assets/characters/models/";
+/** Folders of CHAR_DIR that hold whole characters. Others (hairstyles) hold parts and stay out of the list. */
+const CHARACTER_FOLDERS = ["", "quarternius/base-characters"];
 export const ANIM_DIR = "assets/animations/";
 /** Arena models are few and small enough to index alongside the UI files. */
 export const ENV_DIR = "assets/environments/";
@@ -48,7 +50,7 @@ export function assetManifest(): Plugin {
       return [
         `export const CHAR_DIR = ${JSON.stringify(CHAR_DIR)};`,
         `export const ANIM_DIR = ${JSON.stringify(ANIM_DIR)};`,
-        `export const characters = ${JSON.stringify(listFiles(abs(CHAR_DIR), false).filter(isGlb))};`,
+        `export const characters = ${JSON.stringify(CHARACTER_FOLDERS.flatMap((dir) => listFiles(abs(CHAR_DIR), false, dir)).filter(isGlb))};`,
         `export const animations = ${JSON.stringify(listFiles(abs(ANIM_DIR), true).filter(isGlb))};`,
       ].join("\n");
     },
