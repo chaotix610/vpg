@@ -21,6 +21,8 @@ import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { GLTFLoaderAnimationStartMode } from "@babylonjs/loaders/glTF/glTFFileLoader.pure";
 import "../registerLoaders";
 
+// Zooming to the pointer picks with a ray.
+import "@babylonjs/core/Culling/ray";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import "@babylonjs/core/Animations/animatable";
 import "@babylonjs/core/Meshes/instancedMesh";
@@ -184,11 +186,14 @@ export class CharacterStage {
     camera.lowerRadiusLimit = 0.7;
     camera.upperRadiusLimit = 22;
     camera.wheelDeltaPercentage = 0.012;
+    // The wheel brings closer what is under the pointer, not the middle of the body.
+    camera.zoomToMouseLocation = true;
     camera.pinchDeltaPercentage = 0.012;
     camera.upperBetaLimit = Math.PI / 2 + 0.25;
     camera.lowerBetaLimit = 0.15;
     this.camera = camera;
     this.syncCameraDataset();
+    camera.onViewMatrixChangedObservable.add(() => this.syncCameraDataset());
 
     this.onPointerDownBound = () => {
       this.userTurning = true;
@@ -568,7 +573,7 @@ export class CharacterStage {
       this.camera.alpha = goal.alpha;
       this.camera.beta = goal.beta;
       this.camera.radius = goal.radius;
-      this.camera.target.y = goal.targetY;
+      this.camera.target.set(0, goal.targetY, 0);
       this.syncCameraDataset();
       return;
     }
@@ -578,7 +583,8 @@ export class CharacterStage {
     if (deltaAlpha < -Math.PI) deltaAlpha += Math.PI * 2;
     const startBeta = this.camera.beta;
     const startRadius = this.camera.radius;
-    const startY = this.camera.target.y;
+    // Zooming to the pointer and dragging move the target sideways: a view brings it back to the wrestler.
+    const { x: startX, y: startY, z: startZ } = this.camera.target;
     const began = performance.now();
     const step = () => {
       if (this.disposed || token !== this.viewAnimToken) return;
@@ -587,7 +593,7 @@ export class CharacterStage {
       this.camera.alpha = startAlpha + deltaAlpha * eased;
       this.camera.beta = startBeta + (goal.beta - startBeta) * eased;
       this.camera.radius = startRadius + (goal.radius - startRadius) * eased;
-      this.camera.target.y = startY + (goal.targetY - startY) * eased;
+      this.camera.target.set(startX * (1 - eased), startY + (goal.targetY - startY) * eased, startZ * (1 - eased));
       this.syncCameraDataset();
       if (t < 1) requestAnimationFrame(step);
     };
@@ -616,7 +622,9 @@ export class CharacterStage {
   private syncCameraDataset(): void {
     this.canvas.dataset.camAlpha = this.camera.alpha.toFixed(4);
     this.canvas.dataset.camRadius = this.camera.radius.toFixed(4);
+    this.canvas.dataset.camTargetX = this.camera.target.x.toFixed(4);
     this.canvas.dataset.camTargetY = this.camera.target.y.toFixed(4);
+    this.canvas.dataset.camTargetZ = this.camera.target.z.toFixed(4);
   }
 
   resize(): void {

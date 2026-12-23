@@ -562,10 +562,15 @@ for (const editor of ["Character Editor", "HD Character Editor"]) {
     await page.locator('[data-option-id="appearance"]').click();
     await settle();
 
-    // Turned and brought closer by hand: that view stays too.
+    // Turned by hand, and brought closer with the wheel over the head, which is where the wheel goes: that view stays too.
     await page.keyboard.press("KeyA", { delay: 200 });
-    await page.keyboard.press("KeyW", { delay: 200 });
-    await settle();
+    const middleY = await cameraY();
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.2);
+    for (let i = 0; i < 4; i += 1) await page.mouse.wheel(0, -240);
+    await expect.poll(async () => Number(await canvas.getAttribute("data-cam-radius"))).toBeLessThan(2.2);
+    await page.waitForTimeout(1500); // the wheel glides to a stop
+    expect(await cameraY()).toBeGreaterThan(middleY + 0.15);
     const before = await camera();
     for (const [category, field] of [["face", "face_number"], ["hair", "hair_type"], ["feet", "boots"]]) {
       await page.locator(`[data-appearance-cat="${category}"]`).click();
@@ -583,6 +588,7 @@ for (const editor of ["Character Editor", "HD Character Editor"]) {
     // Leaving APPEARANCE shows the whole wrestler from the front. A new height moves the camera in proportion.
     await page.keyboard.press("Escape");
     await expect.poll(async () => Number(await canvas.getAttribute("data-cam-radius"))).toBeCloseTo(3.55, 3);
+    expect(Number(await canvas.getAttribute("data-cam-target-x"))).toBeCloseTo(0, 3);
     await page.locator('[data-option-id="profile"]').click();
     const middle = await cameraY();
     expect(middle).toBeLessThan(1);
