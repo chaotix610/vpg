@@ -25,6 +25,18 @@ python3 scripts/convert-autorig-to-vpg.py SOURCE.glb OUT.glb
 
 `convert-autorig-to-vpg.py` (Python 3 with numpy) converts the generic female bodies, which come on an Auto-Rig Pro export rig in an A-pose, to VPG Rig 2.0. It wrote `generic/base-characters/vpg-female-01.glb` and `vpg-female-02.glb` from `generic-female-01.glb` and `generic-female-02.glb`; both then went through `add-breast-bones.mjs`. The script's docstring describes the method.
 
+```sh
+python3 scripts/convert-autorig-to-vpg.py SOURCE.glb OUT.glb --clip "Clip Name" [--face]
+```
+
+With `--clip` it converts the animation in the source to an ordinary 71-bone VPG clip at 30 frames a second. `--face` also turns the clip so that the hips start facing +Z. Keys on the breast bones are left out, because the game moves those itself. These three came from it:
+
+| Source in `public/assets/characters/models/` | Clip in `public/assets/animations/` | Name |
+| --- | --- | --- |
+| `generic-female-01-pole-spin-animation.glb` | `moves/taunts/standing/pole-spin.glb` (`--face`) | Pole Spin |
+| `generic-female-01-standing-animation.glb` | `shared/standing/stances/standing-female-01.glb` | Standing, female 1 |
+| `generic-female-01-snap-kick-animation.glb` | `moves/standing/strikes/snap-kick.glb` | Snap Kick |
+
 `python3 scripts/build-sculpted-heads.py` (Python 3 with numpy and Pillow) writes the HD Character Editor's sculpted women's heads, and the hairstyles and beard that fit those and the ten original head shapes, to `public/assets/characters/creator/sculpted/`. It reads `superhero-female.glb`, `vpg-female-01.glb`, `vpg-female-02.glb`, the Quaternius hairstyles and the HD body parts, so rerun it after changing any of those. The script's docstring describes the method.
 
 `build_sculpted_bodies.py` writes the HD Character Editor's additional women's bodies (`sculpted/bodies.json` and `sculpted/body-*.glb`) from the same three female models and the HD parts of the default women's build. Rerun it after changing any of those. It imports `build_hd_creator_parts.py`, and its docstring describes the method.

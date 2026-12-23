@@ -428,6 +428,7 @@ These apply to the retargeted GLBs in `public/assets/animations/`. They describe
 - `root` stays at rest in every clip. World-space travel and height changes are on `pelvis`.
 - Scale keys are always 1.0.
 - The `ik_*` and `socket_*` bones are keyed to follow the hands, matching how the reference idle uses them.
+- Clips made for the generic female's own rig are converted with `scripts/convert-autorig-to-vpg.py --clip` (see `scripts/README.md`).
 
 ---
 

@@ -97,6 +97,8 @@ The viewer indexes character GLBs directly inside `public/assets/characters/mode
 
 `superhero-female.glb`, `vpg-female-01.glb` and `vpg-female-02.glb` are on the female VPG rig: the standard 71 bones plus `breast_l` and `breast_r` (see [VPG-RIG.md](animations/VPG-RIG.md)). `BreastPhysics` (`src/render/character/breastPhysics.ts`) moves them with a spring; its feel is set by `BREAST_SPRING` in that file. The Animation Viewer runs it on the clip's clock and shows a Jiggle setting (Off, Light, Normal, Strong) for characters that have the bones. In the HD Character Editor the sculpted women's builds have them too, at normal strength.
 
+Pole Spin, Snap Kick and Standing, female 1 are converted from the generic female's own animations (`scripts/README.md`). They play on every VPG character. The snap kick is not a move in `data/combat/MOVES.json` yet, and there is no pole model.
+
 Several menu pages referenced heading artwork that was absent. Those entries now explicitly use `null`, preserving their existing text-heading fallback while allowing asset validation to reject broken file references.
 
 `npm run build` validates content, checks TypeScript, and builds the app with its runtime assets. `npm test` runs Vitest in Node. `npm run test:e2e` starts Vite automatically unless `PLAYWRIGHT_BASE_URL` points at an already running deployment. The combat test is marked pending until there is a playable match.
