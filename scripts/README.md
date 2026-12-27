@@ -26,6 +26,14 @@ python3 scripts/convert-autorig-to-vpg.py SOURCE.glb OUT.glb
 `convert-autorig-to-vpg.py` (Python 3 with numpy) converts the generic female bodies, which come on an Auto-Rig Pro export rig in an A-pose, to VPG Rig 2.0. It wrote `generic/base-characters/vpg-female-01.glb` and `vpg-female-02.glb` from `generic-female-01.glb` and `generic-female-02.glb`; both then went through `add-breast-bones.mjs`. The script's docstring describes the method.
 
 ```sh
+python3 scripts/convert-hd-characters-to-vpg.py --dir local/characters/HD_Characters --out-dir public/assets/characters/models/HD_Characters
+```
+
+`convert-hd-characters-to-vpg.py` (Python 3 with numpy) converts the Yukes-rigged `HD_Characters` GLBs to game scale and VPG Rig 2.0 (71 joints), stripping FBX2glTF unlit/emissive artifacts and compacting shared primitive buffers. Run `add-breast-bones.mjs` on `Stephanie_McMahon.glb` afterwards to put her on the 73-bone female rig.
+
+`build-hd-character-faces.py` (Python 3 with numpy and Pillow) warps frontal renders of the 9 `HD_Characters` heads onto the `128x256` HD Character Creator face UV layout, builds 12-shade skin recolour masks and calibrated palettes in `public/assets/characters/creator/custom/faces/`, and updates `data/creator/parts/faces.json` and `data/creator/part-folders.json` (with `--write-catalog`).
+
+```sh
 python3 scripts/convert-autorig-to-vpg.py SOURCE.glb OUT.glb --clip "Clip Name" [--face]
 ```
 

@@ -33,6 +33,10 @@
       {
         "id": "folder-d3353506-773b-4142-b487-e48b79841680",
         "label": "Female Faces"
+      },
+      {
+        "id": "hd",
+        "label": "HD Faces"
       }
     ],
     "hair": [
