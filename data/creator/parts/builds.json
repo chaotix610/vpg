@@ -864,6 +864,51 @@
       "subcategory": "sculpted",
       "custom": true,
       "hd": "vpg-female-02"
+    },
+    {
+      "id": "build-hd-stephanie-mcmahon",
+      "label": "Stephanie McMahon",
+      "pack": 13,
+      "frame": "female",
+      "subcategory": "sculpted",
+      "custom": true,
+      "hd": "hd-stephanie-mcmahon"
+    },
+    {
+      "id": "build-hd-christian",
+      "label": "Christian",
+      "pack": 0,
+      "frame": "male",
+      "subcategory": "sculpted",
+      "custom": true,
+      "hd": "hd-christian"
+    },
+    {
+      "id": "build-hd-jbl",
+      "label": "JBL",
+      "pack": 5,
+      "frame": "male",
+      "subcategory": "sculpted",
+      "custom": true,
+      "hd": "hd-jbl"
+    },
+    {
+      "id": "build-hd-jeff-hardy",
+      "label": "Jeff Hardy",
+      "pack": 0,
+      "frame": "male",
+      "subcategory": "sculpted",
+      "custom": true,
+      "hd": "hd-jeff-hardy"
+    },
+    {
+      "id": "build-hd-matt-hardy",
+      "label": "Matt Hardy",
+      "pack": 0,
+      "frame": "male",
+      "subcategory": "sculpted",
+      "custom": true,
+      "hd": "hd-matt-hardy"
     }
   ]
 }

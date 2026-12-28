@@ -68,7 +68,9 @@ const furthestMove = (before: Float32Array, after: Float32Array) => {
 
 describe("sculpted body files", () => {
   it("are what the catalog offers, for the set they are made from", () => {
-    const items = catalog.byField.get("body_type")!.options.filter((option) => option.hd);
+    const items = catalog.byField
+      .get("body_type")!
+      .options.filter((option) => option.hd && manifest.tables.typeToSet[option.value] >= manifest.tables.femaleFromSet);
     expect(items.map((item) => item.hd).sort()).toEqual(Object.keys(index.bodies).sort());
     for (const item of items) expect(manifest.tables.typeToSet[item.value], item.id).toBe(index.set);
     for (const { spec } of bodies) expect(existsSync(path.join(CREATOR, spec.src))).toBe(true);

@@ -8,54 +8,103 @@
   "attributes": {
     "speed": 2,
     "weapon": 0,
-    "attack": { "head": 1, "body": 1, "arms": 1, "legs": 1, "flying": 1 },
-    "defence": { "head": 1, "body": 1, "arms": 1, "legs": 1, "flying": 1 }
+    "attack": {
+      "head": 1,
+      "body": 1,
+      "arms": 1,
+      "legs": 1,
+      "flying": 1
+    },
+    "defence": {
+      "head": 1,
+      "body": 1,
+      "arms": 1,
+      "legs": 1,
+      "flying": 1
+    }
   },
   "partner": "triple-h",
-  "rivals": ["chris-jericho"],
+  "rivals": [
+    "chris-jericho"
+  ],
   "costumes": [
     {
-      "build": "build-15",
+      "build": "build-hd-stephanie-mcmahon",
       "skin": "pale",
-      "head": "head-08",
+      "head": "head-hd-stephanie-mcmahon",
       "face": "face-061",
-      "hair": { "item": "hair-29", "colours": ["black"] },
+      "hair": {
+        "item": "hair-hd-stephanie-mcmahon",
+        "colours": [
+          "black"
+        ]
+      },
       "frontHair": "front-hair-52",
-      "ringAttire": { "item": "ring-097", "colours": ["black"] },
+      "ringAttire": {
+        "item": "ring-097",
+        "colours": [
+          "black"
+        ]
+      },
       "upperAttire": "upper-074",
       "boots": "boots-01"
     },
     {
-      "build": "build-15",
+      "build": "build-hd-stephanie-mcmahon",
       "skin": "pale",
-      "head": "head-08",
+      "head": "head-hd-stephanie-mcmahon",
       "face": "face-061",
-      "hair": { "item": "hair-29", "colours": ["black"] },
+      "hair": {
+        "item": "hair-hd-stephanie-mcmahon",
+        "colours": [
+          "black"
+        ]
+      },
       "frontHair": "front-hair-52",
       "ringAttire": "ring-103",
       "upperAttire": "upper-075",
       "boots": "boots-55"
     },
     {
-      "build": "build-15",
+      "build": "build-hd-stephanie-mcmahon",
       "skin": "pale",
-      "head": "head-08",
+      "head": "head-hd-stephanie-mcmahon",
       "face": "face-061",
-      "hair": { "item": "hair-29", "colours": ["black"] },
+      "hair": {
+        "item": "hair-hd-stephanie-mcmahon",
+        "colours": [
+          "black"
+        ]
+      },
       "frontHair": "front-hair-52",
-      "ringAttire": { "item": "ring-097", "colours": ["black"] },
+      "ringAttire": {
+        "item": "ring-097",
+        "colours": [
+          "black"
+        ]
+      },
       "upperAttire": "upper-073",
       "boots": "boots-55"
     },
     {
-      "build": "build-15",
+      "build": "build-hd-stephanie-mcmahon",
       "skin": "pale",
-      "head": "head-08",
+      "head": "head-hd-stephanie-mcmahon",
       "face": "face-061",
-      "hair": { "item": "hair-29", "colours": ["black"] },
+      "hair": {
+        "item": "hair-hd-stephanie-mcmahon",
+        "colours": [
+          "black"
+        ]
+      },
       "frontHair": "front-hair-52",
       "ringAttire": "ring-103",
-      "upperAttire": { "item": "upper-082", "colours": ["black"] },
+      "upperAttire": {
+        "item": "upper-082",
+        "colours": [
+          "black"
+        ]
+      },
       "boots": "boots-55"
     }
   ],

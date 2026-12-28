@@ -23,6 +23,61 @@
       "texture": "sculpted/vpg-female-02.png",
       "mask": "sculpted/vpg-female-02-mask.png",
       "skin": "skin"
+    },
+    "hd-undertaker": {
+      "src": "sculpted/hd-undertaker.glb",
+      "texture": "sculpted/hd-undertaker.png",
+      "mask": "sculpted/hd-undertaker-mask.png",
+      "skin": "skin"
+    },
+    "hd-edge": {
+      "src": "sculpted/hd-edge.glb",
+      "texture": "sculpted/hd-edge.png",
+      "mask": "sculpted/hd-edge-mask.png",
+      "skin": "skin"
+    },
+    "hd-christian": {
+      "src": "sculpted/hd-christian.glb",
+      "texture": "sculpted/hd-christian.png",
+      "mask": "sculpted/hd-christian-mask.png",
+      "skin": "skin"
+    },
+    "hd-chris-jericho": {
+      "src": "sculpted/hd-chris-jericho.glb",
+      "texture": "sculpted/hd-chris-jericho.png",
+      "mask": "sculpted/hd-chris-jericho-mask.png",
+      "skin": "skin"
+    },
+    "hd-hhh": {
+      "src": "sculpted/hd-hhh.glb",
+      "texture": "sculpted/hd-hhh.png",
+      "mask": "sculpted/hd-hhh-mask.png",
+      "skin": "skin"
+    },
+    "hd-jbl": {
+      "src": "sculpted/hd-jbl.glb",
+      "texture": "sculpted/hd-jbl.png",
+      "mask": "sculpted/hd-jbl-mask.png",
+      "skin": "skin"
+    },
+    "hd-jeff-hardy": {
+      "src": "sculpted/hd-jeff-hardy.glb",
+      "texture": "sculpted/hd-jeff-hardy.png",
+      "mask": "sculpted/hd-jeff-hardy-mask.png",
+      "skin": "skin"
+    },
+    "hd-matt-hardy": {
+      "src": "sculpted/hd-matt-hardy.glb",
+      "texture": "sculpted/hd-matt-hardy.png",
+      "mask": "sculpted/hd-matt-hardy-mask.png",
+      "skin": "skin"
+    },
+    "hd-stephanie-mcmahon": {
+      "src": "sculpted/hd-stephanie-mcmahon.glb",
+      "texture": "sculpted/hd-stephanie-mcmahon.png",
+      "mask": "sculpted/hd-stephanie-mcmahon-mask.png",
+      "skin": "skin",
+      "details": "details"
     }
   },
   "hair": {
@@ -42,7 +97,16 @@
         "original-6",
         "original-7",
         "original-8",
-        "original-9"
+        "original-9",
+        "hd-undertaker",
+        "hd-edge",
+        "hd-christian",
+        "hd-chris-jericho",
+        "hd-hhh",
+        "hd-jbl",
+        "hd-jeff-hardy",
+        "hd-matt-hardy",
+        "hd-stephanie-mcmahon"
       ]
     },
     "bob-parted": {
@@ -61,7 +125,16 @@
         "original-6",
         "original-7",
         "original-8",
-        "original-9"
+        "original-9",
+        "hd-undertaker",
+        "hd-edge",
+        "hd-christian",
+        "hd-chris-jericho",
+        "hd-hhh",
+        "hd-jbl",
+        "hd-jeff-hardy",
+        "hd-matt-hardy",
+        "hd-stephanie-mcmahon"
       ]
     },
     "long": {
@@ -80,7 +153,16 @@
         "original-6",
         "original-7",
         "original-8",
-        "original-9"
+        "original-9",
+        "hd-undertaker",
+        "hd-edge",
+        "hd-christian",
+        "hd-chris-jericho",
+        "hd-hhh",
+        "hd-jbl",
+        "hd-jeff-hardy",
+        "hd-matt-hardy",
+        "hd-stephanie-mcmahon"
       ]
     },
     "buns": {
@@ -99,7 +181,16 @@
         "original-6",
         "original-7",
         "original-8",
-        "original-9"
+        "original-9",
+        "hd-undertaker",
+        "hd-edge",
+        "hd-christian",
+        "hd-chris-jericho",
+        "hd-hhh",
+        "hd-jbl",
+        "hd-jeff-hardy",
+        "hd-matt-hardy",
+        "hd-stephanie-mcmahon"
       ]
     },
     "parted": {
@@ -118,7 +209,16 @@
         "original-6",
         "original-7",
         "original-8",
-        "original-9"
+        "original-9",
+        "hd-undertaker",
+        "hd-edge",
+        "hd-christian",
+        "hd-chris-jericho",
+        "hd-hhh",
+        "hd-jbl",
+        "hd-jeff-hardy",
+        "hd-matt-hardy",
+        "hd-stephanie-mcmahon"
       ]
     },
     "buzzed": {
@@ -128,6 +228,267 @@
         "superhero-female",
         "vpg-female-01",
         "vpg-female-02",
+        "original-0",
+        "original-1",
+        "original-2",
+        "original-3",
+        "original-4",
+        "original-5",
+        "original-6",
+        "original-7",
+        "original-8",
+        "original-9",
+        "hd-undertaker",
+        "hd-edge",
+        "hd-christian",
+        "hd-chris-jericho",
+        "hd-hhh",
+        "hd-jbl",
+        "hd-jeff-hardy",
+        "hd-matt-hardy",
+        "hd-stephanie-mcmahon"
+      ]
+    },
+    "hd-undertaker": {
+      "src": "sculpted/hair-hd-undertaker.glb",
+      "texture": "sculpted/hair-hd-undertaker.png",
+      "heads": [
+        "superhero-female",
+        "vpg-female-01",
+        "vpg-female-02",
+        "hd-undertaker",
+        "hd-edge",
+        "hd-christian",
+        "hd-chris-jericho",
+        "hd-hhh",
+        "hd-jbl",
+        "hd-jeff-hardy",
+        "hd-matt-hardy",
+        "hd-stephanie-mcmahon",
+        "original-0",
+        "original-1",
+        "original-2",
+        "original-3",
+        "original-4",
+        "original-5",
+        "original-6",
+        "original-7",
+        "original-8",
+        "original-9"
+      ]
+    },
+    "hd-edge": {
+      "src": "sculpted/hair-hd-edge.glb",
+      "texture": "sculpted/hair-hd-edge.png",
+      "heads": [
+        "superhero-female",
+        "vpg-female-01",
+        "vpg-female-02",
+        "hd-undertaker",
+        "hd-edge",
+        "hd-christian",
+        "hd-chris-jericho",
+        "hd-hhh",
+        "hd-jbl",
+        "hd-jeff-hardy",
+        "hd-matt-hardy",
+        "hd-stephanie-mcmahon",
+        "original-0",
+        "original-1",
+        "original-2",
+        "original-3",
+        "original-4",
+        "original-5",
+        "original-6",
+        "original-7",
+        "original-8",
+        "original-9"
+      ]
+    },
+    "hd-christian": {
+      "src": "sculpted/hair-hd-christian.glb",
+      "texture": "sculpted/hair-hd-christian.png",
+      "heads": [
+        "superhero-female",
+        "vpg-female-01",
+        "vpg-female-02",
+        "hd-undertaker",
+        "hd-edge",
+        "hd-christian",
+        "hd-chris-jericho",
+        "hd-hhh",
+        "hd-jbl",
+        "hd-jeff-hardy",
+        "hd-matt-hardy",
+        "hd-stephanie-mcmahon",
+        "original-0",
+        "original-1",
+        "original-2",
+        "original-3",
+        "original-4",
+        "original-5",
+        "original-6",
+        "original-7",
+        "original-8",
+        "original-9"
+      ]
+    },
+    "hd-chris-jericho": {
+      "src": "sculpted/hair-hd-chris-jericho.glb",
+      "texture": "sculpted/hair-hd-chris-jericho.png",
+      "heads": [
+        "superhero-female",
+        "vpg-female-01",
+        "vpg-female-02",
+        "hd-undertaker",
+        "hd-edge",
+        "hd-christian",
+        "hd-chris-jericho",
+        "hd-hhh",
+        "hd-jbl",
+        "hd-jeff-hardy",
+        "hd-matt-hardy",
+        "hd-stephanie-mcmahon",
+        "original-0",
+        "original-1",
+        "original-2",
+        "original-3",
+        "original-4",
+        "original-5",
+        "original-6",
+        "original-7",
+        "original-8",
+        "original-9"
+      ]
+    },
+    "hd-hhh": {
+      "src": "sculpted/hair-hd-hhh.glb",
+      "texture": "sculpted/hair-hd-hhh.png",
+      "heads": [
+        "superhero-female",
+        "vpg-female-01",
+        "vpg-female-02",
+        "hd-undertaker",
+        "hd-edge",
+        "hd-christian",
+        "hd-chris-jericho",
+        "hd-hhh",
+        "hd-jbl",
+        "hd-jeff-hardy",
+        "hd-matt-hardy",
+        "hd-stephanie-mcmahon",
+        "original-0",
+        "original-1",
+        "original-2",
+        "original-3",
+        "original-4",
+        "original-5",
+        "original-6",
+        "original-7",
+        "original-8",
+        "original-9"
+      ]
+    },
+    "hd-jbl": {
+      "src": "sculpted/hair-hd-jbl.glb",
+      "texture": "sculpted/hair-hd-jbl.png",
+      "heads": [
+        "superhero-female",
+        "vpg-female-01",
+        "vpg-female-02",
+        "hd-undertaker",
+        "hd-edge",
+        "hd-christian",
+        "hd-chris-jericho",
+        "hd-hhh",
+        "hd-jbl",
+        "hd-jeff-hardy",
+        "hd-matt-hardy",
+        "hd-stephanie-mcmahon",
+        "original-0",
+        "original-1",
+        "original-2",
+        "original-3",
+        "original-4",
+        "original-5",
+        "original-6",
+        "original-7",
+        "original-8",
+        "original-9"
+      ]
+    },
+    "hd-jeff-hardy": {
+      "src": "sculpted/hair-hd-jeff-hardy.glb",
+      "texture": "sculpted/hair-hd-jeff-hardy.png",
+      "heads": [
+        "superhero-female",
+        "vpg-female-01",
+        "vpg-female-02",
+        "hd-undertaker",
+        "hd-edge",
+        "hd-christian",
+        "hd-chris-jericho",
+        "hd-hhh",
+        "hd-jbl",
+        "hd-jeff-hardy",
+        "hd-matt-hardy",
+        "hd-stephanie-mcmahon",
+        "original-0",
+        "original-1",
+        "original-2",
+        "original-3",
+        "original-4",
+        "original-5",
+        "original-6",
+        "original-7",
+        "original-8",
+        "original-9"
+      ]
+    },
+    "hd-matt-hardy": {
+      "src": "sculpted/hair-hd-matt-hardy.glb",
+      "texture": "sculpted/hair-hd-matt-hardy.png",
+      "heads": [
+        "superhero-female",
+        "vpg-female-01",
+        "vpg-female-02",
+        "hd-undertaker",
+        "hd-edge",
+        "hd-christian",
+        "hd-chris-jericho",
+        "hd-hhh",
+        "hd-jbl",
+        "hd-jeff-hardy",
+        "hd-matt-hardy",
+        "hd-stephanie-mcmahon",
+        "original-0",
+        "original-1",
+        "original-2",
+        "original-3",
+        "original-4",
+        "original-5",
+        "original-6",
+        "original-7",
+        "original-8",
+        "original-9"
+      ]
+    },
+    "hd-stephanie-mcmahon": {
+      "src": "sculpted/hair-hd-stephanie-mcmahon.glb",
+      "texture": "sculpted/hair-hd-stephanie-mcmahon.png",
+      "heads": [
+        "superhero-female",
+        "vpg-female-01",
+        "vpg-female-02",
+        "hd-undertaker",
+        "hd-edge",
+        "hd-christian",
+        "hd-chris-jericho",
+        "hd-hhh",
+        "hd-jbl",
+        "hd-jeff-hardy",
+        "hd-matt-hardy",
+        "hd-stephanie-mcmahon",
         "original-0",
         "original-1",
         "original-2",

@@ -39,7 +39,7 @@ MALE_SOURCES = {
         "file": "HD_Characters/Edge.glb",
         "set": 0,
         "packs": [0],
-        "chin": 1.6071,
+        "chin": 1.5895,
         "shift": 0.0,
     },
     "hd-hhh": {
@@ -62,6 +62,45 @@ MALE_SOURCES = {
         "packs": [5],
         "chin": 1.6166,
         "shift": 0.0,
+    },
+    "hd-christian": {
+        "file": "HD_Characters/Christian.glb",
+        "set": 0,
+        "packs": [],
+        "chin": 1.6357,
+        "shift": 0.0,
+    },
+    "hd-jbl": {
+        "file": "HD_Characters/JBL.glb",
+        "set": 2,
+        "packs": [],
+        "chin": 1.6000,
+        "shift": 0.0,
+        "nodes": ["JBL_Body", "JBL_Arm", "JBL_Hand", "JBL_Material", "JBL_momo", "JBL_sune", "JBL_hiza2", "JBL_shoes"],
+    },
+    "hd-jeff-hardy": {
+        "file": "HD_Characters/Jeff_Hardy.glb",
+        "set": 0,
+        "packs": [],
+        "chin": 1.6056,
+        "shift": 0.0,
+        "exclude": ("acce1", "Zubon_pocket1"),
+    },
+    "hd-matt-hardy": {
+        "file": "HD_Characters/Matt_Hardy.glb",
+        "set": 0,
+        "packs": [],
+        "chin": 1.6232,
+        "shift": 0.0,
+    },
+}
+
+FEMALE_SOURCES = {
+    "hd-stephanie-mcmahon": {
+        "file": "HD_Characters/Stephanie_McMahon.glb",
+        "chin": 1.6295,
+        "shift": 0.0,
+        "exclude": ("Material11",),
     },
 }
 
@@ -222,7 +261,11 @@ class MaleTarget:
         spec = MALE_SOURCES[name]
         path = os.path.join(MODELS, spec["file"])
         _, _, meshes = glb_meshes(path)
-        body_nodes = [n for n in meshes if "_body_" in n]
+        if "nodes" in spec:
+            body_nodes = list(spec["nodes"])
+        else:
+            excl = spec.get("exclude", ())
+            body_nodes = [n for n in meshes if "_body_" in n and not any(ex in n for ex in excl)]
         P, F, W, heads, _ = load(path, body_nodes, joints)
         scale = CHIN / spec["chin"]
         place = lambda p: p * scale + [0, 0, spec["shift"]]
@@ -319,13 +362,13 @@ def fitted(base, target):
     shares = np.where(base.limb_weights > 0.06, base.limb_weights, 0)
     shares = shares / shares.sum(1, keepdims=True)
     faces = base.faces[free[base.faces].all(1)]
-    for stiffness in (60, 50, 40, 32, 26, 20, 16, 12, 10, 8, 6, 5, 4, 4, 3, 3):
+    for stiffness in (50, 40, 30, 22, 16, 12, 9, 7, 5, 4, 3, 2, 2):
         N = vertex_normals(V, faces)
         move, seen = np.zeros((base.n, 3)), np.zeros(base.n)
         for k in range(len(LIMBS)):
             at = np.nonzero(free & (shares[:, k] > 0))[0]
             spot, good = target.closest(V[at], N[at], k)
-            good &= np.linalg.norm(spot - V[at], axis=1) < 0.11
+            good &= np.linalg.norm(spot - V[at], axis=1) < 0.16
             at, spot = at[good], spot[good]
             move[at] += (spot - V[at]) * shares[at, k:k + 1]
             seen[at] += shares[at, k]
@@ -343,21 +386,52 @@ def relief_off(V, base, rounds):
     return V + N * ((taubin(V, inside, base.n, rounds, free) - V) * N).sum(1)[:, None]
 
 
-def build(base, name):
+def defold_local(V, faces, free, rounds=10):
+    """Smooth only vertices touching folded triangles so zero triangles stay inverted."""
+    V = V.copy()
+    edges = edges_of(faces)
+    for _ in range(rounds):
+        a, b, c = V[faces[:, 0]], V[faces[:, 1]], V[faces[:, 2]]
+        fn = np.cross(b - a, c - a)
+        cn = np.zeros_like(V)
+        for k in range(3):
+            np.add.at(cn, faces[:, k], fn)
+        bad_f = np.stack([(fn * cn[faces[:, k]]).sum(1) for k in range(3)], 1).max(1) < 0
+        if not bad_f.any():
+            break
+        bad_v = np.zeros(len(V), dtype=bool)
+        bad_v[faces[bad_f].ravel()] = True
+        bad_v &= free
+        if not bad_v.any():
+            break
+        nbr = np.zeros_like(V)
+        cnt = np.zeros(len(V))
+        np.add.at(nbr, edges[:, 0], V[edges[:, 1]])
+        np.add.at(nbr, edges[:, 1], V[edges[:, 0]])
+        np.add.at(cnt, edges[:, 0], 1)
+        np.add.at(cnt, edges[:, 1], 1)
+        mean = nbr / np.maximum(cnt, 1)[:, None]
+        V[bad_v] = 0.4 * V[bad_v] + 0.6 * mean[bad_v]
+    return V
+
+
+def build(base, name, *, collar_rise=0.035, relief_rounds=4, groin_rounds=8):
     target = MaleTarget(name, base.joints)
     P, H = base.points, base.heads
-    V = relief_off(fitted(base, target), base, 6)
+    V = relief_off(fitted(base, target), base, relief_rounds)
     groin = np.linalg.norm((V - [0, target.heads["thigh_l"][1] - 0.08, 0.02]) * [1.0, 0.8, 0.6], axis=1)
-    close = 1 - smoothstep(0.05, 0.11, groin)
-    V = V + (relief_off(V, base, 16) - V) * close[:, None]
+    close = 1 - smoothstep(0.04, 0.11 if groin_rounds > 8 else 0.09, groin)
+    V = V + (relief_off(V, base, groin_rounds) - V) * close[:, None]
+    V = unfold(V, base.faces, base.n, ~base.fixed)
     V = unfold(V, base.faces, base.n, ~base.fixed)
 
     heads = {k: target.heads[k].copy() for k in base.joints if k in target.heads}
     ring = P[base.collar]
     distance = np.sqrt(((P[:, None] - ring[None]) ** 2).sum(2).min(1))
-    rise = smoothstep(0.0, 0.075, distance)
+    rise = smoothstep(0.0, collar_rise, distance)
     V = P + (V - P) * rise[:, None]
     V[base.fixed] = P[base.fixed]
+    V = unfold(V, base.faces, base.n, ~base.fixed)
     V = unfold(V, base.faces, base.n, ~base.fixed)
 
     foot = foot_size(base, target)
@@ -369,8 +443,8 @@ def build(base, name):
         as_hand = lambda p: there + (p - wrist) * hand
         as_foot = lambda p: ground + (p - ankle) * foot
         along = P[:, 0] * sign
-        on_hand = smoothstep(abs(wrist[0]) - 0.055, abs(wrist[0]) + 0.005, along)[:, None]
-        on_foot = ((1 - smoothstep(ankle[1] - 0.01, ankle[1] + 0.07, P[:, 1])) * (along > 0))[:, None]
+        on_hand = smoothstep(abs(wrist[0]) - 0.025, abs(wrist[0]) + 0.008, along)[:, None]
+        on_foot = ((1 - smoothstep(ankle[1] - 0.005, ankle[1] + 0.045, P[:, 1])) * (along > 0))[:, None]
         V = V + (as_hand(P) - V) * on_hand + (as_foot(P) - V) * on_foot
         for joint in base.joints:
             if joint.endswith(side) and joint.startswith(FINGERS) or joint == "ik_hand" + side:
@@ -381,6 +455,11 @@ def build(base, name):
             heads["socket_offhand_grip"] = heads["ik_hand_l"].copy()
     for joint in ("neck_01", "Head", "root", "ik_hand_root", "ik_hand_gun", "socket_offhand"):
         heads[joint] = H[joint].copy()
+
+    # Final unfold + targeted local defold pass after wrist/ankle blends so no seam triangle folds over.
+    V = unfold(V, base.faces, base.n, ~base.fixed)
+    V = defold_local(V, base.faces, ~base.fixed, rounds=12)
+    V[base.fixed] = P[base.fixed]
 
     # Keep exact 71-bone HD skin weights (no breast bones on male builds).
     return V, base.weights, heads
@@ -460,6 +539,82 @@ def main():
         max_cm = np.linalg.norm(V - base.points, axis=1).max() * 100
         print(f"{name:18s} (set {body_set}, packs {spec['packs']}): {base.n} pts, avg move {avg_cm:.1f} cm, max {max_cm:.1f} cm", flush=True)
     index["variants"] = variants
+
+    # Build female HD_Characters bodies (73-bone female rig on set 6)
+    import build_sculpted_bodies as bsb
+    f_base = bsb.Base()
+    for fname, fspec in FEMALE_SOURCES.items():
+        # Reuse MaleTarget's multi-node loader with build_sculpted_bodies's exact female fitter & soft pass
+        MALE_SOURCES[fname] = {"file": fspec["file"], "set": 6, "packs": [], "chin": fspec["chin"], "shift": fspec["shift"], "exclude": fspec.get("exclude", ())}
+        # Exclude Stephanie's loose overhanging blazer hem flaps (uwagi2 below y=1.02 in source) where leg2 already defines her hips
+        uwagi_verts = set()
+        _, _, sm = glb_meshes(os.path.join(MODELS, fspec["file"]))
+        # Simply clip target faces on the open front blazer flap (y_scaled in [0.76, 0.94] and z > 0.095)
+        target = MaleTarget(fname, f_base.joints)
+        # Filter loose front blazer-hem triangles out of torso BVH so hips flow smoothly into thighs
+        tf = target.trees[0][1]
+        tc = target.points[tf].mean(1)
+        keep_tf = ~((tc[:, 1] < 0.95) & (tc[:, 2] > 0.085) & (np.abs(tc[:, 0]) < 0.14))
+        target.trees[0] = (bvh(target.points, tf[keep_tf]), tf[keep_tf])
+        V = bsb.soft(bsb.fitted(f_base, target), f_base, target)
+        # Gentle Laplacian blend on displacement around y=0.72..0.88 so hanging robes never crease
+        hem = np.exp(-((f_base.points[:, 1] - 0.80) / 0.07) ** 2) * (~f_base.fixed)
+        d_smooth = smooth_field(V - f_base.points, f_base.edges, f_base.n, 24, ~f_base.fixed)
+        V = V + (f_base.points + d_smooth - V) * hem[:, None]
+        P, H = f_base.points, f_base.heads
+        heads = {k: target.heads[k].copy() for k in f_base.joints if k in target.heads}
+        ring = P[f_base.collar]
+        distance_c = np.sqrt(((P[:, None] - ring[None]) ** 2).sum(2).min(1))
+        rise = smoothstep(0.0, 0.095, distance_c)
+        V = P + (V - P) * rise[:, None]
+        V[f_base.fixed] = P[f_base.fixed]
+        V = unfold(V, f_base.faces, f_base.n, ~f_base.fixed)
+        foot = bsb.foot_size(f_base, target)
+        for side, sign in (("_l", 1), ("_r", -1)):
+            hand = bsb.hand_size(f_base, target, side)
+            wrist, ankle = H["hand" + side], H["foot" + side]
+            there = target.heads["hand" + side]
+            ground = target.heads["foot" + side] * [1, 0, 1] + [0, ankle[1] * foot[1], 0]
+            as_hand = lambda p: there + (p - wrist) * hand
+            as_foot = lambda p: ground + (p - ankle) * foot
+            along = P[:, 0] * sign
+            on_hand = smoothstep(abs(wrist[0]) - 0.055, abs(wrist[0]) + 0.005, along)[:, None]
+            on_foot = ((1 - smoothstep(ankle[1] - 0.01, ankle[1] + 0.07, P[:, 1])) * (along > 0))[:, None]
+            V = V + (as_hand(P) - V) * on_hand + (as_foot(P) - V) * on_foot
+            for joint in f_base.joints:
+                if joint.endswith(side) and joint.startswith(FINGERS) or joint == "ik_hand" + side:
+                    heads[joint] = as_hand(H[joint])
+                elif joint.endswith(side) and joint.startswith(("foot", "ball")):
+                    heads[joint] = as_foot(H[joint])
+            if side == "_r":
+                heads["socket_offhand_grip"] = heads["ik_hand_l"].copy()
+        for joint in ("neck_01", "Head", "root", "ik_hand_root", "ik_hand_gun", "socket_offhand"):
+            heads[joint] = H[joint].copy()
+        V = unfold(V, f_base.faces, f_base.n, ~f_base.fixed)
+        # Transfer breast weights from Stephanie's 73-bone rig
+        tree, faces = target.trees[0]
+        spot, dist, face = nearest(tree, V)
+        corners = faces[face]
+        far = np.stack([np.linalg.norm(target.points[corners[:, k]] - spot, axis=1) for k in range(3)], 1)
+        share = 1 / np.maximum(far, 1e-6)
+        share /= share.sum(1, keepdims=True)
+        breast = np.stack([(target.weights[corners, f_base.joints.index(j)] * share).sum(1) for j in bsb.BREASTS], 1)
+        breast *= (~f_base.fixed & (dist < 0.035))[:, None] * rise[:, None]
+        breast = smooth_field(breast, f_base.edges, f_base.n, 3)
+        weights = f_base.weights * (1 - breast.sum(1, keepdims=True))
+        weights[:, [f_base.joints.index(j) for j in bsb.BREASTS]] = breast
+        del MALE_SOURCES[fname]
+
+        file = f"body-{fname}.glb"
+        write(os.path.join(OUT, file), f_base, V, weights)
+        index["bodies"][fname] = {
+            "src": f"sculpted/{file}",
+            "heads": {j: [round(float(c), 6) + 0.0 for c in heads[j]] for j in f_base.joints},
+        }
+        avg_cm = np.linalg.norm(V - f_base.points, axis=1).mean() * 100
+        max_cm = np.linalg.norm(V - f_base.points, axis=1).max() * 100
+        print(f"{fname:18s} (female set 6): {f_base.n} pts, avg move {avg_cm:.1f} cm, max {max_cm:.1f} cm", flush=True)
+
     with open(bodies_path, "w") as fh:
         json.dump(index, fh, indent=2)
         fh.write("\n")

@@ -8,17 +8,38 @@
   "attributes": {
     "speed": 2,
     "weapon": 0,
-    "attack": { "head": 2, "body": 3, "arms": 2, "legs": 2, "flying": 4 },
-    "defence": { "head": 2, "body": 3, "arms": 3, "legs": 3, "flying": 4 }
+    "attack": {
+      "head": 2,
+      "body": 3,
+      "arms": 2,
+      "legs": 2,
+      "flying": 4
+    },
+    "defence": {
+      "head": 2,
+      "body": 3,
+      "arms": 3,
+      "legs": 3,
+      "flying": 4
+    }
   },
-  "rivals": ["triple-h", "chyna", "kurt-angle"],
+  "rivals": [
+    "triple-h",
+    "chyna",
+    "kurt-angle"
+  ],
   "costumes": [
     {
       "build": "build-03",
       "skin": "pale",
-      "head": "head-00",
+      "head": "head-hd-chris-jericho",
       "face": "face-015",
-      "hair": { "item": "hair-12", "colours": ["ash-blond"] },
+      "hair": {
+        "item": "hair-hd-chris-jericho",
+        "colours": [
+          "ash-blond"
+        ]
+      },
       "frontHair": "front-hair-13",
       "facialHair": "facial-hair-13",
       "ringAttire": "ring-026",
@@ -31,9 +52,14 @@
     {
       "build": "build-03",
       "skin": "pale",
-      "head": "head-00",
+      "head": "head-hd-chris-jericho",
       "face": "face-015",
-      "hair": { "item": "hair-12", "colours": ["ash-blond"] },
+      "hair": {
+        "item": "hair-hd-chris-jericho",
+        "colours": [
+          "ash-blond"
+        ]
+      },
       "frontHair": "front-hair-13",
       "facialHair": "facial-hair-13",
       "ringAttire": "ring-027",
@@ -46,9 +72,14 @@
     {
       "build": "build-03",
       "skin": "pale",
-      "head": "head-00",
+      "head": "head-hd-chris-jericho",
       "face": "face-015",
-      "hair": { "item": "hair-12", "colours": ["ash-blond"] },
+      "hair": {
+        "item": "hair-hd-chris-jericho",
+        "colours": [
+          "ash-blond"
+        ]
+      },
       "frontHair": "front-hair-13",
       "facialHair": "facial-hair-13",
       "ringAttire": "ring-026",
@@ -61,9 +92,14 @@
     {
       "build": "build-03",
       "skin": "pale",
-      "head": "head-00",
+      "head": "head-hd-chris-jericho",
       "face": "face-015",
-      "hair": { "item": "hair-12", "colours": ["ash-blond"] },
+      "hair": {
+        "item": "hair-hd-chris-jericho",
+        "colours": [
+          "ash-blond"
+        ]
+      },
       "frontHair": "front-hair-13",
       "facialHair": "facial-hair-13",
       "ringAttire": "ring-061",

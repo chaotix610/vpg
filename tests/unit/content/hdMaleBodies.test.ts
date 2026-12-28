@@ -34,10 +34,14 @@ const index = json<SculptedBodyIndex>("sculpted/bodies.json");
 const classicLayout = computeVpgRigLayout(manifest.skeleton.bones, manifest.skeleton.boneOrder);
 
 const EXPECTED_VARIANTS = [
-  { name: "hd-edge", set: 0, packs: [0], buildId: "build-00" },
-  { name: "hd-hhh", set: 1, packs: [2], buildId: "build-02" },
-  { name: "hd-chris-jericho", set: 1, packs: [3], buildId: "build-03" },
-  { name: "hd-undertaker", set: 2, packs: [5], buildId: "build-05" },
+  { name: "hd-edge", set: 0, packs: [0], buildId: "build-00", classic: true },
+  { name: "hd-hhh", set: 1, packs: [2], buildId: "build-02", classic: true },
+  { name: "hd-chris-jericho", set: 1, packs: [3], buildId: "build-03", classic: true },
+  { name: "hd-undertaker", set: 2, packs: [5], buildId: "build-05", classic: true },
+  { name: "hd-christian", set: 0, packs: [], buildId: "build-hd-christian", classic: false },
+  { name: "hd-jbl", set: 2, packs: [], buildId: "build-hd-jbl", classic: false },
+  { name: "hd-jeff-hardy", set: 0, packs: [], buildId: "build-hd-jeff-hardy", classic: false },
+  { name: "hd-matt-hardy", set: 0, packs: [], buildId: "build-hd-matt-hardy", classic: false },
 ] as const;
 
 const variants = EXPECTED_VARIANTS.map((expected) => {
@@ -88,28 +92,30 @@ const furthestMove = (before: Float32Array, after: Float32Array) => {
 };
 
 describe("HD male body shape variants", () => {
-  it("maps Skinny 1, Medium 1, Medium 2, and Thick 2 to their sculpted variant files", () => {
+  it("maps all 8 HD_Characters male builds to their sculpted variant files", () => {
     expect(Object.keys(index.variants ?? {}).sort()).toEqual(EXPECTED_VARIANTS.map((v) => v.name).sort());
     for (const v of variants) {
       expect(v.spec.set).toBe(v.set);
       expect(v.spec.packs).toEqual(v.packs);
       expect(existsSync(path.join(CREATOR, v.spec.src))).toBe(true);
       const item = catalog.byField.get("body_type")!.byId.get(v.buildId)!;
-      expect(v.spec.packs).toContain(item.value);
+      if (v.classic) expect(v.spec.packs).toContain(item.value);
+      else expect(item.hd).toBe(v.name);
       expect(manifest.tables.typeToSet[item.value]).toBe(v.set);
     }
   });
 
-  it("keeps all 4 built-in male builds available in both Classic and HD lookbooks", () => {
+  it("keeps the 4 built-in male builds available in both Classic and HD lookbooks, and dedicated sculpted builds in HD only", () => {
     const hdBook = new CharacterLookBook(manifest, catalog, { hd: true });
     const classicBook = new CharacterLookBook(manifest, catalog);
     const costume = hdBook.normalise(structuredClone(loadWrestler("triple-h").look.costumes[0]));
     const field = hdBook.field("body_type")!;
     const hdIds = hdBook.options(costume, field).map((o) => o.partId);
     const classicIds = classicBook.options(costume, field).map((o) => o.partId);
-    for (const { buildId } of EXPECTED_VARIANTS) {
+    for (const { buildId, classic } of EXPECTED_VARIANTS) {
       expect(hdIds).toContain(buildId);
-      expect(classicIds).toContain(buildId);
+      if (classic) expect(classicIds).toContain(buildId);
+      else expect(classicIds).not.toContain(buildId);
     }
   });
 

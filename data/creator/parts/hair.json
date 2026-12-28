@@ -44,6 +44,16 @@
     { "id": "hair-men-long", "label": "Long", "pack": 5, "frame": "male", "custom": true, "hd": "long", "subcategory": "sculpted" },
     { "id": "hair-men-buns", "label": "Buns", "pack": 13, "frame": "male", "custom": true, "hd": "buns", "subcategory": "sculpted" },
     { "id": "hair-men-parted", "label": "Short, swept", "pack": 4, "frame": "male", "custom": true, "hd": "parted", "subcategory": "sculpted" },
-    { "id": "hair-men-buzzed", "label": "Buzz cut", "pack": 1, "frame": "male", "custom": true, "hd": "buzzed", "subcategory": "sculpted" }
+    { "id": "hair-men-buzzed", "label": "Buzz cut", "pack": 1, "frame": "male", "custom": true, "hd": "buzzed", "subcategory": "sculpted" },
+    { "id": "hair-men-bald", "label": "Bald", "pack": 0, "frame": "male", "custom": true, "hd": "bald", "subcategory": "sculpted" },
+    { "id": "hair-hd-undertaker", "label": "Undertaker", "pack": 11, "frame": "male", "custom": true, "hd": "hd-undertaker", "subcategory": "sculpted" },
+    { "id": "hair-hd-edge", "label": "Edge", "pack": 12, "frame": "male", "custom": true, "hd": "hd-edge", "subcategory": "sculpted" },
+    { "id": "hair-hd-christian", "label": "Christian", "pack": 11, "frame": "male", "custom": true, "hd": "hd-christian", "subcategory": "sculpted" },
+    { "id": "hair-hd-chris-jericho", "label": "Chris Jericho", "pack": 12, "frame": "male", "custom": true, "hd": "hd-chris-jericho", "subcategory": "sculpted" },
+    { "id": "hair-hd-hhh", "label": "Triple H", "pack": 6, "frame": "male", "custom": true, "hd": "hd-hhh", "subcategory": "sculpted" },
+    { "id": "hair-hd-jbl", "label": "JBL", "pack": 9, "frame": "male", "custom": true, "hd": "hd-jbl", "subcategory": "sculpted" },
+    { "id": "hair-hd-jeff-hardy", "label": "Jeff Hardy", "pack": 6, "frame": "male", "custom": true, "hd": "hd-jeff-hardy", "subcategory": "sculpted" },
+    { "id": "hair-hd-matt-hardy", "label": "Matt Hardy", "pack": 8, "frame": "male", "custom": true, "hd": "hd-matt-hardy", "subcategory": "sculpted" },
+    { "id": "hair-hd-stephanie-mcmahon", "label": "Stephanie McMahon", "pack": 29, "frame": "female", "custom": true, "hd": "hd-stephanie-mcmahon", "subcategory": "sculpted" }
   ]
 }

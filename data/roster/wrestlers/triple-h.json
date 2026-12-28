@@ -8,68 +8,158 @@
   "attributes": {
     "speed": 2,
     "weapon": 0,
-    "attack": { "head": 1, "body": 3, "arms": 4, "legs": 2, "flying": 3 },
-    "defence": { "head": 2, "body": 3, "arms": 2, "legs": 2, "flying": 3 }
+    "attack": {
+      "head": 1,
+      "body": 3,
+      "arms": 4,
+      "legs": 2,
+      "flying": 3
+    },
+    "defence": {
+      "head": 2,
+      "body": 3,
+      "arms": 2,
+      "legs": 2,
+      "flying": 3
+    }
   },
   "partner": "stephanie-mcmahon",
-  "rivals": ["the-rock", "steve-austin", "undertaker"],
+  "rivals": [
+    "the-rock",
+    "steve-austin",
+    "undertaker"
+  ],
   "costumes": [
     {
       "build": "build-02",
       "skin": "medium",
-      "head": "head-01",
+      "head": "head-hd-hhh",
       "face": "face-007",
-      "hair": { "item": "hair-06", "colours": ["brown"] },
+      "hair": {
+        "item": "hair-hd-hhh",
+        "colours": [
+          "brown"
+        ]
+      },
       "frontHair": "front-hair-07",
       "ringAttire": "ring-003",
       "gloves": "gloves-01",
-      "wristbands": { "item": "wristband-01", "colours": ["white"] },
+      "wristbands": {
+        "item": "wristband-01",
+        "colours": [
+          "white"
+        ]
+      },
       "leftElbowPad": "elbow-pad-01",
       "rightElbowPad": "elbow-pad-01",
-      "leftKneePad": { "item": "knee-pad-02", "colours": ["black"] },
+      "leftKneePad": {
+        "item": "knee-pad-02",
+        "colours": [
+          "black"
+        ]
+      },
       "rightKneePad": "knee-pad-15",
-      "boots": { "item": "boots-03", "colours": ["drawn", "black"] }
+      "boots": {
+        "item": "boots-03",
+        "colours": [
+          "drawn",
+          "black"
+        ]
+      }
     },
     {
       "build": "build-02",
       "skin": "medium",
-      "head": "head-01",
+      "head": "head-hd-hhh",
       "face": "face-007",
-      "hair": { "item": "hair-06", "colours": ["brown"] },
+      "hair": {
+        "item": "hair-hd-hhh",
+        "colours": [
+          "brown"
+        ]
+      },
       "frontHair": "front-hair-07",
       "ringAttire": "ring-003",
       "upperAttire": "upper-016",
       "gloves": "gloves-01",
-      "wristbands": { "item": "wristband-01", "colours": ["white"] },
+      "wristbands": {
+        "item": "wristband-01",
+        "colours": [
+          "white"
+        ]
+      },
       "leftElbowPad": "elbow-pad-01",
       "rightElbowPad": "elbow-pad-01",
-      "leftKneePad": { "item": "knee-pad-02", "colours": ["black"] },
+      "leftKneePad": {
+        "item": "knee-pad-02",
+        "colours": [
+          "black"
+        ]
+      },
       "rightKneePad": "knee-pad-15",
-      "boots": { "item": "boots-03", "colours": ["drawn", "black"] }
+      "boots": {
+        "item": "boots-03",
+        "colours": [
+          "drawn",
+          "black"
+        ]
+      }
     },
     {
       "build": "build-02",
       "skin": "medium",
-      "head": "head-01",
+      "head": "head-hd-hhh",
       "face": "face-007",
-      "hair": { "item": "hair-06", "colours": ["brown"] },
+      "hair": {
+        "item": "hair-hd-hhh",
+        "colours": [
+          "brown"
+        ]
+      },
       "frontHair": "front-hair-07",
       "ringAttire": "ring-053",
       "upperAttire": "upper-033",
-      "wristbands": { "item": "wristband-01", "colours": ["white"] },
-      "boots": { "item": "boots-03", "colours": ["drawn", "black"] }
+      "wristbands": {
+        "item": "wristband-01",
+        "colours": [
+          "white"
+        ]
+      },
+      "boots": {
+        "item": "boots-03",
+        "colours": [
+          "drawn",
+          "black"
+        ]
+      }
     },
     {
       "build": "build-02",
       "skin": "medium",
-      "head": "head-01",
+      "head": "head-hd-hhh",
       "face": "face-007",
-      "hair": { "item": "hair-06", "colours": ["brown"] },
+      "hair": {
+        "item": "hair-hd-hhh",
+        "colours": [
+          "brown"
+        ]
+      },
       "frontHair": "front-hair-07",
       "ringAttire": "ring-053",
       "upperAttire": "upper-103",
-      "wristbands": { "item": "wristband-01", "colours": ["white"] },
-      "boots": { "item": "boots-03", "colours": ["drawn", "black"] }
+      "wristbands": {
+        "item": "wristband-01",
+        "colours": [
+          "white"
+        ]
+      },
+      "boots": {
+        "item": "boots-03",
+        "colours": [
+          "drawn",
+          "black"
+        ]
+      }
     }
   ],
   "moves": {

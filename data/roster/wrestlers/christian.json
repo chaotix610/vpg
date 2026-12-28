@@ -8,18 +8,39 @@
   "attributes": {
     "speed": 3,
     "weapon": 0,
-    "attack": { "head": 2, "body": 3, "arms": 2, "legs": 3, "flying": 5 },
-    "defence": { "head": 1, "body": 3, "arms": 2, "legs": 2, "flying": 4 }
+    "attack": {
+      "head": 2,
+      "body": 3,
+      "arms": 2,
+      "legs": 3,
+      "flying": 5
+    },
+    "defence": {
+      "head": 1,
+      "body": 3,
+      "arms": 2,
+      "legs": 2,
+      "flying": 4
+    }
   },
   "partner": "edge",
-  "rivals": ["grand-master-sexay", "scotty-too-hotty", "rikishi"],
+  "rivals": [
+    "grand-master-sexay",
+    "scotty-too-hotty",
+    "rikishi"
+  ],
   "costumes": [
     {
-      "build": "build-00",
+      "build": "build-hd-christian",
       "skin": "medium",
-      "head": "head-00",
+      "head": "head-hd-christian",
       "face": "face-027",
-      "hair": { "item": "hair-11", "colours": ["golden-blond"] },
+      "hair": {
+        "item": "hair-hd-christian",
+        "colours": [
+          "golden-blond"
+        ]
+      },
       "frontHair": "front-hair-21",
       "mask": "mask-18",
       "ringAttire": "ring-043",
@@ -31,14 +52,24 @@
       "boots": "boots-08"
     },
     {
-      "build": "build-00",
+      "build": "build-hd-christian",
       "skin": "medium",
-      "head": "head-00",
+      "head": "head-hd-christian",
       "face": "face-027",
-      "hair": { "item": "hair-11", "colours": ["golden-blond"] },
+      "hair": {
+        "item": "hair-hd-christian",
+        "colours": [
+          "golden-blond"
+        ]
+      },
       "frontHair": "front-hair-21",
       "mask": "mask-18",
-      "ringAttire": { "item": "ring-043", "colours": ["blue"] },
+      "ringAttire": {
+        "item": "ring-043",
+        "colours": [
+          "blue"
+        ]
+      },
       "upperAttire": "upper-023",
       "tattoo": "tattoo-14",
       "wristbands": "wristband-02",
@@ -47,11 +78,16 @@
       "boots": "boots-08"
     },
     {
-      "build": "build-00",
+      "build": "build-hd-christian",
       "skin": "medium",
-      "head": "head-00",
+      "head": "head-hd-christian",
       "face": "face-027",
-      "hair": { "item": "hair-11", "colours": ["golden-blond"] },
+      "hair": {
+        "item": "hair-hd-christian",
+        "colours": [
+          "golden-blond"
+        ]
+      },
       "frontHair": "front-hair-21",
       "mask": "mask-18",
       "ringAttire": "ring-043",
@@ -63,11 +99,16 @@
       "boots": "boots-08"
     },
     {
-      "build": "build-00",
+      "build": "build-hd-christian",
       "skin": "medium",
-      "head": "head-00",
+      "head": "head-hd-christian",
       "face": "face-027",
-      "hair": { "item": "hair-07", "colours": ["golden-blond"] },
+      "hair": {
+        "item": "hair-hd-christian",
+        "colours": [
+          "golden-blond"
+        ]
+      },
       "frontHair": "front-hair-21",
       "mask": "mask-18",
       "ringAttire": "ring-043",

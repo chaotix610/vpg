@@ -157,17 +157,19 @@ if (!existsSync(path.join(assetRoot, sculptedFile))) {
 
 // Additional women's bodies (scripts/blender/build_sculpted_bodies.py).
 const bodyFile = "characters/creator/sculpted/bodies.json";
-let sculptedSet = null;
+const sculptedBodySet = new Map();
 if (!existsSync(path.join(assetRoot, bodyFile))) {
   errors.push(`${bodyFile} is missing: run scripts/blender/build_sculpted_bodies.py`);
 } else {
   const { set, bodies, variants } = JSON.parse(readFileSync(path.join(assetRoot, bodyFile), "utf8"));
-  sculptedSet = set;
   for (const [key, { src }] of Object.entries(bodies)) {
     sculptedKeys.builds.add(key);
+    sculptedBodySet.set(key, set);
     if (!existsSync(path.join(creatorDir, src))) errors.push(`${bodyFile}: missing file ${src}`);
   }
-  for (const { src } of Object.values(variants ?? {})) {
+  for (const [key, { src, set: variantSet }] of Object.entries(variants ?? {})) {
+    sculptedKeys.builds.add(key);
+    sculptedBodySet.set(key, variantSet);
     if (!existsSync(path.join(creatorDir, src))) errors.push(`${bodyFile}: missing file ${src}`);
   }
 }
@@ -264,8 +266,8 @@ for (const [id, { file, list }] of partLists) {
     if (item.hd && (!item.custom || !sculptedKeys[id]?.has(item.hd))) {
       errors.push(`${file}: ${item.id} needs "custom": true and a key of ${id === "builds" ? bodyFile : sculptedFile} as "hd" (${item.hd})`);
     }
-    if (id === "builds" && item.hd && creatorManifest.tables.typeToSet[item.pack] !== sculptedSet) {
-      errors.push(`${file}: ${item.id} needs a pack of body set ${sculptedSet}, which ${bodyFile} is made for`);
+    if (id === "builds" && item.hd && sculptedBodySet.has(item.hd) && creatorManifest.tables.typeToSet[item.pack] !== sculptedBodySet.get(item.hd)) {
+      errors.push(`${file}: ${item.id} needs a pack of body set ${sculptedBodySet.get(item.hd)}, which ${item.hd} in ${bodyFile} is made for`);
     }
     if (item.subcategory && !folderIds.get(category)?.has(item.subcategory)) {
       errors.push(`${file}: ${item.id} uses unknown folder ${item.subcategory}`);

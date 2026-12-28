@@ -8,17 +8,38 @@
   "attributes": {
     "speed": 1,
     "weapon": 0,
-    "attack": { "head": 3, "body": 4, "arms": 3, "legs": 2, "flying": 3 },
-    "defence": { "head": 3, "body": 4, "arms": 2, "legs": 2, "flying": 2 }
+    "attack": {
+      "head": 3,
+      "body": 4,
+      "arms": 3,
+      "legs": 2,
+      "flying": 3
+    },
+    "defence": {
+      "head": 3,
+      "body": 4,
+      "arms": 2,
+      "legs": 2,
+      "flying": 2
+    }
   },
-  "rivals": ["triple-h", "the-rock", "kane"],
+  "rivals": [
+    "triple-h",
+    "the-rock",
+    "kane"
+  ],
   "costumes": [
     {
       "build": "build-05",
       "skin": "light",
-      "head": "head-01",
+      "head": "head-hd-undertaker",
       "face": "face-002",
-      "hair": { "item": "hair-11", "colours": ["brown"] },
+      "hair": {
+        "item": "hair-hd-undertaker",
+        "colours": [
+          "brown"
+        ]
+      },
       "frontHair": "front-hair-07",
       "facialHair": "facial-hair-02",
       "ringAttire": "ring-065",
@@ -33,9 +54,14 @@
     {
       "build": "build-05",
       "skin": "light",
-      "head": "head-01",
+      "head": "head-hd-undertaker",
       "face": "face-002",
-      "hair": { "item": "hair-11", "colours": ["black"] },
+      "hair": {
+        "item": "hair-hd-undertaker",
+        "colours": [
+          "black"
+        ]
+      },
       "frontHair": "front-hair-07",
       "facialHair": "facial-hair-02",
       "ringAttire": "ring-035",
@@ -49,9 +75,14 @@
     {
       "build": "build-05",
       "skin": "light",
-      "head": "head-01",
+      "head": "head-hd-undertaker",
       "face": "face-002",
-      "hair": { "item": "hair-07", "colours": ["brown"] },
+      "hair": {
+        "item": "hair-hd-undertaker",
+        "colours": [
+          "brown"
+        ]
+      },
       "frontHair": "front-hair-07",
       "facialHair": "facial-hair-02",
       "mask": "mask-22",
@@ -67,9 +98,14 @@
     {
       "build": "build-05",
       "skin": "light",
-      "head": "head-01",
+      "head": "head-hd-undertaker",
       "face": "face-002",
-      "hair": { "item": "hair-07", "colours": ["brown"] },
+      "hair": {
+        "item": "hair-hd-undertaker",
+        "colours": [
+          "brown"
+        ]
+      },
       "frontHair": "front-hair-07",
       "facialHair": "facial-hair-02",
       "mask": "mask-22",

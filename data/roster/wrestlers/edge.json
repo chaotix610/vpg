@@ -8,23 +8,49 @@
   "attributes": {
     "speed": 3,
     "weapon": 0,
-    "attack": { "head": 2, "body": 3, "arms": 2, "legs": 3, "flying": 5 },
-    "defence": { "head": 1, "body": 3, "arms": 2, "legs": 2, "flying": 4 }
+    "attack": {
+      "head": 2,
+      "body": 3,
+      "arms": 2,
+      "legs": 3,
+      "flying": 5
+    },
+    "defence": {
+      "head": 1,
+      "body": 3,
+      "arms": 2,
+      "legs": 2,
+      "flying": 4
+    }
   },
   "partner": "christian",
-  "rivals": ["grand-master-sexay", "scotty-too-hotty", "rikishi"],
+  "rivals": [
+    "grand-master-sexay",
+    "scotty-too-hotty",
+    "rikishi"
+  ],
   "costumes": [
     {
       "build": "build-00",
       "skin": "medium",
-      "head": "head-00",
+      "head": "head-hd-edge",
       "face": "face-026",
-      "hair": { "item": "hair-12", "colours": ["ash-blond"] },
+      "hair": {
+        "item": "hair-hd-edge",
+        "colours": [
+          "ash-blond"
+        ]
+      },
       "frontHair": "front-hair-20",
       "mask": "mask-15",
       "ringAttire": "ring-042",
       "tattoo": "tattoo-08",
-      "wristbands": { "item": "wristband-01", "colours": ["jade"] },
+      "wristbands": {
+        "item": "wristband-01",
+        "colours": [
+          "jade"
+        ]
+      },
       "leftElbowPad": "elbow-pad-02",
       "rightElbowPad": "elbow-pad-02",
       "boots": "boots-31",
@@ -33,12 +59,22 @@
     {
       "build": "build-00",
       "skin": "medium",
-      "head": "head-00",
+      "head": "head-hd-edge",
       "face": "face-026",
-      "hair": { "item": "hair-12", "colours": ["ash-blond"] },
+      "hair": {
+        "item": "hair-hd-edge",
+        "colours": [
+          "ash-blond"
+        ]
+      },
       "frontHair": "front-hair-20",
       "mask": "mask-15",
-      "ringAttire": { "item": "ring-042", "colours": ["lilac-grey"] },
+      "ringAttire": {
+        "item": "ring-042",
+        "colours": [
+          "lilac-grey"
+        ]
+      },
       "tattoo": "tattoo-08",
       "wristbands": "wristband-01",
       "leftElbowPad": "elbow-pad-02",
@@ -49,12 +85,22 @@
     {
       "build": "build-00",
       "skin": "medium",
-      "head": "head-00",
+      "head": "head-hd-edge",
       "face": "face-026",
-      "hair": { "item": "hair-12", "colours": ["ash-blond"] },
+      "hair": {
+        "item": "hair-hd-edge",
+        "colours": [
+          "ash-blond"
+        ]
+      },
       "frontHair": "front-hair-20",
       "mask": "mask-15",
-      "ringAttire": { "item": "ring-042", "colours": ["lilac-grey"] },
+      "ringAttire": {
+        "item": "ring-042",
+        "colours": [
+          "lilac-grey"
+        ]
+      },
       "upperAttire": "upper-033",
       "tattoo": "tattoo-08",
       "wristbands": "wristband-01",
@@ -65,15 +111,25 @@
     {
       "build": "build-00",
       "skin": "medium",
-      "head": "head-00",
+      "head": "head-hd-edge",
       "face": "face-026",
-      "hair": { "item": "hair-12", "colours": ["ash-blond"] },
+      "hair": {
+        "item": "hair-hd-edge",
+        "colours": [
+          "ash-blond"
+        ]
+      },
       "frontHair": "front-hair-20",
       "mask": "mask-15",
       "ringAttire": "ring-042",
       "upperAttire": "upper-027",
       "tattoo": "tattoo-08",
-      "wristbands": { "item": "wristband-01", "colours": ["jade"] },
+      "wristbands": {
+        "item": "wristband-01",
+        "colours": [
+          "jade"
+        ]
+      },
       "leftElbowPad": "elbow-pad-02",
       "rightElbowPad": "elbow-pad-02",
       "boots": "boots-31"

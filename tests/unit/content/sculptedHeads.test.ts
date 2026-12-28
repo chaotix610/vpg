@@ -102,15 +102,24 @@ describe("sculpted head files", () => {
     }
   });
 
-  it("meet every women's body point for point at the collar", () => {
+  it("meet every matching-sex body point for point at the collar", () => {
     const { bodySets, femaleFromSet } = manifest.tables;
-    const collar = (x: number, y: number) => Math.abs(x) < 0.12 && y > 1.43 && y < 1.5;
+    const headItems = new Map(
+      catalog.byField.get("head_shape")!.options.filter((o) => o.hd).map((o) => [o.hd!, o]),
+    );
+    const femaleCollar = (x: number, y: number) => Math.abs(x) < 0.12 && y > 1.43 && y < 1.5;
+    const maleCollar = (x: number, y: number) => Math.abs(x) < 0.12 && y > 1.455 && y < 1.515;
     const women = Object.entries(bodySets).filter(([set]) => Number(set) >= femaleFromSet);
+    const men = Object.entries(bodySets).filter(([set]) => [0, 1, 2, 3, 5].includes(Number(set)));
     expect(women.length).toBeGreaterThan(0);
+    expect(men.length).toBeGreaterThan(0);
     for (const { name, spec, nodes } of heads) {
+      const isFemale = (headItems.get(name)?.value ?? 7) >= 7;
+      const collar = isFemale ? femaleCollar : maleCollar;
+      const sets = isFemale ? women : men;
       const rim = openEdge([nodes.get(spec.skin)!], collar);
       expect(rim.size, name).toBeGreaterThan(50);
-      for (const [set, parts] of women) {
+      for (const [set, parts] of sets) {
         const body = (parts as number[]).filter(Boolean).map((model) => {
           const entry = hd.models[String(model)];
           return readGlbMeshes(bytes(entry.src)).get(entry.node)!;

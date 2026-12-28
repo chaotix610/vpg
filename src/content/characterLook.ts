@@ -923,8 +923,10 @@ export class CharacterLookBook {
   /** The sculpted pieces the HD creator shows on this costume. */
   private hdLook(costume: WrestlerCostume): HdLook | null {
     if (!this.hd) return null;
-    // Masks are painted on the original heads, so a masked wrestler wears one of those, without a beard over it.
-    const masked = this.value(costume, "masks_etc") > 0;
+    // Full-face masks and glasses paint on slot 20 (face), so they use the original head; necklaces on the chest do not.
+    const maskId = this.value(costume, "masks_etc");
+    const faceSlot = this.manifest.tables.masks.slots.indexOf(20);
+    const masked = maskId > 0 && faceSlot >= 0 && Boolean(this.manifest.tables.masks.textures[maskId]?.[faceSlot]);
     const head = masked ? undefined : this.part(costume, "head_shape")?.hd;
     const hair = this.part(costume, "hair_type")?.hd ?? (head && "bald");
     const beard = masked || head ? undefined : this.part(costume, "facial_hair")?.hd;

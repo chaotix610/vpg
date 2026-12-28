@@ -8,67 +8,123 @@
   "attributes": {
     "speed": 3,
     "weapon": 0,
-    "attack": { "head": 2, "body": 2, "arms": 2, "legs": 2, "flying": 5 },
-    "defence": { "head": 2, "body": 2, "arms": 2, "legs": 2, "flying": 4 }
+    "attack": {
+      "head": 2,
+      "body": 2,
+      "arms": 2,
+      "legs": 2,
+      "flying": 5
+    },
+    "defence": {
+      "head": 2,
+      "body": 2,
+      "arms": 2,
+      "legs": 2,
+      "flying": 4
+    }
   },
   "partner": "matt-hardy",
-  "rivals": ["edge", "christian", "trish-stratus"],
+  "rivals": [
+    "edge",
+    "christian",
+    "trish-stratus"
+  ],
   "costumes": [
     {
-      "build": "build-00",
+      "build": "build-hd-jeff-hardy",
       "skin": "pale",
-      "head": "head-01",
+      "head": "head-hd-jeff-hardy",
       "face": "face-029",
-      "hair": { "item": "hair-06", "colours": ["red"] },
+      "hair": {
+        "item": "hair-hd-jeff-hardy",
+        "colours": [
+          "red"
+        ]
+      },
       "frontHair": "front-hair-23",
       "facialHair": "facial-hair-20",
       "mask": "mask-15",
-      "ringAttire": { "item": "ring-067", "colours": ["black"] },
+      "ringAttire": {
+        "item": "ring-067",
+        "colours": [
+          "black"
+        ]
+      },
       "upperAttire": "upper-036",
       "leftElbowPad": "elbow-pad-07",
       "rightElbowPad": "elbow-pad-07",
       "boots": "boots-05"
     },
     {
-      "build": "build-00",
+      "build": "build-hd-jeff-hardy",
       "skin": "pale",
-      "head": "head-01",
+      "head": "head-hd-jeff-hardy",
       "face": "face-029",
-      "hair": { "item": "hair-06", "colours": ["red"] },
+      "hair": {
+        "item": "hair-hd-jeff-hardy",
+        "colours": [
+          "red"
+        ]
+      },
       "frontHair": "front-hair-23",
       "facialHair": "facial-hair-20",
       "mask": "mask-15",
-      "ringAttire": { "item": "ring-067", "colours": ["black"] },
+      "ringAttire": {
+        "item": "ring-067",
+        "colours": [
+          "black"
+        ]
+      },
       "upperAttire": "upper-015",
       "leftElbowPad": "elbow-pad-07",
       "rightElbowPad": "elbow-pad-07",
       "boots": "boots-05"
     },
     {
-      "build": "build-00",
+      "build": "build-hd-jeff-hardy",
       "skin": "pale",
-      "head": "head-01",
+      "head": "head-hd-jeff-hardy",
       "face": "face-029",
-      "hair": { "item": "hair-06", "colours": ["red"] },
+      "hair": {
+        "item": "hair-hd-jeff-hardy",
+        "colours": [
+          "red"
+        ]
+      },
       "frontHair": "front-hair-23",
       "facialHair": "facial-hair-20",
       "mask": "mask-15",
-      "ringAttire": { "item": "ring-067", "colours": ["black"] },
+      "ringAttire": {
+        "item": "ring-067",
+        "colours": [
+          "black"
+        ]
+      },
       "upperAttire": "upper-045",
       "leftElbowPad": "elbow-pad-07",
       "rightElbowPad": "elbow-pad-07",
       "boots": "boots-05"
     },
     {
-      "build": "build-00",
+      "build": "build-hd-jeff-hardy",
       "skin": "pale",
-      "head": "head-01",
+      "head": "head-hd-jeff-hardy",
       "face": "face-029",
-      "hair": { "item": "hair-06", "colours": ["red"] },
+      "hair": {
+        "item": "hair-hd-jeff-hardy",
+        "colours": [
+          "red"
+        ]
+      },
       "frontHair": "front-hair-23",
       "facialHair": "facial-hair-20",
       "mask": "mask-15",
-      "ringAttire": { "item": "ring-067", "colours": ["black"] },
+      "ringAttire": {
+        "item": "ring-067",
+        "colours": [
+          "black"
+        ]
+      },
       "upperAttire": "upper-037",
       "leftElbowPad": "elbow-pad-07",
       "rightElbowPad": "elbow-pad-07",

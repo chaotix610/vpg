@@ -49,7 +49,9 @@ With `--clip` it converts the animation in the source to an ordinary 71-bone VPG
 
 `build_sculpted_bodies.py` writes the HD Character Editor's additional women's bodies (`sculpted/bodies.json` and `sculpted/body-*.glb`) from the same three female models and the HD parts of the default women's build. Rerun it after changing any of those. It imports `build_hd_creator_parts.py`, and its docstring describes the method.
 
-`build_hd_male_bodies.py` writes the HD Character Editor's male body shape variants (`sculpted/body-hd-{edge,hhh,chris-jericho,undertaker}.glb` and the `"variants"` map in `sculpted/bodies.json`) by smoothly conforming the high-poly HD body sets (`set-00`, `set-01`, `set-02`) to the torso and limb proportions of `Edge.glb` (Skinny 1), `HHH.glb` (Medium 1), `Chris_Jericho.glb` (Medium 2), and `Undertaker.glb` (Thick 2) on the 71-bone VPG Rig 2.0.
+`build_hd_male_bodies.py` writes the HD Character Editor's `HD_Characters` body shapes (`sculpted/body-hd-*.glb`, the `"variants"` map for the 8 male bodies on the 71-bone VPG Rig 2.0, and `hd-stephanie-mcmahon` in `"bodies"` on the 73-bone female rig) in `sculpted/bodies.json` by tightly conforming the high-poly HD body sets to each `HD_Characters/*.glb`.
+
+`build-hd-character-sculpted-heads.py` (Python 3 with numpy and Pillow) extracts the sculpted 3D heads and sculpted 3D hairstyles from all 9 `HD_Characters/*.glb` models, stitches their necks point-for-point onto the matching male or female HD body collar, grafts smooth craniums over open crowns, fits every hairstyle to every sculpted and original head, and updates `public/assets/characters/creator/sculpted/heads.json`.
 
 `build_hd_medium1_textures.py` bakes `HHH.glb`'s bare torso, arm, and thigh textures onto Medium 1 (`build-02`)'s 4× HD UV tiles in `public/assets/characters/creator/custom/bodies/medium-1-*.png` (with 16-shade skin-recolour masks) and attaches them to `build-02` in `data/creator/parts/builds.json`.
 

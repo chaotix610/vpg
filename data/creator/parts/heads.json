@@ -14,6 +14,15 @@
     { "id": "head-09", "label": "Style 9", "pack": 9, "frame": "female", "subcategory": "general" },
     { "id": "head-superhero", "label": "Superhero", "pack": 7, "frame": "female", "custom": true, "hd": "superhero-female", "subcategory": "sculpted" },
     { "id": "head-generic-01", "label": "Generic 01", "pack": 8, "frame": "female", "custom": true, "hd": "vpg-female-01", "subcategory": "sculpted" },
-    { "id": "head-generic-02", "label": "Generic 02", "pack": 9, "frame": "female", "custom": true, "hd": "vpg-female-02", "subcategory": "sculpted" }
+    { "id": "head-generic-02", "label": "Generic 02", "pack": 9, "frame": "female", "custom": true, "hd": "vpg-female-02", "subcategory": "sculpted" },
+    { "id": "head-hd-undertaker", "label": "Undertaker", "pack": 1, "frame": "male", "custom": true, "hd": "hd-undertaker", "subcategory": "sculpted" },
+    { "id": "head-hd-edge", "label": "Edge", "pack": 0, "frame": "male", "custom": true, "hd": "hd-edge", "subcategory": "sculpted" },
+    { "id": "head-hd-christian", "label": "Christian", "pack": 0, "frame": "male", "custom": true, "hd": "hd-christian", "subcategory": "sculpted" },
+    { "id": "head-hd-chris-jericho", "label": "Chris Jericho", "pack": 0, "frame": "male", "custom": true, "hd": "hd-chris-jericho", "subcategory": "sculpted" },
+    { "id": "head-hd-hhh", "label": "Triple H", "pack": 1, "frame": "male", "custom": true, "hd": "hd-hhh", "subcategory": "sculpted" },
+    { "id": "head-hd-jbl", "label": "JBL", "pack": 0, "frame": "male", "custom": true, "hd": "hd-jbl", "subcategory": "sculpted" },
+    { "id": "head-hd-jeff-hardy", "label": "Jeff Hardy", "pack": 1, "frame": "male", "custom": true, "hd": "hd-jeff-hardy", "subcategory": "sculpted" },
+    { "id": "head-hd-matt-hardy", "label": "Matt Hardy", "pack": 1, "frame": "male", "custom": true, "hd": "hd-matt-hardy", "subcategory": "sculpted" },
+    { "id": "head-hd-stephanie-mcmahon", "label": "Stephanie McMahon", "pack": 8, "frame": "female", "custom": true, "hd": "hd-stephanie-mcmahon", "subcategory": "sculpted" }
   ]
 }
