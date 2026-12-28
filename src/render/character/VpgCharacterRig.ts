@@ -318,11 +318,25 @@ export class VpgCharacterRig implements RigTarget {
     this.placeSkeleton(this.rigLayout);
   }
 
-  /** Where the bones are on the HD body, or on one of the additional women's bodies. */
+  private bodySpec(body: string, hd: HdModelIndex) {
+    return hd.bodies?.bodies[body] ?? hd.bodies?.variants?.[body];
+  }
+
+  private variantForPack(pack: number, hd: HdModelIndex): string | undefined {
+    const variants = hd.bodies?.variants;
+    if (!variants) return undefined;
+    for (const [key, spec] of Object.entries(variants)) {
+      if (spec.packs.includes(pack)) return key;
+    }
+    return undefined;
+  }
+
+  /** Where the bones are on the HD body, or on a sculpted/variant body. */
   private hdLayout(body: string | undefined, hd: HdModelIndex): VpgRigLayout {
     const known = this.hdLayouts.get(body ?? "");
     if (known) return known;
-    const layout = withBoneHeads(this.classicLayout, body ? hd.bodies!.bodies[body].heads : hd.rig.heads);
+    const spec = body ? this.bodySpec(body, hd) : undefined;
+    const layout = withBoneHeads(this.classicLayout, spec ? spec.heads : hd.rig.heads);
     this.hdLayouts.set(body ?? "", layout);
     return layout;
   }
@@ -330,7 +344,7 @@ export class VpgCharacterRig implements RigTarget {
   private bodyShape(body: string, hd: HdModelIndex): Promise<BodyShape> {
     let pending = this.bodyShapes.get(body);
     if (!pending) {
-      const spec = hd.bodies?.bodies[body];
+      const spec = this.bodySpec(body, hd);
       if (!spec) return Promise.reject(new Error(`there is no sculpted body ${body}`));
       pending = this.loadHdGeometry(spec.src).then((nodes) => new BodyShape(nodes.get("from")!, nodes.get("to")!));
       this.bodyShapes.set(body, pending);
@@ -933,7 +947,7 @@ export class VpgCharacterRig implements RigTarget {
     const ownGeometry: ClassicPart[] = [];
     const female = recipe.dressed.some((entry) => entry.slot === FACE_SLOT && !entry.mesh && hd.models[String(entry.model)]?.female);
     const { hd: worn } = recipe;
-    const body = worn?.body;
+    const body = worn?.body ?? this.variantForPack(recipe.record.body_type, hd);
     const look = hd.sculpted && (worn?.head || worn?.hair || worn?.beard) ? worn : undefined;
     const sculptedHead = look?.head;
     let shape: BodyShape | null = null;

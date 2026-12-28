@@ -49,6 +49,10 @@ With `--clip` it converts the animation in the source to an ordinary 71-bone VPG
 
 `build_sculpted_bodies.py` writes the HD Character Editor's additional women's bodies (`sculpted/bodies.json` and `sculpted/body-*.glb`) from the same three female models and the HD parts of the default women's build. Rerun it after changing any of those. It imports `build_hd_creator_parts.py`, and its docstring describes the method.
 
+`build_hd_male_bodies.py` writes the HD Character Editor's male body shape variants (`sculpted/body-hd-{edge,hhh,chris-jericho,undertaker}.glb` and the `"variants"` map in `sculpted/bodies.json`) by smoothly conforming the high-poly HD body sets (`set-00`, `set-01`, `set-02`) to the torso and limb proportions of `Edge.glb` (Skinny 1), `HHH.glb` (Medium 1), `Chris_Jericho.glb` (Medium 2), and `Undertaker.glb` (Thick 2) on the 71-bone VPG Rig 2.0.
+
+`build_hd_medium1_textures.py` bakes `HHH.glb`'s bare torso, arm, and thigh textures onto Medium 1 (`build-02`)'s 4× HD UV tiles in `public/assets/characters/creator/custom/bodies/medium-1-*.png` (with 16-shade skin-recolour masks) and attaches them to `build-02` in `data/creator/parts/builds.json`.
+
 `python3 scripts/turn-limb-pictures.py` (Python 3 with numpy) corrects the extracted creator meshes in `public/assets/characters/creator/meshes/`, whose lower legs and bare forearms showed their pictures half a turn off. Run it after extracting the meshes again, then rebuild the HD parts. Running it again changes nothing.
 
 `python3 scripts/build-hat-fits.py` (Python 3 with numpy) gives every hat of the classic Character Creator heads and faces of both sexes: it writes `public/assets/characters/creator/meshes/hats/hat-*-refit.glb` and enters them in `manifest.json`. Then rebuild their HD versions with `build_hd_creator_parts.py -- --only hats/`. Running it again changes nothing. The script's docstring describes the method.

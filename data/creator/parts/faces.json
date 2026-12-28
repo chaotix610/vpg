@@ -856,62 +856,62 @@
               "1": {
                 "channel": "skin",
                 "shade": 0,
-                "source": "#efb289"
+                "source": "#f4b48a"
               },
               "2": {
                 "channel": "skin",
                 "shade": 1,
-                "source": "#da9f78"
+                "source": "#dea179"
               },
               "3": {
                 "channel": "skin",
                 "shade": 2,
-                "source": "#c58d68"
+                "source": "#c98f69"
               },
               "4": {
                 "channel": "skin",
                 "shade": 3,
-                "source": "#b27d5a"
+                "source": "#b67f5c"
               },
               "5": {
                 "channel": "skin",
                 "shade": 4,
-                "source": "#a67352"
+                "source": "#aa7553"
               },
               "6": {
                 "channel": "skin",
                 "shade": 5,
-                "source": "#96684a"
+                "source": "#996a4b"
               },
               "7": {
                 "channel": "skin",
                 "shade": 6,
-                "source": "#8d6246"
+                "source": "#906346"
               },
               "8": {
                 "channel": "skin",
                 "shade": 7,
-                "source": "#7f583f"
+                "source": "#825a40"
               },
               "9": {
                 "channel": "skin",
                 "shade": 8,
-                "source": "#6d4b36"
+                "source": "#704d36"
               },
               "10": {
                 "channel": "skin",
                 "shade": 9,
-                "source": "#5a3f2d"
+                "source": "#5d402d"
               },
               "11": {
                 "channel": "skin",
                 "shade": 10,
-                "source": "#402c20"
+                "source": "#422d20"
               },
               "12": {
                 "channel": "skin",
                 "shade": 11,
-                "source": "#291c14"
+                "source": "#2a1d14"
               }
             }
           }
@@ -933,62 +933,62 @@
               "1": {
                 "channel": "skin",
                 "shade": 0,
-                "source": "#f8b5a0"
+                "source": "#fcb6a3"
               },
               "2": {
                 "channel": "skin",
                 "shade": 1,
-                "source": "#e3a28e"
+                "source": "#e6a392"
               },
               "3": {
                 "channel": "skin",
                 "shade": 2,
-                "source": "#cd907e"
+                "source": "#d19181"
               },
               "4": {
                 "channel": "skin",
                 "shade": 3,
-                "source": "#ba806f"
+                "source": "#bd8172"
               },
               "5": {
                 "channel": "skin",
                 "shade": 4,
-                "source": "#ae7666"
+                "source": "#b17769"
               },
               "6": {
                 "channel": "skin",
                 "shade": 5,
-                "source": "#9d6b5c"
+                "source": "#a06b5f"
               },
               "7": {
                 "channel": "skin",
                 "shade": 6,
-                "source": "#946457"
+                "source": "#966559"
               },
               "8": {
                 "channel": "skin",
                 "shade": 7,
-                "source": "#855a4e"
+                "source": "#885b50"
               },
               "9": {
                 "channel": "skin",
                 "shade": 8,
-                "source": "#724d43"
+                "source": "#744e45"
               },
               "10": {
                 "channel": "skin",
                 "shade": 9,
-                "source": "#5f4038"
+                "source": "#604139"
               },
               "11": {
                 "channel": "skin",
                 "shade": 10,
-                "source": "#432d27"
+                "source": "#442e28"
               },
               "12": {
                 "channel": "skin",
                 "shade": 11,
-                "source": "#2b1d19"
+                "source": "#2c1d1a"
               }
             }
           }
@@ -1010,57 +1010,57 @@
               "1": {
                 "channel": "skin",
                 "shade": 0,
-                "source": "#ffbea9"
+                "source": "#ffbfaa"
               },
               "2": {
                 "channel": "skin",
                 "shade": 1,
-                "source": "#f5ab97"
+                "source": "#f7ac98"
               },
               "3": {
                 "channel": "skin",
                 "shade": 2,
-                "source": "#df9986"
+                "source": "#e19a88"
               },
               "4": {
                 "channel": "skin",
                 "shade": 3,
-                "source": "#cb8877"
+                "source": "#cd8978"
               },
               "5": {
                 "channel": "skin",
                 "shade": 4,
-                "source": "#be7e6e"
+                "source": "#c07f6f"
               },
               "6": {
                 "channel": "skin",
                 "shade": 5,
-                "source": "#ac7263"
+                "source": "#ad7364"
               },
               "7": {
                 "channel": "skin",
                 "shade": 6,
-                "source": "#a26b5d"
+                "source": "#a36c5e"
               },
               "8": {
                 "channel": "skin",
                 "shade": 7,
-                "source": "#926154"
+                "source": "#936155"
               },
               "9": {
                 "channel": "skin",
                 "shade": 8,
-                "source": "#7d5348"
+                "source": "#7e5349"
               },
               "10": {
                 "channel": "skin",
                 "shade": 9,
-                "source": "#68453c"
+                "source": "#69453d"
               },
               "11": {
                 "channel": "skin",
                 "shade": 10,
-                "source": "#49312a"
+                "source": "#4a312b"
               },
               "12": {
                 "channel": "skin",
@@ -1169,57 +1169,57 @@
               "2": {
                 "channel": "skin",
                 "shade": 1,
-                "source": "#f6bb9f"
+                "source": "#fabb9f"
               },
               "3": {
                 "channel": "skin",
                 "shade": 2,
-                "source": "#e0a88e"
+                "source": "#e4a88e"
               },
               "4": {
                 "channel": "skin",
                 "shade": 3,
-                "source": "#cc977f"
+                "source": "#d0977f"
               },
               "5": {
                 "channel": "skin",
                 "shade": 4,
-                "source": "#bf8c75"
+                "source": "#c38c75"
               },
               "6": {
                 "channel": "skin",
                 "shade": 5,
-                "source": "#ac7e6a"
+                "source": "#b07e6a"
               },
               "7": {
                 "channel": "skin",
                 "shade": 6,
-                "source": "#a27763"
+                "source": "#a67763"
               },
               "8": {
                 "channel": "skin",
                 "shade": 7,
-                "source": "#926b5a"
+                "source": "#956b5a"
               },
               "9": {
                 "channel": "skin",
                 "shade": 8,
-                "source": "#7d5c4d"
+                "source": "#805c4d"
               },
               "10": {
                 "channel": "skin",
                 "shade": 9,
-                "source": "#684c40"
+                "source": "#6a4c40"
               },
               "11": {
                 "channel": "skin",
                 "shade": 10,
-                "source": "#4a362d"
+                "source": "#4b362d"
               },
               "12": {
                 "channel": "skin",
                 "shade": 11,
-                "source": "#2f231d"
+                "source": "#30231d"
               }
             }
           }
@@ -1241,62 +1241,62 @@
               "1": {
                 "channel": "skin",
                 "shade": 0,
-                "source": "#f7b289"
+                "source": "#fcb58b"
               },
               "2": {
                 "channel": "skin",
                 "shade": 1,
-                "source": "#e19f78"
+                "source": "#e6a27a"
               },
               "3": {
                 "channel": "skin",
                 "shade": 2,
-                "source": "#cc8d68"
+                "source": "#d1906a"
               },
               "4": {
                 "channel": "skin",
                 "shade": 3,
-                "source": "#b97d5a"
+                "source": "#bd805d"
               },
               "5": {
                 "channel": "skin",
                 "shade": 4,
-                "source": "#ad7352"
+                "source": "#b17654"
               },
               "6": {
                 "channel": "skin",
                 "shade": 5,
-                "source": "#9c684a"
+                "source": "#a06b4c"
               },
               "7": {
                 "channel": "skin",
                 "shade": 6,
-                "source": "#936246"
+                "source": "#966447"
               },
               "8": {
                 "channel": "skin",
                 "shade": 7,
-                "source": "#85583f"
+                "source": "#885a40"
               },
               "9": {
                 "channel": "skin",
                 "shade": 8,
-                "source": "#714b36"
+                "source": "#744d37"
               },
               "10": {
                 "channel": "skin",
                 "shade": 9,
-                "source": "#5e3f2d"
+                "source": "#60402e"
               },
               "11": {
                 "channel": "skin",
                 "shade": 10,
-                "source": "#432c20"
+                "source": "#442d20"
               },
               "12": {
                 "channel": "skin",
                 "shade": 11,
-                "source": "#2b1c14"
+                "source": "#2c1d15"
               }
             }
           }
@@ -1405,62 +1405,62 @@
               "1": {
                 "channel": "skin",
                 "shade": 0,
-                "source": "#ffbfa8"
+                "source": "#ffc2aa"
               },
               "2": {
                 "channel": "skin",
                 "shade": 1,
-                "source": "#eeac96"
+                "source": "#f0ae98"
               },
               "3": {
                 "channel": "skin",
                 "shade": 2,
-                "source": "#d89a85"
+                "source": "#da9c88"
               },
               "4": {
                 "channel": "skin",
                 "shade": 3,
-                "source": "#c48976"
+                "source": "#c78b78"
               },
               "5": {
                 "channel": "skin",
                 "shade": 4,
-                "source": "#b87f6d"
+                "source": "#ba816f"
               },
               "6": {
                 "channel": "skin",
                 "shade": 5,
-                "source": "#a67362"
+                "source": "#a87464"
               },
               "7": {
                 "channel": "skin",
                 "shade": 6,
-                "source": "#9c6c5d"
+                "source": "#9e6e5e"
               },
               "8": {
                 "channel": "skin",
                 "shade": 7,
-                "source": "#8d6154"
+                "source": "#8f6355"
               },
               "9": {
                 "channel": "skin",
                 "shade": 8,
-                "source": "#795347"
+                "source": "#7a5549"
               },
               "10": {
                 "channel": "skin",
                 "shade": 9,
-                "source": "#64453b"
+                "source": "#65463d"
               },
               "11": {
                 "channel": "skin",
                 "shade": 10,
-                "source": "#47312a"
+                "source": "#48322b"
               },
               "12": {
                 "channel": "skin",
                 "shade": 11,
-                "source": "#2d1f1b"
+                "source": "#2e201b"
               }
             }
           }

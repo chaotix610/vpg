@@ -2,30 +2,868 @@
   "$schema": "../../../schemas/creator-parts.schema.json",
   "label": "Builds",
   "items": [
-    { "id": "build-00", "label": "Build 0", "pack": 0, "frame": "male", "subcategory": "male" },
-    { "id": "build-01", "label": "Build 1", "pack": 1, "frame": "male", "subcategory": "male" },
-    { "id": "build-02", "label": "Medium 1", "pack": 2, "frame": "male", "subcategory": "male" },
-    { "id": "build-03", "label": "Medium 2", "pack": 3, "frame": "male", "subcategory": "male" },
-    { "id": "build-04", "label": "Build 4", "pack": 4, "frame": "male", "subcategory": "male" },
-    { "id": "build-05", "label": "Thick 2", "pack": 5, "frame": "male", "subcategory": "male" },
-    { "id": "build-06", "label": "Fat 1", "pack": 6, "frame": "male", "subcategory": "male" },
-    { "id": "build-07", "label": "Build 7", "pack": 7, "frame": "male", "subcategory": "male" },
-    { "id": "build-08", "label": "Rock", "pack": 8, "frame": "male", "subcategory": "male" },
-    { "id": "build-09", "label": "Build 9", "pack": 9, "frame": "male", "subcategory": "male" },
-    { "id": "build-10", "label": "Austin", "pack": 10, "frame": "male", "subcategory": "male" },
-    { "id": "build-11", "label": "Build 11", "pack": 11, "frame": "male", "subcategory": "male" },
-    { "id": "build-12", "label": "Build 12", "pack": 12, "frame": "male", "subcategory": "male" },
-    { "id": "build-13", "label": "Build 13", "pack": 13, "frame": "female", "subcategory": "female" },
-    { "id": "build-14", "label": "Build 14", "pack": 14, "frame": "female", "subcategory": "female" },
-    { "id": "build-15", "label": "Build 15", "pack": 15, "frame": "female", "subcategory": "female" },
-    { "id": "build-16", "label": "Build 16", "pack": 16, "frame": "female", "subcategory": "female" },
-    { "id": "build-17", "label": "Build 17", "pack": 17, "frame": "female", "subcategory": "female" },
-    { "id": "build-18", "label": "Build 18", "pack": 18, "frame": "female", "subcategory": "female" },
-    { "id": "build-19", "label": "Build 19", "pack": 19, "frame": "female", "subcategory": "female" },
-    { "id": "build-20", "label": "Build 20", "pack": 20, "frame": "female", "subcategory": "female" },
-    { "id": "build-21", "label": "Build 21", "pack": 21, "frame": "female", "subcategory": "female" },
-    { "id": "build-superhero-female", "label": "Superhero", "pack": 13, "frame": "female", "subcategory": "sculpted", "custom": true, "hd": "superhero-female" },
-    { "id": "build-vpg-female-01", "label": "Generic 01", "pack": 13, "frame": "female", "subcategory": "sculpted", "custom": true, "hd": "vpg-female-01" },
-    { "id": "build-vpg-female-02", "label": "Generic 02", "pack": 13, "frame": "female", "subcategory": "sculpted", "custom": true, "hd": "vpg-female-02" }
+    {
+      "id": "build-00",
+      "label": "Build 0",
+      "pack": 0,
+      "frame": "male",
+      "subcategory": "male"
+    },
+    {
+      "id": "build-01",
+      "label": "Build 1",
+      "pack": 1,
+      "frame": "male",
+      "subcategory": "male"
+    },
+    {
+      "id": "build-02",
+      "label": "Medium 1",
+      "pack": 2,
+      "frame": "male",
+      "subcategory": "male",
+      "assets": {
+        "textures": {
+          "3:10566": {
+            "src": "assets/characters/creator/custom/bodies/medium-1-upper-body.png",
+            "mask": "assets/characters/creator/custom/bodies/medium-1-upper-body-mask.png",
+            "palette": {
+              "1": {
+                "channel": "skin",
+                "shade": 0,
+                "source": "#d8947f"
+              },
+              "2": {
+                "channel": "skin",
+                "shade": 1,
+                "source": "#d28f7b"
+              },
+              "3": {
+                "channel": "skin",
+                "shade": 2,
+                "source": "#cd8b77"
+              },
+              "4": {
+                "channel": "skin",
+                "shade": 3,
+                "source": "#c38370"
+              },
+              "5": {
+                "channel": "skin",
+                "shade": 4,
+                "source": "#ba7c69"
+              },
+              "6": {
+                "channel": "skin",
+                "shade": 5,
+                "source": "#b17462"
+              },
+              "7": {
+                "channel": "skin",
+                "shade": 6,
+                "source": "#ab705e"
+              },
+              "8": {
+                "channel": "skin",
+                "shade": 7,
+                "source": "#a56b5a"
+              },
+              "9": {
+                "channel": "skin",
+                "shade": 8,
+                "source": "#9f6757"
+              },
+              "10": {
+                "channel": "skin",
+                "shade": 9,
+                "source": "#9d6656"
+              },
+              "11": {
+                "channel": "skin",
+                "shade": 10,
+                "source": "#956151"
+              },
+              "12": {
+                "channel": "skin",
+                "shade": 11,
+                "source": "#8c5b4c"
+              },
+              "13": {
+                "channel": "skin",
+                "shade": 12,
+                "source": "#7e5245"
+              },
+              "14": {
+                "channel": "skin",
+                "shade": 13,
+                "source": "#774d41"
+              },
+              "15": {
+                "channel": "skin",
+                "shade": 14,
+                "source": "#6c463b"
+              },
+              "16": {
+                "channel": "skin",
+                "shade": 15,
+                "source": "#613f35"
+              }
+            }
+          },
+          "24:10572": {
+            "src": "assets/characters/creator/custom/bodies/medium-1-upper-body-back.png",
+            "mask": "assets/characters/creator/custom/bodies/medium-1-upper-body-back-mask.png",
+            "palette": {
+              "1": {
+                "channel": "skin",
+                "shade": 0,
+                "source": "#d8947f"
+              },
+              "2": {
+                "channel": "skin",
+                "shade": 1,
+                "source": "#d28f7b"
+              },
+              "3": {
+                "channel": "skin",
+                "shade": 2,
+                "source": "#cd8b77"
+              },
+              "4": {
+                "channel": "skin",
+                "shade": 3,
+                "source": "#c38370"
+              },
+              "5": {
+                "channel": "skin",
+                "shade": 4,
+                "source": "#ba7c69"
+              },
+              "6": {
+                "channel": "skin",
+                "shade": 5,
+                "source": "#b17462"
+              },
+              "7": {
+                "channel": "skin",
+                "shade": 6,
+                "source": "#ab705e"
+              },
+              "8": {
+                "channel": "skin",
+                "shade": 7,
+                "source": "#a56b5a"
+              },
+              "9": {
+                "channel": "skin",
+                "shade": 8,
+                "source": "#9f6757"
+              },
+              "10": {
+                "channel": "skin",
+                "shade": 9,
+                "source": "#9d6656"
+              },
+              "11": {
+                "channel": "skin",
+                "shade": 10,
+                "source": "#956151"
+              },
+              "12": {
+                "channel": "skin",
+                "shade": 11,
+                "source": "#8c5b4c"
+              },
+              "13": {
+                "channel": "skin",
+                "shade": 12,
+                "source": "#7e5245"
+              },
+              "14": {
+                "channel": "skin",
+                "shade": 13,
+                "source": "#774d41"
+              },
+              "15": {
+                "channel": "skin",
+                "shade": 14,
+                "source": "#6c463b"
+              },
+              "16": {
+                "channel": "skin",
+                "shade": 15,
+                "source": "#613f35"
+              }
+            }
+          },
+          "2:10568": {
+            "src": "assets/characters/creator/custom/bodies/medium-1-lower-abdomen.png",
+            "mask": "assets/characters/creator/custom/bodies/medium-1-lower-abdomen-mask.png",
+            "palette": {
+              "1": {
+                "channel": "skin",
+                "shade": 0,
+                "source": "#d8947f"
+              },
+              "2": {
+                "channel": "skin",
+                "shade": 1,
+                "source": "#d28f7b"
+              },
+              "3": {
+                "channel": "skin",
+                "shade": 2,
+                "source": "#cd8b77"
+              },
+              "4": {
+                "channel": "skin",
+                "shade": 3,
+                "source": "#c38370"
+              },
+              "5": {
+                "channel": "skin",
+                "shade": 4,
+                "source": "#ba7c69"
+              },
+              "6": {
+                "channel": "skin",
+                "shade": 5,
+                "source": "#b17462"
+              },
+              "7": {
+                "channel": "skin",
+                "shade": 6,
+                "source": "#ab705e"
+              },
+              "8": {
+                "channel": "skin",
+                "shade": 7,
+                "source": "#a56b5a"
+              },
+              "9": {
+                "channel": "skin",
+                "shade": 8,
+                "source": "#9f6757"
+              },
+              "10": {
+                "channel": "skin",
+                "shade": 9,
+                "source": "#9d6656"
+              },
+              "11": {
+                "channel": "skin",
+                "shade": 10,
+                "source": "#956151"
+              },
+              "12": {
+                "channel": "skin",
+                "shade": 11,
+                "source": "#8c5b4c"
+              },
+              "13": {
+                "channel": "skin",
+                "shade": 12,
+                "source": "#7e5245"
+              },
+              "14": {
+                "channel": "skin",
+                "shade": 13,
+                "source": "#774d41"
+              },
+              "15": {
+                "channel": "skin",
+                "shade": 14,
+                "source": "#6c463b"
+              },
+              "16": {
+                "channel": "skin",
+                "shade": 15,
+                "source": "#613f35"
+              }
+            }
+          },
+          "23:10574": {
+            "src": "assets/characters/creator/custom/bodies/medium-1-lower-back.png",
+            "mask": "assets/characters/creator/custom/bodies/medium-1-lower-back-mask.png",
+            "palette": {
+              "1": {
+                "channel": "skin",
+                "shade": 0,
+                "source": "#d8947f"
+              },
+              "2": {
+                "channel": "skin",
+                "shade": 1,
+                "source": "#d28f7b"
+              },
+              "3": {
+                "channel": "skin",
+                "shade": 2,
+                "source": "#cd8b77"
+              },
+              "4": {
+                "channel": "skin",
+                "shade": 3,
+                "source": "#c38370"
+              },
+              "5": {
+                "channel": "skin",
+                "shade": 4,
+                "source": "#ba7c69"
+              },
+              "6": {
+                "channel": "skin",
+                "shade": 5,
+                "source": "#b17462"
+              },
+              "7": {
+                "channel": "skin",
+                "shade": 6,
+                "source": "#ab705e"
+              },
+              "8": {
+                "channel": "skin",
+                "shade": 7,
+                "source": "#a56b5a"
+              },
+              "9": {
+                "channel": "skin",
+                "shade": 8,
+                "source": "#9f6757"
+              },
+              "10": {
+                "channel": "skin",
+                "shade": 9,
+                "source": "#9d6656"
+              },
+              "11": {
+                "channel": "skin",
+                "shade": 10,
+                "source": "#956151"
+              },
+              "12": {
+                "channel": "skin",
+                "shade": 11,
+                "source": "#8c5b4c"
+              },
+              "13": {
+                "channel": "skin",
+                "shade": 12,
+                "source": "#7e5245"
+              },
+              "14": {
+                "channel": "skin",
+                "shade": 13,
+                "source": "#774d41"
+              },
+              "15": {
+                "channel": "skin",
+                "shade": 14,
+                "source": "#6c463b"
+              },
+              "16": {
+                "channel": "skin",
+                "shade": 15,
+                "source": "#613f35"
+              }
+            }
+          },
+          "12:10578": {
+            "src": "assets/characters/creator/custom/bodies/medium-1-upper-arm.png",
+            "mask": "assets/characters/creator/custom/bodies/medium-1-upper-arm-mask.png",
+            "palette": {
+              "1": {
+                "channel": "skin",
+                "shade": 0,
+                "source": "#d8947f"
+              },
+              "2": {
+                "channel": "skin",
+                "shade": 1,
+                "source": "#d28f7b"
+              },
+              "3": {
+                "channel": "skin",
+                "shade": 2,
+                "source": "#cd8b77"
+              },
+              "4": {
+                "channel": "skin",
+                "shade": 3,
+                "source": "#c38370"
+              },
+              "5": {
+                "channel": "skin",
+                "shade": 4,
+                "source": "#ba7c69"
+              },
+              "6": {
+                "channel": "skin",
+                "shade": 5,
+                "source": "#b17462"
+              },
+              "7": {
+                "channel": "skin",
+                "shade": 6,
+                "source": "#ab705e"
+              },
+              "8": {
+                "channel": "skin",
+                "shade": 7,
+                "source": "#a56b5a"
+              },
+              "9": {
+                "channel": "skin",
+                "shade": 8,
+                "source": "#9f6757"
+              },
+              "10": {
+                "channel": "skin",
+                "shade": 9,
+                "source": "#9d6656"
+              },
+              "11": {
+                "channel": "skin",
+                "shade": 10,
+                "source": "#956151"
+              },
+              "12": {
+                "channel": "skin",
+                "shade": 11,
+                "source": "#8c5b4c"
+              },
+              "13": {
+                "channel": "skin",
+                "shade": 12,
+                "source": "#7e5245"
+              },
+              "14": {
+                "channel": "skin",
+                "shade": 13,
+                "source": "#774d41"
+              },
+              "15": {
+                "channel": "skin",
+                "shade": 14,
+                "source": "#6c463b"
+              },
+              "16": {
+                "channel": "skin",
+                "shade": 15,
+                "source": "#613f35"
+              }
+            }
+          },
+          "19:10578": {
+            "src": "assets/characters/creator/custom/bodies/medium-1-upper-arm.png",
+            "mask": "assets/characters/creator/custom/bodies/medium-1-upper-arm-mask.png",
+            "palette": {
+              "1": {
+                "channel": "skin",
+                "shade": 0,
+                "source": "#d8947f"
+              },
+              "2": {
+                "channel": "skin",
+                "shade": 1,
+                "source": "#d28f7b"
+              },
+              "3": {
+                "channel": "skin",
+                "shade": 2,
+                "source": "#cd8b77"
+              },
+              "4": {
+                "channel": "skin",
+                "shade": 3,
+                "source": "#c38370"
+              },
+              "5": {
+                "channel": "skin",
+                "shade": 4,
+                "source": "#ba7c69"
+              },
+              "6": {
+                "channel": "skin",
+                "shade": 5,
+                "source": "#b17462"
+              },
+              "7": {
+                "channel": "skin",
+                "shade": 6,
+                "source": "#ab705e"
+              },
+              "8": {
+                "channel": "skin",
+                "shade": 7,
+                "source": "#a56b5a"
+              },
+              "9": {
+                "channel": "skin",
+                "shade": 8,
+                "source": "#9f6757"
+              },
+              "10": {
+                "channel": "skin",
+                "shade": 9,
+                "source": "#9d6656"
+              },
+              "11": {
+                "channel": "skin",
+                "shade": 10,
+                "source": "#956151"
+              },
+              "12": {
+                "channel": "skin",
+                "shade": 11,
+                "source": "#8c5b4c"
+              },
+              "13": {
+                "channel": "skin",
+                "shade": 12,
+                "source": "#7e5245"
+              },
+              "14": {
+                "channel": "skin",
+                "shade": 13,
+                "source": "#774d41"
+              },
+              "15": {
+                "channel": "skin",
+                "shade": 14,
+                "source": "#6c463b"
+              },
+              "16": {
+                "channel": "skin",
+                "shade": 15,
+                "source": "#613f35"
+              }
+            }
+          },
+          "7:10584": {
+            "src": "assets/characters/creator/custom/bodies/medium-1-upper-leg.png",
+            "mask": "assets/characters/creator/custom/bodies/medium-1-upper-leg-mask.png",
+            "palette": {
+              "1": {
+                "channel": "skin",
+                "shade": 0,
+                "source": "#d8947f"
+              },
+              "2": {
+                "channel": "skin",
+                "shade": 1,
+                "source": "#613f35"
+              },
+              "3": {
+                "channel": "skin",
+                "shade": 2,
+                "source": "#cd8b77"
+              },
+              "4": {
+                "channel": "skin",
+                "shade": 3,
+                "source": "#c38370"
+              },
+              "5": {
+                "channel": "skin",
+                "shade": 4,
+                "source": "#ba7c69"
+              },
+              "6": {
+                "channel": "skin",
+                "shade": 5,
+                "source": "#b17462"
+              },
+              "7": {
+                "channel": "skin",
+                "shade": 6,
+                "source": "#ab705e"
+              },
+              "8": {
+                "channel": "skin",
+                "shade": 7,
+                "source": "#a56b5a"
+              },
+              "9": {
+                "channel": "skin",
+                "shade": 8,
+                "source": "#9f6757"
+              },
+              "10": {
+                "channel": "skin",
+                "shade": 9,
+                "source": "#9d6656"
+              },
+              "11": {
+                "channel": "skin",
+                "shade": 10,
+                "source": "#956151"
+              },
+              "12": {
+                "channel": "skin",
+                "shade": 11,
+                "source": "#8c5b4c"
+              },
+              "13": {
+                "channel": "skin",
+                "shade": 12,
+                "source": "#7e5245"
+              },
+              "14": {
+                "channel": "skin",
+                "shade": 13,
+                "source": "#774d41"
+              },
+              "15": {
+                "channel": "skin",
+                "shade": 14,
+                "source": "#6c463b"
+              }
+            }
+          },
+          "14:10584": {
+            "src": "assets/characters/creator/custom/bodies/medium-1-upper-leg.png",
+            "mask": "assets/characters/creator/custom/bodies/medium-1-upper-leg-mask.png",
+            "palette": {
+              "1": {
+                "channel": "skin",
+                "shade": 0,
+                "source": "#d8947f"
+              },
+              "2": {
+                "channel": "skin",
+                "shade": 1,
+                "source": "#613f35"
+              },
+              "3": {
+                "channel": "skin",
+                "shade": 2,
+                "source": "#cd8b77"
+              },
+              "4": {
+                "channel": "skin",
+                "shade": 3,
+                "source": "#c38370"
+              },
+              "5": {
+                "channel": "skin",
+                "shade": 4,
+                "source": "#ba7c69"
+              },
+              "6": {
+                "channel": "skin",
+                "shade": 5,
+                "source": "#b17462"
+              },
+              "7": {
+                "channel": "skin",
+                "shade": 6,
+                "source": "#ab705e"
+              },
+              "8": {
+                "channel": "skin",
+                "shade": 7,
+                "source": "#a56b5a"
+              },
+              "9": {
+                "channel": "skin",
+                "shade": 8,
+                "source": "#9f6757"
+              },
+              "10": {
+                "channel": "skin",
+                "shade": 9,
+                "source": "#9d6656"
+              },
+              "11": {
+                "channel": "skin",
+                "shade": 10,
+                "source": "#956151"
+              },
+              "12": {
+                "channel": "skin",
+                "shade": 11,
+                "source": "#8c5b4c"
+              },
+              "13": {
+                "channel": "skin",
+                "shade": 12,
+                "source": "#7e5245"
+              },
+              "14": {
+                "channel": "skin",
+                "shade": 13,
+                "source": "#774d41"
+              },
+              "15": {
+                "channel": "skin",
+                "shade": 14,
+                "source": "#6c463b"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "build-03",
+      "label": "Medium 2",
+      "pack": 3,
+      "frame": "male",
+      "subcategory": "male"
+    },
+    {
+      "id": "build-04",
+      "label": "Build 4",
+      "pack": 4,
+      "frame": "male",
+      "subcategory": "male"
+    },
+    {
+      "id": "build-05",
+      "label": "Thick 2",
+      "pack": 5,
+      "frame": "male",
+      "subcategory": "male"
+    },
+    {
+      "id": "build-06",
+      "label": "Fat 1",
+      "pack": 6,
+      "frame": "male",
+      "subcategory": "male"
+    },
+    {
+      "id": "build-07",
+      "label": "Build 7",
+      "pack": 7,
+      "frame": "male",
+      "subcategory": "male"
+    },
+    {
+      "id": "build-08",
+      "label": "Rock",
+      "pack": 8,
+      "frame": "male",
+      "subcategory": "male"
+    },
+    {
+      "id": "build-09",
+      "label": "Build 9",
+      "pack": 9,
+      "frame": "male",
+      "subcategory": "male"
+    },
+    {
+      "id": "build-10",
+      "label": "Austin",
+      "pack": 10,
+      "frame": "male",
+      "subcategory": "male"
+    },
+    {
+      "id": "build-11",
+      "label": "Build 11",
+      "pack": 11,
+      "frame": "male",
+      "subcategory": "male"
+    },
+    {
+      "id": "build-12",
+      "label": "Build 12",
+      "pack": 12,
+      "frame": "male",
+      "subcategory": "male"
+    },
+    {
+      "id": "build-13",
+      "label": "Build 13",
+      "pack": 13,
+      "frame": "female",
+      "subcategory": "female"
+    },
+    {
+      "id": "build-14",
+      "label": "Build 14",
+      "pack": 14,
+      "frame": "female",
+      "subcategory": "female"
+    },
+    {
+      "id": "build-15",
+      "label": "Build 15",
+      "pack": 15,
+      "frame": "female",
+      "subcategory": "female"
+    },
+    {
+      "id": "build-16",
+      "label": "Build 16",
+      "pack": 16,
+      "frame": "female",
+      "subcategory": "female"
+    },
+    {
+      "id": "build-17",
+      "label": "Build 17",
+      "pack": 17,
+      "frame": "female",
+      "subcategory": "female"
+    },
+    {
+      "id": "build-18",
+      "label": "Build 18",
+      "pack": 18,
+      "frame": "female",
+      "subcategory": "female"
+    },
+    {
+      "id": "build-19",
+      "label": "Build 19",
+      "pack": 19,
+      "frame": "female",
+      "subcategory": "female"
+    },
+    {
+      "id": "build-20",
+      "label": "Build 20",
+      "pack": 20,
+      "frame": "female",
+      "subcategory": "female"
+    },
+    {
+      "id": "build-21",
+      "label": "Build 21",
+      "pack": 21,
+      "frame": "female",
+      "subcategory": "female"
+    },
+    {
+      "id": "build-superhero-female",
+      "label": "Superhero",
+      "pack": 13,
+      "frame": "female",
+      "subcategory": "sculpted",
+      "custom": true,
+      "hd": "superhero-female"
+    },
+    {
+      "id": "build-vpg-female-01",
+      "label": "Generic 01",
+      "pack": 13,
+      "frame": "female",
+      "subcategory": "sculpted",
+      "custom": true,
+      "hd": "vpg-female-01"
+    },
+    {
+      "id": "build-vpg-female-02",
+      "label": "Generic 02",
+      "pack": 13,
+      "frame": "female",
+      "subcategory": "sculpted",
+      "custom": true,
+      "hd": "vpg-female-02"
+    }
   ]
 }

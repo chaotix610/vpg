@@ -161,10 +161,13 @@ let sculptedSet = null;
 if (!existsSync(path.join(assetRoot, bodyFile))) {
   errors.push(`${bodyFile} is missing: run scripts/blender/build_sculpted_bodies.py`);
 } else {
-  const { set, bodies } = JSON.parse(readFileSync(path.join(assetRoot, bodyFile), "utf8"));
+  const { set, bodies, variants } = JSON.parse(readFileSync(path.join(assetRoot, bodyFile), "utf8"));
   sculptedSet = set;
   for (const [key, { src }] of Object.entries(bodies)) {
     sculptedKeys.builds.add(key);
+    if (!existsSync(path.join(creatorDir, src))) errors.push(`${bodyFile}: missing file ${src}`);
+  }
+  for (const { src } of Object.values(variants ?? {})) {
     if (!existsSync(path.join(creatorDir, src))) errors.push(`${bodyFile}: missing file ${src}`);
   }
 }

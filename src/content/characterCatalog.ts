@@ -150,20 +150,29 @@ export interface SculptedHeadIndex {
   readonly beards: Readonly<Record<string, SculptedHair>>;
 }
 
-/** `sculpted/bodies.json`, written by scripts/blender/build_sculpted_bodies.py. */
+/** `sculpted/bodies.json`, written by scripts/blender/build_sculpted_bodies.py and build_hd_male_bodies.py. */
 export interface SculptedBodyIndex {
   readonly version: number;
   readonly kind: "sculpted-bodies";
-  /** The body set whose HD parts the bodies are made from; an item in builds.json needs a `pack` of this set. */
+  /** The body set whose HD parts the custom women's bodies are made from; an item in builds.json needs a `pack` of this set. */
   readonly set: number;
   readonly bodies: Readonly<Record<string, SculptedBody>>;
+  /** Per-build HD body shapes applied automatically to built-in builds by `body_type` pack value. */
+  readonly variants?: Readonly<Record<string, SculptedBodyVariant>>;
 }
 
 export interface SculptedBody {
   /** GLB whose nodes `from` and `to` are the skin of the set's HD body before and after. */
   readonly src: string;
-  /** World head position of all 73 bones of the female VPG rig in the T-pose. */
+  /** World head position of all bones (73 on the female rig, 71 on standard male builds) in the T-pose. */
   readonly heads: Readonly<Record<string, readonly [number, number, number]>>;
+}
+
+export interface SculptedBodyVariant extends SculptedBody {
+  /** Body set (meshes-hd/bodies/set-XX.glb) whose surface `from` was built from. */
+  readonly set: number;
+  /** Built-in `body_type` pack values that automatically use this HD body shape. */
+  readonly packs: readonly number[];
 }
 
 let manifestPromise: Promise<CharacterManifest> | null = null;

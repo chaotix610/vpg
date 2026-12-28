@@ -95,8 +95,8 @@ SPECS: list[FaceSpec] = [
              eye_y=224, eye_dx=77, nose_y=308, mouth_y=386, chin_y=494, forehead_y=114, cheek_dx=154,
              has_beard=False, has_eyeshadow=True, eye_rx=13.5, eye_ry=7.0, brow_y_lo=90, brow_y_hi=108),
     FaceSpec("Undertaker",        "undertaker",        "face-hd-undertaker",        "Undertaker",        0,  7539, False,
-             eye_y=244, eye_dx=46, nose_y=304, mouth_y=372, chin_y=494, forehead_y=156, cheek_dx=122,
-             has_beard=True, has_eyeshadow=True, beard_y_start=170, eye_rx=12.5, eye_ry=6.5),
+             eye_y=236, eye_dx=45.2, nose_y=298, mouth_y=368, chin_y=494, forehead_y=118, cheek_dx=136,
+             has_beard=False, has_eyeshadow=True, eye_rx=12.5, eye_ry=6.5),
 ]
 
 
@@ -198,8 +198,12 @@ def warp_face(render_rgba: np.ndarray, spec: FaceSpec) -> np.ndarray:
     # Chin fade: full up to y=234, smooth fade to y=244.
     chin_keep = np.clip((244.0 - yy) / 10.0, 0.0, 1.0)
 
-    # Also drop any pixel with alpha < 0.95 (render silhouette outside head mesh).
+    # Also drop any pixel with alpha < 0.95 (render silhouette outside head mesh)
+    # or pure white/black background corner artifacts in the upper forehead corners.
     valid_alpha = np.clip((alpha - 0.5) / 0.45, 0.0, 1.0)
+    corner_bg = (yy < 105.0) & (((rgb[..., 0] > 245) & (rgb[..., 1] > 245) & (rgb[..., 2] > 245)) | ((rgb[..., 0] < 12) & (rgb[..., 1] < 12) & (rgb[..., 2] < 12)))
+    if corner_bg.any():
+        valid_alpha = np.where(corner_bg, 0.0, valid_alpha)
     keep = fore_keep * side_keep * chin_keep * valid_alpha
     # Smoothstep keep mask
     keep = keep * keep * (3.0 - 2.0 * keep)
