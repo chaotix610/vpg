@@ -10,7 +10,7 @@ The intended gameplay flow is device events → logical controller/input buffer 
 
 ## Loop
 
-The current animation viewer uses Babylon's rendering loop for preview playback. A gameplay fixed-timestep loop is not implemented yet. Add the accumulator and tick scheduling to `src/core/`, with an explicit tick rate and an injected seeded RNG. Keep simulation updates independent of render frame duration; rendering may interpolate snapshots.
+The viewers and editors use Babylon's rendering loop for preview playback. The Test Room runs its rules at 30 updates a second through `src/core/fixedStep.ts`. Gameplay that needs chance should take an injected seeded RNG. Keep simulation updates independent of render frame duration; rendering may interpolate snapshots.
 
 ## Content and assets
 

@@ -7,11 +7,12 @@ The package and page are named VPG (`vpg` in package metadata). This reorganizat
 | Location | Responsibility |
 | --- | --- |
 | `src/main.ts`, `src/app/` | Entry, startup hydration, Vue root, menu and scene flow |
-| `src/core/` | Future fixed-timestep loop, events, seeded RNG, math, logging |
-| `src/sim/{hfsm,combat,movement,match,ai}/` | Future pure game logic, with no DOM or Babylon imports |
+| `src/core/` | Fixed-timestep clock; future events, seeded RNG, math, logging |
+| `src/sim/` | Pure game logic (Test Room and standing movement; `hfsm`, `combat`, `match` and `ai` are still empty), with no DOM or Babylon imports |
 | `src/input/` | Controller bindings and device mapping; future input buffer |
 | `src/render/viewer/` | Babylon scene, camera, rig retargeting, animation playback |
 | `src/render/arena/` | Arena building (ring, steps, stage pieces, ceiling, light cards, textures) and the orbiting arena scene |
+| `src/render/sandbox/` | Test Room scene and the wrestlers in it |
 | `src/audio/` | Menu cues, layered music, audio preferences |
 | `src/content/` | Catalog access, runtime asset resolution, animation file lists, arena/stage/texture-slot catalogs and draft rules |
 | `src/save/` | Browser JSON repository (preferences, saved arenas, editor draft), IndexedDB store for imported images; future migrations and backups |
@@ -96,9 +97,18 @@ Settings → HD Character Editor is the Character Editor (`src/ui/CharacterEdito
   - *Gaps.* Meshes imported in Creator Parts move with the joints but are not bent to the body.
 - **Known gaps.** Fitting is automatic. Bare calves are slimmer than the original's, knee pads end a few centimetres lower at the back of the knee, patterned trousers streak on the inner thighs (the classic legs have no texels there), and some faces stretch at the edges of the face mask. Texture seams can show where a part's texture tile mirrors. The Animation Viewer still renders custom wrestlers with the classic parts.
 
+## Test Room
+
+Settings → Test Room is a 20 × 20 m walled room for trying out gameplay. It holds two wrestlers from the creators: one on the player's pad and one idle. Start (Space) opens its menu, which picks each wrestler, costume and model (HD or classic parts), switches the opponent's turning, resets positions and exits. B is left free for strikes, so it only closes the menu. The choice is kept in localStorage under `vpg-test-room`; the first visit picks the newest created wrestler.
+
+- **Rules.** `src/sim/testRoom.ts` (`stepTestRoom()`) moves the room on by one update, 30 a second. `src/sim/movement/standing.ts` holds standing, walking and running after [COMBAT.md](combat/COMBAT.md) §2–3. Both are pure and tested in `tests/unit/sim/testRoom.test.ts`.
+- **Wiring.** `src/app/testRoomGame.ts` runs pad → rules → scene, with the clock in `src/core/fixedStep.ts` and the pad in `src/input/PadState.ts`. The opponent has a pad too, `IDLE_PAD`; pass another one in `update()` to make them act.
+- **Drawing.** `src/render/sandbox/` draws the state and smooths between updates. To add a motion, add it to `Motion` in `standing.ts` and give it a looping clip in `src/content/fighterClips.ts`. One-shot clips, such as strikes, need playback that ends; there is none yet.
+- **Placeholders.** COMBAT.md refers to a MOVEMENT.md that is not in this repository. Backward speed (75% of forward), speed levels 1 and 2, and using the speed rating as the speed level are guesses until it is. Leg damage, taunts on the Control Stick and movement styles other than 0 are not in.
+
 ## Current limits and next steps
 
-There is no match simulation, HFSM, combat engine, fixed-timestep gameplay loop, input buffer, general save-version migration, or backup system yet. Their directories are intentional extension points. Keep simulation code deterministic and headless as it is added; see [architecture](architecture/overview.md) and [combat notes](combat/README.md).
+Outside the Test Room there is no gameplay. There is no match simulation, HFSM, combat engine, input buffer, general save-version migration, or backup system yet. Their directories are intentional extension points. Keep simulation code deterministic and headless as it is added; see [architecture](architecture/overview.md) and [combat notes](combat/README.md).
 
 The viewer indexes character GLBs directly inside `public/assets/characters/models/`, those in its `quarternius/base-characters/` and `generic/base-characters/` folders (`CHARACTER_FOLDERS` in `tools/asset-manifest.ts`), and animation GLBs recursively. Other nested models, such as the hairstyles, are parts and are not listed. UI and audio files are indexed separately so the menu does not preload the animation catalog.
 

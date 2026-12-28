@@ -495,12 +495,10 @@ import {
   isValidWrestlerDocument,
   revertBundledWrestler,
   saveWrestler,
-  savedBundledEdit,
   savedCharactersRevision,
   savedCreatedById,
-  savedCreatedWrestlers,
-  summaryFromDocument,
 } from "@/save/characterStore";
+import { loadWrestler, rosterWithSaves } from "@/save/wrestlers";
 import {
   CharacterStage,
   type StagePlaybackSnapshot,
@@ -821,27 +819,7 @@ const controllerHints = computed<ControllerHintItem[]>(() => [
 
 const allSummaries = computed<WrestlerSummary[]>(() => {
   void savedCharactersRevision.value;
-  const out: WrestlerSummary[] = [];
-  for (const base of bundledSummaries.value) {
-    const edit = savedBundledEdit(base.id);
-    if (edit) {
-      out.push({
-        ...base,
-        fullName: edit.profile.fullName || base.fullName,
-        shortName: edit.profile.shortName ?? base.shortName,
-        ringName: edit.profile.ringName ?? base.ringName,
-        heightRaw: Number(edit.profile.heightRaw ?? base.heightRaw),
-        weightRaw: Number(edit.profile.weightRaw ?? base.weightRaw),
-        edited: true,
-      });
-    } else {
-      out.push(base);
-    }
-  }
-  for (const created of savedCreatedWrestlers()) {
-    out.push(summaryFromDocument(created, { custom: true }));
-  }
-  return out;
+  return rosterWithSaves(bundledSummaries.value);
 });
 
 type RosterListItem =
@@ -1162,24 +1140,11 @@ async function refreshFigure(): Promise<void> {
   }
 }
 
-async function loadWrestlerDocument(id: string): Promise<WrestlerDocument> {
-  const custom = savedCreatedById(id);
-  if (custom) return custom;
-  const bundled = await loadBundledWrestler(id);
-  const clone = plainClone(bundled);
-  const edit = savedBundledEdit(id);
-  if (edit) {
-    clone.profile = edit.profile;
-    clone.look = edit.look;
-  }
-  return clone;
-}
-
 async function loadAndShowWrestler(id: string, costume = 0): Promise<void> {
   confirmingDelete.value = false;
   selectedId.value = id;
   try {
-    const doc = await loadWrestlerDocument(id);
+    const doc = await loadWrestler(id);
     if (disposed || selectedId.value !== id) return;
     if (lookBook.value) {
       for (const c of doc.look.costumes) lookBook.value.normalise(c);

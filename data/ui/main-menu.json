@@ -453,6 +453,41 @@
           }
         },
         {
+          "id": "test_room",
+          "displayName": "Test Room",
+          "target": "settings.test_room",
+          "instructions": {
+            "title": "<< Test Room >>",
+            "blocks": [
+              {
+                "type": "paragraph",
+                "text": "A large room with two wrestlers from the character creators: one you control and one that stands idle. Use it to see how characters look and move in the game."
+              },
+              {
+                "type": "definitionList",
+                "items": [
+                  {
+                    "term": "D-Pad",
+                    "definition": "Move. Up is always north"
+                  },
+                  {
+                    "term": "C-Down",
+                    "definition": "Run. Press it again, or press the D-Pad, to stop"
+                  },
+                  {
+                    "term": "Start",
+                    "definition": "Choose the wrestlers, reset positions or exit"
+                  },
+                  {
+                    "term": "Mouse",
+                    "definition": "Drag to look around, scroll to zoom"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
           "id": "creator_parts",
           "displayName": "Creator Parts",
           "target": "settings.creator_parts",

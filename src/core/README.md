@@ -1,3 +1,3 @@
 # Core
 
-Reserve this directory for platform-independent fixed-timestep scheduling, events, seeded RNG, math, and logging. The animation viewer's render loop is currently in `src/render/viewer/`; no gameplay loop is implemented yet.
+Platform-independent building blocks. `fixedStep.ts` turns render frames into fixed game updates and is used by the Test Room. Events, seeded RNG, math and logging belong here too.

@@ -12,6 +12,7 @@
     <ArenaEditor v-else-if="arenaEditorOpen" @back="closeArenaScreen" />
     <CharacterEditor v-else-if="characterEditorOpen" @back="closeCharacterEditor" />
     <CharacterEditor v-else-if="hdCharacterEditorOpen" hd @back="closeCharacterEditor" />
+    <TestRoom v-else-if="testRoomOpen" @back="closeTestRoom" />
     <CreatorParts v-else-if="creatorPartsOpen" @back="closeCreatorParts" />
 
     <template v-else>
@@ -111,6 +112,11 @@ const CharacterEditor = defineAsyncComponent({
   loadingComponent: () => h(SceneLoading, { background: "#11151d" }),
   delay: 0,
 });
+const TestRoom = defineAsyncComponent({
+  loader: () => import("@/ui/TestRoom.vue"),
+  loadingComponent: () => h(SceneLoading, { background: ARENA_BACKGROUND }),
+  delay: 0,
+});
 
 const CreatorParts = import.meta.env.DEV ? defineAsyncComponent(() => import("@/ui/CreatorParts.vue")) : null;
 const ROUTE_CREATOR_PARTS = "settings.creator_parts";
@@ -123,6 +129,7 @@ const ROUTE_ARENA_VIEWER = "settings.arena_viewer";
 const ROUTE_ARENA_EDITOR = "settings.arena_editor";
 const ROUTE_CHARACTER_EDITOR = "settings.character_editor";
 const ROUTE_HD_CHARACTER_EDITOR = "settings.hd_character_editor";
+const ROUTE_TEST_ROOM = "settings.test_room";
 /** Sub-pages that omit the text <h1> heading and let the stacked menu stand alone. */
 const PAGES_WITHOUT_HEADING = new Set(["multiPlay", "singlePlay", "settings"]);
 
@@ -140,6 +147,7 @@ export default defineComponent({
     ArenaViewer,
     ArenaEditor,
     CharacterEditor,
+    TestRoom,
     ...(CreatorParts ? { CreatorParts } : {}),
     MainMenuShell,
     MainMenuHeading,
@@ -169,6 +177,7 @@ export default defineComponent({
       characterEditorOpen: false,
       hdCharacterEditorOpen: false,
       creatorPartsOpen: false,
+      testRoomOpen: false,
       ignoreHoverUntilMove: false,
       status: "",
       stopGamepadPolling: null as (() => void) | null,
@@ -185,7 +194,8 @@ export default defineComponent({
         this.arenaEditorOpen ||
         this.characterEditorOpen ||
         this.hdCharacterEditorOpen ||
-        this.creatorPartsOpen
+        this.creatorPartsOpen ||
+        this.testRoomOpen
       );
     },
 
@@ -366,6 +376,12 @@ export default defineComponent({
         return;
       }
 
+      if (target.id === ROUTE_TEST_ROOM) {
+        this.testRoomOpen = true;
+        playMenuCue("select");
+        return;
+      }
+
       if (target.id === ROUTE_CREATOR_PARTS && creatorPartsAvailable) {
         this.creatorPartsOpen = true;
         playMenuCue("select");
@@ -400,6 +416,11 @@ export default defineComponent({
     closeArenaScreen() {
       this.arenaViewerOpen = false;
       this.arenaEditorOpen = false;
+      this.status = "";
+    },
+
+    closeTestRoom() {
+      this.testRoomOpen = false;
       this.status = "";
     },
 

@@ -4,14 +4,14 @@
   "items": [
     {
       "id": "build-00",
-      "label": "Build 0",
+      "label": "Skinny 1",
       "pack": 0,
       "frame": "male",
       "subcategory": "male"
     },
     {
       "id": "build-01",
-      "label": "Build 1",
+      "label": "Skinny 2",
       "pack": 1,
       "frame": "male",
       "subcategory": "male"
@@ -714,7 +714,7 @@
     },
     {
       "id": "build-04",
-      "label": "Build 4",
+      "label": "Thick 1",
       "pack": 4,
       "frame": "male",
       "subcategory": "male"
@@ -735,7 +735,7 @@
     },
     {
       "id": "build-07",
-      "label": "Build 7",
+      "label": "Fat 2",
       "pack": 7,
       "frame": "male",
       "subcategory": "male"
@@ -749,7 +749,7 @@
     },
     {
       "id": "build-09",
-      "label": "Build 9",
+      "label": "Rikiski",
       "pack": 9,
       "frame": "male",
       "subcategory": "male"
@@ -763,77 +763,77 @@
     },
     {
       "id": "build-11",
-      "label": "Build 11",
+      "label": "HBK",
       "pack": 11,
       "frame": "male",
       "subcategory": "male"
     },
     {
       "id": "build-12",
-      "label": "Build 12",
+      "label": "Hairy 1",
       "pack": 12,
       "frame": "male",
       "subcategory": "male"
     },
     {
       "id": "build-13",
-      "label": "Build 13",
+      "label": "Chyna",
       "pack": 13,
       "frame": "female",
       "subcategory": "female"
     },
     {
       "id": "build-14",
-      "label": "Build 14",
+      "label": "Jackie",
       "pack": 14,
       "frame": "female",
       "subcategory": "female"
     },
     {
       "id": "build-15",
-      "label": "Build 15",
+      "label": "Petite 1",
       "pack": 15,
       "frame": "female",
       "subcategory": "female"
     },
     {
       "id": "build-16",
-      "label": "Build 16",
+      "label": "Petite 2",
       "pack": 16,
       "frame": "female",
       "subcategory": "female"
     },
     {
       "id": "build-17",
-      "label": "Build 17",
+      "label": "Fit 1",
       "pack": 17,
       "frame": "female",
       "subcategory": "female"
     },
     {
       "id": "build-18",
-      "label": "Build 18",
+      "label": "Fit 2",
       "pack": 18,
       "frame": "female",
       "subcategory": "female"
     },
     {
       "id": "build-19",
-      "label": "Build 19",
+      "label": "Fit 3",
       "pack": 19,
       "frame": "female",
       "subcategory": "female"
     },
     {
       "id": "build-20",
-      "label": "Build 20",
+      "label": "Fit 4",
       "pack": 20,
       "frame": "female",
       "subcategory": "female"
     },
     {
       "id": "build-21",
-      "label": "Build 21",
+      "label": "Grannie",
       "pack": 21,
       "frame": "female",
       "subcategory": "female"
