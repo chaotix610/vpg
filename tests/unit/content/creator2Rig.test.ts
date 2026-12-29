@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -187,6 +187,68 @@ describe("HD Character Creator 2", () => {
     expect(planPieces(random, catalog).length).toBeGreaterThanOrEqual(2);
     expect(slugifyName("Triple H!")).toBe("Triple_H_");
     expect(slugifyName("   ")).toBe("wrestler");
+  });
+
+  it("splits both hands into 5 individually skinned fingers on every body mesh", () => {
+    const head = parsePieceGlb(loadAsset("m/10_mm_H.js"));
+    const requiredBones = [
+      "thumb_01_l", "index_01_l", "index_02_l", "index_03_l",
+      "middle_01_l", "middle_02_l", "middle_03_l",
+      "ring_01_l", "ring_02_l", "ring_03_l",
+      "pinky_01_l", "pinky_02_l", "pinky_03_l",
+      "thumb_01_r", "index_01_r", "index_02_r", "index_03_r",
+      "middle_01_r", "middle_02_r", "middle_03_r",
+      "ring_01_r", "ring_02_r", "ring_03_r",
+      "pinky_01_r", "pinky_02_r", "pinky_03_r",
+    ];
+    const dirs = ["r", "m"] as const;
+    const failures: string[] = [];
+    let checked = 0;
+
+    for (const dir of dirs) {
+      const files = readdirSync(path.join(CREATOR2_DIR, dir))
+        .filter((f) => f.endsWith("_B.js"))
+        .sort();
+      for (const file of files) {
+        checked += 1;
+        const body = parsePieceGlb(loadAsset(`${dir}/${file}`));
+        const rig = assembleRig([
+          { role: "body", src: body, offset: ZERO },
+          { role: "head", src: head, offset: ZERO },
+        ]);
+        const counts = new Map<number, number>();
+        for (const prim of rig.pieces[0]) {
+          const nv = prim.positions.length / 3;
+          for (let i = 0; i < prim.indices.length; i += 1) {
+            if (prim.indices[i] >= nv) {
+              failures.push(`${dir}/${file}: index OOB`);
+              break;
+            }
+          }
+          for (let v = 0; v < nv; v += 1) {
+            const ws =
+              prim.weights[v * 4] +
+              prim.weights[v * 4 + 1] +
+              prim.weights[v * 4 + 2] +
+              prim.weights[v * 4 + 3];
+            if (Math.abs(ws - 1) > 0.01) {
+              failures.push(`${dir}/${file}: bad weight sum ${ws}`);
+              break;
+            }
+            for (let c = 0; c < 4; c += 1) {
+              if (prim.weights[v * 4 + c] > 0.1) {
+                counts.set(prim.joints[v * 4 + c], (counts.get(prim.joints[v * 4 + c]) ?? 0) + 1);
+              }
+            }
+          }
+        }
+        const missing = requiredBones.filter((bn) => (counts.get(VPG2_INDEX[bn]) ?? 0) === 0);
+        if (missing.length) failures.push(`${dir}/${file}: missing ${missing.join(",")}`);
+      }
+    }
+
+    expect(checked).toBeGreaterThan(200);
+    expect(failures).toEqual([]);
   });
 
   it("is wired into the Settings menu", () => {

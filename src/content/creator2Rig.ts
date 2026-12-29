@@ -8,6 +8,8 @@
  * unit tests share the exact same result.
  */
 
+import { splitHands } from "./creator2Hands";
+
 export type Vec3 = [number, number, number];
 export type Quat = [number, number, number, number];
 
@@ -679,6 +681,7 @@ export function assembleRig(
     for (let i = 1; i < p.positions.length; i += 3) top = Math.max(top, p.positions[i]);
   }
   const N = placeBones(P, toe);
+  splitHands(out[0], N);
   const extra = female ? addBreasts(out[0], N, top) : [];
   return {
     bones: buildSkeleton(N, extra),
