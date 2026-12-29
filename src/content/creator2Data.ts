@@ -45,18 +45,124 @@ function hexRgb(h: string): [number, number, number] {
   ];
 }
 
-export function tintSkinPixels(d: Uint8ClampedArray, color: string): Uint8ClampedArray {
+function rgbToHsv(r: number, g: number, b: number): [number, number, number] {
+  const M = Math.max(r, g, b);
+  const m = Math.min(r, g, b);
+  const D = M - m;
+  const v = M / 255;
+  const s = M > 0 ? D / M : 0;
+  let h = 0;
+  if (D > 0) {
+    h = (M === r ? ((g - b) / D + 6) % 6 : M === g ? (b - r) / D + 2 : (r - g) / D + 4) / 6;
+  }
+  return [h, s, v];
+}
+
+function hsvToRgb(h: number, s: number, v: number): [number, number, number] {
+  const k = (h * 6) % 6;
+  const i = Math.floor(k);
+  const f = k - i;
+  const p = v * (1 - s);
+  const q = v * (1 - f * s);
+  const t = v * (1 - (1 - f) * s);
+  const [r, g, b] =
+    i === 0 ? [v, t, p]
+      : i === 1 ? [q, v, p]
+        : i === 2 ? [p, v, t]
+          : i === 3 ? [p, q, v]
+            : i === 4 ? [t, p, v]
+              : [v, p, q];
+  return [r * 255, g * 255, b * 255];
+}
+
+function clamp01(x: number): number {
+  return x < 0 ? 0 : x > 1 ? 1 : x;
+}
+
+function smoothstep(e0: number, e1: number, x: number): number {
+  const t = clamp01((x - e0) / (e1 - e0 || 1e-6));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Tint skin pixels toward `color`. When `protectEyesAndTeeth` is true (face/head textures),
+ * bright white sclera/teeth, deep pupils/lashes, and cool blue/green/cyan iris hues are
+ * protected so skin-tone changes ONLY affect skin!
+ */
+export function tintSkinPixels(
+  d: Uint8ClampedArray,
+  color: string,
+  protectEyesAndTeeth = false,
+): Uint8ClampedArray {
   const rgb = hexRgb(color);
-  const t = [
-    (rgb[0] * 255) / SKIN_REF[0],
-    (rgb[1] * 255) / SKIN_REF[1],
-    (rgb[2] * 255) / SKIN_REF[2],
-  ];
+  const t0 = (rgb[0] * 255) / SKIN_REF[0];
+  const t1 = (rgb[1] * 255) / SKIN_REF[1];
+  const t2 = (rgb[2] * 255) / SKIN_REF[2];
   const o = new Uint8ClampedArray(d);
+
   for (let i = 0; i < o.length; i += 4) {
-    o[i] = d[i] * t[0];
-    o[i + 1] = d[i + 1] * t[1];
-    o[i + 2] = d[i + 2] * t[2];
+    if (d[i + 3] === 0) continue;
+    const r = d[i];
+    const g = d[i + 1];
+    const b = d[i + 2];
+
+    let weight = 1;
+    if (protectEyesAndTeeth) {
+      const [h, s, v] = rgbToHsv(r, g, b);
+      // Protect bright white/neutral sclera & teeth
+      const whiteProtect = smoothstep(0.56, 0.72, v) * (1 - smoothstep(0.12, 0.24, s));
+      // Protect cool iris hues (green / cyan / blue / violet: H in 0.20..0.82)
+      const coolHue = smoothstep(0.17, 0.25, h) * (1 - smoothstep(0.78, 0.86, h));
+      const coolProtect = coolHue * smoothstep(0.10, 0.22, s);
+      // Protect near-black pupils & eyelashes
+      const darkProtect = 1 - smoothstep(0.08, 0.16, v);
+      weight = clamp01(1 - Math.max(whiteProtect, coolProtect, darkProtect));
+    }
+
+    if (weight > 0.001) {
+      const tr = Math.min(255, r * t0);
+      const tg = Math.min(255, g * t1);
+      const tb = Math.min(255, b * t2);
+      o[i] = r + (tr - r) * weight;
+      o[i + 1] = g + (tg - g) * weight;
+      o[i + 2] = b + (tb - b) * weight;
+    }
+  }
+  return o;
+}
+
+/**
+ * Recolor ONLY iris pixels on an eye texture (or baked eye area) toward `color`,
+ * keeping white sclera and dark pupils crisp and natural.
+ */
+export function tintEyePixels(d: Uint8ClampedArray, color: string): Uint8ClampedArray {
+  const [cr, cg, cb] = hexRgb(color);
+  const [th, ts, tv] = rgbToHsv(cr * 255, cg * 255, cb * 255);
+  const o = new Uint8ClampedArray(d);
+
+  for (let i = 0; i < o.length; i += 4) {
+    if (d[i + 3] === 0) continue;
+    const r = d[i];
+    const g = d[i + 1];
+    const b = d[i + 2];
+    const [h, s, v] = rgbToHsv(r, g, b);
+
+    // Exclude bright white sclera (high value + low saturation) and black pupil (very low value)
+    const notPupil = smoothstep(0.11, 0.22, v);
+    const notSclera = 1 - smoothstep(0.58, 0.76, v) * (1 - smoothstep(0.14, 0.28, s));
+    // Also exclude warm skin eyelids if any appear along the border of an eye texture
+    const isWarmSkin = (h < 0.11 || h > 0.94) && v > 0.50 && s > 0.20 && s < 0.52;
+    const irisWeight = isWarmSkin ? 0 : clamp01(notPupil * notSclera);
+
+    if (irisWeight > 0.01) {
+      // Preserve natural iris shading & catchlights while adopting target hue/saturation
+      const outV = clamp01(v * (0.45 + 0.85 * tv));
+      const outS = clamp01(ts * (0.55 + 0.45 * Math.min(1, s * 2.2 + 0.35)));
+      const [nr, ng, nb] = hsvToRgb(th, outS, outV);
+      o[i] = r + (nr - r) * irisWeight;
+      o[i + 1] = g + (ng - g) * irisWeight;
+      o[i + 2] = b + (nb - b) * irisWeight;
+    }
   }
   return o;
 }
@@ -246,7 +352,12 @@ export class Creator2DataStore {
       if (!im) continue;
       let d: Uint8ClampedArray = im.data;
       if (color && kind && kind !== "none") {
-        d = kind === "skin" ? tintSkinPixels(d, color) : dyePixels(d, color, kind === "hair");
+        d =
+          kind === "eye"
+            ? tintEyePixels(d, color)
+            : kind === "skin"
+              ? tintSkinPixels(d, color, slot.startsWith("h:"))
+              : dyePixels(d, color, kind === "hair");
       }
       if (!out) {
         out = { w: im.width, h: im.height, data: new Uint8ClampedArray(d) };

@@ -35,6 +35,7 @@ import "../registerLoaders";
 import { ANIM_DIR, encodePath } from "@/content/animationLibrary";
 import { CREATOR_PREVIEW_ANIMATIONS } from "@/content/characterCatalog";
 import {
+  tintEyePixels,
   tintSkinPixels,
   type ComposedCreator2Image,
   type Creator2DataStore,
@@ -56,6 +57,7 @@ import {
 } from "@/content/creator2Rig";
 import {
   NECK_DEFAULT,
+  classifyRosterHeadPart,
   isKit,
   isMascot,
   planPieces,
@@ -360,7 +362,7 @@ export class Creator2Stage {
     const tall = face ? Math.max(5.5, (top - neck) * 1.7) : high * 1.34;
     const wide = face ? 5.5 : 10;
     const aspect = Math.max(0.2, this.engine.getAspectRatio(this.cam));
-    this.cam.target = new Vector3(0, face ? neck + (top - neck) * 0.42 : high * 0.56, 0);
+    this.cam.target = new Vector3(0, face ? neck * 0.86 + (top - neck) * 0.28 : high * 0.52, 0);
     this.cam.radius = Math.max(tall, wide / aspect) / 2 / Math.tan(this.cam.fov / 2) + (face ? 1.8 : 1.4);
   }
 
@@ -573,20 +575,41 @@ export class Creator2Stage {
 
   private async paintPiece(state: Creator2State, p: LoadedPiece): Promise<void> {
     if (!p.kit) {
-      // Roster piece: support live skin-tone tinting on skin materials (and restore ORIG when state.skin is null)
+      // Roster piece: support live skin-tone tinting on skin materials (NEVER eyes/teeth!)
+      // and live eye-color tinting on eye materials, restoring ORIG cleanly when null.
       p.images = {};
       if (p.role === "head" || p.role === "body") {
         const bytes = this.data.bytes.get(p.id);
-        const gltfMats = p.src?.glb.j.materials ?? (bytes ? parsePieceGlb(bytes).glb.j.materials : []);
+        const parsed = p.src ?? (bytes ? parsePieceGlb(bytes) : undefined);
+        const gltfMats = parsed?.glb.j.materials ?? [];
+        const primByMatName = new Map<string, Float32Array>();
+        if (parsed) {
+          for (const pr of parsed.prims) {
+            const mName = gltfMats[pr.material]?.name;
+            if (mName && !primByMatName.has(mName)) primByMatName.set(mName, pr.positions);
+          }
+        }
         for (const m of p.container.materials) {
           const pbr = m as PBRMaterial;
           const gltfMat = gltfMats.find((gm) => gm.name === pbr.name);
-          if (!rosterMaterialIsSkin(pbr.name, p.role, gltfMat?.alphaMode)) continue;
+          const positions = primByMatName.get(pbr.name);
+          const headKind =
+            p.role === "head"
+              ? classifyRosterHeadPart(pbr.name, gltfMat?.alphaMode, positions)
+              : null;
+          const isSkin =
+            p.role === "head"
+              ? headKind === "skin"
+              : rosterMaterialIsSkin(pbr.name, p.role, gltfMat?.alphaMode, positions);
+          const isEye = p.role === "head" && headKind === "eye";
+          if (!isSkin && !isEye) continue;
+
           if (!this.rosterOrigTextures.has(pbr)) {
             this.rosterOrigTextures.set(pbr, (pbr.albedoTexture as Texture | null) ?? null);
           }
           const origTex = this.rosterOrigTextures.get(pbr) ?? null;
-          if (!state.skin) {
+          const targetColor = isEye ? state.eyeColor : state.skin;
+          if (!targetColor) {
             if (pbr.albedoTexture && pbr.albedoTexture !== origTex) {
               pbr.albedoTexture.dispose();
             }
@@ -595,7 +618,9 @@ export class Creator2Stage {
           }
           const px = await this.readRosterMaterialPixels(p, pbr);
           if (!px) continue;
-          const tinted = tintSkinPixels(px.data, state.skin);
+          const tinted = isEye
+            ? tintEyePixels(px.data, targetColor)
+            : tintSkinPixels(px.data, targetColor, p.role === "head");
           const im: ComposedCreator2Image = { data: tinted, w: px.w, h: px.h, alpha: "OPAQUE" };
           p.images[pbr.name] = im;
           const t = new RawTexture(

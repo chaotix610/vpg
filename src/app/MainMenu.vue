@@ -15,6 +15,7 @@
     <HdCharacterCreator2 v-else-if="hdCharacterCreator2Open" @back="closeHdCharacterCreator2" />
     <TestRoom v-else-if="testRoomOpen" @back="closeTestRoom" />
     <CreatorParts v-else-if="creatorPartsOpen" @back="closeCreatorParts" />
+    <CreatorParts2 v-else-if="creatorParts2Open" @back="closeCreatorParts2" />
 
     <template v-else>
       <MainMenuHeading v-if="showHeading" :title="page.displayName" :src="heading" />
@@ -125,7 +126,9 @@ const TestRoom = defineAsyncComponent({
 });
 
 const CreatorParts = import.meta.env.DEV ? defineAsyncComponent(() => import("@/ui/CreatorParts.vue")) : null;
+const CreatorParts2 = import.meta.env.DEV ? defineAsyncComponent(() => import("@/ui/CreatorParts2.vue")) : null;
 const ROUTE_CREATOR_PARTS = "settings.creator_parts";
+const ROUTE_CREATOR_PARTS_2 = "settings.creator_parts_2";
 const creatorPartsAvailable = import.meta.env.DEV && isCreatorLocalHost(location.hostname);
 
 /** Routes the menu knows how to open. Everything else is not built yet. */
@@ -157,6 +160,7 @@ export default defineComponent({
     HdCharacterCreator2,
     TestRoom,
     ...(CreatorParts ? { CreatorParts } : {}),
+    ...(CreatorParts2 ? { CreatorParts2 } : {}),
     MainMenuShell,
     MainMenuHeading,
     MainMenuList,
@@ -186,6 +190,7 @@ export default defineComponent({
       hdCharacterEditorOpen: false,
       hdCharacterCreator2Open: false,
       creatorPartsOpen: false,
+      creatorParts2Open: false,
       testRoomOpen: false,
       ignoreHoverUntilMove: false,
       status: "",
@@ -205,6 +210,7 @@ export default defineComponent({
         this.hdCharacterEditorOpen ||
         this.hdCharacterCreator2Open ||
         this.creatorPartsOpen ||
+        this.creatorParts2Open ||
         this.testRoomOpen
       );
     },
@@ -221,7 +227,12 @@ export default defineComponent({
       // Every key on the stack was resolved before being pushed.
       const page = pageByKey(this.pageKey)!;
       if (creatorPartsAvailable) return page;
-      return { ...page, menuItems: page.menuItems.filter((item) => item.target !== ROUTE_CREATOR_PARTS) };
+      return {
+        ...page,
+        menuItems: page.menuItems.filter(
+          (item) => item.target !== ROUTE_CREATOR_PARTS && item.target !== ROUTE_CREATOR_PARTS_2,
+        ),
+      };
     },
 
     showHeading(): boolean {
@@ -404,6 +415,12 @@ export default defineComponent({
         return;
       }
 
+      if (target.id === ROUTE_CREATOR_PARTS_2 && creatorPartsAvailable) {
+        this.creatorParts2Open = true;
+        playMenuCue("select");
+        return;
+      }
+
       this.status = `${item.displayName} is not implemented yet.`;
       playMenuCue("deny");
     },
@@ -442,6 +459,11 @@ export default defineComponent({
 
     closeCreatorParts() {
       this.creatorPartsOpen = false;
+      this.status = "";
+    },
+
+    closeCreatorParts2() {
+      this.creatorParts2Open = false;
       this.status = "";
     },
 

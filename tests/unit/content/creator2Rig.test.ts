@@ -3,6 +3,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  buildDefaultCreator2PartsCatalog,
+  deduplicateRoster,
+} from "@/content/creator2Catalog";
+import { tintEyePixels, tintSkinPixels } from "@/content/creator2Data";
+import {
   BODY_PRESETS,
   HEAD_PRESETS,
   bodyMorphFromPreset,
@@ -19,6 +24,7 @@ import {
 } from "@/content/creator2Rig";
 import {
   NECK_DEFAULT,
+  classifyRosterHeadPart,
   customBody,
   customHead,
   newState,
@@ -430,11 +436,72 @@ describe("HD Character Creator 2", () => {
     expect(parseHairSpec("a05", "10")).toEqual({ kind: "kit", kit: "10", id: "a05" });
   });
 
-  it("is wired into the Settings menu", () => {
+  it("deduplicates roster characters to newest version while preserving all historical outfits", () => {
+    const dedup = deduplicateRoster(catalog);
+    expect(dedup.length).toBe(62);
+    const taker = dedup.find((w) => w.name === "Undertaker");
+    expect(taker).toBeDefined();
+    expect(taker!.primary.id).toBe("2010_Taker");
+    expect(taker!.attires.map((a) => a.id)).toEqual(["2010_Taker", "2009_Taker", "2008_Taker"]);
+
+    const parts = buildDefaultCreator2PartsCatalog(catalog);
+    const takerOutfits = parts.items.filter((i) => i.kind === "roster-outfit" && i.wrestlerName === "Undertaker");
+    expect(takerOutfits.map((i) => i.optionId)).toEqual(["2010_Taker", "2009_Taker", "2008_Taker"]);
+    // Separated clothing meshes & textures
+    expect(parts.items.some((i) => i.kind === "pants-mesh" && i.category === "ring_attire")).toBe(true);
+    expect(parts.items.some((i) => i.kind === "pants-texture" && i.category === "ring_attire")).toBe(true);
+    expect(parts.items.some((i) => i.kind === "jacket-mesh" && i.category === "entrance_attire")).toBe(true);
+    expect(parts.items.some((i) => i.kind === "jacket-texture" && i.category === "entrance_attire")).toBe(true);
+  });
+
+  it("protects eye whites and irises from skin tinting and tints eye irises independently", () => {
+    // 4 RGBA pixels: warm skin, white sclera, blue iris, black pupil
+    const px = new Uint8ClampedArray([
+      200, 140, 115, 255, // skin
+      245, 244, 242, 255, // sclera white
+      65, 130, 210, 255, // blue iris
+      15, 15, 15, 255, // black pupil
+    ]);
+    const skinTinted = tintSkinPixels(px, "#40241a", true);
+    // Skin darkens strongly
+    expect(skinTinted[0]).toBeLessThan(90);
+    // Sclera white stays bright white (protected!)
+    expect(skinTinted[4]).toBeGreaterThan(235);
+    expect(skinTinted[5]).toBeGreaterThan(235);
+    expect(skinTinted[6]).toBeGreaterThan(235);
+    // Blue iris stays blue (protected!)
+    expect(skinTinted[10]).toBeGreaterThan(190);
+
+    // Eye color tinting recolors iris to green while preserving sclera white and black pupil
+    const eyeTinted = tintEyePixels(px, "#2ea840");
+    // Sclera stays bright white
+    expect(eyeTinted[4]).toBeGreaterThan(230);
+    expect(eyeTinted[6]).toBeGreaterThan(225);
+    // Iris shifts to green (G > R and G > B)
+    expect(eyeTinted[9]).toBeGreaterThan(eyeTinted[8] + 20);
+    expect(eyeTinted[9]).toBeGreaterThan(eyeTinted[10] + 20);
+    // Pupil stays dark
+    expect(eyeTinted[12]).toBeLessThan(30);
+
+    // Geometric classifier catches generic Material* eye primitive on Christian 2010
+    const christianHead = parsePieceGlb(loadAsset("r/2010_Christian_H.js"));
+    const mats = christianHead.glb.j.materials;
+    const kinds = christianHead.prims.map((pr) =>
+      classifyRosterHeadPart(mats[pr.material]?.name, mats[pr.material]?.alphaMode, pr.positions),
+    );
+    expect(kinds).toContain("eye");
+    expect(kinds).toContain("tooth");
+    expect(kinds).toContain("skin");
+  });
+
+  it("is wired into the Settings menu along with Creator Parts 2", () => {
     const settings = pageByKey("settings");
     expect(settings).toBeDefined();
     const entry = settings!.menuItems.find((item) => item.target === "settings.hd_character_creator_2");
     expect(entry).toBeDefined();
     expect(entry!.displayName).toBe("HD Character Creator 2");
+    const parts2 = settings!.menuItems.find((item) => item.target === "settings.creator_parts_2");
+    expect(parts2).toBeDefined();
+    expect(parts2!.displayName).toBe("Creator Parts 2");
   });
 });

@@ -17,7 +17,7 @@ export type Creator2MascotId = "mk1" | "mk2" | "mk3";
 export type Creator2ViewId = "tex" | "texlit" | "wire" | "clay" | "claylit";
 export type Creator2CamMode = "body" | "face";
 export type Creator2TabId = "roster" | "head" | "body" | "outfit" | "gear" | "ink" | "extras";
-export type Creator2DyeKind = "main" | "hair" | "skin" | "none";
+export type Creator2DyeKind = "main" | "hair" | "skin" | "eye" | "none";
 
 export interface Creator2Option {
   readonly id: string;
@@ -98,6 +98,7 @@ export interface Creator2State {
   body: Creator2BodyState;
   head: Creator2HeadState;
   skin: string | null;
+  eyeColor: string | null;
   hairColor: string;
   inkOver: boolean;
   acc: Creator2Accessory[];
@@ -206,6 +207,19 @@ export const SKIN_COLOURS = [
   "#40241a",
 ] as const;
 
+export const EYE_COLOURS = [
+  "#3b78c8",
+  "#73bdf0",
+  "#4a8c50",
+  "#8e763e",
+  "#b88030",
+  "#6c4223",
+  "#382214",
+  "#8a95a0",
+  "#c63232",
+  "#e6ecee",
+] as const;
+
 export const HAIR_COLOURS = [
   "#17130f",
   "#4a2f1d",
@@ -266,6 +280,7 @@ export function newState(): Creator2State {
     body: customBody(),
     head: customHead(),
     skin: null,
+    eyeColor: null,
     hairColor: "#4a2f1d",
     inkOver: false,
     acc: [],
@@ -303,12 +318,56 @@ export function rosterMaterialIsHair(matName: string | undefined, alphaMode?: st
   return false;
 }
 
+export type RosterHeadPartKind = "hair" | "eye" | "tooth" | "skin" | "other";
+
+/**
+ * Classify a roster head primitive/material using both its name and (when generic `Material*`)
+ * its SvR-space geometry bounds so eyes and teeth are NEVER tinted by skin colour and eyes
+ * respond cleanly to `state.eyeColor`.
+ */
+export function classifyRosterHeadPart(
+  matName: string | undefined,
+  alphaMode?: string,
+  positions?: Float32Array,
+): RosterHeadPartKind {
+  const name = matName ?? "";
+  if (/eye/i.test(name)) return "eye";
+  if (/tooth|teeth|^ha\d*$/i.test(name)) return "tooth";
+  if (rosterMaterialIsHair(name, alphaMode)) return "hair";
+  if (/lash|matsu|glass|lenz|earring|acce|belt|shirt|tank|top|mask/i.test(name)) return "other";
+
+  // Generic `Material*` opaque primitives on SvR 2009/2010 roster heads (e.g. Christian,
+  // Evan Bourne, Undertaker 09, Vickie, Eve, Kelly Kelly): separate eyes & teeth from face skin.
+  if (/^Material\d*(?:_copy\d*)?$/i.test(name) && positions && positions.length >= 9) {
+    const nv = positions.length / 3;
+    let minY = Infinity, maxY = -Infinity, minZ = Infinity;
+    for (let i = 0; i < positions.length; i += 3) {
+      const y = positions[i + 1];
+      const z = positions[i + 2];
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z;
+    }
+    if (nv <= 64 && minY >= 17.75 && maxY <= 18.9 && minZ >= 0.85) return "eye";
+    if (nv <= 64 && minY >= 17.05 && maxY <= 17.95 && minZ >= 0.78) return "tooth";
+    if (alphaMode !== "BLEND" && (nv >= 80 || (minY <= 16.85 && maxY <= 17.75))) return "skin";
+    return "other";
+  }
+
+  if (/face|neck|head|body|skin|torso/i.test(name)) return "skin";
+  return "other";
+}
+
 /** Identify whether a roster material is skin that should respond to `state.skin` tinting. */
 export function rosterMaterialIsSkin(
   matName: string | undefined,
   role?: "body" | "head" | "acc",
   alphaMode?: string,
+  positions?: Float32Array,
 ): boolean {
+  if (role === "head") {
+    return classifyRosterHeadPart(matName, alphaMode, positions) === "skin";
+  }
   const name = matName ?? "";
   if (
     /hair|kami|dread|braid|eye|tooth|teeth|^ha\d*$|lash|matsu|glass|lenz|earring|belt|jean|shoe|boot|pant|short|trunk|wrist|tape|glove|shirt|jacket|vest|mask|pad|knee|hiji|elbow/i.test(
@@ -317,14 +376,7 @@ export function rosterMaterialIsSkin(
   ) {
     return false;
   }
-  if (/face|neck|head|body|arm|hand|leg|skin|torso|momo|koshi|tatto|sune|ude|kata/i.test(name)) {
-    return true;
-  }
-  // Generic opaque face/skin materials on SvR female heads (e.g. Eve's `Material6(OPAQUE)`)
-  if (role === "head" && alphaMode !== "BLEND" && /^Material\d*$/i.test(name)) {
-    return true;
-  }
-  return false;
+  return /face|neck|head|body|arm|hand|leg|skin|torso|momo|koshi|tatto|sune|ude|kata/i.test(name);
 }
 
 export function layerMapOf(state: Creator2State, catKey: string): Record<string, Creator2LayerPick> {
@@ -375,6 +427,7 @@ export function validateState(raw: unknown, catalog: Creator2Catalog): Creator2S
       ...n,
       ...s,
       name: String(s.name ?? n.name).slice(0, 28),
+      eyeColor: typeof s.eyeColor === "string" ? s.eyeColor : null,
       body: { ...s.body, layers: { ...(s.body.layers ?? {}) } },
       head: { ...s.head, hair: normalizedHair, layers: { ...(s.head.layers ?? {}) } },
       acc: (Array.isArray(s.acc) ? s.acc : []).filter(
@@ -540,7 +593,13 @@ export function recipeForSlot(
     if (o?.tex[part]) {
       out.push([
         o.tex[part],
-        kind === "hair" ? state.hairColor : kind === "skin" ? state.skin : pick?.color ?? null,
+        kind === "hair"
+          ? state.hairColor
+          : kind === "skin"
+            ? state.skin
+            : kind === "eye"
+              ? state.eyeColor
+              : pick?.color ?? null,
         kind,
       ]);
     }
@@ -548,7 +607,7 @@ export function recipeForSlot(
 
   if (cls === "h") {
     if (part.startsWith("eye")) {
-      add("eye");
+      add("eye", "eye");
       add("paint");
       add("mask");
       return out.slice(-1);

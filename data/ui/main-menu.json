@@ -537,6 +537,20 @@
           }
         },
         {
+          "id": "creator_parts_2",
+          "displayName": "Creator Parts 2",
+          "target": "settings.creator_parts_2",
+          "instructions": {
+            "title": "<< Creator Parts 2 >>",
+            "blocks": [
+              {
+                "type": "paragraph",
+                "text": "Rename, organize into folders, categorize, hide, and preview every mesh, texture, attire, and part used in HD Character Creator 2."
+              }
+            ]
+          }
+        },
+        {
           "id": "controls",
           "displayName": "Controls",
           "target": "settings.controls",

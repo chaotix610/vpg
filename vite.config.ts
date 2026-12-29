@@ -2,13 +2,14 @@ import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 import { creatorParts } from "./tools/creator-parts.ts";
+import { creator2Parts } from "./tools/creator2-parts.ts";
 import { assetManifest } from "./tools/asset-manifest.ts";
 
 export default defineConfig({
   // Relative base so the built viewer works from any sub-path (e.g. GitHub Pages).
   base: "./",
   publicDir: "public",
-  plugins: [vue(), assetManifest(), creatorParts()],
+  plugins: [vue(), assetManifest(), creatorParts(), creator2Parts()],
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),

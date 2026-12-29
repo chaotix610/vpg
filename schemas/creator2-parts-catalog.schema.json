@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HD Character Creator 2 Parts Catalog",
+  "type": "object",
+  "required": ["$schema", "version", "folders", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "type": "integer", "minimum": 1 },
+    "folders": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["id", "label"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "type": "string", "minLength": 1 },
+            "label": { "type": "string", "minLength": 1, "maxLength": 80 }
+          }
+        }
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "category", "kind", "kit"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "category": { "type": "string", "minLength": 1 },
+          "subcategory": { "type": "string" },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "body-preset",
+              "head-preset",
+              "roster-body",
+              "roster-head",
+              "roster-face",
+              "roster-hair",
+              "roster-outfit",
+              "layer",
+              "hair-mesh",
+              "jacket-mesh",
+              "jacket-texture",
+              "pants-mesh",
+              "pants-texture",
+              "accessory",
+              "mascot-head",
+              "mascot-suit"
+            ]
+          },
+          "kit": { "type": "string", "enum": ["10", "09", "r", "preset"] },
+          "layerKey": { "type": "string" },
+          "optionId": { "type": "string" },
+          "meshRef": { "type": "string" },
+          "textureRef": { "type": "string" },
+          "thumbKey": { "type": "string" },
+          "year": { "type": "integer" },
+          "wrestlerName": { "type": "string" },
+          "hidden": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}
