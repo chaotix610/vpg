@@ -6,13 +6,13 @@
 -->
 <template>
   <div v-if="ended" class="session-screen"><h1>Session ended</h1><button @click="ended = false">Return to Main Menu</button></div>
-  <MainMenu v-else :start-in-viewer="startInViewer" @exit="ended = true" />
+  <MainMenu v-else :start-in-viewer="startInViewer" :start-in-creator2="startInCreator2" @exit="ended = true" />
 </template>
 
 <script lang="ts">
 import { defineComponent } from "vue";
 import MainMenu from "./MainMenu.vue";
-import { hasViewerHash } from "@/app/viewerHash";
+import { hasUnifiedQuery, hasViewerHash } from "@/app/viewerHash";
 
 export default defineComponent({
   name: "App",
@@ -22,6 +22,8 @@ export default defineComponent({
       ended: false,
       // A viewer bookmark (#character=…&animation=…) skips the menus.
       startInViewer: hasViewerHash(),
+      // ?unified=male|female opens HD Character Creator 2 on that base mesh.
+      startInCreator2: !hasViewerHash() && hasUnifiedQuery(),
     };
   },
 });

@@ -13,12 +13,17 @@ import {
   type Creator2State,
   type PlannedPiece,
 } from "./creator2Types";
+import { Creator2UnifiedStore } from "./creator2UnifiedStore";
 
 export interface ComposedCreator2Image {
   w: number;
   h: number;
   data: Uint8ClampedArray;
   alpha: "OPAQUE" | "MASK" | "BLEND";
+  /** Texture addressing for U and V: C(lamp), R(epeat) or M(irror). Clamped when absent. */
+  wrap?: string;
+  /** Filtered sampling instead of the SvR parts' crisp nearest-texel look. */
+  smooth?: boolean;
 }
 
 interface DataSink {
@@ -232,6 +237,8 @@ export function dyePixels(d: Uint8ClampedArray, color: string, hair: boolean): U
 
 export class Creator2DataStore {
   readonly baseUrl: string;
+  /** The unified base meshes and parts, when they are installed. */
+  readonly unified: Creator2UnifiedStore;
   catalog: Creator2Catalog | null = null;
   thumbs: Record<string, string> = {};
   readonly bytes = new Map<string, Uint8Array>();
@@ -243,6 +250,7 @@ export class Creator2DataStore {
 
   constructor(baseUrl = `${import.meta.env.BASE_URL}assets/characters/creator2/`) {
     this.baseUrl = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
+    this.unified = new Creator2UnifiedStore(`${this.baseUrl}unified/`);
     this.sink = {
       asset: (id, b64) => {
         this.bytes.set(id, decodeBase64(b64));

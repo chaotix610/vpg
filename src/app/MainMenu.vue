@@ -145,8 +145,8 @@ const PAGES_WITHOUT_HEADING = new Set(["multiPlay", "singlePlay", "settings"]);
 
 /** The Settings page, which holds the viewer, sits under the root page. */
 const VIEWER_PAGE_STACK = [ROOT_PAGE, "settings"];
-const viewerRow = () =>
-  Math.max(0, pageByKey("settings")?.menuItems.findIndex((item) => item.target === ROUTE_ANIMATION_VIEWER) ?? 0);
+const settingsRow = (route: string) =>
+  Math.max(0, pageByKey("settings")?.menuItems.findIndex((item) => item.target === route) ?? 0);
 
 export default defineComponent({
   name: "MainMenu",
@@ -172,15 +172,21 @@ export default defineComponent({
   props: {
     /** Open straight into the animation viewer (the page was loaded from a viewer bookmark). */
     startInViewer: { type: Boolean, default: false },
+    /** Open straight into HD Character Creator 2 (the address names a unified base mesh). */
+    startInCreator2: { type: Boolean, default: false },
   },
   emits: ["exit"],
 
   data() {
     return {
       /** Page history; the last entry is what is on screen. */
-      stack: (this.startInViewer ? [...VIEWER_PAGE_STACK] : [ROOT_PAGE]) as string[],
-      // On a bookmark, back out of the viewer onto its own Settings row.
-      cursor: this.startInViewer ? viewerRow() : 0,
+      stack: (this.startInViewer || this.startInCreator2 ? [...VIEWER_PAGE_STACK] : [ROOT_PAGE]) as string[],
+      // On a bookmark, back out of the screen onto its own Settings row.
+      cursor: this.startInViewer
+        ? settingsRow(ROUTE_ANIMATION_VIEWER)
+        : this.startInCreator2
+          ? settingsRow(ROUTE_HD_CHARACTER_CREATOR_2)
+          : 0,
       showInstructions: false,
       mapperOpen: false,
       animationViewerOpen: this.startInViewer,
@@ -188,7 +194,7 @@ export default defineComponent({
       arenaEditorOpen: false,
       characterEditorOpen: false,
       hdCharacterEditorOpen: false,
-      hdCharacterCreator2Open: false,
+      hdCharacterCreator2Open: this.startInCreator2,
       creatorPartsOpen: false,
       creatorParts2Open: false,
       testRoomOpen: false,

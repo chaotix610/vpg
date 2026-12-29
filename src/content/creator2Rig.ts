@@ -234,7 +234,7 @@ const T: Record<string, Vec3> = Object.fromEntries(VPG2_TEMPLATE.map((b) => [b.n
 const BREASTS = ["breast_l", "breast_r"] as const;
 const BREAST_PARENT = "spine_03";
 const BREAST_ROTATION: Quat = [Math.SQRT1_2, 0, 0, Math.SQRT1_2];
-const BREAST_LENGTH = 0.07;
+export const BREAST_LENGTH = 0.07;
 
 export const VPG2_INDEX: Readonly<Record<string, number>> = Object.fromEntries(
   [...VPG2_TEMPLATE.map((b) => b.name), ...BREASTS].map((name, i) => [name, i]),
@@ -333,7 +333,7 @@ export function readGlb(u8: Uint8Array): ParsedGlbChunks {
 
 type TypedAccessorArray = Float32Array | Uint8Array | Uint16Array | Uint32Array;
 
-function accessor({ j, b }: ParsedGlbChunks, i: number): TypedAccessorArray {
+export function readAccessor({ j, b }: ParsedGlbChunks, i: number): TypedAccessorArray {
   const a = j.accessors[i];
   const v = j.bufferViews[a.bufferView];
   const A = TYPES[a.componentType];
@@ -399,7 +399,7 @@ function addNormals(prims: Vpg2Primitive[]): void {
   });
 }
 
-function setWeights(p: Vpg2Primitive, i: number, map: Map<number, number>): void {
+export function setWeights(p: Vpg2Primitive, i: number, map: Map<number, number>): void {
   const top = [...map]
     .filter((e) => e[1] > 1e-4)
     .sort((a, b) => b[1] - a[1])
@@ -422,7 +422,7 @@ export function parsePieceGlb(u8: Uint8Array): Vpg2ParsedPiece {
 
   if (skin) {
     const all = skin.joints.map((idx) => j.nodes[idx].name ?? "");
-    const inv = accessor(glb, skin.inverseBindMatrices) as Float32Array;
+    const inv = readAccessor(glb, skin.inverseBindMatrices) as Float32Array;
     all.forEach((name, i) => {
       const to = NAMES[name];
       if (!to) throw new Error(`No VPG bone for "${name}"`);
@@ -438,12 +438,12 @@ export function parsePieceGlb(u8: Uint8Array): Vpg2ParsedPiece {
   }
 
   const prims: Vpg2Primitive[] = j.meshes[node.mesh].primitives.map(({ attributes: A, indices, material }) => {
-    const ix = accessor(glb, indices);
+    const ix = readAccessor(glb, indices);
     const ixArr = Array.from({ length: ix.length }, (_, k) => ix[k]);
     const used = [...new Set(ixArr)].sort((a, b) => a - b);
     const to = new Map(used.map((v, i) => [v, i]));
     const pick = (k: string, w: number) => {
-      const d = accessor(glb, A[k]);
+      const d = readAccessor(glb, A[k]);
       const o = new Float32Array(used.length * w);
       used.forEach((v, i) => {
         for (let c = 0; c < w; c += 1) o[i * w + c] = d[v * w + c];
@@ -531,14 +531,14 @@ function placeBones(P: Record<string, Vec3>, toe: { l: number; r: number }): Rec
   return N;
 }
 
-interface ExtraBoneSpec {
+export interface ExtraBoneSpec {
   name: string;
   parent: string;
   world: Quat;
   head: Vec3;
 }
 
-function buildSkeleton(N: Record<string, Vec3>, extra: ExtraBoneSpec[]): Vpg2Bone[] {
+export function buildSkeleton(N: Record<string, Vec3>, extra: ExtraBoneSpec[]): Vpg2Bone[] {
   const bones: Vpg2Bone[] = [];
   const by: Record<string, Vpg2Bone> = {};
   const list: Array<Vpg2TemplateBone | ExtraBoneSpec> = [...VPG2_TEMPLATE, ...extra];
@@ -598,6 +598,23 @@ function addBreasts(prims: Vpg2Primitive[], N: Record<string, Vec3>, tall: numbe
     (leftTip[1] + rightTip[1]) / 2,
     (leftTip[2] + rightTip[2]) / 2,
   ];
+  skinBreasts(prims, tip, tall);
+  return breastBones([tip[0], tip[1], tip[2] - BREAST_LENGTH], [-tip[0], tip[1], tip[2] - BREAST_LENGTH]);
+}
+
+/** The two extra bones of the 73-bone female rig, at the given joint positions. */
+export function breastBones(left: Vec3, right: Vec3): ExtraBoneSpec[] {
+  return BREASTS.map((name, s) => ({
+    name,
+    parent: BREAST_PARENT,
+    world: BREAST_ROTATION,
+    head: s ? right : left,
+  }));
+}
+
+/** Blend chest weights onto the breast bones around `tip` (the left one; the right is its mirror). */
+export function skinBreasts(prims: readonly Vpg2Primitive[], tip: Vec3, tall: number): void {
+  const k = tall / 1.75;
   const follow = (x: number, y: number, z: number) => {
     const dx = (x - tip[0]) / k;
     const dy = (y - tip[1]) / k;
@@ -605,24 +622,23 @@ function addBreasts(prims: Vpg2Primitive[], N: Record<string, Vec3>, tall: numbe
     const t = Math.min(1, Math.max(0, (1 - Math.hypot(dx / 0.085, dy / (dy > 0 ? 0.15 : 0.085), dz / 0.11)) / 0.7));
     return t * t * (3 - 2 * t);
   };
-  each((x, y, z, p, i) => {
-    const pull = [follow(x, y, z), follow(-x, y, z)].map((w) => (w > 0.004 ? w : 0));
-    const sum = pull[0] + pull[1];
-    if (!sum) return;
-    const share = Math.min(1, sum);
-    const w = new Map<number, number>();
-    for (let c = i * 4; c < i * 4 + 4; c += 1) {
-      if (p.weights[c]) w.set(p.joints[c], p.weights[c] * (1 - share));
+  for (const p of prims) {
+    for (let i = 0; i < p.positions.length / 3; i += 1) {
+      const x = p.positions[i * 3];
+      const y = p.positions[i * 3 + 1];
+      const z = p.positions[i * 3 + 2];
+      const pull = [follow(x, y, z), follow(-x, y, z)].map((w) => (w > 0.004 ? w : 0));
+      const sum = pull[0] + pull[1];
+      if (!sum) continue;
+      const share = Math.min(1, sum);
+      const w = new Map<number, number>();
+      for (let c = i * 4; c < i * 4 + 4; c += 1) {
+        if (p.weights[c]) w.set(p.joints[c], p.weights[c] * (1 - share));
+      }
+      pull.forEach((v, s) => w.set(VPG2_INDEX[BREASTS[s]], (v / sum) * share));
+      setWeights(p, i, w);
     }
-    pull.forEach((v, s) => w.set(VPG2_INDEX[BREASTS[s]], (v / sum) * share));
-    setWeights(p, i, w);
-  });
-  return BREASTS.map((name, s) => ({
-    name,
-    parent: BREAST_PARENT,
-    world: BREAST_ROTATION,
-    head: [s ? -tip[0] : tip[0], tip[1], tip[2] - BREAST_LENGTH] as Vec3,
-  }));
+  }
 }
 
 const HIP = 9.6875;

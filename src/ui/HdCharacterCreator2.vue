@@ -2,7 +2,8 @@
   HD Character Creator 2 — Vite + Vue 3 + TypeScript + Babylon.js 9.x.
   Matches VPG's original & HD Character Creator layout and 17 Appearance
   categories (`data/creator/menus.json`) using `src/ui/configuration-menus/`,
-  with deduplicated roster wrestlers (preserving every year's outfits),
+  with one roster entry per wrestler (their newest version), wrestlers built
+  from the unified base meshes when those are installed,
   morph-based body & head shaping, unified Body skin tone, dedicated Face eye
   colour, separated clothing meshes/textures, and live `Creator Parts 2`
   catalog integration.
@@ -33,6 +34,10 @@
         <canvas
           ref="stageCanvas"
           class="stage-canvas"
+          :data-ready="stageReady && !loadingParts"
+          :data-unified="stats?.unified ? state.unified?.sex : undefined"
+          :data-bones="stats?.bones"
+          :data-collar-gap-mm="stats?.collarGapMm?.toFixed(4)"
           aria-label="3D Wrestler preview. Drag to orbit, scroll to zoom."
         />
 
@@ -148,24 +153,13 @@
           <ConfigMenuBar
             v-for="(opt, idx) in optionMenuItems"
             :key="opt.id"
-            :as="opt.kind === 'attire' ? 'div' : 'button'"
-            :variant="opt.kind === 'attire' ? 'value' : 'option'"
+            variant="option"
             :active="!optionsFocusBack && optionsCursor === idx"
             :data-option-id="opt.id"
             @mouseenter="optionsFocusBack = false; optionsCursor = idx"
             @click="activateOption(idx)"
           >
-            <template v-if="opt.kind === 'attire'">
-              <span class="game-bar__k">ATTIRE</span>
-              <span class="game-bar__v">
-                <button type="button" class="arrow-btn" aria-label="Previous attire" @click.stop="stepWrestlerAttire(-1)">&#9664;</button>
-                <span class="val-text">{{ activeAttireLabel }}</span>
-                <button type="button" class="arrow-btn" aria-label="Next attire" @click.stop="stepWrestlerAttire(1)">&#9654;</button>
-              </span>
-            </template>
-            <template v-else>
-              {{ opt.label }}
-            </template>
+            {{ opt.label }}
           </ConfigMenuBar>
         </nav>
       </section>
@@ -250,7 +244,20 @@
               <span>BODY MORPHS</span>
               <button type="button" class="mini-action" @click="resetBodyMorph">RESET</button>
             </div>
-            <div v-if="state.bodyMorph.shapeSrc" class="morph-row">
+            <div v-if="state.unified?.bodyMorph" class="morph-row">
+              <label for="c2-unified-body-blend">BUILD BLEND</label>
+              <input
+                id="c2-unified-body-blend"
+                type="range"
+                min="0"
+                max="1"
+                step="0.02"
+                :value="state.unified.bodyAmount"
+                @input="onUnifiedBlend('bodyAmount', +($event.target as HTMLInputElement).value)"
+              />
+              <output>{{ Math.round(state.unified.bodyAmount * 100) }}%</output>
+            </div>
+            <div v-if="!state.unified && state.bodyMorph.shapeSrc" class="morph-row">
               <label for="c2-body-blend">SHAPE BLEND</label>
               <input
                 id="c2-body-blend"
@@ -291,7 +298,7 @@
               />
               <output>{{ Math.round(state.bulk * 100) }}%</output>
             </div>
-            <div v-for="sl in BODY_MORPH_SLIDERS" :key="sl.key" class="morph-row">
+            <div v-for="sl in bodySliders" :key="sl.key" class="morph-row">
               <label :for="`c2-bm-${sl.key}`">{{ sl.label }}</label>
               <input
                 :id="`c2-bm-${sl.key}`"
@@ -312,7 +319,20 @@
               <span>HEAD SHAPE MORPHS</span>
               <button type="button" class="mini-action" @click="resetHeadMorph">RESET</button>
             </div>
-            <div v-if="state.headMorph.shapeSrc" class="morph-row">
+            <div v-if="state.unified?.headMorph" class="morph-row">
+              <label for="c2-unified-head-blend">SHAPE BLEND</label>
+              <input
+                id="c2-unified-head-blend"
+                type="range"
+                min="0"
+                max="1"
+                step="0.02"
+                :value="state.unified.headAmount"
+                @input="onUnifiedBlend('headAmount', +($event.target as HTMLInputElement).value)"
+              />
+              <output>{{ Math.round(state.unified.headAmount * 100) }}%</output>
+            </div>
+            <div v-if="!state.unified && state.headMorph.shapeSrc" class="morph-row">
               <label for="c2-head-blend">SHAPE BLEND</label>
               <input
                 id="c2-head-blend"
@@ -603,13 +623,22 @@ import {
   MASCOT_HEAD_LABELS,
   MASCOT_SUIT_DEFS,
   deduplicateRoster,
-  findDeduplicatedWrestler,
   indexCreator2Parts,
   loadCreator2PartsCatalog,
+  unifiedPartId,
   type Creator2PartItem,
   type Creator2PartsCatalogFile,
   type DeduplicatedRosterWrestler,
+  type UnifiedPartKind,
 } from "@/content/creator2Catalog";
+import {
+  PAINTED_HAIR,
+  newUnifiedState,
+  parseUnifiedQuery,
+  type UnifiedManifest,
+  type UnifiedPick,
+  type UnifiedSex,
+} from "@/content/creator2Unified";
 import { Creator2DataStore } from "@/content/creator2Data";
 import {
   BODY_PRESETS,
@@ -826,6 +855,7 @@ const pickerCursor = ref(0);
 const dataStore = new Creator2DataStore();
 const stage = shallowRef<Creator2Stage | null>(null);
 const catalog = shallowRef<Creator2Catalog | null>(null);
+const unifiedManifest = shallowRef<UnifiedManifest | null>(null);
 const partsCatalog = shallowRef<Creator2PartsCatalogFile | null>(null);
 const partsById = computed(() => (partsCatalog.value ? indexCreator2Parts(partsCatalog.value) : new Map<string, Creator2PartItem>()));
 const deduplicatedRoster = computed<DeduplicatedRosterWrestler[]>(() =>
@@ -862,7 +892,6 @@ const profileFocusBack = ref(false);
 
 const state = reactive<Creator2State>(newState());
 const savedList = ref<Creator2State[]>([]);
-const activeWrestlerKey = ref<string | null>(null);
 const activeSavedIndex = ref<number>(-1);
 let disposed = false;
 
@@ -934,24 +963,15 @@ const controllerHints = computed<ControllerHintItem[]>(() => {
     { icons: ["a"], label: "SELECT" },
     { icons: ["b"], label: "BACK" },
     { icons: ["z"], label: "CAM" },
+    { icons: ["l", "r"], label: "VIEW" },
     { icons: ["c"], label: "ORBIT / ZOOM" },
   ];
-});
-
-const activeRosterWrestler = computed<DeduplicatedRosterWrestler | undefined>(() => {
-  if (activeWrestlerKey.value) {
-    const byKey = deduplicatedRoster.value.find((w) => w.key === activeWrestlerKey.value);
-    if (byKey) return byKey;
-  }
-  return (
-    findDeduplicatedWrestler(deduplicatedRoster.value, state.head.src) ??
-    findDeduplicatedWrestler(deduplicatedRoster.value, state.body.src)
-  );
 });
 
 const billingText = computed(() => {
   const cat = catalog.value;
   if (!cat) return "";
+  if (state.unified) return `UNIFIED BASE (${state.unified.sex.toUpperCase()})`;
   const bodyLabel = isKit(state.body.src)
     ? `CUSTOM (${state.body.src === "10" ? "2010" : "2009"} KIT)`
     : isMascot(state.body.src)
@@ -970,21 +990,33 @@ const billingText = computed(() => {
 
 interface RosterMenuItem {
   key: string;
-  kind: "create" | "saved" | "roster";
+  kind: "create" | "unified" | "saved" | "roster";
   label: string;
   badge?: string;
   badgeTone?: "new" | "edited";
+  sex?: UnifiedSex;
   slot?: number;
   wrestlerId?: string;
   savedIndex?: number;
   roster?: DeduplicatedRosterWrestler;
 }
 
+const UNIFIED_BASES: ReadonlyArray<{ sex: UnifiedSex; name: string }> = [
+  { sex: "male", name: "Unified Base (Male)" },
+  { sex: "female", name: "Unified Base (Female)" },
+];
+
 const rosterMenuItems = computed<RosterMenuItem[]>(() => {
   const q = rosterSearch.value.trim().toLowerCase();
   const out: RosterMenuItem[] = [
     { key: "__create__", kind: "create", label: "+ NEW WRESTLER", badge: "NEW", badgeTone: "new" },
   ];
+  if (unifiedManifest.value) {
+    for (const { sex, name } of UNIFIED_BASES) {
+      if (q && !name.toLowerCase().includes(q)) continue;
+      out.push({ key: `unified:${sex}`, kind: "unified", label: name.toUpperCase(), badge: "BASE", badgeTone: "new", sex });
+    }
+  }
   savedList.value.forEach((entry, idx) => {
     if (q && !entry.name.toLowerCase().includes(q)) return;
     out.push({
@@ -1003,8 +1035,6 @@ const rosterMenuItems = computed<RosterMenuItem[]>(() => {
       key: `roster:${w.key}`,
       kind: "roster",
       label: w.name.toUpperCase(),
-      badge: w.attires.length > 1 ? `${w.attires.length} ATTIRES` : undefined,
-      badgeTone: "edited",
       slot: slot++,
       wrestlerId: w.primary.id,
       roster: w,
@@ -1013,24 +1043,10 @@ const rosterMenuItems = computed<RosterMenuItem[]>(() => {
   return out;
 });
 
-const optionMenuItems = computed(() => {
-  const items: Array<{ id: string; label: string; kind: "option" | "attire" }> = [
-    { id: "appearance", label: "APPEARANCE", kind: "option" },
-  ];
-  if (activeRosterWrestler.value && activeRosterWrestler.value.attires.length > 1) {
-    items.push({ id: "attire", label: "ATTIRE", kind: "attire" });
-  }
-  items.push({ id: "profile", label: "PROFILE & EXPORT", kind: "option" });
-  return items;
-});
-
-const activeAttireLabel = computed(() => {
-  const w = activeRosterWrestler.value;
-  if (!w) return "Custom";
-  const match = w.attires.find((a) => a.id === state.body.src);
-  if (match) return `${match.year} ATTIRE`;
-  return isKit(state.body.src) ? "CUSTOM KIT" : (rosterById(catalog.value!, state.body.src)?.name ?? "CUSTOM");
-});
+const optionMenuItems: ReadonlyArray<{ id: "appearance" | "profile"; label: string }> = [
+  { id: "appearance", label: "APPEARANCE" },
+  { id: "profile", label: "PROFILE & EXPORT" },
+];
 
 // ------------------------------------------------------------------ state helpers & stage sync
 
@@ -1048,6 +1064,7 @@ function snapshotState(): Creator2State {
     bulk: state.bulk,
     bodyMorph: state.bodyMorph,
     headMorph: state.headMorph,
+    unified: state.unified,
   });
 }
 
@@ -1065,6 +1082,7 @@ function applyStateObject(src: Creator2State): void {
   state.bulk = copy.bulk;
   state.bodyMorph = copy.bodyMorph ?? defaultBodyMorph();
   state.headMorph = copy.headMorph ?? defaultHeadMorph();
+  state.unified = copy.unified ?? null;
 }
 
 function persistCurrent(): void {
@@ -1081,6 +1099,7 @@ async function rebuild(frameAfter = false): Promise<void> {
     if (built && !disposed) {
       if (frameAfter) stage.value.frame();
       stats.value = stage.value.getStats();
+      if (stage.value.warnings.length) flash(stage.value.warnings[0].toUpperCase(), true);
     }
   } catch (err) {
     if (!disposed) flash(err instanceof Error ? err.message : String(err), true);
@@ -1110,7 +1129,6 @@ function setView(v: Creator2ViewId): void {
 let previewTimer = 0;
 
 function loadRosterWrestlerState(w: DeduplicatedRosterWrestler): void {
-  activeWrestlerKey.value = w.key;
   activeSavedIndex.value = -1;
   applyStateObject({
     ...newState(),
@@ -1118,6 +1136,16 @@ function loadRosterWrestlerState(w: DeduplicatedRosterWrestler): void {
     body: { src: w.primary.id, layers: {} },
     head: { src: w.primary.id, hair: "orig", special: "", layers: {} },
   });
+}
+
+/** The wrestler on screen was set up by the address, so selecting its row must not reset it. */
+let keepQueriedBase = false;
+
+function loadUnifiedBase(sex: UnifiedSex): void {
+  if (keepQueriedBase && state.unified?.sex === sex) return;
+  activeSavedIndex.value = -1;
+  const name = UNIFIED_BASES.find((b) => b.sex === sex)!.name;
+  applyStateObject({ ...newState(), name, unified: newUnifiedState(sex) });
 }
 
 function hoverRoster(idx: number, fromMouse = true): void {
@@ -1129,7 +1157,11 @@ function hoverRoster(idx: number, fromMouse = true): void {
   window.clearTimeout(previewTimer);
   previewTimer = window.setTimeout(() => {
     if (disposed || screen.value !== "roster") return;
-    if (item.kind === "roster" && item.roster) {
+    if (item.kind !== "unified") keepQueriedBase = false;
+    if (item.kind === "unified" && item.sex) {
+      loadUnifiedBase(item.sex);
+      void rebuild(true);
+    } else if (item.kind === "roster" && item.roster) {
       if (state.body.src !== item.roster.primary.id || state.head.src !== item.roster.primary.id) {
         loadRosterWrestlerState(item.roster);
         void rebuild(true);
@@ -1139,7 +1171,6 @@ function hoverRoster(idx: number, fromMouse = true): void {
       if (entry && catalog.value) {
         const v = validateState(clonePlain(entry), catalog.value);
         if (v) {
-          activeWrestlerKey.value = null;
           activeSavedIndex.value = item.savedIndex;
           applyStateObject(v);
           void rebuild(true);
@@ -1156,16 +1187,17 @@ function activateRoster(idx: number): void {
   rosterFocusBack.value = false;
   rosterCursor.value = idx;
   if (item.kind === "create") {
-    activeWrestlerKey.value = null;
     activeSavedIndex.value = -1;
     applyStateObject(newState());
+    void rebuild(true);
+  } else if (item.kind === "unified" && item.sex) {
+    loadUnifiedBase(item.sex);
     void rebuild(true);
   } else if (item.kind === "saved" && item.savedIndex != null) {
     const entry = savedList.value[item.savedIndex];
     if (entry && catalog.value) {
       const v = validateState(clonePlain(entry), catalog.value);
       if (v) {
-        activeWrestlerKey.value = null;
         activeSavedIndex.value = item.savedIndex;
         applyStateObject(v);
         void rebuild(true);
@@ -1175,6 +1207,7 @@ function activateRoster(idx: number): void {
     loadRosterWrestlerState(item.roster);
     void rebuild(true);
   }
+  keepQueriedBase = false;
   playMenuCue("confirm");
   optionsCursor.value = 0;
   optionsFocusBack.value = false;
@@ -1182,28 +1215,9 @@ function activateRoster(idx: number): void {
   setCamMode("body");
 }
 
-function stepWrestlerAttire(delta: -1 | 1): void {
-  const w = activeRosterWrestler.value;
-  if (!w || w.attires.length < 2) return;
-  const curIdx = Math.max(0, w.attires.findIndex((a) => a.id === state.body.src));
-  const nextIdx = (curIdx + delta + w.attires.length) % w.attires.length;
-  const attire = w.attires[nextIdx];
-  state.body = { src: attire.id, layers: {} };
-  if (state.bodyMorph.shapeSrc === attire.id) {
-    state.bodyMorph.shapeSrc = null;
-    state.bodyMorph.shapeAmount = 0;
-  }
-  playMenuCue("select");
-  void rebuild(false);
-}
-
 function activateOption(idx: number): void {
-  const item = optionMenuItems.value[idx];
+  const item = optionMenuItems[idx];
   if (!item) return;
-  if (item.kind === "attire") {
-    stepWrestlerAttire(1);
-    return;
-  }
   playMenuCue("confirm");
   if (item.id === "appearance") {
     appearanceFocus.value = { zone: "left", index: 0 };
@@ -1908,56 +1922,6 @@ function openLayerPicker(
   };
 }
 
-function openRosterAttirePicker(): void {
-  const items: PickerOption[] = [];
-  const activeW = activeRosterWrestler.value;
-  // Put current wrestler's historical attires first so swapping 2010/2009/2008 outfits is instant!
-  const ordered = activeW
-    ? [activeW, ...deduplicatedRoster.value.filter((w) => w.key !== activeW.key)]
-    : deduplicatedRoster.value;
-
-  for (const w of ordered) {
-    for (const attire of w.attires) {
-      const pid = `r:${attire.id}:outfit`;
-      if (isPartHidden(pid)) continue;
-      const isOwn = activeW?.key === w.key;
-      items.push({
-        id: pid,
-        label: partLabel(pid, attire.label),
-        tabId: isOwn ? "this-wrestler" : "all-roster",
-        selected: state.body.src === attire.id,
-        thumb: thumbOf(attire.id),
-        apply: () => {
-          state.body = { src: attire.id, layers: {} };
-          if (state.bodyMorph.shapeSrc === attire.id) {
-            state.bodyMorph.shapeSrc = null;
-            state.bodyMorph.shapeAmount = 0;
-          }
-          void rebuild(false);
-        },
-      });
-    }
-  }
-
-  const tabs: PickerTab[] = activeW
-    ? [
-        { id: "*", label: "ALL ATTIRES" },
-        { id: "this-wrestler", label: `${activeW.name.toUpperCase()} (${activeW.attires.length})` },
-        { id: "all-roster", label: "OTHER WRESTLERS" },
-      ]
-    : [];
-
-  picker.value = {
-    title: "ROSTER RING ATTIRE",
-    tabs,
-    activeTab: activeW && activeW.attires.length > 1 ? "this-wrestler" : "*",
-    items,
-    isColour: false,
-    hasThumbs: true,
-    query: "",
-  };
-}
-
 function openMeshCutPicker(kind: "pants" | "jacket"): void {
   if (!catalog.value) return;
   const isPants = kind === "pants";
@@ -2156,17 +2120,255 @@ function colourDisplay(hex: string | null | undefined, names: Record<string, str
   return names[hex.toLowerCase()] ?? hex.toUpperCase();
 }
 
+// ------------------------------------------------------------------ unified base mesh parts
+
+/** The female build of the unified body is a morph, so its slider is only for the SvR parts. */
+const bodySliders = computed(() =>
+  state.unified ? BODY_MORPH_SLIDERS.filter((sl) => sl.key !== "feminine") : BODY_MORPH_SLIDERS,
+);
+
+function onUnifiedBlend(field: "bodyAmount" | "headAmount", val: number): void {
+  if (!state.unified) return;
+  state.unified[field] = val;
+  stage.value?.fitRig(snapshotState());
+  stats.value = stage.value?.getStats() ?? stats.value;
+  persistCurrent();
+}
+
+/** Installed, visible parts of one kind, in the category they were filed under in Creator Parts 2. */
+function unifiedParts(kind: UnifiedPartKind, categoryId: string): Creator2PartItem[] {
+  const m = unifiedManifest.value;
+  if (!m || !partsCatalog.value) return [];
+  const lists: Record<UnifiedPartKind, ReadonlyArray<{ id: string }>> = {
+    "unified-body-morph": m.bodyMorphs,
+    "unified-head-morph": m.headMorphs,
+    "unified-face": m.faces,
+    "unified-facial-hair": m.facialHair,
+    "unified-hairline": m.hairlines,
+    "unified-tattoo": m.tattoos,
+    "unified-clothing-layer": m.clothingLayers,
+    "unified-clothing-mesh": m.clothingMeshes,
+    "unified-hair-mesh": m.hairMeshes,
+  };
+  const installed = new Set(lists[kind].map((e) => e.id));
+  return partsCatalog.value.items.filter(
+    (item) => item.kind === kind && item.category === categoryId && !item.hidden && installed.has(item.optionId ?? ""),
+  );
+}
+
+function unifiedLabel(kind: UnifiedPartKind, id: string | null, none: string): string {
+  return id ? partLabel(unifiedPartId(kind, id), id) : none;
+}
+
+function openUnifiedPicker(
+  title: string,
+  kind: UnifiedPartKind,
+  categoryId: string,
+  isOn: (id: string) => boolean,
+  noneLabel: string,
+  choose: (id: string | null) => void,
+): void {
+  const used = new Set<string>();
+  const parts = unifiedParts(kind, categoryId).map((part): PickerOption => {
+    const id = part.optionId ?? "";
+    const tabId = part.subcategory ?? "";
+    used.add(tabId);
+    return { id: part.id, label: part.label, tabId, selected: isOn(id), apply: () => choose(id) };
+  });
+  picker.value = {
+    title,
+    tabs: tabsFromCategory(categoryId, used),
+    activeTab: "*",
+    items: [
+      {
+        id: "__none__",
+        label: noneLabel,
+        tabId: "__always__",
+        selected: !parts.some((p) => p.selected),
+        apply: () => choose(null),
+      },
+      ...parts,
+    ],
+    isColour: false,
+    hasThumbs: false,
+    query: "",
+  };
+}
+
+/** Rows for painted-on clothing and 3D garments: any number per category, each with its own dye. */
+function unifiedClothingRows(categoryId: string, rows: DetailRow[]): void {
+  const u = state.unified;
+  if (!u) return;
+  for (const [field, kind, label] of [
+    ["layers", "unified-clothing-layer", "SKIN-TIGHT"],
+    ["meshes", "unified-clothing-mesh", "3D GARMENT"],
+  ] as const) {
+    const here = new Set(unifiedParts(kind, categoryId).map((p) => p.optionId));
+    const worn = u[field].filter((p) => here.has(p.id));
+    rows.push({
+      key: `unified_${field}`,
+      label,
+      display: worn.map((p) => unifiedLabel(kind, p.id, "")).join(", ") || "None",
+      picker: () =>
+        openUnifiedPicker(label, kind, categoryId, (id) => worn.some((p) => p.id === id), "NONE", (id) => {
+          if (!id) u[field] = u[field].filter((p) => !here.has(p.id));
+          else if (worn.some((p) => p.id === id)) u[field] = u[field].filter((p) => p.id !== id);
+          else u[field] = [...u[field], { id, color: null }];
+          void rebuild(false);
+        }),
+    });
+    for (const pick of worn) {
+      const entry = (field === "layers" ? unifiedManifest.value?.clothingLayers : unifiedManifest.value?.clothingMeshes)?.find(
+        (e) => e.id === pick.id,
+      );
+      if (entry?.dyeable === false) continue;
+      const title = `${unifiedLabel(kind, pick.id, "").toUpperCase()} COLOUR`;
+      rows.push({
+        key: `unified_${field}_${pick.id}_color`,
+        label: title,
+        display: colourDisplay(pick.color, SWATCH_NAMES),
+        swatch: pick.color,
+        picker: () =>
+          openColourPicker(title, SWATCH_COLOURS, SWATCH_NAMES, pick.color, true, (c) => {
+            u[field] = u[field].map((p): UnifiedPick => (p.id === pick.id ? { ...p, color: c } : p));
+            void rebuild(false);
+          }),
+      });
+    }
+  }
+}
+
+/** The rows of the SvR layout that also make sense on a unified wrestler. */
+const UNIFIED_SHARED_ROWS = new Set(["skin_color", "eye_color", "hair_color", "ink_over"]);
+
+function unifiedDetailRows(categoryId: string): DetailRow[] {
+  const u = state.unified;
+  if (!u) return [];
+  const rows: DetailRow[] = [];
+  const single = (
+    key: string,
+    label: string,
+    kind: UnifiedPartKind,
+    id: string | null,
+    none: string,
+    set: (id: string | null) => void,
+  ) =>
+    rows.push({
+      key,
+      label,
+      display: unifiedLabel(kind, id, none),
+      picker: () =>
+        openUnifiedPicker(label, kind, categoryId, (x) => x === id, none.toUpperCase(), (next) => {
+          set(next);
+          void rebuild(false);
+        }),
+    });
+  const presets = <T extends { id: string; label: string }>(
+    key: string,
+    label: string,
+    list: readonly T[],
+    current: string,
+    apply: (id: string) => void,
+  ) => {
+    const at = list.findIndex((p) => p.id === current);
+    rows.push({
+      key,
+      label,
+      display: list[at]?.label ?? "Custom",
+      step: (delta) => {
+        apply(list[(Math.max(0, at) + delta + list.length) % list.length].id);
+        playMenuCue("select");
+      },
+    });
+  };
+
+  switch (categoryId) {
+    case "body": {
+      const toggle = () => {
+        const defaultName = (sex: UnifiedSex) => UNIFIED_BASES.find((b) => b.sex === sex)!.name;
+        const unnamed = state.name === defaultName(u.sex);
+        u.sex = u.sex === "male" ? "female" : "male";
+        if (unnamed) state.name = defaultName(u.sex);
+        playMenuCue("toggle");
+        void rebuild(true);
+      };
+      rows.push({
+        key: "unified_sex",
+        label: "BASE BODY",
+        display: u.sex === "male" ? "Male" : "Female",
+        step: toggle,
+        action: toggle,
+      });
+      single("unified_build", "BUILD", "unified-body-morph", u.bodyMorph, "Base", (id) => {
+        u.bodyMorph = id;
+        u.bodyAmount = 1;
+      });
+      presets("unified_physique", "PHYSIQUE", BODY_PRESETS.filter((p) => p.values.feminine === 0), state.bodyMorph.preset, applyBodyPreset);
+      break;
+    }
+    case "head":
+      single("unified_head", "HEAD SHAPE", "unified-head-morph", u.headMorph, "Base", (id) => {
+        u.headMorph = id;
+        u.headAmount = 1;
+      });
+      presets("unified_head_preset", "PROPORTIONS", HEAD_PRESETS, state.headMorph.preset, applyHeadPreset);
+      break;
+    case "face":
+      single("unified_face", "FACE", "unified-face", u.face, "Base", (id) => (u.face = id ?? ""));
+      break;
+    case "hair": {
+      single("unified_hair", "HAIR STYLE", "unified-hair-mesh", u.hair === PAINTED_HAIR ? null : u.hair, "Bald", (id) => (u.hair = id ?? ""));
+      // Bald hides a hairline, so choosing one without a hairstyle means wearing it by itself.
+      single("unified_hairline", "HAIRLINE", "unified-hairline", u.hair ? u.hairline : null, "None", (id) => {
+        u.hairline = id ?? "";
+        if (id && !u.hair) u.hair = PAINTED_HAIR;
+        if (!id && u.hair === PAINTED_HAIR) u.hair = "";
+      });
+      break;
+    }
+    case "facial_hair":
+      single("unified_facial_hair", "FACIAL HAIR", "unified-facial-hair", u.facialHair, "None", (id) => (u.facialHair = id ?? ""));
+      break;
+    case "tattoo":
+      rows.push({
+        key: "unified_tattoos",
+        label: "TATTOOS",
+        display: u.tattoos.map((id) => unifiedLabel("unified-tattoo", id, "")).join(", ") || "None",
+        picker: () =>
+          openUnifiedPicker("TATTOOS", "unified-tattoo", "tattoo", (id) => u.tattoos.includes(id), "NONE", (id) => {
+            if (!id) u.tattoos = [];
+            else if (u.tattoos.includes(id)) u.tattoos = u.tattoos.filter((t) => t !== id);
+            else u.tattoos = [...u.tattoos, id];
+            void rebuild(false);
+          }),
+      });
+      break;
+    default:
+      unifiedClothingRows(categoryId, rows);
+  }
+  return rows;
+}
+
 const detailRows = computed<DetailRow[]>(() => {
   const cat = activeCategory.value;
   if (!cat || !catalog.value) return [];
+  if (!state.unified) return partDetailRows(cat.id, catalog.value);
+  return [
+    ...unifiedDetailRows(cat.id),
+    ...partDetailRows(cat.id, catalog.value).filter((row) => UNIFIED_SHARED_ROWS.has(row.key)),
+  ];
+});
+
+/** Rows for wrestlers made of SvR kit and roster parts. */
+function partDetailRows(categoryId: string, runtime: Creator2Catalog): DetailRow[] {
   const rows: DetailRow[] = [];
 
-  switch (cat.id) {
+  switch (categoryId) {
     case "body": {
       const buildLabel = state.bodyMorph.shapeSrc
         ? partLabel(
             `r:${state.bodyMorph.shapeSrc}:body-shape`,
-            `${rosterById(catalog.value, state.bodyMorph.shapeSrc)?.name ?? state.bodyMorph.shapeSrc} Build`,
+            `${rosterById(runtime, state.bodyMorph.shapeSrc)?.name ?? state.bodyMorph.shapeSrc} Build`,
           )
         : state.bodyMorph.preset === "custom"
           ? "Custom Morph"
@@ -2198,7 +2400,7 @@ const detailRows = computed<DetailRow[]>(() => {
         },
       });
       if (isKit(state.body.src)) {
-        const sizes = Object.keys(catalog.value.kits[state.body.src].skin) as Creator2BodySize[];
+        const sizes = Object.keys(runtime.kits[state.body.src].skin) as Creator2BodySize[];
         const curSize = state.body.size ?? "mm";
         rows.push({
           key: "body_skin_detail",
@@ -2219,7 +2421,7 @@ const detailRows = computed<DetailRow[]>(() => {
       const headLabel = state.headMorph.shapeSrc
         ? partLabel(
             `r:${state.headMorph.shapeSrc}:head-shape`,
-            `${rosterById(catalog.value, state.headMorph.shapeSrc)?.name ?? state.headMorph.shapeSrc} Head`,
+            `${rosterById(runtime, state.headMorph.shapeSrc)?.name ?? state.headMorph.shapeSrc} Head`,
           )
         : state.headMorph.preset === "custom"
           ? "Custom Morph"
@@ -2236,7 +2438,7 @@ const detailRows = computed<DetailRow[]>(() => {
           playMenuCue("select");
         },
       });
-      const specialIdx = state.head.special ? catalog.value.kits["10"].special.indexOf(state.head.special) : -1;
+      const specialIdx = state.head.special ? runtime.kits["10"].special.indexOf(state.head.special) : -1;
       rows.push({
         key: "mascot_head",
         label: "MASCOT HEAD",
@@ -2249,7 +2451,7 @@ const detailRows = computed<DetailRow[]>(() => {
     case "face": {
       const faceDisplay = isKit(state.head.src)
         ? layerDisplay("head", "face", `${state.head.src === "10" ? "2010" : "2009"} Default`)
-        : partLabel(`r:${state.head.src}:face`, rosterById(catalog.value, state.head.src)?.name ?? state.head.src);
+        : partLabel(`r:${state.head.src}:face`, rosterById(runtime, state.head.src)?.name ?? state.head.src);
       rows.push({ key: "face", label: "FACE", display: faceDisplay, picker: openFacePicker });
       rows.push({
         key: "eye_color",
@@ -2299,7 +2501,7 @@ const detailRows = computed<DetailRow[]>(() => {
           : parsed.kind === "orig"
             ? "Original"
             : parsed.kind === "roster"
-              ? partLabel(`r:${parsed.rosterId}:hair`, `${rosterById(catalog.value, parsed.rosterId)?.name ?? parsed.rosterId} Hair`)
+              ? partLabel(`r:${parsed.rosterId}:hair`, `${rosterById(runtime, parsed.rosterId)?.name ?? parsed.rosterId} Hair`)
               : partLabel(`${parsed.kit}:hair:${parsed.id}`, `${parsed.kit === "10" ? "2010" : "2009"} ${parsed.id}`);
       rows.push({ key: "hair_style", label: "HAIR STYLE", display: hairDisplay, picker: openHairPicker });
       rows.push({
@@ -2370,19 +2572,6 @@ const detailRows = computed<DetailRow[]>(() => {
       break;
 
     case "ring_attire": {
-      const rosterAttireDisplay =
-        !isKit(state.body.src) && !isMascot(state.body.src)
-          ? partLabel(
-              `r:${state.body.src}:outfit`,
-              rosterById(catalog.value, state.body.src)?.name ?? state.body.src,
-            )
-          : "Custom Kit";
-      rows.push({
-        key: "roster_attire",
-        label: "ROSTER ATTIRE",
-        display: rosterAttireDisplay,
-        picker: openRosterAttirePicker,
-      });
       rows.push({
         key: "trunks",
         label: "TRUNKS / TIGHTS",
@@ -2406,7 +2595,7 @@ const detailRows = computed<DetailRow[]>(() => {
         isKit(state.body.src) && state.body.pants
           ? partLabel(
               `${state.body.src}:pants-mesh:${state.body.pants}`,
-              PANTS_NAMES[Object.keys(catalog.value.kits[state.body.src].pants).indexOf(state.body.pants)] ?? state.body.pants,
+              PANTS_NAMES[Object.keys(runtime.kits[state.body.src].pants).indexOf(state.body.pants)] ?? state.body.pants,
             )
           : "None";
       rows.push({
@@ -2548,12 +2737,12 @@ const detailRows = computed<DetailRow[]>(() => {
         knee_pad: { key: "knee", label: "KNEE PADS", colorLabel: "KNEE PAD COLOUR" },
         feet: { key: "boot", label: "BOOTS", colorLabel: "BOOTS COLOUR" },
       };
-      const spec = map[cat.id];
+      const spec = map[categoryId];
       rows.push({
         key: spec.key,
         label: spec.label,
         display: layerDisplay("body", spec.key, "None"),
-        picker: () => openLayerPicker(spec.label, cat.id, "body", spec.key, true),
+        picker: () => openLayerPicker(spec.label, categoryId, "body", spec.key, true),
       });
       if (state.body.layers[spec.key]) {
         rows.push({
@@ -2575,7 +2764,7 @@ const detailRows = computed<DetailRow[]>(() => {
         isKit(state.body.src) && state.body.jacket
           ? partLabel(
               `${state.body.src}:jacket-mesh:${state.body.jacket}`,
-              JACKET_NAMES[Object.keys(catalog.value.kits[state.body.src].jackets).indexOf(state.body.jacket)] ?? state.body.jacket,
+              JACKET_NAMES[Object.keys(runtime.kits[state.body.src].jackets).indexOf(state.body.jacket)] ?? state.body.jacket,
             )
           : "None";
       rows.push({
@@ -2621,7 +2810,7 @@ const detailRows = computed<DetailRow[]>(() => {
   }
 
   return rows;
-});
+}
 
 function activateDetailRow(row: DetailRow): void {
   if (row.picker) {
@@ -2694,7 +2883,6 @@ async function onOpenFile(e: Event): Promise<void> {
       return;
     }
     applyStateObject(v);
-    activeWrestlerKey.value = null;
     activeSavedIndex.value = -1;
     playMenuCue("confirm");
     flash(`OPENED ${v.name.toUpperCase()}`);
@@ -2706,7 +2894,6 @@ async function onOpenFile(e: Event): Promise<void> {
 
 function onRandomize(): void {
   if (!catalog.value) return;
-  activeWrestlerKey.value = null;
   activeSavedIndex.value = -1;
   applyStateObject(randomizeState(catalog.value));
   playMenuCue("confirm");
@@ -2856,9 +3043,9 @@ function onVirtualInput(input: VirtualInput, repeat: boolean): void {
 
   if ((input === "l" || input === "r") && !repeat) {
     const dir = input === "r" ? 1 : -1;
-    if (activeRosterWrestler.value && activeRosterWrestler.value.attires.length > 1) {
-      stepWrestlerAttire(dir);
-    }
+    const at = VIEWS.findIndex((v) => v.id === view.value);
+    setView(VIEWS[(at + dir + VIEWS.length) % VIEWS.length].id);
+    playMenuCue("toggle");
     return;
   }
 
@@ -2900,8 +3087,7 @@ function onVirtualInput(input: VirtualInput, repeat: boolean): void {
   }
 
   if (screen.value === "options") {
-    const count = optionMenuItems.value.length;
-    const curOpt = optionMenuItems.value[optionsCursor.value];
+    const count = optionMenuItems.length;
     if (isUp || isDown) {
       ignoreHover.value = true;
       optionsFocusBack.value = false;
@@ -2918,9 +3104,7 @@ function onVirtualInput(input: VirtualInput, repeat: boolean): void {
         }
         return;
       }
-      if (curOpt?.kind === "attire") {
-        stepWrestlerAttire(isRight ? 1 : -1);
-      } else if (isRight) {
+      if (isRight) {
         optionsFocusBack.value = true;
         playMenuCue("move");
       }
@@ -3127,6 +3311,28 @@ function tickCamera(now: number): void {
 
 // ------------------------------------------------------------------ lifecycle
 
+/** Open on what the address asks for, e.g. `?unified=female&hair=sample_short_hair&view=clay&cam=face`. */
+function applyUnifiedQuery(q: NonNullable<ReturnType<typeof parseUnifiedQuery>>): void {
+  loadUnifiedBase(q.sex);
+  keepQueriedBase = true;
+  const u = state.unified!;
+  const m = unifiedManifest.value;
+  u.bodyMorph = q.bodyMorph ?? null;
+  u.headMorph = q.headMorph ?? null;
+  u.face = q.face ?? "";
+  u.facialHair = q.facialHair ?? "";
+  u.hairline = q.hairline ?? "";
+  u.hair = q.hair ?? (q.hairline ? PAINTED_HAIR : "");
+  u.tattoos = q.tattoos;
+  u.layers = q.clothing.filter((id) => m?.clothingLayers.some((e) => e.id === id)).map((id) => ({ id, color: null }));
+  u.meshes = q.clothing.filter((id) => m?.clothingMeshes.some((e) => e.id === id)).map((id) => ({ id, color: null }));
+  state.skin = q.skin ?? null;
+  state.eyeColor = q.eyes ?? null;
+  if (q.hairColor) state.hairColor = q.hairColor;
+  view.value = VIEWS.find((v) => v.id === q.view)?.id ?? "tex";
+  camMode.value = q.cam ?? "body";
+}
+
 let stopGamepad: (() => void) | null = null;
 
 onMounted(async () => {
@@ -3157,7 +3363,8 @@ onMounted(async () => {
     const cat = await dataStore.init();
     if (disposed) return;
     catalog.value = cat;
-    partsCatalog.value = await loadCreator2PartsCatalog(cat);
+    unifiedManifest.value = await dataStore.unified.manifest();
+    partsCatalog.value = await loadCreator2PartsCatalog(cat, unifiedManifest.value);
     if (disposed) return;
     kitsLoaded.value += 1;
     void dataStore.loadKit("09").then(() => {
@@ -3169,13 +3376,21 @@ onMounted(async () => {
       .map((entry) => validateState(entry, cat))
       .filter((entry): entry is Creator2State => Boolean(entry));
 
+    if (dataStore.unified.problem) flash(dataStore.unified.problem.toUpperCase(), true);
+
     // Preload John Cena (newest 2010 version) on initial Roster preview
     const dedup = deduplicatedRoster.value;
     const initial =
       dedup.find((w) => w.primary.id === "2010_Cena") ??
       dedup.find((w) => w.name.toLowerCase() === "john cena") ??
       dedup[0];
-    if (initial) {
+    const query = parseUnifiedQuery(location.search);
+    if (query && !unifiedManifest.value && !dataStore.unified.problem) flash("UNIFIED BASE MESHES ARE NOT INSTALLED", true);
+    if (query && unifiedManifest.value) {
+      applyUnifiedQuery(query);
+      const itemIdx = rosterMenuItems.value.findIndex((i) => i.sex === query.sex);
+      if (itemIdx >= 0) rosterCursor.value = itemIdx;
+    } else if (initial) {
       loadRosterWrestlerState(initial);
       const itemIdx = rosterMenuItems.value.findIndex((i) => i.wrestlerId === initial.primary.id);
       if (itemIdx >= 0) rosterCursor.value = itemIdx;
@@ -3184,6 +3399,8 @@ onMounted(async () => {
     await nextTick();
     if (!stageCanvas.value || disposed) return;
     stage.value = new Creator2Stage(stageCanvas.value, dataStore);
+    stage.value.view = view.value;
+    stage.value.camMode = camMode.value;
     stageReady.value = true;
     await rebuild(true);
   } catch (err) {
