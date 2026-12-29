@@ -8,3 +8,8 @@ export function hasViewerHash(): boolean {
   const p = new URLSearchParams(location.hash.slice(1));
   return p.has("character") || p.has("animation");
 }
+
+/** Whether the address asks for a unified base mesh (`?unified=male`), which HD Character Creator 2 shows. */
+export function hasUnifiedQuery(): boolean {
+  return /^(male|female)$/.test(new URLSearchParams(location.search).get("unified") ?? "");
+}

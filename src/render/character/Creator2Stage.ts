@@ -10,9 +10,9 @@ import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import type { Light } from "@babylonjs/core/Lights/light";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
-import type { AssetContainer } from "@babylonjs/core/assetContainer";
-import type { Material } from "@babylonjs/core/Materials/material";
-import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { AssetContainer } from "@babylonjs/core/assetContainer";
+import { Material } from "@babylonjs/core/Materials/material";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
@@ -35,6 +35,7 @@ import "../registerLoaders";
 import { ANIM_DIR, encodePath } from "@/content/animationLibrary";
 import { CREATOR_PREVIEW_ANIMATIONS } from "@/content/characterCatalog";
 import {
+  dyePixels,
   tintEyePixels,
   tintSkinPixels,
   type ComposedCreator2Image,
@@ -69,6 +70,18 @@ import {
   type Creator2ViewId,
   type PlannedPiece,
 } from "@/content/creator2Types";
+import {
+  PAINTED_HAIR,
+  assembleUnifiedRig,
+  planUnifiedMorphs,
+  type UnifiedAppliedMorph,
+  type UnifiedAssembledRig,
+  type UnifiedManifest,
+  type UnifiedMorphDelta,
+  type UnifiedParsedPiece,
+} from "@/content/creator2Unified";
+import { readGlbBaseColor, type PixelImage } from "@/content/creator2UnifiedStore";
+import { composeUnifiedLayers, dyeCloth, planUnifiedLayers } from "@/content/creator2UnifiedTexture";
 import { describeAsset, retarget, type LoadedAsset } from "@/render/viewer/retarget";
 
 interface LoadedPiece extends PlannedPiece {
@@ -78,6 +91,21 @@ interface LoadedPiece extends PlannedPiece {
   offset: Vec3;
   images?: Record<string, ComposedCreator2Image>;
   top?: number;
+  unified?: UnifiedPieceInfo;
+}
+
+/** Hair takes the hair colour, clothing its own dye. */
+interface UnifiedDye {
+  tint: "hair" | "dye";
+  color: string | null;
+}
+
+/** What a piece of the unified base meshes needs besides its Babylon meshes. */
+interface UnifiedPieceInfo {
+  source: UnifiedParsedPiece;
+  target: "body" | "head";
+  /** Textures currently shown, by material, as the recipe they were made from. */
+  painted: Map<string, string>;
 }
 
 interface OriginalSkinState {
@@ -89,6 +117,10 @@ export interface Creator2StageStats {
   bones: number;
   meshes: number;
   triangles: number;
+  /** Assembled from the unified base meshes. */
+  unified: boolean;
+  /** Neck seam gap of the unified base meshes after all morphs, in millimetres. */
+  collarGapMm: number | null;
 }
 
 const WRAP_MAP: Record<string, number> = {
@@ -156,10 +188,14 @@ export class Creator2Stage {
   private idleGroup: AnimationGroup | null = null;
   private buildTicket = 0;
   private lastState: Creator2State | null = null;
+  private unifiedManifest: UnifiedManifest | null = null;
+  private readonly unifiedMorphs = new Map<string, UnifiedMorphDelta>();
   private disposed = false;
 
   camMode: Creator2CamMode = "body";
   view: Creator2ViewId = "tex";
+  /** Parts the last build had to leave out, for the screen to report. */
+  warnings: string[] = [];
 
   constructor(canvas: HTMLCanvasElement, data: Creator2DataStore) {
     this.canvas = canvas;
@@ -261,6 +297,10 @@ export class Creator2Stage {
     return this.rig;
   }
 
+  private get unifiedRig(): UnifiedAssembledRig | null {
+    return this.rig && "collarGap" in this.rig ? (this.rig as UnifiedAssembledRig) : null;
+  }
+
   getStats(): Creator2StageStats | null {
     if (!this.rig) return null;
     let meshes = 0;
@@ -271,7 +311,14 @@ export class Creator2Stage {
         triangles += Math.floor(prim.indices.length / 3);
       }
     }
-    return { bones: this.rig.bones.length, meshes, triangles };
+    const unified = this.unifiedRig;
+    return {
+      bones: this.rig.bones.length,
+      meshes,
+      triangles,
+      unified: Boolean(unified),
+      collarGapMm: unified ? unified.collarGap * 1000 : null,
+    };
   }
 
   nudgeCamera(deltaAlpha: number, deltaRadius: number): void {
@@ -351,13 +398,25 @@ export class Creator2Stage {
   frame(): void {
     if (!this.lastState || !this.data.catalog) return;
     const s = this.lastState;
-    const bodyNeck =
-      isKit(s.body.src) || isMascot(s.body.src)
-        ? NECK_DEFAULT
-        : (rosterById(this.data.catalog, s.body.src)?.neck ?? NECK_DEFAULT);
-    const neck = bodyNeck[1] * s.height;
     const face = this.camMode === "face";
-    const top = Math.max(neck * 1.24, this.headTop() * s.height);
+    let neck: number;
+    let top: number;
+    const unified = this.unifiedRig;
+    if (unified) {
+      const units = unified.scale / VPG2_METRES;
+      neck = unified.bones[VPG2_INDEX.neck_01].head[1] * units;
+      top = 0;
+      for (const { positions: v } of unified.pieces[1]) {
+        for (let i = 1; i < v.length; i += 3) top = Math.max(top, v[i] * units);
+      }
+    } else {
+      const bodyNeck =
+        isKit(s.body.src) || isMascot(s.body.src)
+          ? NECK_DEFAULT
+          : (rosterById(this.data.catalog, s.body.src)?.neck ?? NECK_DEFAULT);
+      neck = bodyNeck[1] * s.height;
+      top = Math.max(neck * 1.24, this.headTop() * s.height);
+    }
     const high = top;
     const tall = face ? Math.max(5.5, (top - neck) * 1.7) : high * 1.34;
     const wide = face ? 5.5 : 10;
@@ -467,9 +526,10 @@ export class Creator2Stage {
   fitRig(state: Creator2State): void {
     this.lastState = state;
     if (!this.pieces.length || !this.pieces.every((p) => p.src && p.parts) || !this.data.catalog) return;
-    const prevFrame = this.idleGroup ? this.idleGroup.getCurrentFrame() : null;
-    this.idleGroup?.dispose();
-    this.idleGroup = null;
+    if (this.pieces[0].unified) {
+      this.fitUnifiedRig(state);
+      return;
+    }
 
     const female = Boolean(
       rosterById(this.data.catalog, state.body.src)?.female ||
@@ -487,18 +547,28 @@ export class Creator2Stage {
         ? (this.headProfileCache.get(state.headMorph.shapeSrc) ?? null)
         : null;
 
-    this.rig = assembleRig(
-      this.pieces.map((p) => ({ role: p.role, src: p.src!, offset: p.offset })),
-      {
-        height: state.height,
-        bulk: state.bulk,
-        female,
-        bodyMorph: state.bodyMorph,
-        headMorph: state.headMorph,
-        targetBodyProfile,
-        targetHeadProfile,
-      },
+    this.applyRig(
+      assembleRig(
+        this.pieces.map((p) => ({ role: p.role, src: p.src!, offset: p.offset })),
+        {
+          height: state.height,
+          bulk: state.bulk,
+          female,
+          bodyMorph: state.bodyMorph,
+          headMorph: state.headMorph,
+          targetBodyProfile,
+          targetHeadProfile,
+        },
+      ),
     );
+  }
+
+  /** Put assembled geometry on the Babylon meshes, on a new skeleton, and carry on the idle clip. */
+  private applyRig(rig: Vpg2AssembledRig): void {
+    const prevFrame = this.idleGroup ? this.idleGroup.getCurrentFrame() : null;
+    this.idleGroup?.dispose();
+    this.idleGroup = null;
+    this.rig = rig;
     this.buildSkeleton();
     this.pieces.forEach((p, i) => {
       p.parts!.forEach((m, k) => {
@@ -548,26 +618,9 @@ export class Creator2Stage {
       const bytes = this.data.bytes.get(p.id);
       if (!bytes) return null;
       const glb = p.src?.glb ?? parsePieceGlb(bytes).glb;
-      const gltfMat = glb.j.materials.find((m) => m.name === mat.name);
-      const texIdx = gltfMat?.pbrMetallicRoughness?.baseColorTexture?.index;
-      if (texIdx == null) return null;
-      const imgIdx = glb.j.textures?.[texIdx]?.source;
-      if (imgIdx == null) return null;
-      const imgDef = glb.j.images?.[imgIdx];
-      if (!imgDef) return null;
-      const bv = glb.j.bufferViews[imgDef.bufferView];
-      const o = bv.byteOffset ?? 0;
-      const slice = glb.b.slice(o, o + bv.byteLength);
-      const blob = new Blob([slice], { type: imgDef.mimeType || "image/png" });
-      const bmp = await createImageBitmap(blob);
-      const c = document.createElement("canvas");
-      c.width = bmp.width;
-      c.height = bmp.height;
-      const ctx = c.getContext("2d")!;
-      ctx.drawImage(bmp, 0, 0);
-      bmp.close();
-      const idata = ctx.getImageData(0, 0, c.width, c.height);
-      return { data: new Uint8ClampedArray(idata.data), w: c.width, h: c.height };
+      const at = glb.j.materials.findIndex((m) => m.name === mat.name);
+      if (glb.j.materials[at]?.pbrMetallicRoughness?.baseColorTexture == null) return null;
+      return readGlbBaseColor(glb, at);
     })().catch(() => null);
     this.rosterOrigPixels.set(mat, task);
     return task;
@@ -661,30 +714,35 @@ export class Creator2Stage {
       const im = await this.data.composeSlot(state, p.kit, slot, def, p);
       if (!im) continue;
       p.images[pbr.name] = im;
-      const t = new RawTexture(
-        im.data,
-        im.w,
-        im.h,
-        Engine.TEXTUREFORMAT_RGBA,
-        this.scene,
-        false,
-        false,
-        Texture.NEAREST_SAMPLINGMODE,
-      );
-      t.wrapU = WRAP_MAP[wrap[0]] ?? Texture.CLAMP_ADDRESSMODE;
-      t.wrapV = WRAP_MAP[wrap[1]] ?? Texture.CLAMP_ADDRESSMODE;
-      t.hasAlpha = im.alpha !== "OPAQUE";
-      pbr.albedoTexture?.dispose();
-      pbr.albedoTexture = t;
-      if (!this.paintedMats.has(pbr)) {
-        this.paintedMats.add(pbr);
-        pbr.onDisposeObservable.add(() => pbr.albedoTexture?.dispose());
-      }
-      pbr.useAlphaFromAlbedoTexture = true;
-      pbr.transparencyMode = ALPHA_TO_MODE[im.alpha];
-      pbr.needDepthPrePass = im.alpha === "BLEND";
-      this.clayCut(pbr);
+      this.showImage(pbr, im, wrap);
     }
+  }
+
+  /** Put a composed picture on a material this stage paints itself. */
+  private showImage(pbr: PBRMaterial, im: ComposedCreator2Image, wrap: string): void {
+    const t = new RawTexture(
+      im.data,
+      im.w,
+      im.h,
+      Engine.TEXTUREFORMAT_RGBA,
+      this.scene,
+      Boolean(im.smooth),
+      false,
+      im.smooth ? Texture.TRILINEAR_SAMPLINGMODE : Texture.NEAREST_SAMPLINGMODE,
+    );
+    t.wrapU = WRAP_MAP[wrap[0]] ?? Texture.CLAMP_ADDRESSMODE;
+    t.wrapV = WRAP_MAP[wrap[1]] ?? Texture.CLAMP_ADDRESSMODE;
+    t.hasAlpha = im.alpha !== "OPAQUE";
+    pbr.albedoTexture?.dispose();
+    pbr.albedoTexture = t;
+    if (!this.paintedMats.has(pbr)) {
+      this.paintedMats.add(pbr);
+      pbr.onDisposeObservable.add(() => pbr.albedoTexture?.dispose());
+    }
+    pbr.useAlphaFromAlbedoTexture = true;
+    pbr.transparencyMode = ALPHA_TO_MODE[im.alpha];
+    pbr.needDepthPrePass = im.alpha === "BLEND";
+    this.clayCut(pbr);
   }
 
   private takeParts(p: LoadedPiece): void {
@@ -761,6 +819,13 @@ export class Creator2Stage {
     if (this.disposed || !this.data.catalog) return false;
     this.lastState = state;
     const run = (this.buildTicket += 1);
+    this.warnings = [];
+    if (state.unified) {
+      const manifest = await this.data.unified.manifest();
+      if (run !== this.buildTicket || this.disposed) return false;
+      if (manifest) return this.buildUnified(state, manifest, run);
+      this.warnings.push(this.data.unified.problem ?? "Unified base meshes are not installed; showing the 2010 kit");
+    }
     const list = planPieces(state, this.data.catalog);
 
     const kits = new Set(list.map((p) => p.kit).filter((k): k is "09" | "10" => Boolean(k)));
@@ -859,6 +924,234 @@ export class Creator2Stage {
     this.fitRig(state);
     this.applyView();
     return true;
+  }
+
+  // -------------------------------------------------------------- unified base meshes
+
+  /** Assemble a wrestler from the unified base body, bald head, hair and garments. */
+  private async buildUnified(state: Creator2State, manifest: UnifiedManifest, run: number): Promise<boolean> {
+    const u = state.unified!;
+    const store = this.data.unified;
+    const stale = () => run !== this.buildTicket || this.disposed;
+    const warnings: string[] = [];
+    /** Parts other than the base meshes may be missing without stopping the build. */
+    const optional = <T>(job: Promise<T>): Promise<T | null> =>
+      job.catch((err: unknown) => {
+        warnings.push(err instanceof Error ? err.message : String(err));
+        return null;
+      });
+
+    interface Wanted extends UnifiedDye {
+      role: PlannedPiece["role"];
+      file: string;
+      target: "body" | "head";
+    }
+    const wanted: Wanted[] = [
+      { role: "body", file: manifest.baseBody, target: "body", tint: "dye", color: null },
+      { role: "head", file: manifest.baseHead, target: "head", tint: "dye", color: null },
+    ];
+    const hair = manifest.hairMeshes.find((h) => h.id === u.hair);
+    if (hair) wanted.push({ role: "hair", file: hair.file, target: "head", tint: "hair", color: state.hairColor });
+    else if (u.hair && u.hair !== PAINTED_HAIR) warnings.push(`Unified hair ${u.hair} is not in the manifest`);
+    for (const pick of u.meshes) {
+      const entry = manifest.clothingMeshes.find((m) => m.id === pick.id);
+      if (!entry) {
+        warnings.push(`Unified clothing ${pick.id} is not in the manifest`);
+        continue;
+      }
+      const color = entry.dyeable === false ? null : pick.color;
+      wanted.push({ role: "acc", file: entry.file, target: entry.target, tint: "dye", color });
+    }
+
+    const [sources] = await Promise.all([
+      Promise.all(
+        wanted.map((w, i) => (i < 2 ? store.piece(w.file, "base") : optional(store.piece(w.file, "part")))),
+      ),
+      ...(["body", "head"] as const)
+        .flatMap((target) => planUnifiedMorphs({ ...u, bodyAmount: 0.5, headAmount: 0.5 }, manifest, target))
+        .map(async ({ entry }) => {
+          const delta = await optional(store.morph(entry.file));
+          if (delta) this.unifiedMorphs.set(entry.file, entry.female ? { ...delta, female: true } : delta);
+        }),
+    ]);
+    if (stale()) return false;
+
+    const next: LoadedPiece[] = [];
+    const dropUnused = () => next.filter((p) => !this.pieces.includes(p)).forEach((p) => p.container.dispose());
+    try {
+      for (const [i, w] of wanted.entries()) {
+        const source = sources[i];
+        if (!source) continue;
+        const id = `unified/${w.file}`;
+        const old = this.pieces.find((p) => p.unified && p.id === id && p.role === w.role && !next.includes(p));
+        const piece = old ?? this.makeUnifiedPiece(id, w.role, w.target, source);
+        next.push(piece);
+        await this.paintUnifiedPiece(piece, w, state, manifest, warnings, stale);
+        if (stale()) {
+          dropUnused();
+          return false;
+        }
+      }
+    } catch (err) {
+      dropUnused();
+      throw err;
+    }
+
+    for (const old of this.pieces) if (!next.includes(old)) old.container.dispose();
+    this.pieces = next;
+    this.unifiedManifest = manifest;
+    this.fitRig(state);
+    this.applyView();
+    this.warnings = warnings;
+    const gap = this.unifiedRig?.baseCollarGap ?? 0;
+    if (gap > 1e-4) console.warn(`Unified base meshes: the neck seam is open by ${(gap * 1000).toFixed(2)} mm`);
+    return true;
+  }
+
+  private makeUnifiedPiece(
+    id: string,
+    role: PlannedPiece["role"],
+    target: "body" | "head",
+    source: UnifiedParsedPiece,
+  ): LoadedPiece {
+    const container = new AssetContainer(this.scene);
+    const listed = source.glb.j.materials ?? [];
+    // One entry per primitive, with names the painter and the exporter can rely on.
+    const taken = new Set<string>();
+    const materials = source.prims.map((prim) => {
+      const from = listed[prim.material];
+      const base = from?.name || `${role}_${prim.surface}`;
+      let name = base;
+      for (let n = 2; taken.has(name); n += 1) name = `${base}_${n}`;
+      taken.add(name);
+      return {
+        name,
+        doubleSided: from?.doubleSided,
+        alphaMode: from?.alphaMode,
+        alphaCutoff: from?.alphaCutoff,
+        pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.8 },
+      };
+    });
+    const parts = source.prims.map((prim, i) => {
+      const from = materials[i];
+      const mesh = new Mesh(`${id}#${i}`, this.scene);
+      const mat = new PBRMaterial(from.name, this.scene);
+      mat.backFaceCulling = !from.doubleSided;
+      mat.alphaCutOff = from.alphaCutoff ?? 0.5;
+      mesh.material = mat;
+      mesh.sideOrientation = Material.CounterClockWiseSideOrientation;
+      mesh.parent = this.holder;
+      mesh.alwaysSelectAsActiveMesh = true;
+      mesh.isPickable = false;
+      mesh.useVertexColors = Boolean(prim.colors);
+      mesh.setEnabled(false);
+      container.meshes.push(mesh);
+      container.materials.push(mat);
+      return mesh;
+    });
+    return {
+      role,
+      id,
+      container,
+      offset: [0, 0, 0],
+      parts,
+      images: {},
+      src: {
+        ...source,
+        glb: {
+          j: { nodes: [], meshes: [], accessors: [], bufferViews: [], materials },
+          b: new Uint8Array(0),
+        },
+        prims: source.prims.map((prim, i) => ({ ...prim, material: i })),
+      },
+      unified: { source, target, painted: new Map() },
+    };
+  }
+
+  private async paintUnifiedPiece(
+    p: LoadedPiece,
+    dye: UnifiedDye,
+    state: Creator2State,
+    manifest: UnifiedManifest,
+    warnings: string[],
+    stale: () => boolean,
+  ): Promise<void> {
+    const info = p.unified!;
+    const store = this.data.unified;
+    const base = p.role === "body" || p.role === "head";
+    for (const [i, prim] of info.source.prims.entries()) {
+      const mat = p.container.materials[i] as PBRMaterial;
+      const layers = base ? planUnifiedLayers(info.target, prim.surface, state, manifest) : [];
+      const recipe = JSON.stringify(base ? layers : [dye.tint, dye.color]);
+      if (info.painted.get(mat.name) === recipe) continue;
+
+      let im: ComposedCreator2Image;
+      if (base) {
+        const images: Array<PixelImage | null> = await Promise.all(
+          layers.map((layer) =>
+            store.pixels(layer.file).catch((err: unknown) => {
+              warnings.push(err instanceof Error ? err.message : String(err));
+              return null;
+            }),
+          ),
+        );
+        // Without its base picture a surface keeps the look the GLB came with.
+        const bottom = images[0] ?? (await readGlbBaseColor(info.source.glb, prim.material));
+        const stack = layers.flatMap((layer, k) => {
+          const image = k === 0 ? bottom : images[k];
+          return image ? [{ image, layer }] : [];
+        });
+        im = prim.surface === "skin" ? composeUnifiedLayers(stack) : composeUnifiedLayers(stack, bottom.w, bottom.h);
+      } else {
+        const own = await readGlbBaseColor(info.source.glb, prim.material);
+        const mode = info.source.glb.j.materials?.[prim.material]?.alphaMode;
+        const data = !dye.color
+          ? own.data
+          : dye.tint === "hair"
+            ? dyePixels(own.data, dye.color, true)
+            : dyeCloth(own.data, dye.color);
+        im = {
+          w: own.w,
+          h: own.h,
+          data,
+          alpha: mode === "BLEND" || mode === "MASK" ? mode : "OPAQUE",
+          wrap: own.wrap,
+          smooth: true,
+        };
+      }
+      // A newer build may already have painted this piece.
+      if (stale()) return;
+      p.images![mat.name] = im;
+      this.showImage(mat, im, im.wrap ?? "CC");
+      info.painted.set(mat.name, recipe);
+    }
+  }
+
+  private fitUnifiedRig(state: Creator2State): void {
+    const manifest = this.unifiedManifest;
+    if (!manifest || !state.unified) return;
+    const [body, head, ...rest] = this.pieces.map((p) => p.unified!);
+    const morphs = (target: "body" | "head"): UnifiedAppliedMorph[] =>
+      planUnifiedMorphs(state.unified!, manifest, target).flatMap(({ entry, amount }) => {
+        const delta = this.unifiedMorphs.get(entry.file);
+        return delta ? [{ delta, amount }] : [];
+      });
+    const rig = assembleUnifiedRig({
+      manifest,
+      body: body.source,
+      head: head.source,
+      attachments: rest.map(({ source, target }) => ({ src: source, target })),
+      bodyMorphs: morphs("body"),
+      headMorphs: morphs("head"),
+      bodySliders: state.bodyMorph,
+      headSliders: state.headMorph,
+      height: state.height,
+      bulk: state.bulk,
+    });
+    // `makeUnifiedPiece` lists one material per primitive; the exporter looks them up there.
+    for (const prims of rig.pieces) prims.forEach((prim, i) => (prim.material = i));
+    this.applyRig(rig);
+    for (const p of this.pieces) p.parts?.forEach((m) => m.setEnabled(true));
   }
 
   capturePng(): Promise<Blob | null> {
@@ -994,15 +1287,15 @@ export class Creator2Stage {
         const im = m.name ? p.images?.[m.name] : undefined;
         if (im && m.name) {
           const [slot, def, wrap] = m.name.split("|");
-          const wrapStr = wrap ?? "CC";
+          const wrapStr = wrap ?? im.wrap ?? "CC";
           J.images.push({
             name: slot.replace(":", "_"),
             mimeType: "image/png",
             bufferView: addView(await encodePng(im)),
           });
           J.samplers.push({
-            magFilter: 9728,
-            minFilter: 9728,
+            magFilter: im.smooth ? 9729 : 9728,
+            minFilter: im.smooth ? 9987 : 9728,
             wrapS: GLTF_WRAP_MAP[wrapStr[0]] ?? 33071,
             wrapT: GLTF_WRAP_MAP[wrapStr[1]] ?? 33071,
           });

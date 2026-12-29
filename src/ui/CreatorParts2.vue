@@ -1,7 +1,7 @@
 <!--
   Creator Parts 2 — Local catalog organizer & renamer for HD Character Creator 2.
-  Mirrors `src/ui/CreatorParts.vue` so parts, meshes, textures, layers, accessories,
-  and deduplicated roster attires can be renamed, hidden, grouped into custom
+  Mirrors `src/ui/CreatorParts.vue` so parts, meshes, textures, layers, and
+  accessories can be renamed, hidden, grouped into custom
   folders, moved across the 17 Appearance categories, previewed in 3D, and saved
   straight back to `data/creator2/parts-catalog.json`.
 -->
@@ -117,6 +117,7 @@
               <option value="09">2009 Kit</option>
               <option value="r">Roster</option>
               <option value="preset">Presets</option>
+              <option value="u">Unified</option>
             </select>
           </label>
         </div>
@@ -274,7 +275,7 @@
           <dt>Type</dt>
           <dd>{{ KIND_LABELS[selected.kind] ?? selected.kind }}</dd>
           <dt>Kit</dt>
-          <dd>{{ selected.kit === "10" ? "2010" : selected.kit === "09" ? "2009" : selected.kit === "r" ? "Roster" : "Preset" }}</dd>
+          <dd>{{ selected.kit === "10" ? "2010" : selected.kit === "09" ? "2009" : selected.kit === "r" ? "Roster" : selected.kit === "u" ? "Unified" : "Preset" }}</dd>
           <dt>Mesh ref</dt>
           <dd class="mono">{{ selected.meshRef ?? "None (texture / preset)" }}</dd>
           <dt>Texture ref</dt>
@@ -317,6 +318,7 @@ import {
 } from "@/content/creator2Catalog";
 import { Creator2DataStore } from "@/content/creator2Data";
 import { bodyMorphFromPreset, headMorphFromPreset } from "@/content/creator2Morph";
+import { PAINTED_HAIR, newUnifiedState, type UnifiedManifest } from "@/content/creator2Unified";
 import { CREATOR2_PARTS_ENDPOINT, type Creator2PartsSnapshot } from "@/content/creator2PartsEndpoint";
 import {
   MASCOT_HEAD_FOR,
@@ -341,7 +343,6 @@ const KIND_LABELS: Record<string, string> = {
   "roster-head": "Roster Head Shape",
   "roster-face": "Roster Face",
   "roster-hair": "Roster Hair",
-  "roster-outfit": "Roster Attire",
   layer: "Texture Layer",
   "hair-mesh": "Hair Mesh",
   "jacket-mesh": "Jacket Mesh",
@@ -351,11 +352,21 @@ const KIND_LABELS: Record<string, string> = {
   accessory: "Accessory Mesh",
   "mascot-head": "Mascot Head",
   "mascot-suit": "Mascot Suit",
+  "unified-body-morph": "Unified Build",
+  "unified-head-morph": "Unified Head Shape",
+  "unified-face": "Unified Face",
+  "unified-facial-hair": "Unified Facial Hair",
+  "unified-hairline": "Unified Hairline",
+  "unified-tattoo": "Unified Tattoo",
+  "unified-clothing-layer": "Unified Skin-Tight Clothing",
+  "unified-clothing-mesh": "Unified 3D Garment",
+  "unified-hair-mesh": "Unified Hair Mesh",
 };
 
 const dataStore = new Creator2DataStore();
 const kitsLoaded = ref(0);
 const runtimeCatalog = shallowRef<Creator2Catalog | null>(null);
+const unified = shallowRef<UnifiedManifest | null>(null);
 const catalogData = ref<Creator2PartsCatalogFile | null>(null);
 const revision = ref("");
 
@@ -594,6 +605,25 @@ function buildPreviewStateFor(item: Creator2PartItem): { state: Creator2State; f
   const s = newState();
   let faceCam = ["head", "face", "hair", "facial_hair", "masks_etc", "hats_caps"].includes(item.category);
 
+  if (item.kit === "u") {
+    const id = item.optionId ?? "";
+    const u = (s.unified = newUnifiedState(unified.value?.bodyMorphs.find((m) => m.id === id)?.female ? "female" : "male"));
+    const worn = [{ id, color: null }];
+    if (item.kind === "unified-body-morph") u.bodyMorph = id;
+    else if (item.kind === "unified-head-morph") u.headMorph = id;
+    else if (item.kind === "unified-face") u.face = id;
+    else if (item.kind === "unified-facial-hair") u.facialHair = id;
+    else if (item.kind === "unified-hair-mesh") u.hair = id;
+    else if (item.kind === "unified-tattoo") u.tattoos = [id];
+    else if (item.kind === "unified-clothing-layer") u.layers = worn;
+    else if (item.kind === "unified-clothing-mesh") u.meshes = worn;
+    else if (item.kind === "unified-hairline") {
+      u.hairline = id;
+      u.hair = PAINTED_HAIR;
+    }
+    return { state: s, faceCam };
+  }
+
   switch (item.kind) {
     case "body-preset":
       s.bodyMorph = bodyMorphFromPreset(item.optionId ?? "athletic");
@@ -620,10 +650,6 @@ function buildPreviewStateFor(item: Creator2PartItem): { state: Creator2State; f
     case "roster-hair":
       s.head.hair = `r:${item.optionId}`;
       faceCam = true;
-      break;
-    case "roster-outfit":
-      s.body = { src: item.optionId ?? "2010_Cena", layers: {} };
-      faceCam = false;
       break;
     case "hair-mesh":
       s.head.hair = `${item.kit}:${item.optionId}`;
@@ -699,7 +725,7 @@ async function previewSelected(): Promise<void> {
     await previewStage.build(previewState);
     previewStage.camMode = faceCam ? "face" : "body";
     previewStage.frame();
-    previewMessage.value = "";
+    previewMessage.value = previewStage.warnings[0] ?? "";
   } catch (err) {
     previewMessage.value = err instanceof Error ? err.message : String(err);
   } finally {
@@ -747,6 +773,7 @@ onMounted(async () => {
       fetch(CREATOR2_PARTS_ENDPOINT, { cache: "no-store" }),
     ]);
     runtimeCatalog.value = cat;
+    unified.value = await dataStore.unified.manifest();
     kitsLoaded.value += 1;
     void dataStore.loadKit("09").then(() => {
       kitsLoaded.value += 1;
@@ -757,7 +784,7 @@ onMounted(async () => {
     }
     const snap = (await snapRes.json()) as Creator2PartsSnapshot;
     revision.value = snap.revision;
-    catalogData.value = mergeCreator2PartsCatalog(buildDefaultCreator2PartsCatalog(cat), snap.catalog);
+    catalogData.value = mergeCreator2PartsCatalog(buildDefaultCreator2PartsCatalog(cat, unified.value), snap.catalog);
     status.value = `Loaded ${catalogData.value.items.length} parts`;
   } catch (err) {
     error.value = err instanceof Error ? err.message : String(err);

@@ -436,17 +436,17 @@ describe("HD Character Creator 2", () => {
     expect(parseHairSpec("a05", "10")).toEqual({ kind: "kit", kit: "10", id: "a05" });
   });
 
-  it("deduplicates roster characters to newest version while preserving all historical outfits", () => {
+  it("deduplicates roster characters to their newest version", () => {
     const dedup = deduplicateRoster(catalog);
     expect(dedup.length).toBe(62);
     const taker = dedup.find((w) => w.name === "Undertaker");
     expect(taker).toBeDefined();
     expect(taker!.primary.id).toBe("2010_Taker");
-    expect(taker!.attires.map((a) => a.id)).toEqual(["2010_Taker", "2009_Taker", "2008_Taker"]);
 
     const parts = buildDefaultCreator2PartsCatalog(catalog);
-    const takerOutfits = parts.items.filter((i) => i.kind === "roster-outfit" && i.wrestlerName === "Undertaker");
-    expect(takerOutfits.map((i) => i.optionId)).toEqual(["2010_Taker", "2009_Taker", "2008_Taker"]);
+    expect(parts.items.filter((i) => i.wrestlerName === "Undertaker").map((i) => i.optionId)).toEqual(
+      new Array(4).fill("2010_Taker"),
+    );
     // Separated clothing meshes & textures
     expect(parts.items.some((i) => i.kind === "pants-mesh" && i.category === "ring_attire")).toBe(true);
     expect(parts.items.some((i) => i.kind === "pants-texture" && i.category === "ring_attire")).toBe(true);

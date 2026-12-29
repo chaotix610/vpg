@@ -1,7 +1,7 @@
 /**
  * Deduplicated roster & structured Creator Parts 2 catalog for HD Character Creator 2.
  *
- * Organizes all Creator 2 meshes, textures, layers, and roster attires into the
+ * Organizes all Creator 2 meshes, textures and layers into the
  * exact 17 Appearance categories used by VPG's original & HD Character Creators
  * (`data/creator/menus.json`), while allowing the user to rename, hide, re-folder,
  * and re-categorize every item from the `Creator Parts 2` settings page.
@@ -17,6 +17,7 @@ import {
   type Creator2RosterEntry,
 } from "./creator2Types";
 import { CREATOR2_PARTS_ENDPOINT, type Creator2PartsSnapshot } from "./creator2PartsEndpoint";
+import type { UnifiedClothingLayerEntry, UnifiedFileEntry, UnifiedManifest } from "./creator2Unified";
 import { isCreatorLocalHost } from "./creatorPartsEndpoint";
 import bundledPartsCatalog from "#data/creator2/parts-catalog.json";
 
@@ -32,7 +33,6 @@ export type Creator2PartKind =
   | "roster-head"
   | "roster-face"
   | "roster-hair"
-  | "roster-outfit"
   | "layer"
   | "hair-mesh"
   | "jacket-mesh"
@@ -41,7 +41,20 @@ export type Creator2PartKind =
   | "pants-texture"
   | "accessory"
   | "mascot-head"
-  | "mascot-suit";
+  | "mascot-suit"
+  | UnifiedPartKind;
+
+/** Parts of the unified base meshes, listed in `unified/manifest.json`. */
+export type UnifiedPartKind =
+  | "unified-body-morph"
+  | "unified-head-morph"
+  | "unified-face"
+  | "unified-facial-hair"
+  | "unified-hairline"
+  | "unified-tattoo"
+  | "unified-clothing-layer"
+  | "unified-clothing-mesh"
+  | "unified-hair-mesh";
 
 export interface Creator2PartItem {
   id: string;
@@ -49,7 +62,7 @@ export interface Creator2PartItem {
   category: string;
   subcategory?: string;
   kind: Creator2PartKind;
-  kit: "10" | "09" | "r" | "preset";
+  kit: "10" | "09" | "r" | "preset" | "u";
   layerKey?: string;
   optionId?: string;
   meshRef?: string;
@@ -67,23 +80,13 @@ export interface Creator2PartsCatalogFile {
   items: Creator2PartItem[];
 }
 
-export interface RosterAttireOption {
-  /** Roster entry ID (e.g. `2010_Taker`, `2009_Taker`, `2008_Taker`). */
-  id: string;
-  year: number;
-  label: string;
-  entry: Creator2RosterEntry;
-}
-
 export interface DeduplicatedRosterWrestler {
   /** Normalized key (lowercase trimmed wrestler name). */
   key: string;
   /** Display name (from newest version). */
   name: string;
-  /** Canonical newest roster entry. */
+  /** The newest version. Older ones are not offered anywhere. */
   primary: Creator2RosterEntry;
-  /** All available year versions (newest first) so every costume can be swapped onto this wrestler. */
-  attires: RosterAttireOption[];
 }
 
 export const MASCOT_HEAD_LABELS: readonly string[] = [
@@ -114,51 +117,22 @@ const TOP_CUT_LABELS: Record<string, string> = {
   "6": "Special Tops",
 };
 
-/**
- * Deduplicate the SvR 2008/2009/2010 roster so every wrestler appears ONCE using their
- * newest version, while preserving all historical year outfits in `.attires`.
- */
+/** One entry per wrestler of the SvR 2008/2009/2010 rosters: their newest version. */
 export function deduplicateRoster(catalog: Creator2Catalog): DeduplicatedRosterWrestler[] {
-  const byName = new Map<string, Creator2RosterEntry[]>();
+  const newest = new Map<string, Creator2RosterEntry>();
   for (const r of catalog.roster) {
     const key = r.name.trim().toLowerCase();
-    const list = byName.get(key);
-    if (list) list.push(r);
-    else byName.set(key, [r]);
+    const best = newest.get(key);
+    if (!best || r.year > best.year || (r.year === best.year && r.id.localeCompare(best.id) < 0)) newest.set(key, r);
   }
-
-  const result: DeduplicatedRosterWrestler[] = [];
-  for (const [key, versions] of byName) {
-    versions.sort((a, b) => b.year - a.year || a.id.localeCompare(b.id));
-    const primary = versions[0];
-    result.push({
-      key,
-      name: primary.name,
-      primary,
-      attires: versions.map((entry) => ({
-        id: entry.id,
-        year: entry.year,
-        label: versions.length > 1 ? `${entry.name} (${entry.year})` : entry.name,
-        entry,
-      })),
-    });
-  }
-
-  result.sort((a, b) => a.name.localeCompare(b.name));
-  return result;
-}
-
-/** Find the deduplicated wrestler record for any roster ID (newest OR older version ID). */
-export function findDeduplicatedWrestler(
-  roster: readonly DeduplicatedRosterWrestler[],
-  rosterId: string,
-): DeduplicatedRosterWrestler | undefined {
-  return roster.find((w) => w.primary.id === rosterId || w.attires.some((a) => a.id === rosterId));
+  return [...newest]
+    .map(([key, primary]) => ({ key, name: primary.name, primary }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Default folder taxonomy per Appearance category (matching original Character Creator). */
 export function defaultCreator2Folders(): Record<string, Creator2PartFolder[]> {
-  return {
+  const folders: Record<string, Creator2PartFolder[]> = {
     body: [
       { id: "male", label: "Male Builds" },
       { id: "female", label: "Female Builds" },
@@ -197,7 +171,6 @@ export function defaultCreator2Folders(): Record<string, Creator2PartFolder[]> {
       { id: "hats-2009", label: "2009 Headgear" },
     ],
     ring_attire: [
-      { id: "roster-attires", label: "Roster Ring Attires" },
       { id: "trunks", label: "Trunks & Tights" },
       { id: "pants-meshes", label: "Pants & Shorts Meshes" },
       { id: "pants-textures", label: "Pants & Shorts Textures" },
@@ -247,13 +220,62 @@ export function defaultCreator2Folders(): Record<string, Creator2PartFolder[]> {
       { id: "props-2009", label: "2009 Props" },
     ],
   };
+  for (const list of Object.values(folders)) list.push({ id: UNIFIED_FOLDER, label: "Unified" });
+  return folders;
+}
+
+/** Folder that new unified parts start in, in every category. */
+export const UNIFIED_FOLDER = "unified";
+
+/** Id of a unified part in the parts catalog. */
+export function unifiedPartId(kind: UnifiedPartKind, id: string): string {
+  return `u:${kind.slice("unified-".length)}:${id}`;
+}
+
+/** Catalog items for everything `unified/manifest.json` lists. */
+export function unifiedPartItems(manifest: UnifiedManifest): Creator2PartItem[] {
+  const items: Creator2PartItem[] = [];
+  const add = (
+    kind: UnifiedPartKind,
+    list: ReadonlyArray<UnifiedFileEntry & { region?: string }>,
+    category: string | ((entry: UnifiedFileEntry) => string),
+    ref: "meshRef" | "textureRef",
+  ) => {
+    for (const entry of list) {
+      items.push({
+        id: unifiedPartId(kind, entry.id),
+        label: entry.label,
+        category: typeof category === "string" ? category : category(entry),
+        subcategory: UNIFIED_FOLDER,
+        kind,
+        kit: "u",
+        ...(entry.region ? { layerKey: entry.region } : {}),
+        optionId: entry.id,
+        [ref]: `unified/${entry.file}`,
+      });
+    }
+  };
+  const own = (entry: UnifiedFileEntry) => (entry as UnifiedClothingLayerEntry).category;
+  add("unified-body-morph", manifest.bodyMorphs, "body", "meshRef");
+  add("unified-head-morph", manifest.headMorphs, "head", "meshRef");
+  add("unified-face", manifest.faces, "face", "textureRef");
+  add("unified-hair-mesh", manifest.hairMeshes, "hair", "meshRef");
+  add("unified-hairline", manifest.hairlines, "hair", "textureRef");
+  add("unified-facial-hair", manifest.facialHair, "facial_hair", "textureRef");
+  add("unified-tattoo", manifest.tattoos, "tattoo", "textureRef");
+  add("unified-clothing-layer", manifest.clothingLayers, own, "textureRef");
+  add("unified-clothing-mesh", manifest.clothingMeshes, own, "meshRef");
+  return items;
 }
 
 /**
  * Generate the complete default Creator Parts 2 catalog from the runtime Creator 2 `catalog.js`,
  * organizing every mesh, texture, layer, and deduplicated roster asset cleanly.
  */
-export function buildDefaultCreator2PartsCatalog(catalog: Creator2Catalog): Creator2PartsCatalogFile {
+export function buildDefaultCreator2PartsCatalog(
+  catalog: Creator2Catalog,
+  unified: UnifiedManifest | null = null,
+): Creator2PartsCatalogFile {
   const dedup = deduplicateRoster(catalog);
   const items: Creator2PartItem[] = [];
 
@@ -388,26 +410,7 @@ export function buildDefaultCreator2PartsCatalog(catalog: Creator2Catalog): Crea
     });
   }
 
-  // 5. ALL ROSTER OUTFITS (ALL YEARS preserved so Undertaker 2008/2009/2010 etc. are all swappable!)
-  for (const w of dedup) {
-    for (const attire of w.attires) {
-      items.push({
-        id: `r:${attire.id}:outfit`,
-        label: attire.label,
-        category: "ring_attire",
-        subcategory: "roster-attires",
-        kind: "roster-outfit",
-        kit: "r",
-        optionId: attire.id,
-        meshRef: `r/${attire.id}_B`,
-        thumbKey: attire.id,
-        year: attire.year,
-        wrestlerName: w.name,
-      });
-    }
-  }
-
-  // Mascot suits
+  // 5. MASCOT SUITS
   for (const m of MASCOT_SUIT_DEFS) {
     items.push({
       id: `10:mascot:${m.id}`,
@@ -560,6 +563,8 @@ export function buildDefaultCreator2PartsCatalog(catalog: Creator2Catalog): Crea
     });
   }
 
+  if (unified) items.push(...unifiedPartItems(unified));
+
   return {
     $schema: "../../schemas/creator2-parts-catalog.schema.json",
     version: 1,
@@ -592,6 +597,9 @@ export function mergeCreator2PartsCatalog(
       hidden: custom.hidden === true ? true : undefined,
     };
   });
+  // Keep the names of unified parts while their files are not installed.
+  const known = new Set(items.map((item) => item.id));
+  items.push(...saved.items.filter((item) => item.kit === "u" && !known.has(item.id)));
   return {
     $schema: defaults.$schema,
     version: saved.version || defaults.version,
@@ -603,8 +611,9 @@ export function mergeCreator2PartsCatalog(
 /** Load the saved Creator Parts 2 catalog (prefers live Vite dev endpoint on localhost so edits apply immediately). */
 export async function loadCreator2PartsCatalog(
   runtimeCatalog: Creator2Catalog,
+  unified: UnifiedManifest | null = null,
 ): Promise<Creator2PartsCatalogFile> {
-  const defaults = buildDefaultCreator2PartsCatalog(runtimeCatalog);
+  const defaults = buildDefaultCreator2PartsCatalog(runtimeCatalog, unified);
   const bundled = bundledPartsCatalog as unknown as Creator2PartsCatalogFile;
 
   if (import.meta.env.DEV && typeof location !== "undefined" && isCreatorLocalHost(location.hostname)) {

@@ -97,6 +97,19 @@ Settings → HD Character Editor is the Character Editor (`src/ui/CharacterEdito
   - *Gaps.* Meshes imported in Creator Parts move with the joints but are not bent to the body.
 - **Known gaps.** Fitting is automatic. Bare calves are slimmer than the original's, knee pads end a few centimetres lower at the back of the knee, patterned trousers streak on the inner thighs (the classic legs have no texels there), and some faces stretch at the edges of the face mask. Texture seams can show where a part's texture tile mirrors. The Animation Viewer still renders custom wrestlers with the classic parts.
 
+## HD Character Creator 2
+
+Settings → HD Character Creator 2 (`src/ui/HdCharacterCreator2.vue`) shows each SvR wrestler once, in their newest version. There is no attire switcher and no whole-body outfit part. Wrestlers come in two kinds:
+
+- **SvR parts.** Kit and roster GLBs from `public/assets/characters/creator2/`, converted by `creator2Rig.ts`.
+- **Unified base meshes.** One body and one bald head from `public/assets/characters/creator2/unified/`, described by its `manifest.json`. While that file is missing, the creator hides the "Unified Base" entries and a saved unified wrestler shows as the 2010 kit with a notice. The wrestler's `unified` block holds their picks.
+  - *Engine.* `creator2Unified.ts` (pure) reads the GLBs and assembles body, head and garments on the 71- or 73-bone rig. `creator2UnifiedTexture.ts` stacks the 512×512 skin, tattoo, clothing and hair layers. `creator2UnifiedStore.ts` downloads the files.
+  - *Vertex order.* Deltas and `neckCollar` count vertices as stored in the GLB, skin primitives first, then eyes and teeth in file order. A head morph may cover the skin alone.
+  - *Neck.* A head morph may have its ring locked or already moved with its own body; only the difference between the rings is carried over. The seam is never snapped shut: a gap in the files stays, is logged, and shows in the canvas's `data-collar-gap-mm`.
+  - *Garments* follow the nearest skin of the base mesh. One without weights borrows the body's. No body triangles are removed.
+  - *Preview address.* `?unified=male` or `female` opens the creator on that base. Optional: `hair`, `hairline`, `face`, `facialHair`, `bodyMorph`, `headMorph`, `tattoos` and `clothing` (comma-separated ids), `skin`, `eyes`, `hairColor` (hex without #), `view` (`tex`, `texlit`, `wire`, `clay`, `claylit`) and `cam` (`body`, `face`). The canvas has `data-ready="true"` once the wrestler is drawn.
+- **Names and folders** of all parts are edited in Creator Parts 2 and saved in `data/creator2/parts-catalog.json`.
+
 ## Test Room
 
 Settings → Test Room is a 20 × 20 m walled room for trying out gameplay. It holds two wrestlers from the creators: one on the player's pad and one idle. Start (Space) opens its menu, which picks each wrestler, costume and model (HD or classic parts), switches the opponent's turning, resets positions and exits. B is left free for strikes, so it only closes the menu. The choice is kept in localStorage under `vpg-test-room`; the first visit picks the newest created wrestler.

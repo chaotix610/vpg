@@ -10,6 +10,7 @@ import {
   type Creator2BodyMorph,
   type Creator2HeadMorph,
 } from "./creator2Morph";
+import { normalizeUnifiedState, type Creator2UnifiedState } from "./creator2Unified";
 
 export type Creator2KitId = "09" | "10";
 export type Creator2BodySize = "ms" | "mm" | "ml" | "mx";
@@ -106,6 +107,11 @@ export interface Creator2State {
   bulk: number;
   bodyMorph: Creator2BodyMorph;
   headMorph: Creator2HeadMorph;
+  /**
+   * Set on wrestlers built from the unified base meshes. `body` and `head` then only say
+   * what to show where the unified assets are not installed.
+   */
+  unified: Creator2UnifiedState | null;
 }
 
 export type ParsedHairSpec =
@@ -288,6 +294,7 @@ export function newState(): Creator2State {
     bulk: 1,
     bodyMorph: defaultBodyMorph(),
     headMorph: defaultHeadMorph(),
+    unified: null,
   };
 }
 
@@ -435,6 +442,7 @@ export function validateState(raw: unknown, catalog: Creator2Catalog): Creator2S
       ),
       height: Math.min(1.2, Math.max(0.8, Number(s.height) || 1)),
       bulk: Math.min(1.2, Math.max(0.8, Number(s.bulk) || 1)),
+      unified: normalizeUnifiedState(s.unified),
       bodyMorph: {
         preset: typeof rawBm.preset === "string" ? rawBm.preset : defBm.preset,
         shapeSrc: typeof rawBm.shapeSrc === "string" && rosterById(catalog, rawBm.shapeSrc) ? rawBm.shapeSrc : null,
