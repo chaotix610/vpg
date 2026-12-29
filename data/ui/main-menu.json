@@ -453,6 +453,41 @@
           }
         },
         {
+          "id": "hd_character_creator_2",
+          "displayName": "HD Character Creator 2",
+          "target": "settings.hd_character_creator_2",
+          "instructions": {
+            "title": "<< HD Character Creator 2 >>",
+            "blocks": [
+              {
+                "type": "paragraph",
+                "text": "Create and customize HD wrestlers from the 2009 and 2010 roster and part kits, re-skinned automatically onto the 71-bone male or 73-bone female VPG Rig 2.0."
+              },
+              {
+                "type": "definitionList",
+                "items": [
+                  {
+                    "term": "Mouse",
+                    "definition": "Drag to orbit, scroll to zoom the 3D stage"
+                  },
+                  {
+                    "term": "L / R",
+                    "definition": "Previous / next customization tab"
+                  },
+                  {
+                    "term": "C Buttons",
+                    "definition": "Orbit / zoom the camera"
+                  },
+                  {
+                    "term": "B",
+                    "definition": "Back to the menu"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
           "id": "test_room",
           "displayName": "Test Room",
           "target": "settings.test_room",

@@ -1,0 +1,778 @@
+/**
+ * Babylon.js 9.x 3D stage, VPG Rig 2.0 skeleton host, shading modes,
+ * posing, and glTF 2.0 GLB exporter for HD Character Creator 2.
+ */
+
+import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
+import { Engine } from "@babylonjs/core/Engines/engine";
+import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
+import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
+import type { Light } from "@babylonjs/core/Lights/light";
+import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
+import type { AssetContainer } from "@babylonjs/core/assetContainer";
+import type { Material } from "@babylonjs/core/Materials/material";
+import type { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
+import { Axis } from "@babylonjs/core/Maths/math.axis";
+import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { Bone } from "@babylonjs/core/Bones/bone";
+import { Skeleton } from "@babylonjs/core/Bones/skeleton";
+import { Scene } from "@babylonjs/core/scene";
+import "@babylonjs/core/Culling/ray";
+import "../registerLoaders";
+
+import type { ComposedCreator2Image, Creator2DataStore } from "@/content/creator2Data";
+import {
+  VPG2_INDEX,
+  VPG2_METRES,
+  assembleRig,
+  parsePieceGlb,
+  type Vec3,
+  type Vpg2AssembledRig,
+  type Vpg2ParsedPiece,
+} from "@/content/creator2Rig";
+import {
+  NECK_DEFAULT,
+  POSES,
+  isKit,
+  isMascot,
+  planPieces,
+  rosterById,
+  type Creator2CamMode,
+  type Creator2PoseId,
+  type Creator2State,
+  type Creator2ViewId,
+  type PlannedPiece,
+} from "@/content/creator2Types";
+
+interface LoadedPiece extends PlannedPiece {
+  container: AssetContainer;
+  src?: Vpg2ParsedPiece;
+  parts?: Mesh[];
+  offset: Vec3;
+  images?: Record<string, ComposedCreator2Image>;
+  top?: number;
+}
+
+interface OriginalSkinState {
+  mat: Material | null;
+  tint: boolean;
+}
+
+export interface Creator2StageStats {
+  bones: number;
+  meshes: number;
+  triangles: number;
+}
+
+const WRAP_MAP: Record<string, number> = {
+  C: Texture.CLAMP_ADDRESSMODE,
+  R: Texture.WRAP_ADDRESSMODE,
+  M: Texture.MIRROR_ADDRESSMODE,
+};
+
+const GLTF_WRAP_MAP: Record<string, number> = {
+  C: 33071,
+  R: 10497,
+  M: 33648,
+};
+
+const ALPHA_TO_MODE: Record<ComposedCreator2Image["alpha"], number> = {
+  OPAQUE: 0,
+  MASK: 1,
+  BLEND: 3,
+};
+
+async function encodePng(im: ComposedCreator2Image): Promise<Uint8Array> {
+  const c = document.createElement("canvas");
+  c.width = im.w;
+  c.height = im.h;
+  const ctx = c.getContext("2d");
+  if (!ctx) throw new Error("Could not create 2D canvas for PNG export");
+  const copy = new Uint8ClampedArray(im.data.byteLength);
+  copy.set(im.data);
+  ctx.putImageData(new ImageData(copy, im.w, im.h), 0, 0);
+  const blob = await new Promise<Blob>((resolve, reject) =>
+    c.toBlob((b) => (b ? resolve(b) : reject(new Error("PNG encoding failed"))), "image/png"),
+  );
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+export class Creator2Stage {
+  readonly canvas: HTMLCanvasElement;
+  readonly data: Creator2DataStore;
+  readonly engine: Engine;
+  readonly scene: Scene;
+  readonly cam: ArcRotateCamera;
+  readonly holder: TransformNode;
+
+  private readonly stageLights: Light[];
+  private readonly clayLights: Light[];
+  private readonly frontClayLight: DirectionalLight;
+  private readonly wireMat: StandardMaterial;
+  private readonly clayMats = new WeakMap<Material, StandardMaterial>();
+  private readonly paintedMats = new WeakSet<Material>();
+  private readonly originalSkins = new WeakMap<AbstractMesh, OriginalSkinState>();
+  private readonly resizeObserver: ResizeObserver;
+
+  private pieces: LoadedPiece[] = [];
+  private rig: Vpg2AssembledRig | null = null;
+  private skeleton: Skeleton | null = null;
+  private bones: Record<string, TransformNode> = {};
+  private buildTicket = 0;
+  private lastState: Creator2State | null = null;
+  private disposed = false;
+
+  pose: Creator2PoseId = "stand";
+  camMode: Creator2CamMode = "body";
+  view: Creator2ViewId = "tex";
+
+  constructor(canvas: HTMLCanvasElement, data: Creator2DataStore) {
+    this.canvas = canvas;
+    this.data = data;
+    this.engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: false }, true);
+    this.scene = new Scene(this.engine);
+    this.scene.useRightHandedSystem = true;
+    this.scene.clearColor = new Color4(0, 0, 0, 0);
+
+    this.cam = new ArcRotateCamera("cam", Math.PI / 2 - 0.35, 1.45, 40, new Vector3(0, 9.3, 0), this.scene);
+    this.cam.fov = 0.55;
+    this.cam.minZ = 0.5;
+    this.cam.lowerRadiusLimit = 7;
+    this.cam.upperRadiusLimit = 80;
+    this.cam.upperBetaLimit = 1.75;
+    this.cam.wheelDeltaPercentage = 0.02;
+    this.cam.pinchDeltaPercentage = 0.01;
+    this.cam.panningSensibility = 90;
+    this.cam.attachControl(canvas, true);
+
+    this.holder = new TransformNode("holder", this.scene);
+
+    // Grounded contact shadow disc under the wrestler's feet
+    const disc = MeshBuilder.CreateDisc("shadow", { radius: 4.2, tessellation: 48 }, this.scene);
+    const shMat = new StandardMaterial("sh", this.scene);
+    const st = new DynamicTexture("st", 128, this.scene, false);
+    const g = st.getContext();
+    const grad = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+    grad.addColorStop(0, "rgba(10,12,24,.58)");
+    grad.addColorStop(1, "rgba(10,12,24,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    st.update();
+    st.hasAlpha = true;
+    shMat.diffuseTexture = st;
+    shMat.useAlphaFromDiffuseTexture = true;
+    shMat.disableLighting = true;
+    shMat.emissiveColor = new Color3(0.06, 0.06, 0.12);
+    shMat.backFaceCulling = false;
+    disc.material = shMat;
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = -0.02;
+    disc.isPickable = false;
+
+    const sky = (name: string, intensity: number, ground: Color3) => {
+      const l = new HemisphericLight(name, Vector3.Up(), this.scene);
+      l.intensity = intensity;
+      l.groundColor = ground;
+      l.specular = Color3.Black();
+      return l;
+    };
+    const sun = (name: string, intensity: number, dir: Vector3, col: Color3) => {
+      const l = new DirectionalLight(name, dir, this.scene);
+      l.intensity = intensity;
+      l.diffuse = col;
+      return l;
+    };
+
+    this.stageLights = [
+      sky("sky", 0.55, new Color3(0.32, 0.34, 0.4)),
+      sun("key", 1.15, new Vector3(0.75, -0.7, -1), new Color3(1, 0.96, 0.88)),
+      sun("rim", 0.7, new Vector3(-0.8, -0.35, 0.9), new Color3(0.72, 0.84, 1)),
+    ];
+    this.frontClayLight = sun("front", 0.75, Vector3.Forward(), Color3.White());
+    this.frontClayLight.specular = Color3.Black();
+    this.clayLights = [sky("soft", 0.38, new Color3(0.7, 0.7, 0.7)), this.frontClayLight];
+
+    this.scene.onBeforeRenderObservable.add(() => {
+      if (this.view === "clay") {
+        this.frontClayLight.direction = this.cam.getForwardRay().direction;
+      }
+    });
+
+    this.wireMat = new StandardMaterial("wire", this.scene);
+    this.wireMat.wireframe = true;
+    this.wireMat.disableLighting = true;
+    this.wireMat.emissiveColor = new Color3(0.72, 0.92, 1);
+    this.wireMat.backFaceCulling = false;
+
+    this.engine.runRenderLoop(() => {
+      if (!this.disposed) this.scene.render();
+    });
+
+    this.resizeObserver = new ResizeObserver(() => {
+      if (this.disposed) return;
+      this.engine.resize();
+      this.frame();
+    });
+    this.resizeObserver.observe(canvas);
+  }
+
+  get currentRig(): Vpg2AssembledRig | null {
+    return this.rig;
+  }
+
+  getStats(): Creator2StageStats | null {
+    if (!this.rig) return null;
+    let meshes = 0;
+    let triangles = 0;
+    for (const p of this.rig.pieces) {
+      for (const prim of p) {
+        meshes += 1;
+        triangles += Math.floor(prim.indices.length / 3);
+      }
+    }
+    return { bones: this.rig.bones.length, meshes, triangles };
+  }
+
+  nudgeCamera(deltaAlpha: number, deltaRadius: number): void {
+    this.cam.alpha += deltaAlpha;
+    this.cam.radius = Math.min(this.cam.upperRadiusLimit ?? 80, Math.max(this.cam.lowerRadiusLimit ?? 7, this.cam.radius + deltaRadius));
+  }
+
+  private clayCut(mat: PBRMaterial): void {
+    const c = this.clayMats.get(mat);
+    if (!c) return;
+    const cut = Boolean(mat.transparencyMode && mat.albedoTexture);
+    c.opacityTexture = cut ? mat.albedoTexture : null;
+    c.transparencyMode = cut ? 1 : 0;
+    c.alphaCutOff = mat.transparencyMode === 1 ? mat.alphaCutOff : 0.25;
+  }
+
+  private clayOf(mat: Material | null): StandardMaterial {
+    if (!mat) return this.wireMat;
+    const existing = this.clayMats.get(mat);
+    if (existing) return existing;
+    const c = new StandardMaterial("clay", this.scene);
+    c.diffuseColor = new Color3(0.76, 0.64, 0.56);
+    c.specularColor = new Color3(0.06, 0.06, 0.06);
+    c.specularPower = 24;
+    c.backFaceCulling = mat.backFaceCulling;
+    c.twoSidedLighting = true;
+    c.sideOrientation = mat.sideOrientation;
+    this.clayMats.set(mat, c);
+    mat.onDisposeObservable.add(() => c.dispose());
+    this.clayCut(mat as PBRMaterial);
+    return c;
+  }
+
+  applyView(): void {
+    const lit = this.view === "texlit";
+    const clay = this.view === "clay" || this.view === "claylit";
+    for (const l of this.stageLights) l.setEnabled(lit || this.view === "claylit");
+    for (const l of this.clayLights) l.setEnabled(this.view === "clay");
+    const intensities = lit ? [0.95, 2.1, 1.1] : [0.42, 0.78, 0.5];
+    this.stageLights.forEach((l, i) => {
+      l.intensity = intensities[i];
+    });
+    for (const p of this.pieces) {
+      if (!p.parts) continue;
+      for (const m of p.container.materials) {
+        const pbr = m as PBRMaterial;
+        pbr.unlit = !lit;
+        pbr.metallic = 0;
+        pbr.roughness = 0.8;
+        pbr.twoSidedLighting = true;
+      }
+      for (const m of p.parts) {
+        let skin0 = this.originalSkins.get(m);
+        if (!skin0) {
+          skin0 = { mat: m.material, tint: m.useVertexColors };
+          this.originalSkins.set(m, skin0);
+        }
+        m.material = clay ? this.clayOf(skin0.mat) : this.view === "wire" ? this.wireMat : skin0.mat;
+        m.useVertexColors = skin0.tint && (lit || this.view === "tex");
+      }
+    }
+  }
+
+  private headTop(): number {
+    const h = this.pieces.find((p) => p.role === "head");
+    if (!h?.src) return 0;
+    if (h.top == null) {
+      let max = 0;
+      for (const { positions: v } of h.src.prims) {
+        for (let i = 1; i < v.length; i += 3) max = Math.max(max, v[i]);
+      }
+      h.top = max;
+    }
+    return h.top + (h.offset?.[1] ?? 0);
+  }
+
+  frame(): void {
+    if (!this.lastState || !this.data.catalog) return;
+    const s = this.lastState;
+    const bodyNeck =
+      isKit(s.body.src) || isMascot(s.body.src)
+        ? NECK_DEFAULT
+        : (rosterById(this.data.catalog, s.body.src)?.neck ?? NECK_DEFAULT);
+    const neck = bodyNeck[1] * s.height;
+    const face = this.camMode === "face";
+    const top = Math.max(neck * 1.24, this.headTop() * s.height);
+    const high = this.pose === "victory" ? Math.max(top, neck * 1.62) : top;
+    const tall = face ? Math.max(5.5, (top - neck) * 1.7) : high * 1.34;
+    const wide = face ? 5.5 : this.pose === "tpose" ? 22 : this.pose === "victory" ? 15 : 10;
+    const aspect = Math.max(0.2, this.engine.getAspectRatio(this.cam));
+    this.cam.target = new Vector3(0, face ? neck + (top - neck) * 0.42 : high * 0.56, 0);
+    this.cam.radius = Math.max(tall, wide / aspect) / 2 / Math.tan(this.cam.fov / 2) + (face ? 1.8 : 1.4);
+  }
+
+  private buildSkeleton(): void {
+    if (!this.rig) return;
+    for (const p of this.pieces) {
+      for (const m of p.parts ?? []) m.skeleton = null;
+    }
+    this.bones.root?.dispose();
+    this.skeleton?.dispose();
+    this.skeleton = new Skeleton("VPG_Rig_2_0", "vpg", this.scene);
+    this.bones = {};
+    const made: Bone[] = [];
+    for (const b of this.rig.bones) {
+      const node = new TransformNode(b.name, this.scene);
+      const at = Vector3.FromArray(b.translation);
+      const q = Quaternion.FromArray(b.rotation);
+      const up = b.parent >= 0 ? this.rig.bones[b.parent] : undefined;
+      node.parent = up ? this.bones[up.name] : this.holder;
+      node.position = at;
+      node.rotationQuaternion = q;
+      this.bones[b.name] = node;
+      const bone = new Bone(b.name, this.skeleton, b.parent >= 0 ? made[b.parent] : null, Matrix.Compose(Vector3.One(), q, at));
+      bone.linkTransformNode(node);
+      made.push(bone);
+    }
+  }
+
+  fitRig(state: Creator2State): void {
+    this.lastState = state;
+    if (!this.pieces.length || !this.pieces.every((p) => p.src && p.parts) || !this.data.catalog) return;
+    const female = Boolean(rosterById(this.data.catalog, state.body.src)?.female);
+    this.rig = assembleRig(
+      this.pieces.map((p) => ({ role: p.role, src: p.src!, offset: p.offset })),
+      { height: state.height, bulk: state.bulk, female },
+    );
+    this.buildSkeleton();
+    this.pieces.forEach((p, i) => {
+      p.parts!.forEach((m, k) => {
+        const g = this.rig!.pieces[i][k];
+        const d = new VertexData();
+        d.positions = g.positions;
+        d.normals = g.normals;
+        d.uvs = g.uvs;
+        if (g.colors) d.colors = g.colors;
+        d.indices = g.indices;
+        d.matricesIndices = Float32Array.from(g.joints);
+        d.matricesWeights = g.weights;
+        d.applyToMesh(m, true);
+        m.numBoneInfluencers = 4;
+        m.skeleton = this.skeleton;
+      });
+    });
+    this.holder.scaling.setAll(this.rig.scale / VPG2_METRES);
+    this.applyPose();
+  }
+
+  applyPose(): void {
+    if (!this.rig) return;
+    const P = POSES[this.pose];
+    const deg = Math.PI / 180;
+    for (const bone of ["upperarm", "lowerarm", "thigh", "calf"] as const) {
+      for (const [side, s] of [
+        ["l", 1],
+        ["r", -1],
+      ] as const) {
+        const b = this.rig.bones[VPG2_INDEX[`${bone}_${side}`]];
+        const node = this.bones[b.name];
+        if (!node) continue;
+        const rest = Quaternion.FromArray(b.rotation);
+        const up = Quaternion.FromArray(this.rig.bones[b.parent].world);
+        const r = P[bone];
+        if (!r) {
+          node.rotationQuaternion = rest;
+          continue;
+        }
+        const R = Quaternion.RotationAxis(Axis.X, r[0] * deg)
+          .multiply(Quaternion.RotationAxis(Axis.Y, r[1] * deg * s))
+          .multiply(Quaternion.RotationAxis(Axis.Z, r[2] * deg * s));
+        node.rotationQuaternion = Quaternion.Inverse(up).multiply(R).multiply(up).multiply(rest);
+      }
+    }
+  }
+
+  private async paintPiece(state: Creator2State, p: LoadedPiece): Promise<void> {
+    if (!p.kit) return;
+    p.images = {};
+    for (const m of p.container.materials) {
+      const pbr = m as PBRMaterial;
+      const [slot, def, wrap] = pbr.name.split("|");
+      if (!def || !wrap) continue;
+      const im = await this.data.composeSlot(state, p.kit, slot, def, p);
+      if (!im) continue;
+      p.images[pbr.name] = im;
+      const t = new RawTexture(
+        im.data,
+        im.w,
+        im.h,
+        Engine.TEXTUREFORMAT_RGBA,
+        this.scene,
+        false,
+        false,
+        Texture.NEAREST_SAMPLINGMODE,
+      );
+      t.wrapU = WRAP_MAP[wrap[0]] ?? Texture.CLAMP_ADDRESSMODE;
+      t.wrapV = WRAP_MAP[wrap[1]] ?? Texture.CLAMP_ADDRESSMODE;
+      t.hasAlpha = im.alpha !== "OPAQUE";
+      pbr.albedoTexture?.dispose();
+      pbr.albedoTexture = t;
+      if (!this.paintedMats.has(pbr)) {
+        this.paintedMats.add(pbr);
+        pbr.onDisposeObservable.add(() => pbr.albedoTexture?.dispose());
+      }
+      pbr.useAlphaFromAlbedoTexture = true;
+      pbr.transparencyMode = ALPHA_TO_MODE[im.alpha];
+      pbr.needDepthPrePass = im.alpha === "BLEND";
+      this.clayCut(pbr);
+    }
+  }
+
+  private takeParts(p: LoadedPiece): void {
+    const c = p.container;
+    c.addAllToScene();
+    c.animationGroups.forEach((a) => a.stop());
+    const bytes = this.data.bytes.get(p.id);
+    if (!bytes) throw new Error(`Missing loaded bytes for ${p.id}`);
+    p.src = parsePieceGlb(bytes);
+    p.parts = c.meshes.filter((m): m is Mesh => m instanceof Mesh && m.getTotalVertices() > 0);
+    if (p.parts.length !== p.src.prims.length) {
+      throw new Error(`${p.id} did not load as expected`);
+    }
+    for (const m of p.parts) {
+      m.skeleton = null;
+      m.parent = this.holder;
+      m.position.setAll(0);
+      m.rotationQuaternion = null;
+      m.rotation.setAll(0);
+      m.scaling.setAll(1);
+      m.alwaysSelectAsActiveMesh = true;
+      m.isPickable = false;
+    }
+    c.skeletons.forEach((s) => s.dispose());
+    c.skeletons = [];
+    const rest = [...c.transformNodes, ...c.meshes].filter((n) => !p.parts!.includes(n as Mesh));
+    rest.forEach((n) => n.dispose(true));
+    c.transformNodes = [];
+    c.meshes = [...p.parts];
+    c.rootNodes = [...p.parts];
+  }
+
+  async build(state: Creator2State): Promise<boolean> {
+    if (this.disposed || !this.data.catalog) return false;
+    this.lastState = state;
+    const run = (this.buildTicket += 1);
+    const list = planPieces(state, this.data.catalog);
+
+    const kits = new Set(list.map((p) => p.kit).filter((k): k is "09" | "10" => Boolean(k)));
+    await Promise.all([...kits].map((k) => this.data.loadKit(k)));
+    await Promise.all(list.map((p) => this.data.loadBytes(p.id)));
+    if (run !== this.buildTicket || this.disposed) return false;
+
+    const next: LoadedPiece[] = [];
+    const dropUnused = () => {
+      for (const p of next) {
+        if (!this.pieces.includes(p)) p.container.dispose();
+      }
+    };
+
+    for (const planned of list) {
+      const old = this.pieces.find((o) => o.id === planned.id && o.role === planned.role && !next.includes(o));
+      let piece: LoadedPiece;
+      if (old) {
+        old.color = planned.color;
+        old.special = planned.special;
+        piece = old;
+      } else {
+        const bytes = this.data.bytes.get(planned.id)!;
+        const container = await LoadAssetContainerAsync(bytes, this.scene, {
+          pluginExtension: ".glb",
+          name: planned.id,
+        });
+        piece = { ...planned, container, offset: [0, 0, 0] };
+      }
+      next.push(piece);
+      if (run !== this.buildTicket || this.disposed) {
+        dropUnused();
+        return false;
+      }
+      await this.paintPiece(state, piece);
+      if (run !== this.buildTicket || this.disposed) {
+        dropUnused();
+        return false;
+      }
+    }
+
+    for (const old of this.pieces) {
+      if (!next.includes(old)) old.container.dispose();
+    }
+    this.pieces = next;
+
+    const body = this.pieces[0];
+    const head = this.pieces.find((p) => p.role === "head");
+    if (!body || !head) return false;
+
+    for (const p of this.pieces) {
+      if (!p.parts) this.takeParts(p);
+    }
+    const bodyNeck = body.neck ?? NECK_DEFAULT;
+    for (const p of this.pieces) {
+      if (!p.attach) {
+        if (p === body) {
+          p.offset = [0, 0, 0];
+        } else {
+          const pn = p.neck ?? NECK_DEFAULT;
+          p.offset = [
+            Math.abs(bodyNeck[0] - pn[0]) < 0.01 ? 0 : bodyNeck[0] - pn[0],
+            Math.abs(bodyNeck[1] - pn[1]) < 0.01 ? 0 : bodyNeck[1] - pn[1],
+            Math.abs(bodyNeck[2] - pn[2]) < 0.01 ? 0 : bodyNeck[2] - pn[2],
+          ];
+        }
+      }
+    }
+    for (const p of this.pieces) {
+      if (p.attach && head.src?.joints.Head) {
+        const hj = head.src.joints.Head;
+        p.offset = [hj[0] + head.offset[0], hj[1] + head.offset[1], hj[2] + head.offset[2]];
+      }
+    }
+
+    this.fitRig(state);
+    this.applyView();
+    return true;
+  }
+
+  capturePng(): Promise<Blob | null> {
+    this.scene.render();
+    return new Promise((resolve) => this.canvas.toBlob((b) => resolve(b), "image/png"));
+  }
+
+  async exportGlb(wrestlerName: string): Promise<Uint8Array> {
+    if (!this.rig) throw new Error("No wrestler assembled yet");
+    const rig = this.rig;
+
+    const J: {
+      asset: { version: string; generator: string };
+      scene: number;
+      scenes: Array<{ name: string; nodes: number[] }>;
+      nodes: Array<Record<string, unknown>>;
+      meshes: Array<Record<string, unknown>>;
+      skins: Array<Record<string, unknown>>;
+      materials: Array<Record<string, unknown>>;
+      textures: Array<Record<string, unknown>>;
+      images: Array<Record<string, unknown>>;
+      samplers: Array<Record<string, unknown>>;
+      accessors: Array<Record<string, unknown>>;
+      bufferViews: Array<Record<string, unknown>>;
+      buffers: Array<{ byteLength: number }>;
+      extensionsUsed: string[];
+    } = {
+      asset: { version: "2.0", generator: "VPG HD Character Creator 2 (VPG Rig 2.0)" },
+      scene: 0,
+      scenes: [{ name: wrestlerName, nodes: [] }],
+      nodes: [],
+      meshes: [],
+      skins: [],
+      materials: [],
+      textures: [],
+      images: [],
+      samplers: [],
+      accessors: [],
+      bufferViews: [],
+      buffers: [],
+      extensionsUsed: ["KHR_materials_unlit"],
+    };
+
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    const push = (u8: Uint8Array) => {
+      const pad = -size & 3;
+      if (pad) {
+        chunks.push(new Uint8Array(pad));
+        size += pad;
+      }
+      const o = size;
+      chunks.push(u8);
+      size += u8.length;
+      return o;
+    };
+    const addView = (d: ArrayBufferView, target?: number) =>
+      J.bufferViews.push({
+        buffer: 0,
+        byteOffset: push(new Uint8Array(d.buffer, d.byteOffset, d.byteLength)),
+        byteLength: d.byteLength,
+        ...(target ? { target } : {}),
+      }) - 1;
+
+    const widths: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+    const compType = (d: Uint8Array | Uint16Array | Float32Array) =>
+      d instanceof Uint8Array ? 5121 : d instanceof Uint16Array ? 5123 : 5126;
+
+    const addData = (
+      d: Uint8Array | Uint16Array | Float32Array,
+      type: keyof typeof widths,
+      target?: number,
+      more?: Record<string, unknown>,
+    ) =>
+      J.accessors.push({
+        bufferView: addView(d, target),
+        componentType: compType(d),
+        count: d.length / widths[type],
+        type,
+        ...more,
+      }) - 1;
+
+    const bounds = (v: Float32Array) => {
+      const min = [Infinity, Infinity, Infinity];
+      const max = [-Infinity, -Infinity, -Infinity];
+      for (let i = 0; i < v.length; i += 1) {
+        min[i % 3] = Math.min(min[i % 3], v[i]);
+        max[i % 3] = Math.max(max[i % 3], v[i]);
+      }
+      return { min, max };
+    };
+
+    for (const b of rig.bones) {
+      J.nodes.push({ name: b.name, translation: b.translation, rotation: b.rotation });
+      if (b.parent >= 0) {
+        const parentNode = J.nodes[b.parent];
+        const children = (parentNode.children as number[] | undefined) ?? [];
+        children.push(J.nodes.length - 1);
+        parentNode.children = children;
+      }
+    }
+
+    J.skins.push({
+      name: "VPG_Rig_2_0",
+      skeleton: 0,
+      joints: rig.bones.map((_, i) => i),
+      inverseBindMatrices: addData(Float32Array.from(rig.bones.flatMap((b) => b.inverseBind)), "MAT4"),
+    });
+
+    const arm: Record<string, unknown> = { name: "Armature", children: [] as number[] };
+    if (Math.abs(rig.scale - 1) > 1e-4) arm.scale = [rig.scale, rig.scale, rig.scale];
+
+    for (const [i, p] of this.pieces.entries()) {
+      const { j, b } = p.src!.glb;
+      const base = {
+        materials: J.materials.length,
+        textures: J.textures.length,
+        images: J.images.length,
+        samplers: J.samplers.length,
+      };
+      for (const x of j.images ?? []) {
+        const v = j.bufferViews[x.bufferView];
+        const o = v.byteOffset ?? 0;
+        J.images.push({ ...x, name: x.name || undefined, bufferView: addView(b.subarray(o, o + v.byteLength)) });
+      }
+      for (const x of j.samplers ?? []) J.samplers.push(x);
+      for (const x of j.textures ?? []) {
+        J.textures.push({ ...x, source: x.source + base.images, sampler: x.sampler + base.samplers });
+      }
+      for (const m of j.materials) {
+        const n = structuredClone(m);
+        const im = m.name ? p.images?.[m.name] : undefined;
+        if (im && m.name) {
+          const [slot, def, wrap] = m.name.split("|");
+          J.images.push({
+            name: slot.replace(":", "_"),
+            mimeType: "image/png",
+            bufferView: addView(await encodePng(im)),
+          });
+          J.samplers.push({
+            magFilter: 9728,
+            minFilter: 9728,
+            wrapS: GLTF_WRAP_MAP[wrap[0]] ?? 33071,
+            wrapT: GLTF_WRAP_MAP[wrap[1]] ?? 33071,
+          });
+          J.textures.push({ source: J.images.length - 1, sampler: J.samplers.length - 1 });
+          n.name = slot[0] === "o" ? def : slot.replace(":", "_");
+          n.pbrMetallicRoughness ??= {};
+          n.pbrMetallicRoughness.baseColorTexture = { index: J.textures.length - 1 };
+          delete n.alphaMode;
+          if (im.alpha !== "OPAQUE") n.alphaMode = im.alpha;
+        } else if (n.pbrMetallicRoughness?.baseColorTexture) {
+          n.pbrMetallicRoughness.baseColorTexture.index += base.textures;
+        }
+        J.materials.push(n);
+      }
+
+      const primitives = rig.pieces[i].map((g) => ({
+        attributes: {
+          POSITION: addData(g.positions, "VEC3", 34962, bounds(g.positions)),
+          NORMAL: addData(g.normals, "VEC3", 34962),
+          TEXCOORD_0: addData(g.uvs, "VEC2", 34962),
+          ...(g.colors ? { COLOR_0: addData(g.colors, "VEC4", 34962) } : {}),
+          JOINTS_0: addData(g.joints, "VEC4", 34962),
+          WEIGHTS_0: addData(g.weights, "VEC4", 34962),
+        },
+        indices: addData(g.indices, "SCALAR", 34963),
+        material: g.material + base.materials,
+      }));
+      J.meshes.push({ name: p.id, primitives });
+      (arm.children as number[]).push(J.nodes.push({ name: p.id, mesh: J.meshes.length - 1, skin: 0 }) - 1);
+    }
+
+    (arm.children as number[]).push(0);
+    J.scenes[0].nodes.push(J.nodes.push(arm) - 1);
+
+    for (const k of ["textures", "images", "samplers"] as const) {
+      if (!J[k].length) delete (J as Record<string, unknown>)[k];
+    }
+
+    push(new Uint8Array(0));
+    const bin = size + (-size & 3);
+    J.buffers = [{ byteLength: bin }];
+
+    const js = new TextEncoder().encode(JSON.stringify(J));
+    const jl = js.length + (-js.length & 3);
+    const out = new Uint8Array(28 + jl + bin);
+    const dv = new DataView(out.buffer);
+    out.fill(32, 20, 20 + jl);
+    out.set(js, 20);
+    [0x46546c67, 2, out.length, jl, 0x4e4f534a].forEach((x, idx) => dv.setUint32(idx * 4, x, true));
+    dv.setUint32(20 + jl, bin, true);
+    dv.setUint32(24 + jl, 0x4e4942, true);
+    let offset = 28 + jl;
+    for (const chunk of chunks) {
+      out.set(chunk, offset);
+      offset += chunk.length;
+    }
+    return out;
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.resizeObserver.disconnect();
+    for (const p of this.pieces) p.container.dispose();
+    this.pieces = [];
+    this.skeleton?.dispose();
+    this.wireMat.dispose();
+    this.scene.dispose();
+    this.engine.dispose();
+  }
+}
