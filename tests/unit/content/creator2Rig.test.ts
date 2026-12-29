@@ -37,6 +37,12 @@ import {
   validateState,
   type Creator2Catalog,
 } from "@/content/creator2Types";
+import { planAttireTransfer } from "@/content/creator2AttireMap";
+import {
+  classifyRosterBodyMaterial,
+  computeFabricTriangleMask,
+  maskSkinPixelsToAlpha,
+} from "@/content/creator2UnifiedMesh";
 import { pageByKey } from "@/content/mainMenu";
 
 const CREATOR2_DIR = path.resolve(process.cwd(), "public/assets/characters/creator2");
@@ -492,6 +498,186 @@ describe("HD Character Creator 2", () => {
     expect(kinds).toContain("eye");
     expect(kinds).toContain("tooth");
     expect(kinds).toContain("skin");
+  });
+
+  it("welds mismatched neck collars, closes bald skull holes, and extracts clothing-only attires", () => {
+    // 1. Mismatched head + body (2010 Undertaker head on bare 2010 custom body) + bald scalp closure
+    const baseBody = parsePieceGlb(loadAsset("m/10_mm_B.js"));
+    const takerHeadFull = parsePieceGlb(loadAsset("r/2010_Taker_H.js"));
+    const takerMats = takerHeadFull.glb.j.materials;
+    const strippedPrims = takerHeadFull.prims.filter(
+      (pr) => !rosterMaterialIsHair(takerMats[pr.material]?.name, takerMats[pr.material]?.alphaMode),
+    );
+    const strippedVertsBefore = strippedPrims.reduce((s, p) => s + p.positions.length / 3, 0);
+
+    const rig = assembleRig([
+      { role: "body", src: baseBody, offset: ZERO },
+      { role: "head", src: { ...takerHeadFull, prims: strippedPrims }, offset: ZERO, stripRosterHair: true },
+    ]);
+    expectValidRig(rig, 71);
+    // Procedural bald scalp cap closed Undertaker's stripped skull opening (added cap vertices)
+    const vertsAfter = rig.pieces[1].reduce((s, p) => s + p.positions.length / 3, 0);
+    expect(vertsAfter).toBeGreaterThan(strippedVertsBefore);
+
+    // 2. Clothing-only roster material classifier drops all skin and keeps clothing/gear
+    expect(classifyRosterBodyMaterial("Arm")).toBe("skin");
+    expect(classifyRosterBodyMaterial("Body")).toBe("skin");
+    expect(classifyRosterBodyMaterial("Hand")).toBe("skin");
+    expect(classifyRosterBodyMaterial("Momo")).toBe("skin");
+    expect(classifyRosterBodyMaterial("Hands_MT")).toBe("skin");
+    expect(classifyRosterBodyMaterial("Jeans1")).toBe("clothing");
+    expect(classifyRosterBodyMaterial("Pants")).toBe("clothing");
+    expect(classifyRosterBodyMaterial("Boot")).toBe("clothing");
+    expect(classifyRosterBodyMaterial("Knee")).toBe("clothing");
+    expect(classifyRosterBodyMaterial("Hiji")).toBe("clothing");
+    expect(classifyRosterBodyMaterial("Torso_MT")).toBe("masked-clothing");
+
+    // 3. Skin chroma mask strips bare skin pixels while keeping black singlet & blue denim jorts
+    const sample = new Uint8ClampedArray([
+      205, 145, 118, 255, // bare skin -> alpha 0
+      24, 24, 28, 255, // black singlet -> kept
+      72, 115, 168, 255, // blue denim jorts -> kept
+      240, 240, 240, 255, // white wrist tape -> kept
+    ]);
+    const masked = maskSkinPixelsToAlpha(sample);
+    expect(masked.data[3]).toBe(0);
+    expect(masked.data[7]).toBe(255);
+    expect(masked.data[11]).toBe(255);
+    expect(masked.data[15]).toBe(255);
+    expect(masked.coverage).toBeCloseTo(0.75, 2);
+
+    // 4. Planning an older duplicate attire (`2008_Taker`) dresses unified bare body + clothing-only overlay
+    const planned = planPieces(
+      {
+        ...newState(),
+        body: { src: "2010_Taker", layers: {} },
+        head: { src: "2010_Taker", hair: "orig", special: "", layers: {} },
+        attire: "2008_Taker",
+      },
+      catalog,
+    );
+    expect(planned[0]).toMatchObject({ role: "body", id: "10_mm_B", kit: "10" });
+    expect(planned[1]).toMatchObject({ role: "clothing", id: "2008_Taker_B", attireOnly: true });
+
+    // 5. Clothing overlay conforms cleanly onto morphed body inside assembleRig
+    const cena09 = parsePieceGlb(loadAsset("r/2009_Cena_B.js"));
+    const cenaMats = cena09.glb.j.materials;
+    const cenaClothingPrims = cena09.prims.filter(
+      (pr) => classifyRosterBodyMaterial(cenaMats[pr.material]?.name) !== "skin",
+    );
+    expect(cenaClothingPrims.length).toBeGreaterThan(0);
+    const dressedRig = assembleRig(
+      [
+        { role: "body", src: baseBody, offset: ZERO },
+        { role: "clothing", src: { ...cena09, prims: cenaClothingPrims }, offset: ZERO },
+        { role: "head", src: takerHeadFull, offset: ZERO },
+      ],
+      { bodyMorph: bodyMorphFromPreset("super_heavy") },
+    );
+    expectValidRig(dressedRig, 71);
+  });
+
+  it("transfers compatible 2009->2010 clothing textures directly, culls covered body tris, and separates face/facial-hair/hairline textures", () => {
+    // 1. Direct 2009 -> 2010 clothing texture transfer onto native 2010 mesh (ZERO extra geometry!)
+    const taker10 = parsePieceGlb(loadAsset("r/2010_Taker_B.js"));
+    const taker09 = parsePieceGlb(loadAsset("r/2009_Taker_B.js"));
+    const taker08 = parsePieceGlb(loadAsset("r/2008_Taker_B.js"));
+    const hhh09 = parsePieceGlb(loadAsset("r/2009_HHH_B.js"));
+
+    const transfer09 = planAttireTransfer(taker10, taker09, true);
+    expect(transfer09.mode).toBe("texture-transfer");
+    if (transfer09.mode === "texture-transfer") {
+      expect(transfer09.materialMap.get("tanktop")).toBe("tanktop");
+      expect(transfer09.materialMap.get("tights")).toBe("tights");
+      expect(transfer09.materialMap.get("tights_2")).toBe("tights_2");
+      expect(transfer09.materialMap.get("boot_c")).toBe("boot_c");
+      // Skin materials are NEVER mapped!
+      expect(transfer09.materialMap.has("arm_L")).toBe(false);
+      expect(transfer09.materialMap.has("arm_R")).toBe(false);
+    }
+
+    // SvR 2008 and cross-character attires fall back cleanly to conformed mesh-overlay
+    expect(planAttireTransfer(taker10, taker08, true).mode).toBe("mesh-overlay");
+    expect(planAttireTransfer(taker10, hhh09, false).mode).toBe("mesh-overlay");
+
+    // 2. Covered bare-body triangle culling reduces interior body tris behind opaque clothing
+    const baseBody = parsePieceGlb(loadAsset("m/10_mm_B.js"));
+    const baseHead = parsePieceGlb(loadAsset("m/10_mm_H.js"));
+    const taker09Mats = taker09.glb.j.materials;
+    const taker09Cloth = taker09.prims.filter((pr) => classifyRosterBodyMaterial(taker09Mats[pr.material]?.name) === "clothing");
+    const undressed = assembleRig([
+      { role: "body", src: baseBody, offset: ZERO },
+      { role: "head", src: baseHead, offset: ZERO },
+    ]);
+    const bareTrisBefore = undressed.pieces[0].reduce((s, p) => s + p.indices.length / 3, 0);
+    const dressed = assembleRig([
+      { role: "body", src: baseBody, offset: ZERO },
+      { role: "clothing", src: { ...taker09, prims: taker09Cloth }, offset: ZERO },
+      { role: "head", src: baseHead, offset: ZERO },
+    ]);
+    expectValidRig(dressed, 71);
+    const bareTrisAfter = dressed.pieces[0].reduce((s, p) => s + p.indices.length / 3, 0);
+    expect(bareTrisAfter).toBeLessThan(bareTrisBefore - 50);
+
+    // Alpha-aware fabric triangle mask correctly distinguishes solid fabric vs skin-masked tris
+    const maskRgba = new Uint8ClampedArray(16 * 16 * 4);
+    for (let y = 0; y < 8; y += 1) {
+      for (let x = 0; x < 16; x += 1) {
+        maskRgba[(y * 16 + x) * 4 + 3] = 255; // top half solid fabric, bottom half transparent skin
+      }
+    }
+    const fMask = computeFabricTriangleMask(
+      {
+        uvs: new Float32Array([0.1, 0.1, 0.5, 0.1, 0.3, 0.3, 0.1, 0.7, 0.5, 0.7, 0.3, 0.9]),
+        indices: new Uint16Array([0, 1, 2, 3, 4, 5]),
+      },
+      maskRgba,
+      16,
+      16,
+    );
+    expect(Array.from(fMask)).toEqual([1, 0]);
+
+    // 3. All 62 clean hairless faces + manifest exist on disk and plan onto universal closed bald head (`10_mm_H`)
+    const manifest = JSON.parse(
+      readFileSync(path.join(CREATOR2_DIR, "faces/manifest.json"), "utf8"),
+    ) as { faces: Record<string, { face: string; facialHair: string | null; hairline: string | null }> };
+    expect(Object.keys(manifest.faces).length).toBe(62);
+    expect(manifest.faces["2010_Taker"]?.facialHair).toBe("facial_hair/2010_Taker.png");
+    expect(manifest.faces["2010_Eve"]?.facialHair).toBeNull();
+
+    const takerUniversalState = {
+      ...newState(),
+      body: { src: "2010_Taker", layers: {} },
+      head: {
+        src: "2010_Taker",
+        hair: "",
+        special: "",
+        layers: { beard: { id: "rfh:2010_Taker", color: null } },
+      },
+      attire: "2009_Taker",
+    };
+    const planned = planPieces(takerUniversalState, catalog, {
+      directAttireTransfer: true,
+      useUniversalHead: true,
+      hasRosterHairline: (id) => Boolean(manifest.faces[id]?.hairline),
+    });
+    expect(planned[0]).toMatchObject({ role: "body", id: "2010_Taker_B", attireTextureSrc: "2009_Taker" });
+    expect(planned[1]).toMatchObject({ role: "head", id: "10_mm_H", kit: "10", rosterFace: "2010_Taker" });
+    // Bald -> hairline MUST be undefined!
+    expect(planned[1].rosterHairline).toBeUndefined();
+
+    const faceRecipe = recipeForSlot(
+      takerUniversalState,
+      catalog,
+      () => true,
+      "10",
+      "h:face1",
+      "h01_01_face1",
+      planned[1],
+    );
+    expect(faceRecipe[0]).toEqual(["url:faces/2010_Taker.png", null, "skin"]);
+    expect(faceRecipe.some((l) => l[0] === "url:facial_hair/2010_Taker.png")).toBe(true);
+    expect(faceRecipe.some((l) => l[0].startsWith("url:hairlines/"))).toBe(false);
   });
 
   it("is wired into the Settings menu along with Creator Parts 2", () => {

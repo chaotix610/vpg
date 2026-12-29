@@ -1,0 +1,750 @@
+{
+  "version": 1,
+  "size": 256,
+  "faces": {
+    "2008_Ash": {
+      "id": "2008_Ash",
+      "name": "Ashley",
+      "female": true,
+      "face": "faces/2008_Ash.png",
+      "facialHair": null,
+      "hairline": "hairlines/2008_Ash.png",
+      "stats": {
+        "hairline_cov": 0.3266,
+        "facial_hair_cov": 0.0
+      }
+    },
+    "2010_Batista": {
+      "id": "2010_Batista",
+      "name": "Batista",
+      "female": false,
+      "face": "faces/2010_Batista.png",
+      "facialHair": "facial_hair/2010_Batista.png",
+      "hairline": "hairlines/2010_Batista.png",
+      "stats": {
+        "hairline_cov": 0.5905,
+        "facial_hair_cov": 0.2308
+      }
+    },
+    "2009_Daddy": {
+      "id": "2009_Daddy",
+      "name": "Big Daddy V",
+      "female": false,
+      "face": "faces/2009_Daddy.png",
+      "facialHair": "facial_hair/2009_Daddy.png",
+      "hairline": "hairlines/2009_Daddy.png",
+      "stats": {
+        "hairline_cov": 0.5714,
+        "facial_hair_cov": 0.379
+      }
+    },
+    "2010_Bigshow": {
+      "id": "2010_Bigshow",
+      "name": "Big Show",
+      "female": false,
+      "face": "faces/2010_Bigshow.png",
+      "facialHair": "facial_hair/2010_Bigshow.png",
+      "hairline": "hairlines/2010_Bigshow.png",
+      "stats": {
+        "hairline_cov": 0.5296,
+        "facial_hair_cov": 0.348
+      }
+    },
+    "2008_Lashley": {
+      "id": "2008_Lashley",
+      "name": "Bobby Lashley",
+      "female": false,
+      "face": "faces/2008_Lashley.png",
+      "facialHair": "facial_hair/2008_Lashley.png",
+      "hairline": "hairlines/2008_Lashley.png",
+      "stats": {
+        "hairline_cov": 0.3398,
+        "facial_hair_cov": 0.1616
+      }
+    },
+    "2009_Boogey": {
+      "id": "2009_Boogey",
+      "name": "Boogeyman",
+      "female": false,
+      "face": "faces/2009_Boogey.png",
+      "facialHair": null,
+      "hairline": null,
+      "stats": {
+        "hairline_cov": 0.0,
+        "facial_hair_cov": 0.0
+      }
+    },
+    "2008_Booker": {
+      "id": "2008_Booker",
+      "name": "Booker T",
+      "female": false,
+      "face": "faces/2008_Booker.png",
+      "facialHair": null,
+      "hairline": "hairlines/2008_Booker.png",
+      "stats": {
+        "hairline_cov": 0.2973,
+        "facial_hair_cov": 0.1334
+      }
+    },
+    "2009_Carlito": {
+      "id": "2009_Carlito",
+      "name": "Carlito",
+      "female": false,
+      "face": "faces/2009_Carlito.png",
+      "facialHair": "facial_hair/2009_Carlito.png",
+      "hairline": "hairlines/2009_Carlito.png",
+      "stats": {
+        "hairline_cov": 0.7249,
+        "facial_hair_cov": 0.3167
+      }
+    },
+    "2010_Jericho": {
+      "id": "2010_Jericho",
+      "name": "Chris Jericho",
+      "female": false,
+      "face": "faces/2010_Jericho.png",
+      "facialHair": "facial_hair/2010_Jericho.png",
+      "hairline": "hairlines/2010_Jericho.png",
+      "stats": {
+        "hairline_cov": 0.7009,
+        "facial_hair_cov": 0.1528
+      }
+    },
+    "2010_Christian": {
+      "id": "2010_Christian",
+      "name": "Christian",
+      "female": false,
+      "face": "faces/2010_Christian.png",
+      "facialHair": "facial_hair/2010_Christian.png",
+      "hairline": "hairlines/2010_Christian.png",
+      "stats": {
+        "hairline_cov": 0.6302,
+        "facial_hair_cov": 0.1677
+      }
+    },
+    "2010_CMPunk": {
+      "id": "2010_CMPunk",
+      "name": "CM Punk",
+      "female": false,
+      "face": "faces/2010_CMPunk.png",
+      "facialHair": "facial_hair/2010_CMPunk.png",
+      "hairline": "hairlines/2010_CMPunk.png",
+      "stats": {
+        "hairline_cov": 0.6528,
+        "facial_hair_cov": 0.4437
+      }
+    },
+    "2010_Cody": {
+      "id": "2010_Cody",
+      "name": "Cody Rhodes",
+      "female": false,
+      "face": "faces/2010_Cody.png",
+      "facialHair": "facial_hair/2010_Cody.png",
+      "hairline": "hairlines/2010_Cody.png",
+      "stats": {
+        "hairline_cov": 0.6716,
+        "facial_hair_cov": 0.2424
+      }
+    },
+    "2010_Edge": {
+      "id": "2010_Edge",
+      "name": "Edge",
+      "female": false,
+      "face": "faces/2010_Edge.png",
+      "facialHair": "facial_hair/2010_Edge.png",
+      "hairline": "hairlines/2010_Edge.png",
+      "stats": {
+        "hairline_cov": 0.6791,
+        "facial_hair_cov": 0.4484
+      }
+    },
+    "2009_Elijah": {
+      "id": "2009_Elijah",
+      "name": "Elijah Burke",
+      "female": false,
+      "face": "faces/2009_Elijah.png",
+      "facialHair": "facial_hair/2009_Elijah.png",
+      "hairline": "hairlines/2009_Elijah.png",
+      "stats": {
+        "hairline_cov": 0.5131,
+        "facial_hair_cov": 0.2929
+      }
+    },
+    "2010_Evan": {
+      "id": "2010_Evan",
+      "name": "Evan Bourne",
+      "female": false,
+      "face": "faces/2010_Evan.png",
+      "facialHair": "facial_hair/2010_Evan.png",
+      "hairline": "hairlines/2010_Evan.png",
+      "stats": {
+        "hairline_cov": 0.6999,
+        "facial_hair_cov": 0.1153
+      }
+    },
+    "2010_Eve": {
+      "id": "2010_Eve",
+      "name": "Eve",
+      "female": true,
+      "face": "faces/2010_Eve.png",
+      "facialHair": null,
+      "hairline": "hairlines/2010_Eve.png",
+      "stats": {
+        "hairline_cov": 0.5017,
+        "facial_hair_cov": 0.0
+      }
+    },
+    "2010_Finlay": {
+      "id": "2010_Finlay",
+      "name": "Finlay",
+      "female": false,
+      "face": "faces/2010_Finlay.png",
+      "facialHair": "facial_hair/2010_Finlay.png",
+      "hairline": "hairlines/2010_Finlay.png",
+      "stats": {
+        "hairline_cov": 0.5907,
+        "facial_hair_cov": 0.1315
+      }
+    },
+    "2010_Zm02": {
+      "id": "2010_Zm02",
+      "name": "Generic",
+      "female": false,
+      "face": "faces/2010_Zm02.png",
+      "facialHair": null,
+      "hairline": "hairlines/2010_Zm02.png",
+      "stats": {
+        "hairline_cov": 0.7337,
+        "facial_hair_cov": 0.0
+      }
+    },
+    "2010_Zm01": {
+      "id": "2010_Zm01",
+      "name": "Generic (green)",
+      "female": false,
+      "face": "faces/2010_Zm01.png",
+      "facialHair": null,
+      "hairline": "hairlines/2010_Zm01.png",
+      "stats": {
+        "hairline_cov": 0.7039,
+        "facial_hair_cov": 0.0
+      }
+    },
+    "2009_Khali": {
+      "id": "2009_Khali",
+      "name": "Great Khali",
+      "female": false,
+      "face": "faces/2009_Khali.png",
+      "facialHair": "facial_hair/2009_Khali.png",
+      "hairline": "hairlines/2009_Khali.png",
+      "stats": {
+        "hairline_cov": 0.4934,
+        "facial_hair_cov": 0.1479
+      }
+    },
+    "2008_Helms": {
+      "id": "2008_Helms",
+      "name": "Gregory Helms",
+      "female": false,
+      "face": "faces/2008_Helms.png",
+      "facialHair": "facial_hair/2008_Helms.png",
+      "hairline": "hairlines/2008_Helms.png",
+      "stats": {
+        "hairline_cov": 0.2786,
+        "facial_hair_cov": 0.3154
+      }
+    },
+    "2009_Holly": {
+      "id": "2009_Holly",
+      "name": "Hardcore Holly",
+      "female": false,
+      "face": "faces/2009_Holly.png",
+      "facialHair": "facial_hair/2009_Holly.png",
+      "hairline": "hairlines/2009_Holly.png",
+      "stats": {
+        "hairline_cov": 0.5598,
+        "facial_hair_cov": 0.4587
+      }
+    },
+    "2010_Hornswoggle": {
+      "id": "2010_Hornswoggle",
+      "name": "Hornswoggle",
+      "female": false,
+      "face": "faces/2010_Hornswoggle.png",
+      "facialHair": "facial_hair/2010_Hornswoggle.png",
+      "hairline": "hairlines/2010_Hornswoggle.png",
+      "stats": {
+        "hairline_cov": 0.5374,
+        "facial_hair_cov": 0.5229
+      }
+    },
+    "2010_Swagger": {
+      "id": "2010_Swagger",
+      "name": "Jack Swagger",
+      "female": false,
+      "face": "faces/2010_Swagger.png",
+      "facialHair": "facial_hair/2010_Swagger.png",
+      "hairline": "hairlines/2010_Swagger.png",
+      "stats": {
+        "hairline_cov": 0.574,
+        "facial_hair_cov": 0.1434
+      }
+    },
+    "2009_JBL": {
+      "id": "2009_JBL",
+      "name": "JBL",
+      "female": false,
+      "face": "faces/2009_JBL.png",
+      "facialHair": "facial_hair/2009_JBL.png",
+      "hairline": "hairlines/2009_JBL.png",
+      "stats": {
+        "hairline_cov": 0.6345,
+        "facial_hair_cov": 0.1195
+      }
+    },
+    "2010_Jeff": {
+      "id": "2010_Jeff",
+      "name": "Jeff Hardy",
+      "female": false,
+      "face": "faces/2010_Jeff.png",
+      "facialHair": null,
+      "hairline": "hairlines/2010_Jeff.png",
+      "stats": {
+        "hairline_cov": 0.6724,
+        "facial_hair_cov": 0.0
+      }
+    },
+    "2008_Jillian": {
+      "id": "2008_Jillian",
+      "name": "Jillian",
+      "female": true,
+      "face": "faces/2008_Jillian.png",
+      "facialHair": null,
+      "hairline": "hairlines/2008_Jillian.png",
+      "stats": {
+        "hairline_cov": 0.2256,
+        "facial_hair_cov": 0.0
+      }
+    },
+    "2009_Jimmy": {
+      "id": "2009_Jimmy",
+      "name": "Jimmy",
+      "female": false,
+      "face": "faces/2009_Jimmy.png",
+      "facialHair": "facial_hair/2009_Jimmy.png",
+      "hairline": "hairlines/2009_Jimmy.png",
+      "stats": {
+        "hairline_cov": 0.7583,
+        "facial_hair_cov": 0.5541
+      }
+    },
+    "2010_Cena": {
+      "id": "2010_Cena",
+      "name": "John Cena",
+      "female": false,
+      "face": "faces/2010_Cena.png",
+      "facialHair": "facial_hair/2010_Cena.png",
+      "hairline": "hairlines/2010_Cena.png",
+      "stats": {
+        "hairline_cov": 0.5754,
+        "facial_hair_cov": 0.1514
+      }
+    },
+    "2010_Morrison": {
+      "id": "2010_Morrison",
+      "name": "John Morrison",
+      "female": false,
+      "face": "faces/2010_Morrison.png",
+      "facialHair": "facial_hair/2010_Morrison.png",
+      "hairline": "hairlines/2010_Morrison.png",
+      "stats": {
+        "hairline_cov": 0.7793,
+        "facial_hair_cov": 0.5808
+      }
+    },
+    "2008_JN": {
+      "id": "2008_JN",
+      "name": "Johnny Nitro",
+      "female": false,
+      "face": "faces/2008_JN.png",
+      "facialHair": "facial_hair/2008_JN.png",
+      "hairline": "hairlines/2008_JN.png",
+      "stats": {
+        "hairline_cov": 0.4144,
+        "facial_hair_cov": 0.2255
+      }
+    },
+    "2008_Coachman": {
+      "id": "2008_Coachman",
+      "name": "Jonathan Coachman",
+      "female": false,
+      "face": "faces/2008_Coachman.png",
+      "facialHair": "facial_hair/2008_Coachman.png",
+      "hairline": "hairlines/2008_Coachman.png",
+      "stats": {
+        "hairline_cov": 0.2503,
+        "facial_hair_cov": 0.3092
+      }
+    },
+    "2010_Kane": {
+      "id": "2010_Kane",
+      "name": "Kane",
+      "female": false,
+      "face": "faces/2010_Kane.png",
+      "facialHair": null,
+      "hairline": "hairlines/2010_Kane.png",
+      "stats": {
+        "hairline_cov": 0.4408,
+        "facial_hair_cov": 0.0
+      }
+    },
+    "2010_KellyKelly": {
+      "id": "2010_KellyKelly",
+      "name": "Kelly Kelly",
+      "female": true,
+      "face": "faces/2010_KellyKelly.png",
+      "facialHair": null,
+      "hairline": "hairlines/2010_KellyKelly.png",
+      "stats": {
+        "hairline_cov": 0.5036,
+        "facial_hair_cov": 0.0
+      }
+    },
+    "2010_Kennedy": {
+      "id": "2010_Kennedy",
+      "name": "Ken Kennedy",
+      "female": false,
+      "face": "faces/2010_Kennedy.png",
+      "facialHair": "facial_hair/2010_Kennedy.png",
+      "hairline": "hairlines/2010_Kennedy.png",
+      "stats": {
+        "hairline_cov": 0.5156,
+        "facial_hair_cov": 0.4225
+      }
+    },
+    "2010_Kofi": {
+      "id": "2010_Kofi",
+      "name": "Kofi Kingston",
+      "female": false,
+      "face": "faces/2010_Kofi.png",
+      "facialHair": "facial_hair/2010_Kofi.png",
+      "hairline": "hairlines/2010_Kofi.png",
+      "stats": {
+        "hairline_cov": 0.6579,
+        "facial_hair_cov": 0.0759
+      }
+    },
+    "2010_Dummy": {
+      "id": "2010_Dummy",
+      "name": "Mannequin",
+      "female": false,
+      "face": "faces/2010_Dummy.png",
+      "facialHair": null,
+      "hairline": null,
+      "stats": {
+        "hairline_cov": 0.0,
+        "facial_hair_cov": 0.0
+      }
+    },
+    "2010_Henry": {
+      "id": "2010_Henry",
+      "name": "Mark Henry",
+      "female": false,
+      "face": "faces/2010_Henry.png",
+      "facialHair": "facial_hair/2010_Henry.png",
+      "hairline": "hairlines/2010_Henry.png",
+      "stats": {
+        "hairline_cov": 0.6901,
+        "facial_hair_cov": 0.3678
+      }
+    },
+    "2010_Matt": {
+      "id": "2010_Matt",
+      "name": "Matt Hardy",
+      "female": false,
+      "face": "faces/2010_Matt.png",
+      "facialHair": "facial_hair/2010_Matt.png",
+      "hairline": "hairlines/2010_Matt.png",
+      "stats": {
+        "hairline_cov": 0.729,
+        "facial_hair_cov": 0.4493
+      }
+    },
+    "2008_Melina": {
+      "id": "2008_Melina",
+      "name": "Melina",
+      "female": true,
+      "face": "faces/2008_Melina.png",
+      "facialHair": null,
+      "hairline": "hairlines/2008_Melina.png",
+      "stats": {
+        "hairline_cov": 0.3665,
+        "facial_hair_cov": 0.0
+      }
+    },
+    "2010_Vince": {
+      "id": "2010_Vince",
+      "name": "Mr. McMahon",
+      "female": false,
+      "face": "faces/2010_Vince.png",
+      "facialHair": "facial_hair/2010_Vince.png",
+      "hairline": "hairlines/2010_Vince.png",
+      "stats": {
+        "hairline_cov": 0.639,
+        "facial_hair_cov": 0.1397
+      }
+    },
+    "2009_MVP": {
+      "id": "2009_MVP",
+      "name": "MVP",
+      "female": false,
+      "face": "faces/2009_MVP.png",
+      "facialHair": "facial_hair/2009_MVP.png",
+      "hairline": "hairlines/2009_MVP.png",
+      "stats": {
+        "hairline_cov": 0.5351,
+        "facial_hair_cov": 0.3529
+      }
+    },
+    "2010_RTruth": {
+      "id": "2010_RTruth",
+      "name": "R-Truth",
+      "female": false,
+      "face": "faces/2010_RTruth.png",
+      "facialHair": null,
+      "hairline": "hairlines/2010_RTruth.png",
+      "stats": {
+        "hairline_cov": 0.596,
+        "facial_hair_cov": 0.02
+      }
+    },
+    "2010_Orton": {
+      "id": "2010_Orton",
+      "name": "Randy Orton",
+      "female": false,
+      "face": "faces/2010_Orton.png",
+      "facialHair": "facial_hair/2010_Orton.png",
+      "hairline": "hairlines/2010_Orton.png",
+      "stats": {
+        "hairline_cov": 0.7253,
+        "facial_hair_cov": 0.4383
+      }
+    },
+    "2010_Rey": {
+      "id": "2010_Rey",
+      "name": "Rey Mysterio",
+      "female": false,
+      "face": "faces/2010_Rey.png",
+      "facialHair": null,
+      "hairline": null,
+      "stats": {
+        "hairline_cov": 0.0,
+        "facial_hair_cov": 0.0
+      }
+    },
+    "2008_RF": {
+      "id": "2008_RF",
+      "name": "Ric Flair",
+      "female": false,
+      "face": "faces/2008_RF.png",
+      "facialHair": "facial_hair/2008_RF.png",
+      "hairline": "hairlines/2008_RF.png",
+      "stats": {
+        "hairline_cov": 0.3887,
+        "facial_hair_cov": 0.3104
+      }
+    },
+    "2010_Marella": {
+      "id": "2010_Marella",
+      "name": "Santino Marella",
+      "female": false,
+      "face": "faces/2010_Marella.png",
+      "facialHair": "facial_hair/2010_Marella.png",
+      "hairline": "hairlines/2010_Marella.png",
+      "stats": {
+        "hairline_cov": 0.6768,
+        "facial_hair_cov": 0.3666
+      }
+    },
+    "2010_Shawn": {
+      "id": "2010_Shawn",
+      "name": "Shawn Michaels",
+      "female": false,
+      "face": "faces/2010_Shawn.png",
+      "facialHair": "facial_hair/2010_Shawn.png",
+      "hairline": "hairlines/2010_Shawn.png",
+      "stats": {
+        "hairline_cov": 0.6709,
+        "facial_hair_cov": 0.4273
+      }
+    },
+    "2010_Benjamin": {
+      "id": "2010_Benjamin",
+      "name": "Shelton Benjamin",
+      "female": false,
+      "face": "faces/2010_Benjamin.png",
+      "facialHair": "facial_hair/2010_Benjamin.png",
+      "hairline": "hairlines/2010_Benjamin.png",
+      "stats": {
+        "hairline_cov": 0.541,
+        "facial_hair_cov": 0.2555
+      }
+    },
+    "2008_Snit": {
+      "id": "2008_Snit",
+      "name": "Snitsky",
+      "female": false,
+      "face": "faces/2008_Snit.png",
+      "facialHair": "facial_hair/2008_Snit.png",
+      "hairline": "hairlines/2008_Snit.png",
+      "stats": {
+        "hairline_cov": 0.3842,
+        "facial_hair_cov": 0.35
+      }
+    },
+    "2010_Stephanie": {
+      "id": "2010_Stephanie",
+      "name": "Stephanie",
+      "female": true,
+      "face": "faces/2010_Stephanie.png",
+      "facialHair": null,
+      "hairline": "hairlines/2010_Stephanie.png",
+      "stats": {
+        "hairline_cov": 0.7984,
+        "facial_hair_cov": 0.0
+      }
+    },
+    "2010_Ted": {
+      "id": "2010_Ted",
+      "name": "Ted DiBiase",
+      "female": false,
+      "face": "faces/2010_Ted.png",
+      "facialHair": "facial_hair/2010_Ted.png",
+      "hairline": "hairlines/2010_Ted.png",
+      "stats": {
+        "hairline_cov": 0.7559,
+        "facial_hair_cov": 0.2611
+      }
+    },
+    "2010_Miz": {
+      "id": "2010_Miz",
+      "name": "The Miz",
+      "female": false,
+      "face": "faces/2010_Miz.png",
+      "facialHair": "facial_hair/2010_Miz.png",
+      "hairline": "hairlines/2010_Miz.png",
+      "stats": {
+        "hairline_cov": 0.7123,
+        "facial_hair_cov": 0.3678
+      }
+    },
+    "2010_Long": {
+      "id": "2010_Long",
+      "name": "Theodore Long",
+      "female": false,
+      "face": "faces/2010_Long.png",
+      "facialHair": "facial_hair/2010_Long.png",
+      "hairline": "hairlines/2010_Long.png",
+      "stats": {
+        "hairline_cov": 0.5095,
+        "facial_hair_cov": 0.1407
+      }
+    },
+    "2009_Tommy": {
+      "id": "2009_Tommy",
+      "name": "Tommy Dreamer",
+      "female": false,
+      "face": "faces/2009_Tommy.png",
+      "facialHair": "facial_hair/2009_Tommy.png",
+      "hairline": "hairlines/2009_Tommy.png",
+      "stats": {
+        "hairline_cov": 0.6241,
+        "facial_hair_cov": 0.2102
+      }
+    },
+    "2008_Torrie": {
+      "id": "2008_Torrie",
+      "name": "Torrie Wilson",
+      "female": true,
+      "face": "faces/2008_Torrie.png",
+      "facialHair": null,
+      "hairline": null,
+      "stats": {
+        "hairline_cov": 0.0088,
+        "facial_hair_cov": 0.0
+      }
+    },
+    "2010_HHH": {
+      "id": "2010_HHH",
+      "name": "Triple H",
+      "female": false,
+      "face": "faces/2010_HHH.png",
+      "facialHair": "facial_hair/2010_HHH.png",
+      "hairline": "hairlines/2010_HHH.png",
+      "stats": {
+        "hairline_cov": 0.608,
+        "facial_hair_cov": 0.5717
+      }
+    },
+    "2010_Umaga": {
+      "id": "2010_Umaga",
+      "name": "Umaga",
+      "female": false,
+      "face": "faces/2010_Umaga.png",
+      "facialHair": null,
+      "hairline": "hairlines/2010_Umaga.png",
+      "stats": {
+        "hairline_cov": 0.5347,
+        "facial_hair_cov": 0.0
+      }
+    },
+    "2010_Taker": {
+      "id": "2010_Taker",
+      "name": "Undertaker",
+      "female": false,
+      "face": "faces/2010_Taker.png",
+      "facialHair": "facial_hair/2010_Taker.png",
+      "hairline": "hairlines/2010_Taker.png",
+      "stats": {
+        "hairline_cov": 0.7284,
+        "facial_hair_cov": 0.2515
+      }
+    },
+    "2010_Guerrero": {
+      "id": "2010_Guerrero",
+      "name": "Vickie Guerrero",
+      "female": true,
+      "face": "faces/2010_Guerrero.png",
+      "facialHair": null,
+      "hairline": "hairlines/2010_Guerrero.png",
+      "stats": {
+        "hairline_cov": 0.6872,
+        "facial_hair_cov": 0.0
+      }
+    },
+    "2010_Kozlov": {
+      "id": "2010_Kozlov",
+      "name": "Vladimir Kozlov",
+      "female": false,
+      "face": "faces/2010_Kozlov.png",
+      "facialHair": "facial_hair/2010_Kozlov.png",
+      "hairline": "hairlines/2010_Kozlov.png",
+      "stats": {
+        "hairline_cov": 0.6972,
+        "facial_hair_cov": 0.1925
+      }
+    },
+    "2009_Regal": {
+      "id": "2009_Regal",
+      "name": "William Regal",
+      "female": false,
+      "face": "faces/2009_Regal.png",
+      "facialHair": "facial_hair/2009_Regal.png",
+      "hairline": "hairlines/2009_Regal.png",
+      "stats": {
+        "hairline_cov": 0.7428,
+        "facial_hair_cov": 0.2433
+      }
+    }
+  }
+}

@@ -69,6 +69,12 @@ import {
   type Creator2ViewId,
   type PlannedPiece,
 } from "@/content/creator2Types";
+import { planAttireTransfer } from "@/content/creator2AttireMap";
+import {
+  classifyRosterBodyMaterial,
+  computeFabricTriangleMask,
+  maskSkinPixelsToAlpha,
+} from "@/content/creator2UnifiedMesh";
 import { describeAsset, retarget, type LoadedAsset } from "@/render/viewer/retarget";
 
 interface LoadedPiece extends PlannedPiece {
@@ -143,6 +149,8 @@ export class Creator2Stage {
   private readonly rosterOrigPixels = new WeakMap<Material, Promise<{ data: Uint8ClampedArray; w: number; h: number } | null>>();
   private readonly bodyProfileCache = new Map<string, BodyShapeProfile>();
   private readonly headProfileCache = new Map<string, HeadShapeProfile>();
+  private readonly glbMaterialPixelCache = new Map<string, Promise<{ data: Uint8ClampedArray; w: number; h: number } | null>>();
+  private activeAttireTransferMap: ReadonlyMap<string, string> | null = null;
   private readonly resizeObserver: ResizeObserver;
 
   private pieces: LoadedPiece[] = [];
@@ -433,8 +441,12 @@ export class Creator2Stage {
       const bytes = this.data.bytes.get(id);
       if (bytes) this.bodyProfileCache.set(bmSrc, extractBodyProfile(parsePieceGlb(bytes)));
     }
-    const hmSrc = state.headMorph.shapeSrc;
-    if (hmSrc && state.headMorph.shapeAmount > 0.01 && !this.headProfileCache.has(hmSrc)) {
+    const explicitHmSrc = state.headMorph.shapeSrc && state.headMorph.shapeAmount > 0.01 ? state.headMorph.shapeSrc : null;
+    const autoRosterHmSrc = !explicitHmSrc && !isKit(state.head.src) && this.data.faceManifest?.faces[state.head.src]
+      ? state.head.src
+      : null;
+    const hmSrc = explicitHmSrc ?? autoRosterHmSrc;
+    if (hmSrc && !this.headProfileCache.has(hmSrc)) {
       const id = `${hmSrc}_H`;
       await this.data.loadBytes(id);
       const bytes = this.data.bytes.get(id);
@@ -443,23 +455,40 @@ export class Creator2Stage {
         const hPos = parsed.joints.Head ?? [0, 17.5, 0];
         const nPos = parsed.joints.neck_01 ?? [0, 16.7, 0];
         const scale = VPG2_METRES;
-        const scaledPrims = parsed.prims.map((p) => {
-          const out = new Float32Array(p.positions.length);
-          for (let i = 0; i < p.positions.length; i += 3) {
-            out[i] = p.positions[i] * scale;
-            out[i + 1] = p.positions[i + 1] * scale;
-            out[i + 2] = p.positions[i + 2] * scale;
-          }
-          return { ...p, positions: out };
-        });
-        this.headProfileCache.set(
-          hmSrc,
-          extractHeadProfileFromPrims(
-            scaledPrims,
-            [hPos[0] * scale, hPos[1] * scale, hPos[2] * scale],
-            [nPos[0] * scale, nPos[1] * scale, nPos[2] * scale],
-          ),
+        // Strip 3D hair primitives before measuring head silhouette so long hair (e.g. Eve, Undertaker)
+        // NEVER distorts the skull crown into a conehead!
+        const gMats = parsed.glb.j.materials;
+        const skinPrims = parsed.prims.filter(
+          (pr) => !rosterMaterialIsHair(gMats[pr.material]?.name, gMats[pr.material]?.alphaMode),
         );
+        const usePrims = skinPrims.length ? skinPrims : parsed.prims;
+        let minZ = Infinity;
+        for (const pr of usePrims) {
+          for (let i = 2; i < pr.positions.length; i += 3) {
+            if (pr.positions[i] < minZ) minZ = pr.positions[i];
+          }
+        }
+        // Only apply roster 3D head-shape morphing if the source head has a real closed back-of-skull
+        // (partial front-mask female heads like Eve have no back-skull and would distort `10_mm_H`'s cranium!)
+        if (minZ < hPos[2] - 0.45) {
+          const scaledPrims = usePrims.map((p) => {
+            const out = new Float32Array(p.positions.length);
+            for (let i = 0; i < p.positions.length; i += 3) {
+              out[i] = p.positions[i] * scale;
+              out[i + 1] = p.positions[i + 1] * scale;
+              out[i + 2] = p.positions[i + 2] * scale;
+            }
+            return { ...p, positions: out };
+          });
+          this.headProfileCache.set(
+            hmSrc,
+            extractHeadProfileFromPrims(
+              scaledPrims,
+              [hPos[0] * scale, hPos[1] * scale, hPos[2] * scale],
+              [nPos[0] * scale, nPos[1] * scale, nPos[2] * scale],
+            ),
+          );
+        }
       }
     }
   }
@@ -482,19 +511,51 @@ export class Creator2Stage {
       state.bodyMorph.shapeSrc && state.bodyMorph.shapeAmount > 0.01
         ? (this.bodyProfileCache.get(state.bodyMorph.shapeSrc) ?? null)
         : null;
-    const targetHeadProfile =
+    const explicitHeadShape =
       state.headMorph.shapeSrc && state.headMorph.shapeAmount > 0.01
-        ? (this.headProfileCache.get(state.headMorph.shapeSrc) ?? null)
+        ? state.headMorph.shapeSrc
+        : null;
+    const autoHeadShape =
+      !explicitHeadShape && !isKit(state.head.src) && this.data.faceManifest?.faces[state.head.src]
+        ? state.head.src
+        : null;
+    const effectiveHeadMorph = autoHeadShape
+      ? { ...state.headMorph, shapeSrc: autoHeadShape, shapeAmount: 0.45 }
+      : state.headMorph;
+    const targetHeadProfile = explicitHeadShape
+      ? (this.headProfileCache.get(explicitHeadShape) ?? null)
+      : autoHeadShape
+        ? (this.headProfileCache.get(autoHeadShape) ?? null)
         : null;
 
     this.rig = assembleRig(
-      this.pieces.map((p) => ({ role: p.role, src: p.src!, offset: p.offset })),
+      this.pieces.map((p) => {
+        // For alpha-masked 2008 attire overlays, compute exact per-triangle solid-fabric masks
+        // so interior bare-body triangles behind singlet/tights/boots are culled cleanly!
+        let fabricTriMasks: Array<Uint8Array | null> | undefined;
+        if (p.attireOnly && p.images && p.src) {
+          const mats = p.src.glb.j.materials;
+          fabricTriMasks = p.src.prims.map((pr) => {
+            const mName = mats[pr.material]?.name ?? "";
+            const im = p.images?.[mName];
+            if (!im || classifyRosterBodyMaterial(mName) !== "masked-clothing") return null;
+            return computeFabricTriangleMask(pr, im.data, im.w, im.h);
+          });
+        }
+        return {
+          role: p.role,
+          src: p.src!,
+          offset: p.offset,
+          stripRosterHair: p.stripRosterHair,
+          fabricTriMasks,
+        };
+      }),
       {
         height: state.height,
         bulk: state.bulk,
         female,
         bodyMorph: state.bodyMorph,
-        headMorph: state.headMorph,
+        headMorph: effectiveHeadMorph,
         targetBodyProfile,
         targetHeadProfile,
       },
@@ -538,6 +599,42 @@ export class Creator2Stage {
     }
   }
 
+  private readGlbMaterialPixels(
+    assetId: string,
+    matName: string,
+  ): Promise<{ data: Uint8ClampedArray; w: number; h: number } | null> {
+    const key = `${assetId}::${matName}`;
+    const cached = this.glbMaterialPixelCache.get(key);
+    if (cached) return cached;
+    const task = (async () => {
+      const bytes = this.data.bytes.get(assetId);
+      if (!bytes) return null;
+      const glb = parsePieceGlb(bytes).glb;
+      const gltfMat = glb.j.materials.find((m) => m.name === matName);
+      const texIdx = gltfMat?.pbrMetallicRoughness?.baseColorTexture?.index;
+      if (texIdx == null) return null;
+      const imgIdx = glb.j.textures?.[texIdx]?.source;
+      if (imgIdx == null) return null;
+      const imgDef = glb.j.images?.[imgIdx];
+      if (!imgDef) return null;
+      const bv = glb.j.bufferViews[imgDef.bufferView];
+      const o = bv.byteOffset ?? 0;
+      const slice = glb.b.slice(o, o + bv.byteLength);
+      const blob = new Blob([slice], { type: imgDef.mimeType || "image/png" });
+      const bmp = await createImageBitmap(blob);
+      const c = document.createElement("canvas");
+      c.width = bmp.width;
+      c.height = bmp.height;
+      const ctx = c.getContext("2d")!;
+      ctx.drawImage(bmp, 0, 0);
+      bmp.close();
+      const idata = ctx.getImageData(0, 0, c.width, c.height);
+      return { data: new Uint8ClampedArray(idata.data), w: c.width, h: c.height };
+    })().catch(() => null);
+    this.glbMaterialPixelCache.set(key, task);
+    return task;
+  }
+
   private readRosterMaterialPixels(
     p: LoadedPiece,
     mat: PBRMaterial,
@@ -575,6 +672,73 @@ export class Creator2Stage {
 
   private async paintPiece(state: Creator2State, p: LoadedPiece): Promise<void> {
     if (!p.kit) {
+      // Extracted clothing-only roster attire: chroma-mask skin pixels to alpha = 0 on
+      // region-merged 2008 `*_MT` / generic `Material*` textures so ZERO duplicate skin renders!
+      if (p.attireOnly) {
+        p.images = {};
+        for (const m of p.container.materials) {
+          const pbr = m as PBRMaterial;
+          const cls = classifyRosterBodyMaterial(pbr.name);
+          if (cls !== "masked-clothing") continue;
+          const px = await this.readRosterMaterialPixels(p, pbr);
+          if (!px) continue;
+          const { data: masked, coverage } = maskSkinPixelsToAlpha(px.data);
+          if (coverage < 0.04) {
+            // Almost 100% bare skin (e.g. bare arms) -> make fully transparent in both Textured and Clay views
+            const clear = new Uint8ClampedArray([0, 0, 0, 0]);
+            const clearTex = new RawTexture(clear, 1, 1, Engine.TEXTUREFORMAT_RGBA, this.scene, false, false, Texture.NEAREST_SAMPLINGMODE);
+            clearTex.hasAlpha = true;
+            if (!this.rosterOrigTextures.has(pbr)) {
+              this.rosterOrigTextures.set(pbr, (pbr.albedoTexture as Texture | null) ?? null);
+            }
+            const origTex = this.rosterOrigTextures.get(pbr) ?? null;
+            if (pbr.albedoTexture && pbr.albedoTexture !== origTex) pbr.albedoTexture.dispose();
+            pbr.albedoTexture = clearTex;
+            pbr.useAlphaFromAlbedoTexture = true;
+            pbr.transparencyMode = 1;
+            pbr.alphaCutOff = 0.5;
+            this.clayCut(pbr);
+            continue;
+          }
+          const im: ComposedCreator2Image = { data: masked, w: px.w, h: px.h, alpha: "MASK" };
+          p.images[pbr.name] = im;
+          if (!this.rosterOrigTextures.has(pbr)) {
+            this.rosterOrigTextures.set(pbr, (pbr.albedoTexture as Texture | null) ?? null);
+          }
+          const origTex = this.rosterOrigTextures.get(pbr) ?? null;
+          const t = new RawTexture(
+            masked,
+            px.w,
+            px.h,
+            Engine.TEXTUREFORMAT_RGBA,
+            this.scene,
+            false,
+            false,
+            Texture.NEAREST_SAMPLINGMODE,
+          );
+          if (origTex) {
+            t.wrapU = origTex.wrapU;
+            t.wrapV = origTex.wrapV;
+          }
+          t.hasAlpha = true;
+          if (pbr.albedoTexture && pbr.albedoTexture !== origTex) pbr.albedoTexture.dispose();
+          pbr.albedoTexture = t;
+          pbr.useAlphaFromAlbedoTexture = true;
+          pbr.transparencyMode = 1;
+          pbr.alphaCutOff = 0.45;
+          pbr.backFaceCulling = false;
+          this.clayCut(pbr);
+          if (!this.paintedMats.has(pbr)) {
+            this.paintedMats.add(pbr);
+            pbr.onDisposeObservable.add(() => {
+              if (pbr.albedoTexture && pbr.albedoTexture !== origTex) pbr.albedoTexture.dispose();
+              origTex?.dispose();
+            });
+          }
+        }
+        return;
+      }
+
       // Roster piece: support live skin-tone tinting on skin materials (NEVER eyes/teeth!)
       // and live eye-color tinting on eye materials, restoring ORIG cleanly when null.
       p.images = {};
@@ -602,6 +766,50 @@ export class Creator2Stage {
               ? headKind === "skin"
               : rosterMaterialIsSkin(pbr.name, p.role, gltfMat?.alphaMode, positions);
           const isEye = p.role === "head" && headKind === "eye";
+
+          // Direct 2009 -> 2010 clothing texture transfer onto the native 2010 mesh (ZERO extra geometry!)
+          if (p.role === "body" && !isSkin) {
+            if (!this.rosterOrigTextures.has(pbr)) {
+              this.rosterOrigTextures.set(pbr, (pbr.albedoTexture as Texture | null) ?? null);
+            }
+            const origTex = this.rosterOrigTextures.get(pbr) ?? null;
+            const transferSrcMat = p.attireTextureSrc ? this.activeAttireTransferMap?.get(pbr.name) : undefined;
+            if (p.attireTextureSrc && transferSrcMat) {
+              const px = await this.readGlbMaterialPixels(`${p.attireTextureSrc}_B`, transferSrcMat);
+              if (px) {
+                const im: ComposedCreator2Image = { data: px.data, w: px.w, h: px.h, alpha: "OPAQUE" };
+                p.images[pbr.name] = im;
+                const t = new RawTexture(
+                  px.data,
+                  px.w,
+                  px.h,
+                  Engine.TEXTUREFORMAT_RGBA,
+                  this.scene,
+                  false,
+                  false,
+                  Texture.NEAREST_SAMPLINGMODE,
+                );
+                if (origTex) {
+                  t.wrapU = origTex.wrapU;
+                  t.wrapV = origTex.wrapV;
+                }
+                if (pbr.albedoTexture && pbr.albedoTexture !== origTex) pbr.albedoTexture.dispose();
+                pbr.albedoTexture = t;
+                if (!this.paintedMats.has(pbr)) {
+                  this.paintedMats.add(pbr);
+                  pbr.onDisposeObservable.add(() => {
+                    if (pbr.albedoTexture && pbr.albedoTexture !== origTex) pbr.albedoTexture.dispose();
+                    origTex?.dispose();
+                  });
+                }
+              }
+            } else if (pbr.albedoTexture && pbr.albedoTexture !== origTex) {
+              pbr.albedoTexture.dispose();
+              pbr.albedoTexture = origTex;
+            }
+            continue;
+          }
+
           if (!isSkin && !isEye) continue;
 
           if (!this.rosterOrigTextures.has(pbr)) {
@@ -658,6 +866,8 @@ export class Creator2Stage {
       const [slot, def, wrap] = pbr.name.split("|");
       if (!def || !wrap) continue;
       if (p.hairOnly === "10" && !pbr.name.startsWith("o:")) continue;
+      if (p.clothingOnly === "jacket" && !pbr.name.startsWith("j:")) continue;
+      if (p.clothingOnly === "pants" && !pbr.name.startsWith("p:")) continue;
       const im = await this.data.composeSlot(state, p.kit, slot, def, p);
       if (!im) continue;
       p.images[pbr.name] = im;
@@ -714,6 +924,12 @@ export class Creator2Stage {
         keep = Boolean(gMat?.name?.startsWith("o:"));
       } else if (p.hairOnly === "r") {
         keep = rosterMaterialIsHair(gMat?.name, gMat?.alphaMode);
+      } else if (p.attireOnly) {
+        keep = classifyRosterBodyMaterial(gMat?.name) !== "skin";
+      } else if (p.clothingOnly === "jacket") {
+        keep = Boolean(gMat?.name?.startsWith("j:"));
+      } else if (p.clothingOnly === "pants") {
+        keep = Boolean(gMat?.name?.startsWith("p:"));
       }
       if (keep) keepIdx.push(k);
       else dropMeshes.push(allParts[k]);
@@ -761,7 +977,44 @@ export class Creator2Stage {
     if (this.disposed || !this.data.catalog) return false;
     this.lastState = state;
     const run = (this.buildTicket += 1);
-    const list = planPieces(state, this.data.catalog);
+    // Check if an alternate attire for the SAME wrestler can transfer its clothing textures
+    // directly onto the newest 2010 body mesh (zero extra geometry & zero clipping!)
+    let directAttireTransfer = false;
+    this.activeAttireTransferMap = null;
+    if (state.attire && !isKit(state.body.src) && !isMascot(state.body.src)) {
+      const bodyEntry = rosterById(this.data.catalog, state.body.src);
+      const attireEntry = rosterById(this.data.catalog, state.attire);
+      const sameChar = Boolean(
+        bodyEntry &&
+          attireEntry &&
+          bodyEntry.name.trim().toLowerCase() === attireEntry.name.trim().toLowerCase(),
+      );
+      if (sameChar) {
+        await Promise.all([
+          this.data.loadBytes(`${state.body.src}_B`),
+          this.data.loadBytes(`${state.attire}_B`),
+        ]);
+        if (run !== this.buildTicket || this.disposed) return false;
+        const targetBytes = this.data.bytes.get(`${state.body.src}_B`);
+        const attireBytes = this.data.bytes.get(`${state.attire}_B`);
+        if (targetBytes && attireBytes) {
+          const transfer = planAttireTransfer(parsePieceGlb(targetBytes), parsePieceGlb(attireBytes), true);
+          if (transfer.mode === "texture-transfer") {
+            directAttireTransfer = true;
+            this.activeAttireTransferMap = transfer.materialMap;
+          }
+        }
+      }
+    }
+
+    const useUniversalHead = Boolean(
+      !isKit(state.head.src) && this.data.faceManifest?.faces[state.head.src],
+    );
+    const list = planPieces(state, this.data.catalog, {
+      directAttireTransfer,
+      useUniversalHead,
+      hasRosterHairline: (id) => Boolean(this.data.faceManifest?.faces[id]?.hairline),
+    });
 
     const kits = new Set(list.map((p) => p.kit).filter((k): k is "09" | "10" => Boolean(k)));
     await Promise.all([
@@ -785,12 +1038,17 @@ export class Creator2Stage {
           o.role === planned.role &&
           Boolean(o.stripRosterHair) === Boolean(planned.stripRosterHair) &&
           o.hairOnly === planned.hairOnly &&
+          Boolean(o.attireOnly) === Boolean(planned.attireOnly) &&
+          o.clothingOnly === planned.clothingOnly &&
           !next.includes(o),
       );
       let piece: LoadedPiece;
       if (old) {
         old.color = planned.color;
         old.special = planned.special;
+        old.rosterFace = planned.rosterFace;
+        old.rosterHairline = planned.rosterHairline;
+        old.attireTextureSrc = planned.attireTextureSrc;
         piece = old;
       } else {
         const bytes = this.data.bytes.get(planned.id)!;
@@ -827,7 +1085,7 @@ export class Creator2Stage {
     const bodyNeck = body.neck ?? NECK_DEFAULT;
     for (const p of this.pieces) {
       if (!p.attach) {
-        if (p === body) {
+        if (p === body || p.role === "clothing") {
           p.offset = [0, 0, 0];
         } else {
           const pn = p.neck ?? NECK_DEFAULT;

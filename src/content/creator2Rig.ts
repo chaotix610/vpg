@@ -20,6 +20,16 @@ import {
   type Creator2HeadMorph,
   type HeadShapeProfile,
 } from "./creator2Morph";
+import {
+  classifyRosterBodyMaterial,
+  closeBaldScalp,
+  conformClothingToBody,
+  conformHairToHead,
+  retargetClothingToSkeleton,
+  roundBaldCrown,
+  weldNeckCollar,
+  type ClothingConformInput,
+} from "./creator2UnifiedMesh";
 
 export type Vec3 = [number, number, number];
 export type Quat = [number, number, number, number];
@@ -117,9 +127,13 @@ export interface Vpg2ParsedPiece {
 }
 
 export interface Vpg2AssemblePiece {
-  role: "body" | "head" | "hair" | "acc";
+  role: "body" | "head" | "hair" | "acc" | "clothing";
   src: Vpg2ParsedPiece;
   offset: Vec3;
+  /** True when built-in roster 3D hair was stripped (triggers procedural bald scalp closure if open). */
+  stripRosterHair?: boolean;
+  /** Optional per-primitive solid-fabric triangle masks for alpha-masked 2008 clothing overlays. */
+  fabricTriMasks?: Array<Uint8Array | null>;
 }
 
 export interface Vpg2Bone {
@@ -663,14 +677,43 @@ export function assembleRig(
   P.Head = place(add(head.src.joints.Head, head.offset));
   P.neck_01 ??= place(add(head.src.joints.neck_01, head.offset));
 
-  const out: Vpg2Primitive[][] = pieces.map(({ src, offset: o }) =>
-    src.prims.map((p) => {
+  const clothingSrcJoints = new Map<number, Record<string, Vec3>>();
+  const out: Vpg2Primitive[][] = pieces.map(({ role, src, offset: o }, pieceIdx) => {
+    // For standalone clothing overlays extracted from another body (e.g. 2008/2009 attire),
+    // normalize using that source body's own hip & floor AND capture its normalized source skeleton
+    // so bone-local retargeting aligns legs/feet/boots/arms 1:1 with the active target body!
+    let piecePlace = place;
+    if (role === "clothing" && src.joints.thigh_l && src.joints.thigh_r) {
+      let cFloor = Infinity;
+      for (const pr of src.prims) {
+        for (let i = 1; i < pr.positions.length; i += 3) {
+          if (pr.positions[i] < cFloor) cFloor = pr.positions[i];
+        }
+      }
+      // If extracted attire has no boots/feet (e.g. only trunks/belt), fall back to the active body floor
+      const cHip = mul(add(src.joints.thigh_l, src.joints.thigh_r), 0.5);
+      const useOwnFloor = Number.isFinite(cFloor) && cFloor < 3.0;
+      const effFloor = useOwnFloor ? cFloor : floor;
+      const cTall = T.thigh_l[1] / Math.max(0.5, cHip[1] - effFloor);
+      const cWide = (cTall * bulk) / height;
+      piecePlace = (v: Vec3): Vec3 => [
+        (v[0] - cHip[0]) * cWide,
+        (v[1] - effFloor) * cTall,
+        (v[2] - cHip[2]) * cWide + T.thigh_l[2],
+      ];
+      const normJoints: Record<string, Vec3> = {};
+      for (const [jn, jv] of Object.entries(src.joints)) {
+        normJoints[jn] = piecePlace(jv);
+      }
+      clothingSrcJoints.set(pieceIdx, normJoints);
+    }
+    return src.prims.map((p) => {
       const v = p.positions;
       const n = p.normals;
       const positions = new Float32Array(v.length);
       const normals = new Float32Array(v.length);
       for (let i = 0; i < v.length; i += 3) {
-        positions.set(place([v[i] + o[0], v[i + 1] + o[1], v[i + 2] + o[2]]), i);
+        positions.set(piecePlace([v[i] + o[0], v[i + 1] + o[1], v[i + 2] + o[2]]), i);
         const x = n[i] / wide;
         const y = n[i + 1] / tall;
         const z = n[i + 2] / wide;
@@ -686,8 +729,8 @@ export function assembleRig(
         joints: p.joints.slice(),
         weights: p.weights.slice(),
       };
-    }),
-  );
+    });
+  });
 
   const toe = { l: -Infinity, r: -Infinity };
   for (const p of out[0]) {
@@ -702,24 +745,74 @@ export function assembleRig(
   const headIdx = pieces.indexOf(head);
   const N = placeBones(P, toe);
 
-  // Apply morph-based Body Type deformation BEFORE splitting hands so fingers remain crisp
-  // Pass `out[headIdx]` so the lower neck collar of the head stays 100% welded to the body!
+  // 1. Collect standalone clothing overlays (`attireOnly`, `jacketOnly`, `pantsOnly`) AND retarget
+  //    each clothing piece from its source skeleton onto the active target body's skeleton `N` BEFORE morphing!
+  const clothingPrims: Vpg2Primitive[] = [];
+  const clothingInputs: ClothingConformInput[] = [];
+  for (let i = 0; i < pieces.length; i += 1) {
+    if (pieces[i].role === "clothing") {
+      const srcJ = clothingSrcJoints.get(i) ?? null;
+      if (srcJ) retargetClothingToSkeleton(out[i], srcJ, N);
+      const mats = pieces[i].src.glb.j.materials;
+      const masks = pieces[i].fabricTriMasks;
+      out[i].forEach((prim, primIdx) => {
+        clothingPrims.push(prim);
+        const matName = mats[prim.material]?.name ?? "";
+        const isKitCloth = /^[jp]:/i.test(matName);
+        const opaque = isKitCloth || classifyRosterBodyMaterial(matName) === "clothing";
+        clothingInputs.push({ prim, opaque, opaqueTriMask: masks?.[primIdx] ?? null });
+      });
+    }
+  }
+
+  // 2. Apply morph-based Body Type deformation BEFORE splitting hands so fingers remain crisp
+  // Pass `out[headIdx]` so the lower neck collar of the head stays 100% welded to the body,
+  // and also morph clothing overlays in lockstep with the body!
   if (bodyMorph && isBodyMorphActive(bodyMorph)) {
-    applyBodyMorph(out[0], N, bodyMorph, targetBodyProfile, out[headIdx]);
+    const bodyAndClothing = clothingPrims.length ? [...out[0], ...clothingPrims] : out[0];
+    applyBodyMorph(bodyAndClothing, N, bodyMorph, targetBodyProfile, out[headIdx]);
     recomputeMorphedNormals(out[0]);
     recomputeMorphedNormals(out[headIdx]);
   }
 
-  // Apply morph-based Head Shape deformation to the head AND all attached hair/accessories
+  // 3. Close any open skull crown hole in code when a roster head is bald or swaps hair
+  if (head.stripRosterHair) {
+    closeBaldScalp(out[headIdx], N);
+  }
+
+  // 4. Apply morph-based Head Shape deformation to the head AND all attached hair/accessories
   if (headMorph && isHeadMorphActive(headMorph)) {
     const headAndAttached: Vpg2Primitive[] = [];
     for (let i = 0; i < pieces.length; i += 1) {
-      if (pieces[i].role !== "body") {
+      if (pieces[i].role === "head" || pieces[i].role === "hair" || pieces[i].role === "acc") {
         for (const prim of out[i]) headAndAttached.push(prim);
       }
     }
     applyHeadMorph(headAndAttached, out[headIdx], N, headMorph, targetHeadProfile);
     recomputeMorphedNormals(headAndAttached);
+  }
+
+  // 5. Universal code-driven neck collar seam welding + smooth spherical crown rounding
+  weldNeckCollar(out[0], out[headIdx], N);
+  roundBaldCrown(out[headIdx], N);
+  recomputeMorphedNormals(out[headIdx]);
+
+  // 6. Conform separate hairstyles cleanly onto the active head cranium (zero skull poke-through!)
+  const hairPrims: Vpg2Primitive[] = [];
+  for (let i = 0; i < pieces.length; i += 1) {
+    if (pieces[i].role === "hair") {
+      for (const prim of out[i]) hairPrims.push(prim);
+    }
+  }
+  if (hairPrims.length) {
+    conformHairToHead(hairPrims, out[headIdx], N);
+  }
+
+  // 7. Conform standalone clothing overlays (extracted roster attires, jacket/pants meshes) onto the active body!
+  if (clothingInputs.length) {
+    conformClothingToBody(clothingInputs, out[0], N, 0.020);
+    recomputeMorphedNormals(clothingPrims);
+    recomputeMorphedNormals(out[0]);
   }
 
   splitHands(out[0], N);

@@ -963,7 +963,14 @@ const billingText = computed(() => {
   const headLabel = isKit(state.head.src)
     ? `CUSTOM (${state.head.src === "10" ? "2010" : "2009"})`
     : rosterById(cat, state.head.src)?.name.toUpperCase() ?? state.head.src;
-  return state.body.src === state.head.src ? bodyLabel : `HEAD: ${headLabel} · BODY: ${bodyLabel}`;
+  const attireSuffix = state.attire
+    ? (() => {
+        const a = rosterById(cat, state.attire);
+        return a ? ` · ATTIRE: ${a.name.toUpperCase()} (${a.year})` : "";
+      })()
+    : "";
+  const base = state.body.src === state.head.src ? bodyLabel : `HEAD: ${headLabel} · BODY: ${bodyLabel}`;
+  return base + attireSuffix;
 });
 
 // ------------------------------------------------------------------ roster menu (deduplicated!)
@@ -1027,9 +1034,10 @@ const optionMenuItems = computed(() => {
 const activeAttireLabel = computed(() => {
   const w = activeRosterWrestler.value;
   if (!w) return "Custom";
-  const match = w.attires.find((a) => a.id === state.body.src);
+  const activeId = state.attire ?? state.body.src;
+  const match = w.attires.find((a) => a.id === activeId);
   if (match) return `${match.year} ATTIRE`;
-  return isKit(state.body.src) ? "CUSTOM KIT" : (rosterById(catalog.value!, state.body.src)?.name ?? "CUSTOM");
+  return isKit(state.body.src) ? "CUSTOM KIT" : (rosterById(catalog.value!, activeId)?.name ?? "CUSTOM");
 });
 
 // ------------------------------------------------------------------ state helpers & stage sync
@@ -1039,6 +1047,7 @@ function snapshotState(): Creator2State {
     name: state.name,
     body: state.body,
     head: state.head,
+    attire: state.attire,
     skin: state.skin,
     eyeColor: state.eyeColor,
     hairColor: state.hairColor,
@@ -1056,6 +1065,7 @@ function applyStateObject(src: Creator2State): void {
   state.name = copy.name;
   state.body = copy.body;
   state.head = copy.head;
+  state.attire = copy.attire ?? null;
   state.skin = copy.skin;
   state.eyeColor = copy.eyeColor ?? null;
   state.hairColor = copy.hairColor;
@@ -1112,11 +1122,17 @@ let previewTimer = 0;
 function loadRosterWrestlerState(w: DeduplicatedRosterWrestler): void {
   activeWrestlerKey.value = w.key;
   activeSavedIndex.value = -1;
+  const hasSepFacialHair = Boolean(dataStore.faceManifest?.faces[w.primary.id]?.facialHair);
   applyStateObject({
     ...newState(),
     name: w.name,
     body: { src: w.primary.id, layers: {} },
-    head: { src: w.primary.id, hair: "orig", special: "", layers: {} },
+    head: {
+      src: w.primary.id,
+      hair: "orig",
+      special: "",
+      layers: hasSepFacialHair ? { beard: { id: `rfh:${w.primary.id}`, color: null } } : {},
+    },
   });
 }
 
@@ -1182,19 +1198,48 @@ function activateRoster(idx: number): void {
   setCamMode("body");
 }
 
+function applyRosterAttire(attireId: string | null): void {
+  if (!attireId) {
+    state.attire = null;
+    void rebuild(false);
+    return;
+  }
+  const w = activeRosterWrestler.value;
+  // Selecting this character's own newest canonical attire restores their canonical single version
+  if (w && attireId === w.primary.id && state.head.src === w.primary.id) {
+    state.attire = null;
+    state.body = { ...state.body, src: w.primary.id, layers: {} };
+    if (state.bodyMorph.shapeSrc === w.primary.id) {
+      state.bodyMorph.shapeSrc = null;
+      state.bodyMorph.shapeAmount = 0;
+    }
+    void rebuild(false);
+    return;
+  }
+  // Otherwise apply ONLY the extracted clothing/attire overlay (ZERO duplicate skin meshes or skin textures!)
+  // Preserve the current wrestler's canonical silhouette on the unified bare body underneath.
+  const curRoster = catalog.value && !isKit(state.body.src) && !isMascot(state.body.src)
+    ? rosterById(catalog.value, state.body.src)
+    : undefined;
+  if (curRoster && !state.bodyMorph.shapeSrc) {
+    state.bodyMorph.preset = `roster:${curRoster.id}`;
+    state.bodyMorph.shapeSrc = curRoster.id;
+    state.bodyMorph.shapeAmount = 1;
+    if (curRoster.female && state.bodyMorph.feminine < 0.5) state.bodyMorph.feminine = 0.85;
+  }
+  state.attire = attireId;
+  void rebuild(false);
+}
+
 function stepWrestlerAttire(delta: -1 | 1): void {
   const w = activeRosterWrestler.value;
   if (!w || w.attires.length < 2) return;
-  const curIdx = Math.max(0, w.attires.findIndex((a) => a.id === state.body.src));
+  const activeId = state.attire ?? state.body.src;
+  const curIdx = Math.max(0, w.attires.findIndex((a) => a.id === activeId));
   const nextIdx = (curIdx + delta + w.attires.length) % w.attires.length;
   const attire = w.attires[nextIdx];
-  state.body = { src: attire.id, layers: {} };
-  if (state.bodyMorph.shapeSrc === attire.id) {
-    state.bodyMorph.shapeSrc = null;
-    state.bodyMorph.shapeAmount = 0;
-  }
   playMenuCue("select");
-  void rebuild(false);
+  applyRosterAttire(attire.id);
 }
 
 function activateOption(idx: number): void {
@@ -1286,9 +1331,20 @@ function partFolder(partId: string, fallback: string): string {
 
 function ensureBodyOnKit(kit: Creator2KitId): void {
   if (state.body.src === kit) return;
-  const prevSrc = state.body.src;
+  const prev = state.body;
+  const prevSrc = prev.src;
   const prevRoster = catalog.value && !isKit(prevSrc) ? rosterById(catalog.value, prevSrc) : undefined;
-  state.body = customBody(kit);
+  state.body = {
+    ...customBody(kit),
+    jacket: prev.jacket ?? "",
+    jacketKit: prev.jacketKit,
+    jtex: prev.jtex ?? "",
+    jcolor: prev.jcolor ?? null,
+    pants: prev.pants ?? "",
+    pantsKit: prev.pantsKit,
+    ptex: prev.ptex ?? "",
+    pcolor: prev.pcolor ?? null,
+  };
   if (prevRoster) {
     if (!state.bodyMorph.shapeSrc) {
       state.bodyMorph.preset = `roster:${prevRoster.id}`;
@@ -1429,8 +1485,16 @@ function setLayerPick(scope: "head" | "body", kit: Creator2KitId, key: string, o
     void rebuild(false);
     return;
   }
-  if (scope === "head") ensureHeadOnKit(kit);
-  else ensureBodyOnKit(kit);
+  const keepUniversalRosterHead =
+    scope === "head" &&
+    !isKit(state.head.src) &&
+    key !== "face" &&
+    Boolean(dataStore.faceManifest?.faces[state.head.src]);
+  if (scope === "head") {
+    if (!keepUniversalRosterHead && !optionId.startsWith("rfh:")) ensureHeadOnKit(kit);
+  } else {
+    ensureBodyOnKit(kit);
+  }
   const map = layerMapOf(state, key);
   map[key] = { id: optionId, color: map[key]?.color ?? null };
   void rebuild(false);
@@ -1877,6 +1941,26 @@ function openLayerPicker(
     });
   }
 
+  // Separated Roster Facial Hair textures (all in canonical `10_mm_H` UV space -> work on ANY face!)
+  if (scope === "head" && layerKey === "beard" && dataStore.faceManifest) {
+    for (const w of deduplicatedRoster.value) {
+      const entry = dataStore.faceManifest.faces[w.primary.id];
+      if (!entry?.facialHair) continue;
+      const pid = `r:${w.primary.id}:facial-hair`;
+      if (isPartHidden(pid)) continue;
+      const tabId = partFolder(pid, "roster-beards");
+      used.add(tabId);
+      items.push({
+        id: pid,
+        label: partLabel(pid, `${w.name} Facial Hair`),
+        tabId,
+        selected: curPick?.id === `rfh:${w.primary.id}`,
+        thumb: thumbOf(w.primary.id),
+        apply: () => setLayerPick("head", "10", "beard", `rfh:${w.primary.id}`),
+      });
+    }
+  }
+
   for (const kit of ["10", "09"] as const) {
     const cat = catalog.value.kits[kit].cats.find((c) => c.key === layerKey);
     if (!cat) continue;
@@ -1886,11 +1970,14 @@ function openLayerPicker(
       const tabId = partFolder(pid, `${layerKey}-${kit === "10" ? "2010" : "2009"}`);
       used.add(tabId);
       const tex = Object.values(opt.tex)[0];
+      const matchesKit =
+        curSrc === kit ||
+        (scope === "head" && kit === "10" && !isKit(curSrc) && Boolean(dataStore.faceManifest?.faces[curSrc]));
       items.push({
         id: pid,
         label: partLabel(pid, `${kit === "10" ? "2010" : "2009"} ${title} ${String(idx + 1).padStart(2, "0")}`),
         tabId,
-        selected: curSrc === kit && curPick?.id === opt.id,
+        selected: matchesKit && curPick?.id === opt.id,
         thumb: tex ? thumbOf(`${kit}_${tex}`) : null,
         apply: () => setLayerPick(scope, kit, layerKey, opt.id),
       });
@@ -1909,8 +1996,17 @@ function openLayerPicker(
 }
 
 function openRosterAttirePicker(): void {
-  const items: PickerOption[] = [];
+  const items: PickerOption[] = [
+    {
+      id: "__none__",
+      label: "NONE (CUSTOM / BASE)",
+      tabId: "__always__",
+      selected: !state.attire && isKit(state.body.src),
+      apply: () => applyRosterAttire(null),
+    },
+  ];
   const activeW = activeRosterWrestler.value;
+  const currentAttireId = state.attire ?? (!isKit(state.body.src) && !isMascot(state.body.src) ? state.body.src : null);
   // Put current wrestler's historical attires first so swapping 2010/2009/2008 outfits is instant!
   const ordered = activeW
     ? [activeW, ...deduplicatedRoster.value.filter((w) => w.key !== activeW.key)]
@@ -1925,16 +2021,9 @@ function openRosterAttirePicker(): void {
         id: pid,
         label: partLabel(pid, attire.label),
         tabId: isOwn ? "this-wrestler" : "all-roster",
-        selected: state.body.src === attire.id,
+        selected: currentAttireId === attire.id,
         thumb: thumbOf(attire.id),
-        apply: () => {
-          state.body = { src: attire.id, layers: {} };
-          if (state.bodyMorph.shapeSrc === attire.id) {
-            state.bodyMorph.shapeSrc = null;
-            state.bodyMorph.shapeAmount = 0;
-          }
-          void rebuild(false);
-        },
+        apply: () => applyRosterAttire(attire.id),
       });
     }
   }
@@ -1978,6 +2067,7 @@ function openMeshCutPicker(kind: "pants" | "jacket"): void {
   for (const kit of ["10", "09"] as const) {
     const map = isPants ? catalog.value.kits[kit].pants : catalog.value.kits[kit].jackets;
     const names = isPants ? PANTS_NAMES : JACKET_NAMES;
+    const activeKit = isPants ? (state.body.pantsKit ?? (isKit(state.body.src) ? state.body.src : "10")) : (state.body.jacketKit ?? (isKit(state.body.src) ? state.body.src : "10"));
     Object.entries(map).forEach(([code, texList], idx) => {
       const pid = `${kit}:${kind}-mesh:${code}`;
       if (isPartHidden(pid)) return;
@@ -1985,15 +2075,17 @@ function openMeshCutPicker(kind: "pants" | "jacket"): void {
         id: pid,
         label: partLabel(pid, `${kit === "10" ? "2010" : "2009"} ${names[idx] ?? code}`),
         tabId: kit,
-        selected: state.body.src === kit && currentCut === code,
+        selected: Boolean(currentCut) && activeKit === kit && currentCut === code,
         thumb: texList[0] ? thumbOf(`${kit}_${isPants ? "p" : "j"}${code}_${texList[0]}`) : null,
         apply: () => {
-          ensureBodyOnKit(kit);
+          // Overlay jacket/pants mesh cleanly onto ANY body (roster OR custom) without replacing skin!
           if (isPants) {
             state.body.pants = code;
+            state.body.pantsKit = kit;
             if (!texList.includes(state.body.ptex ?? "")) state.body.ptex = texList[0] ?? "";
           } else {
             state.body.jacket = code;
+            state.body.jacketKit = kit;
             if (!texList.includes(state.body.jtex ?? "")) state.body.jtex = texList[0] ?? "";
           }
           void rebuild(false);
@@ -2017,11 +2109,13 @@ function openMeshCutPicker(kind: "pants" | "jacket"): void {
 }
 
 function openMeshTexturePicker(kind: "pants" | "jacket"): void {
-  if (!catalog.value || !isKit(state.body.src)) return;
-  const kit = state.body.src;
+  if (!catalog.value) return;
   const isPants = kind === "pants";
   const cut = isPants ? state.body.pants : state.body.jacket;
   if (!cut) return;
+  const kit: Creator2KitId = isPants
+    ? (state.body.pantsKit ?? (isKit(state.body.src) ? state.body.src : "10"))
+    : (state.body.jacketKit ?? (isKit(state.body.src) ? state.body.src : "10"));
   const texList = (isPants ? catalog.value.kits[kit].pants[cut] : catalog.value.kits[kit].jackets[cut]) ?? [];
   const currentTex = isPants ? state.body.ptex : state.body.jtex;
   const items: PickerOption[] = [];
@@ -2145,10 +2239,15 @@ function openAccessoryPicker(categoryId: string, title: string): void {
 
 function layerDisplay(scope: "head" | "body", key: string, fallbackDefault = "None"): string {
   const src = scope === "head" ? state.head.src : state.body.src;
-  if (!isKit(src)) return fallbackDefault;
   const pick = layerMapOf(state, key)[key];
   if (!pick) return fallbackDefault;
-  return partLabel(`${src}:${key}:${pick.id}`, pick.id);
+  if (key === "beard" && pick.id.startsWith("rfh:")) {
+    const rid = pick.id.slice(4);
+    const name = catalog.value ? rosterById(catalog.value, rid)?.name ?? rid : rid;
+    return partLabel(`r:${rid}:facial-hair`, `${name} Facial Hair`);
+  }
+  const kitForLabel: Creator2KitId = isKit(src) ? src : "10";
+  return partLabel(`${kitForLabel}:${key}:${pick.id}`, pick.id);
 }
 
 function colourDisplay(hex: string | null | undefined, names: Record<string, string>): string {
@@ -2320,14 +2419,32 @@ const detailRows = computed<DetailRow[]>(() => {
       break;
     }
 
-    case "facial_hair":
+    case "facial_hair": {
       rows.push({
         key: "beard",
         label: "FACIAL HAIR",
         display: layerDisplay("head", "beard", "None"),
         picker: () => openLayerPicker("Facial Hair", "facial_hair", "head", "beard", true),
       });
+      if (state.head.layers.beard) {
+        rows.push({
+          key: "beard_color",
+          label: "FACIAL HAIR COLOUR",
+          display: colourDisplay(state.head.layers.beard.color, HAIR_NAMES),
+          swatch: state.head.layers.beard.color,
+          picker: () =>
+            openColourPicker(
+              "FACIAL HAIR COLOUR",
+              HAIR_COLOURS,
+              HAIR_NAMES,
+              state.head.layers.beard?.color ?? null,
+              true,
+              (c) => setLayerColor("beard", c),
+            ),
+        });
+      }
       break;
+    }
 
     case "masks_etc": {
       rows.push({
@@ -2370,13 +2487,13 @@ const detailRows = computed<DetailRow[]>(() => {
       break;
 
     case "ring_attire": {
-      const rosterAttireDisplay =
-        !isKit(state.body.src) && !isMascot(state.body.src)
-          ? partLabel(
-              `r:${state.body.src}:outfit`,
-              rosterById(catalog.value, state.body.src)?.name ?? state.body.src,
-            )
-          : "Custom Kit";
+      const currentAttireId = state.attire ?? (!isKit(state.body.src) && !isMascot(state.body.src) ? state.body.src : null);
+      const rosterAttireDisplay = currentAttireId
+        ? partLabel(
+            `r:${currentAttireId}:outfit`,
+            rosterById(catalog.value, currentAttireId)?.name ?? currentAttireId,
+          )
+        : "None (Custom)";
       rows.push({
         key: "roster_attire",
         label: "ROSTER ATTIRE",
@@ -2401,26 +2518,26 @@ const detailRows = computed<DetailRow[]>(() => {
             ),
         });
       }
-      // Separated Pants Mesh + Pants Pattern Texture + Pants Colour
-      const pantsMeshDisplay =
-        isKit(state.body.src) && state.body.pants
-          ? partLabel(
-              `${state.body.src}:pants-mesh:${state.body.pants}`,
-              PANTS_NAMES[Object.keys(catalog.value.kits[state.body.src].pants).indexOf(state.body.pants)] ?? state.body.pants,
-            )
-          : "None";
+      // Separated Pants Mesh + Pants Pattern Texture + Pants Colour (works on ANY body!)
+      const pantsKit: Creator2KitId = state.body.pantsKit ?? (isKit(state.body.src) ? state.body.src : "10");
+      const pantsMeshDisplay = state.body.pants
+        ? partLabel(
+            `${pantsKit}:pants-mesh:${state.body.pants}`,
+            PANTS_NAMES[Object.keys(catalog.value.kits[pantsKit].pants).indexOf(state.body.pants)] ?? state.body.pants,
+          )
+        : "None";
       rows.push({
         key: "pants_mesh",
         label: "PANTS MESH",
         display: pantsMeshDisplay,
         picker: () => openMeshCutPicker("pants"),
       });
-      if (isKit(state.body.src) && state.body.pants) {
+      if (state.body.pants) {
         rows.push({
           key: "pants_tex",
           label: "PANTS TEXTURE",
           display: state.body.ptex
-            ? partLabel(`${state.body.src}:pants-tex:${state.body.pants}:${state.body.ptex}`, `Pattern ${state.body.ptex}`)
+            ? partLabel(`${pantsKit}:pants-tex:${state.body.pants}:${state.body.ptex}`, `Pattern ${state.body.ptex}`)
             : "Default",
           picker: () => openMeshTexturePicker("pants"),
         });
@@ -2571,25 +2688,25 @@ const detailRows = computed<DetailRow[]>(() => {
     }
 
     case "entrance_attire": {
-      const jacketMeshDisplay =
-        isKit(state.body.src) && state.body.jacket
-          ? partLabel(
-              `${state.body.src}:jacket-mesh:${state.body.jacket}`,
-              JACKET_NAMES[Object.keys(catalog.value.kits[state.body.src].jackets).indexOf(state.body.jacket)] ?? state.body.jacket,
-            )
-          : "None";
+      const jacketKit: Creator2KitId = state.body.jacketKit ?? (isKit(state.body.src) ? state.body.src : "10");
+      const jacketMeshDisplay = state.body.jacket
+        ? partLabel(
+            `${jacketKit}:jacket-mesh:${state.body.jacket}`,
+            JACKET_NAMES[Object.keys(catalog.value.kits[jacketKit].jackets).indexOf(state.body.jacket)] ?? state.body.jacket,
+          )
+        : "None";
       rows.push({
         key: "jacket_mesh",
         label: "JACKET MESH",
         display: jacketMeshDisplay,
         picker: () => openMeshCutPicker("jacket"),
       });
-      if (isKit(state.body.src) && state.body.jacket) {
+      if (state.body.jacket) {
         rows.push({
           key: "jacket_tex",
           label: "JACKET TEXTURE",
           display: state.body.jtex
-            ? partLabel(`${state.body.src}:jacket-tex:${state.body.jacket}:${state.body.jtex}`, `Pattern ${state.body.jtex}`)
+            ? partLabel(`${jacketKit}:jacket-tex:${state.body.jacket}:${state.body.jtex}`, `Pattern ${state.body.jtex}`)
             : "Default",
           picker: () => openMeshTexturePicker("jacket"),
         });

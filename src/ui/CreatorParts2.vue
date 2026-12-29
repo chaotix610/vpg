@@ -341,6 +341,7 @@ const KIND_LABELS: Record<string, string> = {
   "roster-head": "Roster Head Shape",
   "roster-face": "Roster Face",
   "roster-hair": "Roster Hair",
+  "roster-facial-hair": "Roster Facial Hair",
   "roster-outfit": "Roster Attire",
   layer: "Texture Layer",
   "hair-mesh": "Hair Mesh",
@@ -614,7 +615,15 @@ function buildPreviewStateFor(item: Creator2PartItem): { state: Creator2State; f
       faceCam = true;
       break;
     case "roster-face":
-      s.head = { src: item.optionId ?? "2010_Cena", hair: "orig", special: "", layers: {} };
+      s.head = { src: item.optionId ?? "2010_Cena", hair: "", special: "", layers: {} };
+      faceCam = true;
+      break;
+    case "roster-facial-hair":
+      s.head = {
+        ...customHead("10"),
+        hair: "",
+        layers: { beard: { id: `rfh:${item.optionId ?? "2010_Taker"}`, color: null } },
+      };
       faceCam = true;
       break;
     case "roster-hair":
@@ -622,7 +631,8 @@ function buildPreviewStateFor(item: Creator2PartItem): { state: Creator2State; f
       faceCam = true;
       break;
     case "roster-outfit":
-      s.body = { src: item.optionId ?? "2010_Cena", layers: {} };
+      // Preview ONLY the extracted clothing/attire overlay on the bare unified body (ZERO duplicate skin!)
+      s.attire = item.optionId ?? "2010_Cena";
       faceCam = false;
       break;
     case "hair-mesh":
