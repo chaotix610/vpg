@@ -183,105 +183,245 @@
 
           <!-- ==================== HEAD TAB ==================== -->
           <template v-else-if="tab === 'head' && catalog">
-            <div class="c2-row">
-              <label class="c2-label" for="c2-src-head">HEAD FROM</label>
-              <select
-                id="c2-src-head"
-                class="c2-select"
-                :value="state.head.src"
-                @change="onSourceChange('head', ($event.target as HTMLSelectElement).value)"
-              >
-                <optgroup label="Build your own">
-                  <option value="10">2010 parts</option>
-                  <option value="09">2009 parts</option>
-                </optgroup>
-                <optgroup v-for="year in YEARS" :key="year" :label="`SvR ${year} roster`">
-                  <option v-for="r in rosterByYear(year)" :key="r.id" :value="r.id">{{ r.name }}</option>
-                </optgroup>
-              </select>
+            <!-- Skin tone works on EVERY face (custom 2010, custom 2009, AND all 102 roster faces!) -->
+            <h3 class="c2-heading">SKIN TONE</h3>
+            <div class="c2-color-row" role="group" aria-label="Skin tone">
+              <button type="button" class="c2-chip" :aria-pressed="!state.skin" @click="setSkin(null)">ORIG</button>
+              <button
+                v-for="c in SKIN_COLOURS"
+                :key="c"
+                type="button"
+                class="c2-swatch"
+                :style="{ background: c }"
+                :aria-label="`Skin tone ${c}`"
+                :aria-pressed="state.skin === c"
+                @click="setSkin(c)"
+              />
+              <input
+                type="color"
+                class="c2-color-input"
+                :value="state.skin || '#c4846d'"
+                aria-label="Custom skin tone"
+                @change="setSkin(($event.target as HTMLInputElement).value)"
+              />
             </div>
 
-            <div v-if="!isKit(state.head.src)" class="c2-note">
-              <p>
-                THIS IS {{ rosterNameOf(state.head.src) }}&rsquo;S OWN HEAD, SO ITS LOOK IS FIXED.
-                START A CUSTOM HEAD TO CHOOSE EACH PART.
-              </p>
-              <button type="button" class="c2-bar-btn c2-bar-btn--accent" @click="startCustom('head')">
-                START CUSTOM HEAD
-              </button>
-            </div>
+            <!-- Head Shape Morph System (works on EVERY head + conforms hair & accessories!) -->
+            <details
+              class="c2-details"
+              :open="openCats.has('headShape')"
+              @toggle="toggleCat('headShape', ($event.target as HTMLDetailsElement).open)"
+            >
+              <summary class="c2-summary">
+                <span>HEAD SHAPE (MORPH)</span>
+                <span class="c2-summary__val">{{ headShapeSummary }}</span>
+              </summary>
+              <div class="c2-details__body">
+                <div class="c2-chips">
+                  <button
+                    v-for="preset in HEAD_PRESETS"
+                    :key="preset.id"
+                    type="button"
+                    class="c2-chip"
+                    :aria-pressed="!state.headMorph.shapeSrc && state.headMorph.preset === preset.id"
+                    @click="applyHeadPreset(preset.id)"
+                  >
+                    {{ preset.label }}
+                  </button>
+                </div>
 
-            <template v-else>
-              <h3 class="c2-heading">SKIN TONE</h3>
-              <div class="c2-color-row" role="group" aria-label="Skin tone">
-                <button type="button" class="c2-chip" :aria-pressed="!state.skin" @click="setSkin(null)">ORIG</button>
-                <button
-                  v-for="c in SKIN_COLOURS"
-                  :key="c"
-                  type="button"
-                  class="c2-swatch"
-                  :style="{ background: c }"
-                  :aria-label="`Skin tone ${c}`"
-                  :aria-pressed="state.skin === c"
-                  @click="setSkin(c)"
-                />
-                <input
-                  type="color"
-                  class="c2-color-input"
-                  :value="state.skin || '#c4846d'"
-                  aria-label="Custom skin tone"
-                  @change="setSkin(($event.target as HTMLInputElement).value)"
-                />
+                <div class="c2-row">
+                  <label class="c2-label" for="c2-head-shape-roster">ROSTER SHAPE</label>
+                  <select
+                    id="c2-head-shape-roster"
+                    class="c2-select"
+                    :value="state.headMorph.shapeSrc ?? ''"
+                    @change="onHeadShapeRoster(($event.target as HTMLSelectElement).value)"
+                  >
+                    <option value="">None (sliders only)</option>
+                    <optgroup v-for="year in YEARS" :key="year" :label="`SvR ${year} roster`">
+                      <option v-for="r in rosterByYear(year)" :key="r.id" :value="r.id">{{ r.name }}</option>
+                    </optgroup>
+                  </select>
+                </div>
+
+                <div v-if="state.headMorph.shapeSrc" class="c2-row">
+                  <label class="c2-label" for="c2-head-shape-amt">SHAPE BLEND</label>
+                  <input
+                    id="c2-head-shape-amt"
+                    type="range"
+                    class="c2-range"
+                    min="0"
+                    max="1"
+                    step="0.02"
+                    :value="state.headMorph.shapeAmount"
+                    @input="onHeadMorphInput('shapeAmount', +($event.target as HTMLInputElement).value)"
+                  />
+                  <output class="c2-output">{{ Math.round(state.headMorph.shapeAmount * 100) }}%</output>
+                </div>
+
+                <div v-for="sl in HEAD_MORPH_SLIDERS" :key="sl.key" class="c2-row">
+                  <label class="c2-label" :for="`c2-hm-${sl.key}`">{{ sl.label }}</label>
+                  <input
+                    :id="`c2-hm-${sl.key}`"
+                    type="range"
+                    class="c2-range"
+                    min="-1"
+                    max="1"
+                    step="0.02"
+                    :value="state.headMorph[sl.key]"
+                    @input="onHeadMorphInput(sl.key, +($event.target as HTMLInputElement).value)"
+                  />
+                  <output class="c2-output">{{ Math.round(state.headMorph[sl.key] * 100) }}%</output>
+                </div>
+
+                <div class="c2-toolbar">
+                  <button type="button" class="c2-bar-btn" @click="resetHeadMorph">RESET HEAD SHAPE</button>
+                </div>
               </div>
+            </details>
 
-              <h3 class="c2-heading">HAIR</h3>
-              <div class="c2-color-row" role="group" aria-label="Hair colour">
-                <button
-                  v-for="c in HAIR_COLOURS"
-                  :key="c"
-                  type="button"
-                  class="c2-swatch"
-                  :style="{ background: c }"
-                  :aria-label="`Hair colour ${c}`"
-                  :aria-pressed="state.hairColor === c"
-                  @click="setHairColor(c)"
-                />
-                <input
-                  type="color"
-                  class="c2-color-input"
-                  :value="state.hairColor"
-                  aria-label="Custom hair colour"
-                  @change="setHairColor(($event.target as HTMLInputElement).value)"
-                />
-              </div>
+            <!-- Unified Hairstyles (2010 + 2009 + Roster Hair + Mascot Heads on ANY character!) -->
+            <details
+              class="c2-details"
+              :open="openCats.has('hair')"
+              @toggle="toggleCat('hair', ($event.target as HTMLDetailsElement).open)"
+            >
+              <summary class="c2-summary">
+                <span>HAIRSTYLE</span>
+                <span class="c2-summary__val">{{ hairSummary }}</span>
+              </summary>
+              <div class="c2-details__body">
+                <div class="c2-color-row" role="group" aria-label="Hair colour">
+                  <button
+                    v-for="c in HAIR_COLOURS"
+                    :key="c"
+                    type="button"
+                    class="c2-swatch"
+                    :style="{ background: c }"
+                    :aria-label="`Hair colour ${c}`"
+                    :aria-pressed="state.hairColor === c"
+                    @click="setHairColor(c)"
+                  />
+                  <input
+                    type="color"
+                    class="c2-color-input"
+                    :value="state.hairColor"
+                    aria-label="Custom hair colour"
+                    @change="setHairColor(($event.target as HTMLInputElement).value)"
+                  />
+                </div>
 
-              <div class="c2-grid">
-                <button
-                  type="button"
-                  class="c2-tile"
-                  :aria-pressed="!state.head.special && !state.head.hair"
-                  @click="setHair('')"
-                >
-                  BALD
-                </button>
-                <button
-                  v-for="(h, idx) in headKitHair"
-                  :key="h.id"
-                  type="button"
-                  class="c2-tile"
-                  :title="`Hair ${idx + 1}`"
-                  :aria-label="`Hair ${idx + 1}`"
-                  :aria-pressed="!state.head.special && state.head.hair === h.id"
-                  @click="setHair(h.id)"
-                >
-                  <img v-if="hairThumb(headKitId!, h)" :src="hairThumb(headKitId!, h)!" alt="" loading="lazy" />
-                  <span v-else>{{ idx + 1 }}</span>
-                </button>
-              </div>
+                <div class="c2-chips">
+                  <button
+                    v-if="!isKit(state.head.src)"
+                    type="button"
+                    class="c2-chip"
+                    :aria-pressed="!state.head.special && state.head.hair === 'orig'"
+                    @click="setHair('orig')"
+                  >
+                    ORIG HAIR
+                  </button>
+                  <button
+                    type="button"
+                    class="c2-chip"
+                    :aria-pressed="!state.head.special && !state.head.hair"
+                    @click="setHair('')"
+                  >
+                    BALD
+                  </button>
+                  <button
+                    type="button"
+                    class="c2-chip"
+                    :aria-pressed="hairTabSource === '10'"
+                    @click="selectHairSource('10')"
+                  >
+                    2010 HAIR
+                  </button>
+                  <button
+                    type="button"
+                    class="c2-chip"
+                    :aria-pressed="hairTabSource === '09'"
+                    @click="selectHairSource('09')"
+                  >
+                    2009 HAIR
+                  </button>
+                  <button
+                    type="button"
+                    class="c2-chip"
+                    :aria-pressed="hairTabSource === 'roster'"
+                    @click="selectHairSource('roster')"
+                  >
+                    ROSTER HAIR
+                  </button>
+                  <button
+                    type="button"
+                    class="c2-chip"
+                    :aria-pressed="hairTabSource === 'mascot'"
+                    @click="selectHairSource('mascot')"
+                  >
+                    MASCOT
+                  </button>
+                </div>
 
-              <template v-if="headKit && headKit.special.length">
-                <h3 class="c2-heading">MASCOT HEAD</h3>
-                <div class="c2-grid">
+                <div v-if="hairTabSource === '10'" class="c2-grid">
+                  <button
+                    v-for="(h, idx) in hairList10"
+                    :key="h.id"
+                    type="button"
+                    class="c2-tile"
+                    :title="`2010 Hair ${idx + 1}`"
+                    :aria-pressed="!state.head.special && state.head.hair === `10:${h.id}`"
+                    @click="setHair(`10:${h.id}`)"
+                  >
+                    <img v-if="hairThumb('10', h)" :src="hairThumb('10', h)!" alt="" loading="lazy" />
+                    <span v-else>{{ idx + 1 }}</span>
+                  </button>
+                </div>
+
+                <div v-else-if="hairTabSource === '09'" class="c2-grid">
+                  <button
+                    v-for="(h, idx) in hairList09"
+                    :key="h.id"
+                    type="button"
+                    class="c2-tile"
+                    :title="`2009 Hair ${idx + 1}`"
+                    :aria-pressed="!state.head.special && state.head.hair === `09:${h.id}`"
+                    @click="setHair(`09:${h.id}`)"
+                  >
+                    <img v-if="hairThumb('09', h)" :src="hairThumb('09', h)!" alt="" loading="lazy" />
+                    <span v-else>{{ idx + 1 }}</span>
+                  </button>
+                </div>
+
+                <template v-else-if="hairTabSource === 'roster'">
+                  <div class="c2-toolbar">
+                    <input
+                      v-model="hairRosterQuery"
+                      type="search"
+                      class="c2-search"
+                      placeholder="FIND ROSTER HAIR..."
+                      aria-label="Find roster hair"
+                      @focus="typing = true"
+                      @blur="typing = false"
+                    />
+                  </div>
+                  <div class="c2-grid c2-grid--big">
+                    <button
+                      v-for="r in filteredHairRoster"
+                      :key="r.id"
+                      type="button"
+                      class="c2-tile c2-tile--roster"
+                      :aria-pressed="!state.head.special && state.head.hair === `r:${r.id}`"
+                      @click="setHair(`r:${r.id}`)"
+                    >
+                      <img v-if="thumbOf(r.id)" :src="thumbOf(r.id)!" alt="" loading="lazy" />
+                      <span class="c2-tile__label">{{ r.name }}</span>
+                    </button>
+                  </div>
+                </template>
+
+                <div v-else class="c2-grid">
                   <button
                     type="button"
                     class="c2-tile"
@@ -291,7 +431,7 @@
                     NONE
                   </button>
                   <button
-                    v-for="(sid, idx) in headKit.special"
+                    v-for="(sid, idx) in catalog.kits['10'].special"
                     :key="sid"
                     type="button"
                     class="c2-tile"
@@ -303,10 +443,72 @@
                     <span v-else>{{ SPECIAL_HEAD_LABELS[idx] ?? sid }}</span>
                   </button>
                 </div>
-              </template>
+              </div>
+            </details>
 
-              <h3 class="c2-heading">FACE</h3>
-              <template v-for="cat in headCategories" :key="cat.key">
+            <!-- Unified Face & Facial Features (switch between ALL 2010, 2009, AND 102 Roster Faces!) -->
+            <h3 class="c2-heading">FACE &amp; FEATURES</h3>
+            <div class="c2-chips">
+              <button
+                type="button"
+                class="c2-chip"
+                :aria-pressed="faceTabKit === '10'"
+                @click="selectFaceTab('10')"
+              >
+                2010 FACES
+              </button>
+              <button
+                type="button"
+                class="c2-chip"
+                :aria-pressed="faceTabKit === '09'"
+                @click="selectFaceTab('09')"
+              >
+                2009 FACES
+              </button>
+              <button
+                type="button"
+                class="c2-chip"
+                :aria-pressed="faceTabKit === 'roster'"
+                @click="selectFaceTab('roster')"
+              >
+                ROSTER FACES
+              </button>
+            </div>
+
+            <template v-if="faceTabKit === 'roster'">
+              <div class="c2-toolbar">
+                <input
+                  v-model="faceRosterQuery"
+                  type="search"
+                  class="c2-search"
+                  placeholder="FIND ANY ROSTER FACE..."
+                  aria-label="Find roster face"
+                  @focus="typing = true"
+                  @blur="typing = false"
+                />
+              </div>
+              <template v-for="year in YEARS" :key="year">
+                <div v-if="filteredFaceRoster(year).length" class="c2-section">
+                  <h4 class="c2-subheading">SVR {{ year }} FACES</h4>
+                  <div class="c2-grid c2-grid--big">
+                    <button
+                      v-for="r in filteredFaceRoster(year)"
+                      :key="r.id"
+                      type="button"
+                      class="c2-tile c2-tile--roster"
+                      :aria-pressed="state.head.src === r.id"
+                      @click="pickRosterFace(r.id)"
+                    >
+                      <img v-if="thumbOf(r.id)" :src="thumbOf(r.id)!" alt="" loading="lazy" />
+                      <span class="c2-tile__label">{{ r.name }}</span>
+                    </button>
+                  </div>
+                </div>
+              </template>
+            </template>
+
+            <template v-else>
+              <template v-for="cat in headCategoriesFor(faceTabKit)" :key="`${faceTabKit}-${cat.key}`">
                 <details
                   class="c2-details"
                   :open="openCats.has(cat.key)"
@@ -314,11 +516,13 @@
                 >
                   <summary class="c2-summary">
                     <span>{{ cat.label }}</span>
-                    <span class="c2-summary__val">{{ categorySummary(headKitId!, cat) }}</span>
+                    <span class="c2-summary__val">
+                      {{ state.head.src === faceTabKit ? categorySummary(faceTabKit, cat) : "Switch" }}
+                    </span>
                   </summary>
                   <div class="c2-details__body">
                     <div
-                      v-if="cat.dye === 'main' && layerOfKey(cat.key)"
+                      v-if="cat.dye === 'main' && state.head.src === faceTabKit && layerOfKey(cat.key)"
                       class="c2-color-row"
                       role="group"
                       :aria-label="`${cat.label} colour`"
@@ -352,8 +556,8 @@
                         v-if="!cat.required"
                         type="button"
                         class="c2-tile"
-                        :aria-pressed="!layerOfKey(cat.key)"
-                        @click="setLayer(cat.key, '')"
+                        :aria-pressed="state.head.src === faceTabKit && !layerOfKey(cat.key)"
+                        @click="setHeadKitLayer(faceTabKit, cat.key, '')"
                       >
                         NONE
                       </button>
@@ -363,12 +567,12 @@
                         type="button"
                         class="c2-tile"
                         :title="`${cat.label} ${idx + 1}`"
-                        :aria-pressed="isLayerSelected(cat, opt.id)"
-                        @click="setLayer(cat.key, opt.id)"
+                        :aria-pressed="state.head.src === faceTabKit && isLayerSelected(cat, opt.id)"
+                        @click="setHeadKitLayer(faceTabKit, cat.key, opt.id)"
                       >
                         <img
-                          v-if="optionThumb(headKitId!, opt)"
-                          :src="optionThumb(headKitId!, opt)!"
+                          v-if="optionThumb(faceTabKit, opt)"
+                          :src="optionThumb(faceTabKit, opt)!"
                           alt=""
                           loading="lazy"
                         />
@@ -383,31 +587,53 @@
 
           <!-- ==================== BODY TAB ==================== -->
           <template v-else-if="tab === 'body' && catalog">
-            <div class="c2-row">
-              <label class="c2-label" for="c2-src-body">BODY FROM</label>
-              <select
-                id="c2-src-body"
-                class="c2-select"
-                :value="state.body.src"
-                @change="onSourceChange('body', ($event.target as HTMLSelectElement).value)"
+            <!-- Body Type Morph Presets (work on EVERY character & outfit!) -->
+            <h3 class="c2-heading">BODY TYPE (MORPH)</h3>
+            <div class="c2-chips">
+              <button
+                v-for="preset in BODY_PRESETS"
+                :key="preset.id"
+                type="button"
+                class="c2-chip"
+                :aria-pressed="!state.bodyMorph.shapeSrc && state.bodyMorph.preset === preset.id"
+                @click="applyBodyPreset(preset.id)"
               >
-                <optgroup label="Build your own">
-                  <option value="10">2010 parts</option>
-                  <option value="09">2009 parts</option>
-                </optgroup>
-                <optgroup label="Mascot suits">
-                  <option value="mk1">Bear</option>
-                  <option value="mk2">Panda</option>
-                  <option value="mk3">Tiger</option>
-                </optgroup>
+                {{ preset.label }}
+              </button>
+            </div>
+
+            <div class="c2-row">
+              <label class="c2-label" for="c2-body-shape-roster">ROSTER BODY</label>
+              <select
+                id="c2-body-shape-roster"
+                class="c2-select"
+                :value="state.bodyMorph.shapeSrc ?? ''"
+                @change="onBodyShapeRoster(($event.target as HTMLSelectElement).value)"
+              >
+                <option value="">None (morph sliders)</option>
                 <optgroup v-for="year in YEARS" :key="year" :label="`SvR ${year} roster`">
                   <option v-for="r in rosterByYear(year)" :key="r.id" :value="r.id">{{ r.name }}</option>
                 </optgroup>
               </select>
             </div>
 
+            <div v-if="state.bodyMorph.shapeSrc" class="c2-row">
+              <label class="c2-label" for="c2-body-shape-amt">SHAPE BLEND</label>
+              <input
+                id="c2-body-shape-amt"
+                type="range"
+                class="c2-range"
+                min="0"
+                max="1"
+                step="0.02"
+                :value="state.bodyMorph.shapeAmount"
+                @input="onBodyMorphInput('shapeAmount', +($event.target as HTMLInputElement).value)"
+              />
+              <output class="c2-output">{{ Math.round(state.bodyMorph.shapeAmount * 100) }}%</output>
+            </div>
+
             <template v-if="isKit(state.body.src)">
-              <h3 class="c2-heading">PHYSIQUE</h3>
+              <h3 class="c2-heading">BASE SKIN DETAIL</h3>
               <div class="c2-chips">
                 <button
                   v-for="sz in bodySizes"
@@ -420,42 +646,29 @@
                   {{ SIZES[sz] }}
                 </button>
               </div>
-
-              <h3 class="c2-heading">SKIN TONE</h3>
-              <div class="c2-color-row" role="group" aria-label="Skin tone">
-                <button type="button" class="c2-chip" :aria-pressed="!state.skin" @click="setSkin(null)">ORIG</button>
-                <button
-                  v-for="c in SKIN_COLOURS"
-                  :key="c"
-                  type="button"
-                  class="c2-swatch"
-                  :style="{ background: c }"
-                  :aria-pressed="state.skin === c"
-                  @click="setSkin(c)"
-                />
-                <input
-                  type="color"
-                  class="c2-color-input"
-                  :value="state.skin || '#c4846d'"
-                  @change="setSkin(($event.target as HTMLInputElement).value)"
-                />
-              </div>
             </template>
 
-            <div v-else class="c2-note">
-              <p>
-                {{
-                  isMascot(state.body.src)
-                    ? "MASCOT SUITS HAVE NO SEPARATE CLOTHING."
-                    : `THIS IS ${rosterNameOf(state.body.src)}’S OWN BODY, SO ITS LOOK IS FIXED. START A CUSTOM BODY TO CHOOSE EACH PART.`
-                }}
-              </p>
-              <button type="button" class="c2-bar-btn c2-bar-btn--accent" @click="startCustom('body')">
-                START CUSTOM BODY
-              </button>
+            <h3 class="c2-heading">SKIN TONE</h3>
+            <div class="c2-color-row" role="group" aria-label="Skin tone">
+              <button type="button" class="c2-chip" :aria-pressed="!state.skin" @click="setSkin(null)">ORIG</button>
+              <button
+                v-for="c in SKIN_COLOURS"
+                :key="c"
+                type="button"
+                class="c2-swatch"
+                :style="{ background: c }"
+                :aria-pressed="state.skin === c"
+                @click="setSkin(c)"
+              />
+              <input
+                type="color"
+                class="c2-color-input"
+                :value="state.skin || '#c4846d'"
+                @change="setSkin(($event.target as HTMLInputElement).value)"
+              />
             </div>
 
-            <h3 class="c2-heading">PROPORTIONS</h3>
+            <h3 class="c2-heading">BODY MORPH SLIDERS</h3>
             <div class="c2-row">
               <label class="c2-label" for="c2-height">HEIGHT</label>
               <input
@@ -486,42 +699,136 @@
               />
               <output class="c2-output">{{ Math.round(state.bulk * 100) }}%</output>
             </div>
+
+            <div v-for="sl in BODY_MORPH_SLIDERS" :key="sl.key" class="c2-row">
+              <label class="c2-label" :for="`c2-bm-${sl.key}`">{{ sl.label }}</label>
+              <input
+                :id="`c2-bm-${sl.key}`"
+                type="range"
+                class="c2-range"
+                :min="sl.min"
+                :max="sl.max"
+                step="0.02"
+                :value="state.bodyMorph[sl.key]"
+                @input="onBodyMorphInput(sl.key, +($event.target as HTMLInputElement).value)"
+              />
+              <output class="c2-output">{{ Math.round(state.bodyMorph[sl.key] * 100) }}%</output>
+            </div>
+
+            <div class="c2-toolbar">
+              <button type="button" class="c2-bar-btn" @click="resetBodyMorph">RESET BODY MORPHS</button>
+            </div>
           </template>
 
           <!-- ==================== OUTFIT TAB ==================== -->
           <template v-else-if="tab === 'outfit' && catalog">
-            <div v-if="!isKit(state.body.src)" class="c2-note">
-              <p>
-                {{
-                  isMascot(state.body.src)
-                    ? "MASCOT SUITS HAVE NO SEPARATE CLOTHING."
-                    : `THIS IS ${rosterNameOf(state.body.src)}’S OWN BODY. START A CUSTOM BODY TO CHOOSE OUTFIT PARTS.`
-                }}
-              </p>
-              <button type="button" class="c2-bar-btn c2-bar-btn--accent" @click="startCustom('body')">
-                START CUSTOM BODY
+            <div class="c2-chips">
+              <button
+                type="button"
+                class="c2-chip"
+                :aria-pressed="outfitTabSource === '10'"
+                @click="selectOutfitTab('10')"
+              >
+                2010 CLOTHING
+              </button>
+              <button
+                type="button"
+                class="c2-chip"
+                :aria-pressed="outfitTabSource === '09'"
+                @click="selectOutfitTab('09')"
+              >
+                2009 CLOTHING
+              </button>
+              <button
+                type="button"
+                class="c2-chip"
+                :aria-pressed="outfitTabSource === 'roster'"
+                @click="selectOutfitTab('roster')"
+              >
+                ROSTER OUTFITS
+              </button>
+              <button
+                type="button"
+                class="c2-chip"
+                :aria-pressed="outfitTabSource === 'mascot'"
+                @click="selectOutfitTab('mascot')"
+              >
+                MASCOT SUITS
               </button>
             </div>
 
-            <template v-else-if="bodyKit && bodyKitId">
+            <template v-if="outfitTabSource === 'roster'">
+              <div class="c2-toolbar">
+                <input
+                  v-model="outfitRosterQuery"
+                  type="search"
+                  class="c2-search"
+                  placeholder="FIND ANY ROSTER OUTFIT..."
+                  aria-label="Find roster outfit"
+                  @focus="typing = true"
+                  @blur="typing = false"
+                />
+              </div>
+              <template v-for="year in YEARS" :key="year">
+                <div v-if="filteredOutfitRoster(year).length" class="c2-section">
+                  <h4 class="c2-subheading">SVR {{ year }} OUTFITS</h4>
+                  <div class="c2-grid c2-grid--big">
+                    <button
+                      v-for="r in filteredOutfitRoster(year)"
+                      :key="r.id"
+                      type="button"
+                      class="c2-tile c2-tile--roster"
+                      :aria-pressed="state.body.src === r.id"
+                      @click="pickRosterOutfit(r.id)"
+                    >
+                      <img v-if="thumbOf(r.id)" :src="thumbOf(r.id)!" alt="" loading="lazy" />
+                      <span class="c2-tile__label">{{ r.name }}</span>
+                    </button>
+                  </div>
+                </div>
+              </template>
+            </template>
+
+            <template v-else-if="outfitTabSource === 'mascot'">
+              <h3 class="c2-heading">MASCOT SUITS</h3>
+              <div class="c2-chips">
+                <button
+                  v-for="m in MASCOT_SUIT_LIST"
+                  :key="m.id"
+                  type="button"
+                  class="c2-chip"
+                  :aria-pressed="state.body.src === m.id"
+                  @click="pickMascotSuit(m.id)"
+                >
+                  {{ m.label }}
+                </button>
+              </div>
+            </template>
+
+            <template v-else>
               <!-- Jacket -->
               <h3 class="c2-heading">JACKET</h3>
               <div class="c2-chips">
-                <button type="button" class="c2-chip" :aria-pressed="!state.body.jacket" @click="setMeshVariant('jacket', '')">
+                <button
+                  type="button"
+                  class="c2-chip"
+                  :aria-pressed="state.body.src === outfitTabSource && !state.body.jacket"
+                  @click="setKitMeshVariant(outfitTabSource, 'jacket', '')"
+                >
                   NONE
                 </button>
                 <button
-                  v-for="(jk, idx) in jacketKeys"
+                  v-for="(jk, idx) in jacketKeysFor(outfitTabSource)"
                   :key="jk"
                   type="button"
                   class="c2-chip"
-                  :aria-pressed="state.body.jacket === jk"
-                  @click="setMeshVariant('jacket', jk)"
+                  :aria-pressed="state.body.src === outfitTabSource && state.body.jacket === jk"
+                  @click="setKitMeshVariant(outfitTabSource, 'jacket', jk)"
                 >
                   {{ JACKET_NAMES[idx] ?? jk }}
                 </button>
               </div>
-              <template v-if="state.body.jacket">
+              <template v-if="state.body.src === outfitTabSource && state.body.jacket">
                 <div class="c2-color-row" role="group" aria-label="Jacket colour">
                   <button type="button" class="c2-chip" :aria-pressed="!state.body.jcolor" @click="setMeshColor('jcolor', null)">
                     ORIG
@@ -544,7 +851,7 @@
                 </div>
                 <div class="c2-grid">
                   <button
-                    v-for="(tex, idx) in bodyKit.jackets[state.body.jacket] ?? []"
+                    v-for="(tex, idx) in catalog.kits[outfitTabSource].jackets[state.body.jacket] ?? []"
                     :key="tex"
                     type="button"
                     class="c2-tile"
@@ -553,8 +860,8 @@
                     @click="setMeshTex('jtex', tex)"
                   >
                     <img
-                      v-if="variantThumb(bodyKitId, 'j', state.body.jacket, tex)"
-                      :src="variantThumb(bodyKitId, 'j', state.body.jacket, tex)!"
+                      v-if="variantThumb(outfitTabSource, 'j', state.body.jacket, tex)"
+                      :src="variantThumb(outfitTabSource, 'j', state.body.jacket, tex)!"
                       alt=""
                       loading="lazy"
                     />
@@ -566,21 +873,26 @@
               <!-- Pants -->
               <h3 class="c2-heading">PANTS</h3>
               <div class="c2-chips">
-                <button type="button" class="c2-chip" :aria-pressed="!state.body.pants" @click="setMeshVariant('pants', '')">
+                <button
+                  type="button"
+                  class="c2-chip"
+                  :aria-pressed="state.body.src === outfitTabSource && !state.body.pants"
+                  @click="setKitMeshVariant(outfitTabSource, 'pants', '')"
+                >
                   NONE
                 </button>
                 <button
-                  v-for="(pk, idx) in pantsKeys"
+                  v-for="(pk, idx) in pantsKeysFor(outfitTabSource)"
                   :key="pk"
                   type="button"
                   class="c2-chip"
-                  :aria-pressed="state.body.pants === pk"
-                  @click="setMeshVariant('pants', pk)"
+                  :aria-pressed="state.body.src === outfitTabSource && state.body.pants === pk"
+                  @click="setKitMeshVariant(outfitTabSource, 'pants', pk)"
                 >
                   {{ PANTS_NAMES[idx] ?? pk }}
                 </button>
               </div>
-              <template v-if="state.body.pants">
+              <template v-if="state.body.src === outfitTabSource && state.body.pants">
                 <div class="c2-color-row" role="group" aria-label="Pants colour">
                   <button type="button" class="c2-chip" :aria-pressed="!state.body.pcolor" @click="setMeshColor('pcolor', null)">
                     ORIG
@@ -603,7 +915,7 @@
                 </div>
                 <div class="c2-grid">
                   <button
-                    v-for="(tex, idx) in bodyKit.pants[state.body.pants] ?? []"
+                    v-for="(tex, idx) in catalog.kits[outfitTabSource].pants[state.body.pants] ?? []"
                     :key="tex"
                     type="button"
                     class="c2-tile"
@@ -612,8 +924,8 @@
                     @click="setMeshTex('ptex', tex)"
                   >
                     <img
-                      v-if="variantThumb(bodyKitId, 'p', state.body.pants, tex)"
-                      :src="variantThumb(bodyKitId, 'p', state.body.pants, tex)!"
+                      v-if="variantThumb(outfitTabSource, 'p', state.body.pants, tex)"
+                      :src="variantThumb(outfitTabSource, 'p', state.body.pants, tex)!"
                       alt=""
                       loading="lazy"
                     />
@@ -624,7 +936,7 @@
 
               <!-- Ring attire categories -->
               <h3 class="c2-heading">RING ATTIRE</h3>
-              <template v-for="cat in outfitCategories" :key="cat.key">
+              <template v-for="cat in outfitCategoriesFor(outfitTabSource)" :key="`${outfitTabSource}-${cat.key}`">
                 <details
                   class="c2-details"
                   :open="openCats.has(cat.key)"
@@ -632,23 +944,25 @@
                 >
                   <summary class="c2-summary">
                     <span>{{ cat.label }}</span>
-                    <span class="c2-summary__val">{{ categorySummary(bodyKitId, cat) }}</span>
+                    <span class="c2-summary__val">
+                      {{ state.body.src === outfitTabSource ? categorySummary(outfitTabSource, cat) : "Switch" }}
+                    </span>
                   </summary>
                   <div class="c2-details__body">
                     <div v-if="cat.key === 'top'" class="c2-chips">
                       <button
-                        v-for="cut in topCuts(bodyKitId, cat)"
+                        v-for="cut in topCuts(outfitTabSource, cat)"
                         :key="cut"
                         type="button"
                         class="c2-chip"
-                        :aria-pressed="activeTopCut(bodyKitId, cat) === cut"
-                        @click="selectTopCut(bodyKitId, cat, cut)"
+                        :aria-pressed="activeTopCut(outfitTabSource, cat) === cut"
+                        @click="selectTopCut(outfitTabSource, cat, cut)"
                       >
-                        {{ CUTS[bodyKitId][cut] ?? cut }}
+                        {{ CUTS[outfitTabSource][cut] ?? cut }}
                       </button>
                     </div>
                     <div
-                      v-if="cat.dye === 'main' && layerOfKey(cat.key)"
+                      v-if="cat.dye === 'main' && state.body.src === outfitTabSource && layerOfKey(cat.key)"
                       class="c2-color-row"
                       role="group"
                       :aria-label="`${cat.label} colour`"
@@ -682,23 +996,23 @@
                         v-if="!cat.required"
                         type="button"
                         class="c2-tile"
-                        :aria-pressed="!layerOfKey(cat.key)"
-                        @click="setLayer(cat.key, '')"
+                        :aria-pressed="state.body.src === outfitTabSource && !layerOfKey(cat.key)"
+                        @click="setBodyKitLayer(outfitTabSource, cat.key, '')"
                       >
                         NONE
                       </button>
                       <button
-                        v-for="(opt, idx) in filteredCategoryOptions(bodyKitId, cat)"
+                        v-for="(opt, idx) in filteredCategoryOptions(outfitTabSource, cat)"
                         :key="opt.id"
                         type="button"
                         class="c2-tile"
                         :title="`${cat.label} ${idx + 1}`"
-                        :aria-pressed="isLayerSelected(cat, opt.id)"
-                        @click="setLayer(cat.key, opt.id)"
+                        :aria-pressed="state.body.src === outfitTabSource && isLayerSelected(cat, opt.id)"
+                        @click="setBodyKitLayer(outfitTabSource, cat.key, opt.id)"
                       >
                         <img
-                          v-if="optionThumb(bodyKitId, opt)"
-                          :src="optionThumb(bodyKitId, opt)!"
+                          v-if="optionThumb(outfitTabSource, opt)"
+                          :src="optionThumb(outfitTabSource, opt)!"
                           alt=""
                           loading="lazy"
                         />
@@ -713,177 +1027,181 @@
 
           <!-- ==================== GEAR TAB ==================== -->
           <template v-else-if="tab === 'gear' && catalog">
-            <div v-if="!isKit(state.body.src)" class="c2-note">
-              <p>START A CUSTOM BODY TO CHOOSE GEAR.</p>
-              <button type="button" class="c2-bar-btn c2-bar-btn--accent" @click="startCustom('body')">
-                START CUSTOM BODY
+            <div class="c2-chips">
+              <button type="button" class="c2-chip" :aria-pressed="gearTabKit === '10'" @click="selectGearKit('10')">
+                2010 GEAR
+              </button>
+              <button type="button" class="c2-chip" :aria-pressed="gearTabKit === '09'" @click="selectGearKit('09')">
+                2009 GEAR
               </button>
             </div>
-            <template v-else-if="bodyKitId">
-              <h3 class="c2-heading">GEAR</h3>
-              <template v-for="cat in gearCategories" :key="cat.key">
-                <details
-                  class="c2-details"
-                  :open="openCats.has(cat.key)"
-                  @toggle="toggleCat(cat.key, ($event.target as HTMLDetailsElement).open)"
-                >
-                  <summary class="c2-summary">
-                    <span>{{ cat.label }}</span>
-                    <span class="c2-summary__val">{{ categorySummary(bodyKitId, cat) }}</span>
-                  </summary>
-                  <div class="c2-details__body">
-                    <div
-                      v-if="cat.dye === 'main' && layerOfKey(cat.key)"
-                      class="c2-color-row"
-                      role="group"
-                      :aria-label="`${cat.label} colour`"
+            <h3 class="c2-heading">GEAR</h3>
+            <template v-for="cat in gearCategoriesFor(gearTabKit)" :key="`${gearTabKit}-${cat.key}`">
+              <details
+                class="c2-details"
+                :open="openCats.has(cat.key)"
+                @toggle="toggleCat(cat.key, ($event.target as HTMLDetailsElement).open)"
+              >
+                <summary class="c2-summary">
+                  <span>{{ cat.label }}</span>
+                  <span class="c2-summary__val">
+                    {{ state.body.src === gearTabKit ? categorySummary(gearTabKit, cat) : "Switch" }}
+                  </span>
+                </summary>
+                <div class="c2-details__body">
+                  <div
+                    v-if="cat.dye === 'main' && state.body.src === gearTabKit && layerOfKey(cat.key)"
+                    class="c2-color-row"
+                    role="group"
+                    :aria-label="`${cat.label} colour`"
+                  >
+                    <button
+                      type="button"
+                      class="c2-chip"
+                      :aria-pressed="!layerOfKey(cat.key)?.color"
+                      @click="setLayerColor(cat.key, null)"
                     >
-                      <button
-                        type="button"
-                        class="c2-chip"
-                        :aria-pressed="!layerOfKey(cat.key)?.color"
-                        @click="setLayerColor(cat.key, null)"
-                      >
-                        ORIG
-                      </button>
-                      <button
-                        v-for="c in SWATCH_COLOURS"
-                        :key="c"
-                        type="button"
-                        class="c2-swatch"
-                        :style="{ background: c }"
-                        :aria-pressed="layerOfKey(cat.key)?.color === c"
-                        @click="setLayerColor(cat.key, c)"
-                      />
-                      <input
-                        type="color"
-                        class="c2-color-input"
-                        :value="layerOfKey(cat.key)?.color || '#888888'"
-                        @change="setLayerColor(cat.key, ($event.target as HTMLInputElement).value)"
-                      />
-                    </div>
-                    <div class="c2-grid">
-                      <button
-                        type="button"
-                        class="c2-tile"
-                        :aria-pressed="!layerOfKey(cat.key)"
-                        @click="setLayer(cat.key, '')"
-                      >
-                        NONE
-                      </button>
-                      <button
-                        v-for="(opt, idx) in cat.options"
-                        :key="opt.id"
-                        type="button"
-                        class="c2-tile"
-                        :title="`${cat.label} ${idx + 1}`"
-                        :aria-pressed="isLayerSelected(cat, opt.id)"
-                        @click="setLayer(cat.key, opt.id)"
-                      >
-                        <img
-                          v-if="optionThumb(bodyKitId, opt)"
-                          :src="optionThumb(bodyKitId, opt)!"
-                          alt=""
-                          loading="lazy"
-                        />
-                        <span v-else>{{ idx + 1 }}</span>
-                      </button>
-                    </div>
+                      ORIG
+                    </button>
+                    <button
+                      v-for="c in SWATCH_COLOURS"
+                      :key="c"
+                      type="button"
+                      class="c2-swatch"
+                      :style="{ background: c }"
+                      :aria-pressed="layerOfKey(cat.key)?.color === c"
+                      @click="setLayerColor(cat.key, c)"
+                    />
+                    <input
+                      type="color"
+                      class="c2-color-input"
+                      :value="layerOfKey(cat.key)?.color || '#888888'"
+                      @change="setLayerColor(cat.key, ($event.target as HTMLInputElement).value)"
+                    />
                   </div>
-                </details>
-              </template>
+                  <div class="c2-grid">
+                    <button
+                      type="button"
+                      class="c2-tile"
+                      :aria-pressed="state.body.src === gearTabKit && !layerOfKey(cat.key)"
+                      @click="setBodyKitLayer(gearTabKit, cat.key, '')"
+                    >
+                      NONE
+                    </button>
+                    <button
+                      v-for="(opt, idx) in cat.options"
+                      :key="opt.id"
+                      type="button"
+                      class="c2-tile"
+                      :title="`${cat.label} ${idx + 1}`"
+                      :aria-pressed="state.body.src === gearTabKit && isLayerSelected(cat, opt.id)"
+                      @click="setBodyKitLayer(gearTabKit, cat.key, opt.id)"
+                    >
+                      <img
+                        v-if="optionThumb(gearTabKit, opt)"
+                        :src="optionThumb(gearTabKit, opt)!"
+                        alt=""
+                        loading="lazy"
+                      />
+                      <span v-else>{{ idx + 1 }}</span>
+                    </button>
+                  </div>
+                </div>
+              </details>
             </template>
           </template>
 
           <!-- ==================== INK TAB ==================== -->
           <template v-else-if="tab === 'ink' && catalog">
-            <div v-if="!isKit(state.body.src)" class="c2-note">
-              <p>START A CUSTOM BODY TO CHOOSE TATTOOS &amp; LOGOS.</p>
-              <button type="button" class="c2-bar-btn c2-bar-btn--accent" @click="startCustom('body')">
-                START CUSTOM BODY
+            <div class="c2-chips">
+              <button type="button" class="c2-chip" :aria-pressed="inkTabKit === '10'" @click="selectInkKit('10')">
+                2010 INK
+              </button>
+              <button type="button" class="c2-chip" :aria-pressed="inkTabKit === '09'" @click="selectInkKit('09')">
+                2009 INK
               </button>
             </div>
-            <template v-else-if="bodyKitId">
-              <h3 class="c2-heading">TATTOOS &amp; LOGOS</h3>
-              <div class="c2-chips">
-                <button type="button" class="c2-chip" :aria-pressed="!state.inkOver" @click="setInkOver(false)">
-                  ON SKIN
-                </button>
-                <button type="button" class="c2-chip" :aria-pressed="state.inkOver" @click="setInkOver(true)">
-                  OVER CLOTHES
-                </button>
-              </div>
-              <template v-for="cat in inkCategories" :key="cat.key">
-                <details
-                  class="c2-details"
-                  :open="openCats.has(cat.key)"
-                  @toggle="toggleCat(cat.key, ($event.target as HTMLDetailsElement).open)"
-                >
-                  <summary class="c2-summary">
-                    <span>{{ cat.label }}</span>
-                    <span class="c2-summary__val">{{ categorySummary(bodyKitId, cat) }}</span>
-                  </summary>
-                  <div class="c2-details__body">
-                    <div
-                      v-if="cat.dye === 'main' && layerOfKey(cat.key)"
-                      class="c2-color-row"
-                      role="group"
-                      :aria-label="`${cat.label} colour`"
+            <h3 class="c2-heading">TATTOOS &amp; LOGOS</h3>
+            <div class="c2-chips">
+              <button type="button" class="c2-chip" :aria-pressed="!state.inkOver" @click="setInkOver(false)">
+                ON SKIN
+              </button>
+              <button type="button" class="c2-chip" :aria-pressed="state.inkOver" @click="setInkOver(true)">
+                OVER CLOTHES
+              </button>
+            </div>
+            <template v-for="cat in inkCategoriesFor(inkTabKit)" :key="`${inkTabKit}-${cat.key}`">
+              <details
+                class="c2-details"
+                :open="openCats.has(cat.key)"
+                @toggle="toggleCat(cat.key, ($event.target as HTMLDetailsElement).open)"
+              >
+                <summary class="c2-summary">
+                  <span>{{ cat.label }}</span>
+                  <span class="c2-summary__val">
+                    {{ state.body.src === inkTabKit ? categorySummary(inkTabKit, cat) : "Switch" }}
+                  </span>
+                </summary>
+                <div class="c2-details__body">
+                  <div
+                    v-if="cat.dye === 'main' && state.body.src === inkTabKit && layerOfKey(cat.key)"
+                    class="c2-color-row"
+                    role="group"
+                    :aria-label="`${cat.label} colour`"
+                  >
+                    <button
+                      type="button"
+                      class="c2-chip"
+                      :aria-pressed="!layerOfKey(cat.key)?.color"
+                      @click="setLayerColor(cat.key, null)"
                     >
-                      <button
-                        type="button"
-                        class="c2-chip"
-                        :aria-pressed="!layerOfKey(cat.key)?.color"
-                        @click="setLayerColor(cat.key, null)"
-                      >
-                        ORIG
-                      </button>
-                      <button
-                        v-for="c in SWATCH_COLOURS"
-                        :key="c"
-                        type="button"
-                        class="c2-swatch"
-                        :style="{ background: c }"
-                        :aria-pressed="layerOfKey(cat.key)?.color === c"
-                        @click="setLayerColor(cat.key, c)"
-                      />
-                      <input
-                        type="color"
-                        class="c2-color-input"
-                        :value="layerOfKey(cat.key)?.color || '#888888'"
-                        @change="setLayerColor(cat.key, ($event.target as HTMLInputElement).value)"
-                      />
-                    </div>
-                    <div class="c2-grid">
-                      <button
-                        type="button"
-                        class="c2-tile"
-                        :aria-pressed="!layerOfKey(cat.key)"
-                        @click="setLayer(cat.key, '')"
-                      >
-                        NONE
-                      </button>
-                      <button
-                        v-for="(opt, idx) in cat.options"
-                        :key="opt.id"
-                        type="button"
-                        class="c2-tile"
-                        :title="`${cat.label} ${idx + 1}`"
-                        :aria-pressed="isLayerSelected(cat, opt.id)"
-                        @click="setLayer(cat.key, opt.id)"
-                      >
-                        <img
-                          v-if="optionThumb(bodyKitId, opt)"
-                          :src="optionThumb(bodyKitId, opt)!"
-                          alt=""
-                          loading="lazy"
-                        />
-                        <span v-else>{{ idx + 1 }}</span>
-                      </button>
-                    </div>
+                      ORIG
+                    </button>
+                    <button
+                      v-for="c in SWATCH_COLOURS"
+                      :key="c"
+                      type="button"
+                      class="c2-swatch"
+                      :style="{ background: c }"
+                      :aria-pressed="layerOfKey(cat.key)?.color === c"
+                      @click="setLayerColor(cat.key, c)"
+                    />
+                    <input
+                      type="color"
+                      class="c2-color-input"
+                      :value="layerOfKey(cat.key)?.color || '#888888'"
+                      @change="setLayerColor(cat.key, ($event.target as HTMLInputElement).value)"
+                    />
                   </div>
-                </details>
-              </template>
+                  <div class="c2-grid">
+                    <button
+                      type="button"
+                      class="c2-tile"
+                      :aria-pressed="state.body.src === inkTabKit && !layerOfKey(cat.key)"
+                      @click="setBodyKitLayer(inkTabKit, cat.key, '')"
+                    >
+                      NONE
+                    </button>
+                    <button
+                      v-for="(opt, idx) in cat.options"
+                      :key="opt.id"
+                      type="button"
+                      class="c2-tile"
+                      :title="`${cat.label} ${idx + 1}`"
+                      :aria-pressed="state.body.src === inkTabKit && isLayerSelected(cat, opt.id)"
+                      @click="setBodyKitLayer(inkTabKit, cat.key, opt.id)"
+                    >
+                      <img
+                        v-if="optionThumb(inkTabKit, opt)"
+                        :src="optionThumb(inkTabKit, opt)!"
+                        alt=""
+                        loading="lazy"
+                      />
+                      <span v-else>{{ idx + 1 }}</span>
+                    </button>
+                  </div>
+                </div>
+              </details>
             </template>
           </template>
 
@@ -966,6 +1284,16 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 
 import { playMenuCue } from "@/audio/menuAudio";
 import { Creator2DataStore } from "@/content/creator2Data";
 import {
+  BODY_PRESETS,
+  HEAD_PRESETS,
+  bodyMorphFromPreset,
+  defaultBodyMorph,
+  defaultHeadMorph,
+  headMorphFromPreset,
+  type Creator2BodyMorph,
+  type Creator2HeadMorph,
+} from "@/content/creator2Morph";
+import {
   CUTS,
   HAIR_COLOURS,
   JACKET_NAMES,
@@ -984,6 +1312,7 @@ import {
   isMascot,
   layerMapOf,
   newState,
+  parseHairSpec,
   randomizeState,
   rosterById,
   slugifyName,
@@ -994,6 +1323,7 @@ import {
   type Creator2Category,
   type Creator2HairEntry,
   type Creator2KitId,
+  type Creator2MascotId,
   type Creator2Option,
   type Creator2State,
   type Creator2TabId,
@@ -1016,6 +1346,39 @@ const HEAD_CAT_KEYS = ["face", "eye", "brow", "lip", "beard", "paint", "mask"] a
 const OUTFIT_CAT_KEYS = ["trunks", "top", "sleeves", "legs"] as const;
 const GEAR_CAT_KEYS = ["elbow", "wrist", "glove", "belt", "knee", "boot", "strap"] as const;
 const INK_CAT_KEYS = ["tatfront", "tatback", "tatarm", "tatleg", "tattrunk"] as const;
+
+const MASCOT_SUIT_LIST: ReadonlyArray<{ id: Creator2MascotId; label: string }> = [
+  { id: "mk1", label: "Bear" },
+  { id: "mk2", label: "Panda" },
+  { id: "mk3", label: "Tiger" },
+];
+
+type NumericBodyMorphKey = Exclude<keyof Creator2BodyMorph, "preset" | "shapeSrc">;
+type NumericHeadMorphKey = Exclude<keyof Creator2HeadMorph, "preset" | "shapeSrc">;
+
+const BODY_MORPH_SLIDERS: ReadonlyArray<{ key: NumericBodyMorphKey; label: string; min: number; max: number }> = [
+  { key: "shoulders", label: "SHOULDERS", min: -1, max: 1 },
+  { key: "chest", label: "CHEST / BUST", min: -1, max: 1 },
+  { key: "abdomen", label: "ABDOMEN", min: -1, max: 1 },
+  { key: "waist", label: "WAIST", min: -1, max: 1 },
+  { key: "hips", label: "HIPS / GLUTES", min: -1, max: 1 },
+  { key: "arms", label: "ARMS", min: -1, max: 1 },
+  { key: "legs", label: "LEGS", min: -1, max: 1 },
+  { key: "neck", label: "NECK", min: -1, max: 1 },
+  { key: "feminine", label: "FEMININE", min: 0, max: 1 },
+];
+
+const HEAD_MORPH_SLIDERS: ReadonlyArray<{ key: NumericHeadMorphKey; label: string }> = [
+  { key: "size", label: "HEAD SIZE" },
+  { key: "width", label: "HEAD WIDTH" },
+  { key: "length", label: "HEAD LENGTH" },
+  { key: "jaw", label: "JAW WIDTH" },
+  { key: "chin", label: "CHIN" },
+  { key: "cheeks", label: "CHEEKBONES" },
+  { key: "brow", label: "BROW" },
+  { key: "nose", label: "NOSE" },
+  { key: "cranium", label: "CRANIUM" },
+];
 
 const store = {
   get<T>(k: string, fallback: T): T {
@@ -1051,7 +1414,15 @@ const tab = ref<Creator2TabId>("roster");
 const camMode = ref<Creator2CamMode>("body");
 const view = ref<Creator2ViewId>("tex");
 const rosterQuery = ref("");
-const openCats = reactive(new Set<string>(["face", "top", "trunks", "elbow", "tatfront"]));
+const faceRosterQuery = ref("");
+const hairRosterQuery = ref("");
+const outfitRosterQuery = ref("");
+const faceTabKit = ref<"10" | "09" | "roster">("10");
+const hairTabSource = ref<"10" | "09" | "roster" | "mascot">("10");
+const outfitTabSource = ref<"10" | "09" | "roster" | "mascot">("10");
+const gearTabKit = ref<Creator2KitId>("10");
+const inkTabKit = ref<Creator2KitId>("10");
+const openCats = reactive(new Set<string>(["face", "hair", "top", "trunks", "elbow", "tatfront"]));
 const topCutByKit = reactive<Partial<Record<Creator2KitId, string>>>({});
 
 const stageReady = ref(false);
@@ -1075,12 +1446,15 @@ const controllerHints: readonly ControllerHintItem[] = [
 
 const activeTabLabel = computed(() => TABS.find((t) => t.id === tab.value)?.label.toUpperCase() ?? "ROSTER");
 
-const headKitId = computed<Creator2KitId | null>(() => (isKit(state.head.src) ? state.head.src : null));
 const bodyKitId = computed<Creator2KitId | null>(() => (isKit(state.body.src) ? state.body.src : null));
-const headKit = computed(() => (headKitId.value && catalog.value ? catalog.value.kits[headKitId.value] : null));
 const bodyKit = computed(() => (bodyKitId.value && catalog.value ? catalog.value.kits[bodyKitId.value] : null));
 
-const headKitHair = computed(() => (headKit.value ? headKit.value.hair.filter((h) => h.id) : []));
+const hairList10 = computed(() => (catalog.value ? catalog.value.kits["10"].hair.filter((h) => h.id) : []));
+const hairList09 = computed(() =>
+  catalog.value
+    ? catalog.value.kits["09"].hair.filter((h) => h.id && catalog.value!.kits["09"].hairMesh.includes(h.id))
+    : [],
+);
 
 const bodySizes = computed<Creator2BodySize[]>(() => {
   if (!bodyKit.value) return [];
@@ -1090,12 +1464,17 @@ const bodySizes = computed<Creator2BodySize[]>(() => {
   );
 });
 
-const jacketKeys = computed(() =>
-  bodyKit.value ? Object.keys(bodyKit.value.jackets).filter((k) => bodyKit.value!.jackets[k].length > 0) : [],
-);
-const pantsKeys = computed(() =>
-  bodyKit.value ? Object.keys(bodyKit.value.pants).filter((k) => bodyKit.value!.pants[k].length > 0) : [],
-);
+function jacketKeysFor(kit: Creator2KitId): string[] {
+  if (!catalog.value) return [];
+  const j = catalog.value.kits[kit].jackets;
+  return Object.keys(j).filter((k) => j[k].length > 0);
+}
+
+function pantsKeysFor(kit: Creator2KitId): string[] {
+  if (!catalog.value) return [];
+  const p = catalog.value.kits[kit].pants;
+  return Object.keys(p).filter((k) => p[k].length > 0);
+}
 
 function pickCategories(kit: Creator2KitId | null, keys: readonly string[]): Creator2Category[] {
   if (!kit || !catalog.value) return [];
@@ -1105,10 +1484,53 @@ function pickCategories(kit: Creator2KitId | null, keys: readonly string[]): Cre
     .filter((c): c is Creator2Category => Boolean(c && c.options.length > 0));
 }
 
-const headCategories = computed(() => pickCategories(headKitId.value, HEAD_CAT_KEYS));
-const outfitCategories = computed(() => pickCategories(bodyKitId.value, OUTFIT_CAT_KEYS));
-const gearCategories = computed(() => pickCategories(bodyKitId.value, GEAR_CAT_KEYS));
-const inkCategories = computed(() => pickCategories(bodyKitId.value, INK_CAT_KEYS));
+function headCategoriesFor(kit: Creator2KitId): Creator2Category[] {
+  return pickCategories(kit, HEAD_CAT_KEYS);
+}
+function outfitCategoriesFor(kit: Creator2KitId): Creator2Category[] {
+  return pickCategories(kit, OUTFIT_CAT_KEYS);
+}
+function gearCategoriesFor(kit: Creator2KitId): Creator2Category[] {
+  return pickCategories(kit, GEAR_CAT_KEYS);
+}
+function inkCategoriesFor(kit: Creator2KitId): Creator2Category[] {
+  return pickCategories(kit, INK_CAT_KEYS);
+}
+
+const headShapeSummary = computed(() => {
+  if (state.headMorph.shapeSrc && catalog.value) {
+    const r = rosterById(catalog.value, state.headMorph.shapeSrc);
+    return r ? `${r.name} (${Math.round(state.headMorph.shapeAmount * 100)}%)` : "Roster";
+  }
+  return HEAD_PRESETS.find((p) => p.id === state.headMorph.preset)?.label ?? "Custom";
+});
+
+const hairSummary = computed(() => {
+  if (state.head.special) return "Mascot";
+  const parsed = parseHairSpec(state.head.hair, state.head.src);
+  if (parsed.kind === "bald") return "Bald";
+  if (parsed.kind === "orig") return "Original";
+  if (parsed.kind === "roster") {
+    return (catalog.value && rosterById(catalog.value, parsed.rosterId)?.name) || parsed.rosterId;
+  }
+  return `20${parsed.kit} · ${parsed.id.toUpperCase()}`;
+});
+
+function filteredFaceRoster(year: number) {
+  const q = faceRosterQuery.value.trim().toLowerCase();
+  return rosterByYear(year).filter((r) => !q || r.name.toLowerCase().includes(q));
+}
+
+function filteredOutfitRoster(year: number) {
+  const q = outfitRosterQuery.value.trim().toLowerCase();
+  return rosterByYear(year).filter((r) => !q || r.name.toLowerCase().includes(q));
+}
+
+const filteredHairRoster = computed(() => {
+  if (!catalog.value) return [];
+  const q = hairRosterQuery.value.trim().toLowerCase();
+  return catalog.value.roster.filter((r) => !q || r.name.toLowerCase().includes(q));
+});
 
 const billingText = computed(() => {
   if (!catalog.value) return "";
@@ -1133,10 +1555,6 @@ function filteredRoster(year: number) {
 }
 
 const totalFilteredRoster = computed(() => YEARS.reduce((n, y) => n + filteredRoster(y).length, 0));
-
-function rosterNameOf(id: string): string {
-  return (catalog.value && rosterById(catalog.value, id)?.name.toUpperCase()) || id.toUpperCase();
-}
 
 function thumbOf(id: string): string | null {
   void kitLoadedTick.value;
@@ -1183,6 +1601,8 @@ function snapshotState(): Creator2State {
     acc: state.acc,
     height: state.height,
     bulk: state.bulk,
+    bodyMorph: state.bodyMorph,
+    headMorph: state.headMorph,
   });
 }
 
@@ -1196,18 +1616,46 @@ function applyStateObject(next: Creator2State): void {
   state.acc = next.acc.map((a) => ({ ...a }));
   state.height = next.height;
   state.bulk = next.bulk;
+  state.bodyMorph = { ...defaultBodyMorph(), ...(next.bodyMorph ?? {}) };
+  state.headMorph = { ...defaultHeadMorph(), ...(next.headMorph ?? {}) };
+  syncSubTabViews();
+}
+
+function syncSubTabViews(): void {
+  faceTabKit.value = isKit(state.head.src) ? state.head.src : "roster";
+  outfitTabSource.value = isKit(state.body.src) ? state.body.src : isMascot(state.body.src) ? "mascot" : "roster";
+  if (isKit(state.body.src)) {
+    gearTabKit.value = state.body.src;
+    inkTabKit.value = state.body.src;
+  }
 }
 
 function persistCurrent(): void {
   store.set("current", snapshotState());
 }
 
-async function ensureVisibleKitLoaded(): Promise<void> {
-  const needed = tab.value === "head" ? state.head.src : state.body.src;
-  if (isKit(needed) && !dataStore.tex[needed]) {
-    await dataStore.loadKit(needed);
+async function ensureKitLoaded(kit: Creator2KitId): Promise<void> {
+  if (!dataStore.tex[kit]) {
+    await dataStore.loadKit(kit);
     kitLoadedTick.value += 1;
   }
+}
+
+async function ensureVisibleKitLoaded(): Promise<void> {
+  const needed = new Set<Creator2KitId>();
+  if (isKit(state.head.src)) needed.add(state.head.src);
+  if (isKit(state.body.src)) needed.add(state.body.src);
+  if (tab.value === "head") {
+    if (faceTabKit.value === "10" || faceTabKit.value === "09") needed.add(faceTabKit.value);
+    if (hairTabSource.value === "10" || hairTabSource.value === "09") needed.add(hairTabSource.value);
+  } else if (tab.value === "outfit") {
+    if (outfitTabSource.value === "10" || outfitTabSource.value === "09") needed.add(outfitTabSource.value);
+  } else if (tab.value === "gear") {
+    needed.add(gearTabKit.value);
+  } else if (tab.value === "ink") {
+    needed.add(inkTabKit.value);
+  }
+  await Promise.all([...needed].map((k) => ensureKitLoaded(k)));
 }
 
 function rebuild(reframe = false): Promise<void> {
@@ -1269,7 +1717,7 @@ function pickRoster(id: string): void {
     ...newState(),
     name: entry.name,
     body: { src: id, layers: {} },
-    head: { src: id, layers: {} },
+    head: { src: id, hair: "orig", special: "", layers: {} },
   });
   playMenuCue("select");
   void rebuild(true);
@@ -1282,26 +1730,220 @@ function startNew(): void {
   void rebuild(true);
 }
 
-function startCustom(part: "body" | "head"): void {
-  if (part === "body") state.body = customBody();
-  else state.head = customHead();
+function selectFaceTab(src: "10" | "09" | "roster"): void {
+  faceTabKit.value = src;
+  if (src === "10" || src === "09") void ensureKitLoaded(src);
+  playMenuCue("move");
+}
+
+function selectHairSource(src: "10" | "09" | "roster" | "mascot"): void {
+  hairTabSource.value = src;
+  if (src === "10" || src === "09") void ensureKitLoaded(src);
+  playMenuCue("move");
+}
+
+function selectOutfitTab(src: "10" | "09" | "roster" | "mascot"): void {
+  outfitTabSource.value = src;
+  if (src === "10" || src === "09") void ensureKitLoaded(src);
+  playMenuCue("move");
+}
+
+function selectGearKit(kit: Creator2KitId): void {
+  gearTabKit.value = kit;
+  void ensureKitLoaded(kit);
+  playMenuCue("move");
+}
+
+function selectInkKit(kit: Creator2KitId): void {
+  inkTabKit.value = kit;
+  void ensureKitLoaded(kit);
+  playMenuCue("move");
+}
+
+/**
+ * Seamlessly transition `state.body` into custom clothing kit `kit` while preserving the
+ * wrestler's current body shape via the morph-based roster shape transfer (so editing
+ * outfits/gear/ink on Triple H, Big Show, Eve, etc. keeps their exact body silhouette!).
+ */
+function ensureBodyOnKit(kit: Creator2KitId): void {
+  if (state.body.src === kit) return;
+  const prevSrc = state.body.src;
+  const prevRoster = catalog.value && !isKit(prevSrc) && !isMascot(prevSrc) ? rosterById(catalog.value, prevSrc) : undefined;
+  const prevSize = state.body.size ?? "mm";
+  state.body = customBody(kit);
+  if (catalog.value && prevSize in catalog.value.kits[kit].skin) {
+    state.body.size = prevSize;
+  }
+  if (prevRoster) {
+    state.bodyMorph.shapeSrc = prevRoster.id;
+    state.bodyMorph.shapeAmount = 1;
+    if (prevRoster.female && state.bodyMorph.feminine < 0.5) {
+      state.bodyMorph.feminine = 0.85;
+      state.body.size = "ms";
+    }
+  }
+}
+
+/** Seamlessly transition `state.head` into custom face kit `kit` while preserving hair & head morphs. */
+function ensureHeadOnKit(kit: Creator2KitId): void {
+  if (state.head.src === kit) return;
+  const prevHair = state.head.hair;
+  const prevSpecial = state.head.special;
+  const prevSrc = state.head.src;
+  const prevRoster = catalog.value && !isKit(prevSrc) ? rosterById(catalog.value, prevSrc) : undefined;
+  state.head = {
+    ...customHead(kit),
+    hair: prevHair === "orig" ? (prevRoster ? `r:${prevRoster.id}` : "") : prevHair ?? "",
+    special: prevSpecial ?? "",
+  };
+  if (prevRoster && !state.headMorph.shapeSrc) {
+    state.headMorph.shapeSrc = prevRoster.id;
+    state.headMorph.shapeAmount = 0.75;
+  }
+}
+
+function pickRosterFace(id: string): void {
+  const prevHair = state.head.hair;
+  state.head = {
+    src: id,
+    hair: !prevHair || prevHair === "orig" || prevHair.startsWith("r:") ? "orig" : prevHair,
+    special: "",
+    layers: {},
+  };
+  playMenuCue("select");
+  void rebuild(false);
+}
+
+function pickRosterOutfit(id: string): void {
+  state.body = { src: id, layers: {} };
+  // Clear roster body-shape morph if it pointed at the exact same roster body (avoid double-morph)
+  if (state.bodyMorph.shapeSrc === id) {
+    state.bodyMorph.shapeSrc = null;
+    state.bodyMorph.shapeAmount = 0;
+  }
+  playMenuCue("select");
+  void rebuild(false);
+}
+
+function pickMascotSuit(id: Creator2MascotId): void {
+  state.body = { ...customBody(), src: id };
+  state.head.special = MASCOT_HEAD_FOR[id];
   playMenuCue("select");
   void rebuild(true);
 }
 
-function onSourceChange(part: "body" | "head", val: string): void {
-  if (isKit(val)) {
-    if (part === "body") state.body = customBody(val);
-    else state.head = customHead(val);
-  } else if (part === "body" && isMascot(val)) {
-    state.body = { ...customBody(), src: val };
-    state.head = { ...customHead(), special: MASCOT_HEAD_FOR[val] };
-  } else {
-    if (part === "body") state.body = { src: val, layers: {} };
-    else state.head = { src: val, layers: {} };
+function applyBodyPreset(presetId: string): void {
+  const next = bodyMorphFromPreset(presetId);
+  state.bodyMorph = next;
+  const def = BODY_PRESETS.find((p) => p.id === presetId);
+  if (def?.baseSize && isKit(state.body.src) && catalog.value) {
+    const kit = catalog.value.kits[state.body.src];
+    const targetSize = def.baseSize in kit.skin ? def.baseSize : "mm";
+    if (state.body.size !== targetSize) {
+      state.body.size = targetSize;
+      playMenuCue("select");
+      void rebuild(false);
+      return;
+    }
   }
+  stage.value?.fitRig(snapshotState());
+  stats.value = stage.value?.getStats() ?? stats.value;
+  persistCurrent();
   playMenuCue("select");
-  void rebuild(true);
+}
+
+function onBodyShapeRoster(rosterId: string): void {
+  if (!rosterId) {
+    state.bodyMorph.shapeSrc = null;
+    state.bodyMorph.shapeAmount = 0;
+    stage.value?.fitRig(snapshotState());
+    stats.value = stage.value?.getStats() ?? stats.value;
+    persistCurrent();
+    return;
+  }
+  const next = defaultBodyMorph();
+  next.preset = `roster:${rosterId}`;
+  next.shapeSrc = rosterId;
+  next.shapeAmount = 1;
+  const targetRoster = catalog.value ? rosterById(catalog.value, rosterId) : undefined;
+  const currentRoster = catalog.value && !isKit(state.body.src) ? rosterById(catalog.value, state.body.src) : undefined;
+  if (targetRoster?.female && !currentRoster?.female) {
+    next.feminine = 0.75;
+  }
+  state.bodyMorph = next;
+  playMenuCue("select");
+  void rebuild(false);
+}
+
+function onBodyMorphInput(key: NumericBodyMorphKey, val: number): void {
+  state.bodyMorph[key] = val;
+  if (key !== "shapeAmount") state.bodyMorph.preset = "custom";
+  stage.value?.fitRig(snapshotState());
+  stats.value = stage.value?.getStats() ?? stats.value;
+  persistCurrent();
+}
+
+function resetBodyMorph(): void {
+  state.bodyMorph = defaultBodyMorph();
+  state.height = 1;
+  state.bulk = 1;
+  stage.value?.fitRig(snapshotState());
+  stats.value = stage.value?.getStats() ?? stats.value;
+  persistCurrent();
+  playMenuCue("toggle");
+}
+
+function applyHeadPreset(presetId: string): void {
+  state.headMorph = headMorphFromPreset(presetId);
+  stage.value?.fitRig(snapshotState());
+  persistCurrent();
+  playMenuCue("select");
+}
+
+function onHeadShapeRoster(rosterId: string): void {
+  if (!rosterId) {
+    state.headMorph.shapeSrc = null;
+    state.headMorph.shapeAmount = 0;
+    stage.value?.fitRig(snapshotState());
+    persistCurrent();
+    return;
+  }
+  const next = defaultHeadMorph();
+  next.preset = `roster:${rosterId}`;
+  next.shapeSrc = rosterId;
+  next.shapeAmount = 1;
+  state.headMorph = next;
+  playMenuCue("select");
+  void rebuild(false);
+}
+
+function onHeadMorphInput(key: NumericHeadMorphKey, val: number): void {
+  state.headMorph[key] = val;
+  if (key !== "shapeAmount") state.headMorph.preset = "custom";
+  stage.value?.fitRig(snapshotState());
+  persistCurrent();
+}
+
+function resetHeadMorph(): void {
+  state.headMorph = defaultHeadMorph();
+  stage.value?.fitRig(snapshotState());
+  persistCurrent();
+  playMenuCue("toggle");
+}
+
+function setHeadKitLayer(kit: Creator2KitId, key: string, id: string): void {
+  ensureHeadOnKit(kit);
+  setLayer(key, id);
+}
+
+function setBodyKitLayer(kit: Creator2KitId, key: string, id: string): void {
+  ensureBodyOnKit(kit);
+  setLayer(key, id);
+}
+
+function setKitMeshVariant(kit: Creator2KitId, kind: "jacket" | "pants", val: string): void {
+  ensureBodyOnKit(kit);
+  setMeshVariant(kind, val);
 }
 
 function setSkin(color: string | null): void {
@@ -1609,7 +2251,7 @@ onMounted(async () => {
         ...newState(),
         name: "John Cena",
         body: { src: "2010_Cena", layers: {} },
-        head: { src: "2010_Cena", layers: {} },
+        head: { src: "2010_Cena", hair: "orig", special: "", layers: {} },
       });
     } else {
       applyStateObject(newState());
@@ -1767,6 +2409,16 @@ onBeforeUnmount(() => {
 
 .c2-heading:first-child {
   margin-top: 0;
+}
+
+.c2-subheading {
+  margin: 0.65rem 0 0.35rem;
+  font-family: var(--vpg-font-pixel);
+  font-size: 0.76rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9ec0ff;
 }
 
 .c2-toolbar,

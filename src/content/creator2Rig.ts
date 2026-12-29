@@ -9,6 +9,17 @@
  */
 
 import { splitHands } from "./creator2Hands";
+import {
+  applyBodyMorph,
+  applyHeadMorph,
+  isBodyMorphActive,
+  isHeadMorphActive,
+  recomputeMorphedNormals,
+  type BodyShapeProfile,
+  type Creator2BodyMorph,
+  type Creator2HeadMorph,
+  type HeadShapeProfile,
+} from "./creator2Morph";
 
 export type Vec3 = [number, number, number];
 export type Quat = [number, number, number, number];
@@ -131,6 +142,10 @@ export interface Vpg2AssembleOptions {
   height?: number;
   bulk?: number;
   female?: boolean;
+  bodyMorph?: Creator2BodyMorph;
+  headMorph?: Creator2HeadMorph;
+  targetBodyProfile?: BodyShapeProfile | null;
+  targetHeadProfile?: HeadShapeProfile | null;
 }
 
 const RAW_TEMPLATE: ReadonlyArray<[string, string | null, Quat, Vec3]> = [
@@ -615,7 +630,15 @@ export const VPG2_METRES = T.thigh_l[1] / HIP;
 
 export function assembleRig(
   pieces: readonly Vpg2AssemblePiece[],
-  { height = 1, bulk = 1, female = false }: Vpg2AssembleOptions = {},
+  {
+    height = 1,
+    bulk = 1,
+    female = false,
+    bodyMorph,
+    headMorph,
+    targetBodyProfile = null,
+    targetHeadProfile = null,
+  }: Vpg2AssembleOptions = {},
 ): Vpg2AssembledRig {
   const body = pieces[0];
   const head = pieces.find((p) => p.role === "head");
@@ -676,12 +699,35 @@ export function assembleRig(
       }
     }
   }
+  const headIdx = pieces.indexOf(head);
+  const N = placeBones(P, toe);
+
+  // Apply morph-based Body Type deformation BEFORE splitting hands so fingers remain crisp
+  // Pass `out[headIdx]` so the lower neck collar of the head stays 100% welded to the body!
+  if (bodyMorph && isBodyMorphActive(bodyMorph)) {
+    applyBodyMorph(out[0], N, bodyMorph, targetBodyProfile, out[headIdx]);
+    recomputeMorphedNormals(out[0]);
+    recomputeMorphedNormals(out[headIdx]);
+  }
+
+  // Apply morph-based Head Shape deformation to the head AND all attached hair/accessories
+  if (headMorph && isHeadMorphActive(headMorph)) {
+    const headAndAttached: Vpg2Primitive[] = [];
+    for (let i = 0; i < pieces.length; i += 1) {
+      if (pieces[i].role !== "body") {
+        for (const prim of out[i]) headAndAttached.push(prim);
+      }
+    }
+    applyHeadMorph(headAndAttached, out[headIdx], N, headMorph, targetHeadProfile);
+    recomputeMorphedNormals(headAndAttached);
+  }
+
+  splitHands(out[0], N);
+
   let top = 0;
-  for (const p of out[pieces.indexOf(head)]) {
+  for (const p of out[headIdx]) {
     for (let i = 1; i < p.positions.length; i += 3) top = Math.max(top, p.positions[i]);
   }
-  const N = placeBones(P, toe);
-  splitHands(out[0], N);
   const extra = female ? addBreasts(out[0], N, top) : [];
   return {
     bones: buildSkeleton(N, extra),

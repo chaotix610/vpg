@@ -34,8 +34,19 @@ import "../registerLoaders";
 
 import { ANIM_DIR, encodePath } from "@/content/animationLibrary";
 import { CREATOR_PREVIEW_ANIMATIONS } from "@/content/characterCatalog";
-import type { ComposedCreator2Image, Creator2DataStore } from "@/content/creator2Data";
 import {
+  tintSkinPixels,
+  type ComposedCreator2Image,
+  type Creator2DataStore,
+} from "@/content/creator2Data";
+import {
+  extractBodyProfile,
+  extractHeadProfileFromPrims,
+  type BodyShapeProfile,
+  type HeadShapeProfile,
+} from "@/content/creator2Morph";
+import {
+  VPG2_INDEX,
   VPG2_METRES,
   assembleRig,
   parsePieceGlb,
@@ -49,6 +60,8 @@ import {
   isMascot,
   planPieces,
   rosterById,
+  rosterMaterialIsHair,
+  rosterMaterialIsSkin,
   type Creator2CamMode,
   type Creator2State,
   type Creator2ViewId,
@@ -124,6 +137,10 @@ export class Creator2Stage {
   private readonly clayMats = new WeakMap<Material, StandardMaterial>();
   private readonly paintedMats = new WeakSet<Material>();
   private readonly originalSkins = new WeakMap<AbstractMesh, OriginalSkinState>();
+  private readonly rosterOrigTextures = new WeakMap<Material, Texture | null>();
+  private readonly rosterOrigPixels = new WeakMap<Material, Promise<{ data: Uint8ClampedArray; w: number; h: number } | null>>();
+  private readonly bodyProfileCache = new Map<string, BodyShapeProfile>();
+  private readonly headProfileCache = new Map<string, HeadShapeProfile>();
   private readonly resizeObserver: ResizeObserver;
 
   private pieces: LoadedPiece[] = [];
@@ -406,6 +423,45 @@ export class Creator2Stage {
     }
   }
 
+  private async ensureShapeProfiles(state: Creator2State): Promise<void> {
+    const bmSrc = state.bodyMorph.shapeSrc;
+    if (bmSrc && state.bodyMorph.shapeAmount > 0.01 && !this.bodyProfileCache.has(bmSrc)) {
+      const id = `${bmSrc}_B`;
+      await this.data.loadBytes(id);
+      const bytes = this.data.bytes.get(id);
+      if (bytes) this.bodyProfileCache.set(bmSrc, extractBodyProfile(parsePieceGlb(bytes)));
+    }
+    const hmSrc = state.headMorph.shapeSrc;
+    if (hmSrc && state.headMorph.shapeAmount > 0.01 && !this.headProfileCache.has(hmSrc)) {
+      const id = `${hmSrc}_H`;
+      await this.data.loadBytes(id);
+      const bytes = this.data.bytes.get(id);
+      if (bytes) {
+        const parsed = parsePieceGlb(bytes);
+        const hPos = parsed.joints.Head ?? [0, 17.5, 0];
+        const nPos = parsed.joints.neck_01 ?? [0, 16.7, 0];
+        const scale = VPG2_METRES;
+        const scaledPrims = parsed.prims.map((p) => {
+          const out = new Float32Array(p.positions.length);
+          for (let i = 0; i < p.positions.length; i += 3) {
+            out[i] = p.positions[i] * scale;
+            out[i + 1] = p.positions[i + 1] * scale;
+            out[i + 2] = p.positions[i + 2] * scale;
+          }
+          return { ...p, positions: out };
+        });
+        this.headProfileCache.set(
+          hmSrc,
+          extractHeadProfileFromPrims(
+            scaledPrims,
+            [hPos[0] * scale, hPos[1] * scale, hPos[2] * scale],
+            [nPos[0] * scale, nPos[1] * scale, nPos[2] * scale],
+          ),
+        );
+      }
+    }
+  }
+
   fitRig(state: Creator2State): void {
     this.lastState = state;
     if (!this.pieces.length || !this.pieces.every((p) => p.src && p.parts) || !this.data.catalog) return;
@@ -413,10 +469,33 @@ export class Creator2Stage {
     this.idleGroup?.dispose();
     this.idleGroup = null;
 
-    const female = Boolean(rosterById(this.data.catalog, state.body.src)?.female);
+    const female = Boolean(
+      rosterById(this.data.catalog, state.body.src)?.female ||
+      state.bodyMorph.feminine >= 0.5 ||
+      (state.bodyMorph.shapeSrc &&
+        state.bodyMorph.shapeAmount >= 0.5 &&
+        rosterById(this.data.catalog, state.bodyMorph.shapeSrc)?.female),
+    );
+    const targetBodyProfile =
+      state.bodyMorph.shapeSrc && state.bodyMorph.shapeAmount > 0.01
+        ? (this.bodyProfileCache.get(state.bodyMorph.shapeSrc) ?? null)
+        : null;
+    const targetHeadProfile =
+      state.headMorph.shapeSrc && state.headMorph.shapeAmount > 0.01
+        ? (this.headProfileCache.get(state.headMorph.shapeSrc) ?? null)
+        : null;
+
     this.rig = assembleRig(
       this.pieces.map((p) => ({ role: p.role, src: p.src!, offset: p.offset })),
-      { height: state.height, bulk: state.bulk, female },
+      {
+        height: state.height,
+        bulk: state.bulk,
+        female,
+        bodyMorph: state.bodyMorph,
+        headMorph: state.headMorph,
+        targetBodyProfile,
+        targetHeadProfile,
+      },
     );
     this.buildSkeleton();
     this.pieces.forEach((p, i) => {
@@ -457,13 +536,103 @@ export class Creator2Stage {
     }
   }
 
+  private readRosterMaterialPixels(
+    p: LoadedPiece,
+    mat: PBRMaterial,
+  ): Promise<{ data: Uint8ClampedArray; w: number; h: number } | null> {
+    const cached = this.rosterOrigPixels.get(mat);
+    if (cached) return cached;
+    const task = (async () => {
+      const bytes = this.data.bytes.get(p.id);
+      if (!bytes) return null;
+      const glb = p.src?.glb ?? parsePieceGlb(bytes).glb;
+      const gltfMat = glb.j.materials.find((m) => m.name === mat.name);
+      const texIdx = gltfMat?.pbrMetallicRoughness?.baseColorTexture?.index;
+      if (texIdx == null) return null;
+      const imgIdx = glb.j.textures?.[texIdx]?.source;
+      if (imgIdx == null) return null;
+      const imgDef = glb.j.images?.[imgIdx];
+      if (!imgDef) return null;
+      const bv = glb.j.bufferViews[imgDef.bufferView];
+      const o = bv.byteOffset ?? 0;
+      const slice = glb.b.slice(o, o + bv.byteLength);
+      const blob = new Blob([slice], { type: imgDef.mimeType || "image/png" });
+      const bmp = await createImageBitmap(blob);
+      const c = document.createElement("canvas");
+      c.width = bmp.width;
+      c.height = bmp.height;
+      const ctx = c.getContext("2d")!;
+      ctx.drawImage(bmp, 0, 0);
+      bmp.close();
+      const idata = ctx.getImageData(0, 0, c.width, c.height);
+      return { data: new Uint8ClampedArray(idata.data), w: c.width, h: c.height };
+    })().catch(() => null);
+    this.rosterOrigPixels.set(mat, task);
+    return task;
+  }
+
   private async paintPiece(state: Creator2State, p: LoadedPiece): Promise<void> {
-    if (!p.kit) return;
+    if (!p.kit) {
+      // Roster piece: support live skin-tone tinting on skin materials (and restore ORIG when state.skin is null)
+      p.images = {};
+      if (p.role === "head" || p.role === "body") {
+        const bytes = this.data.bytes.get(p.id);
+        const gltfMats = p.src?.glb.j.materials ?? (bytes ? parsePieceGlb(bytes).glb.j.materials : []);
+        for (const m of p.container.materials) {
+          const pbr = m as PBRMaterial;
+          const gltfMat = gltfMats.find((gm) => gm.name === pbr.name);
+          if (!rosterMaterialIsSkin(pbr.name, p.role, gltfMat?.alphaMode)) continue;
+          if (!this.rosterOrigTextures.has(pbr)) {
+            this.rosterOrigTextures.set(pbr, (pbr.albedoTexture as Texture | null) ?? null);
+          }
+          const origTex = this.rosterOrigTextures.get(pbr) ?? null;
+          if (!state.skin) {
+            if (pbr.albedoTexture && pbr.albedoTexture !== origTex) {
+              pbr.albedoTexture.dispose();
+            }
+            pbr.albedoTexture = origTex;
+            continue;
+          }
+          const px = await this.readRosterMaterialPixels(p, pbr);
+          if (!px) continue;
+          const tinted = tintSkinPixels(px.data, state.skin);
+          const im: ComposedCreator2Image = { data: tinted, w: px.w, h: px.h, alpha: "OPAQUE" };
+          p.images[pbr.name] = im;
+          const t = new RawTexture(
+            tinted,
+            px.w,
+            px.h,
+            Engine.TEXTUREFORMAT_RGBA,
+            this.scene,
+            false,
+            false,
+            Texture.NEAREST_SAMPLINGMODE,
+          );
+          if (origTex) {
+            t.wrapU = origTex.wrapU;
+            t.wrapV = origTex.wrapV;
+          }
+          if (pbr.albedoTexture && pbr.albedoTexture !== origTex) {
+            pbr.albedoTexture.dispose();
+          }
+          pbr.albedoTexture = t;
+          if (!this.paintedMats.has(pbr)) {
+            this.paintedMats.add(pbr);
+            pbr.onDisposeObservable.add(() => {
+              if (pbr.albedoTexture && pbr.albedoTexture !== origTex) pbr.albedoTexture.dispose();
+              origTex?.dispose();
+            });
+          }
+        }
+      }
+      return;
+    }
     p.images = {};
     for (const m of p.container.materials) {
       const pbr = m as PBRMaterial;
       const [slot, def, wrap] = pbr.name.split("|");
       if (!def || !wrap) continue;
+      if (p.hairOnly === "10" && !pbr.name.startsWith("o:")) continue;
       const im = await this.data.composeSlot(state, p.kit, slot, def, p);
       if (!im) continue;
       p.images[pbr.name] = im;
@@ -500,10 +669,50 @@ export class Creator2Stage {
     const bytes = this.data.bytes.get(p.id);
     if (!bytes) throw new Error(`Missing loaded bytes for ${p.id}`);
     p.src = parsePieceGlb(bytes);
-    p.parts = c.meshes.filter((m): m is Mesh => m instanceof Mesh && m.getTotalVertices() > 0);
-    if (p.parts.length !== p.src.prims.length) {
+    const allParts = c.meshes.filter((m): m is Mesh => m instanceof Mesh && m.getTotalVertices() > 0);
+    if (allParts.length !== p.src.prims.length) {
       throw new Error(`${p.id} did not load as expected`);
     }
+
+    // Filter primitives cleanly for stripRosterHair (hiding built-in roster 3D hair)
+    // or hairOnly ("10" = keep o:* hair from 2010 head; "r" = keep roster hair primitives)
+    const mats = p.src.glb.j.materials;
+    const keepIdx: number[] = [];
+    const dropMeshes: Mesh[] = [];
+    for (let k = 0; k < allParts.length; k += 1) {
+      const prim = p.src.prims[k];
+      const gMat = mats[prim.material];
+      let keep = true;
+      if (p.stripRosterHair) {
+        keep = !rosterMaterialIsHair(gMat?.name, gMat?.alphaMode);
+      } else if (p.hairOnly === "10") {
+        keep = Boolean(gMat?.name?.startsWith("o:"));
+      } else if (p.hairOnly === "r") {
+        keep = rosterMaterialIsHair(gMat?.name, gMat?.alphaMode);
+      }
+      if (keep) keepIdx.push(k);
+      else dropMeshes.push(allParts[k]);
+    }
+    for (const dm of dropMeshes) dm.dispose(false, false);
+
+    p.parts = keepIdx.map((k) => allParts[k]);
+    p.src = {
+      ...p.src,
+      prims: keepIdx.map((k) => {
+        const pr = p.src!.prims[k];
+        if (!p.hairOnly) return pr;
+        // Re-skin extracted hair 100% to Head so it tracks cleanly on any target head
+        const nv = pr.positions.length / 3;
+        const joints = new Uint8Array(nv * 4);
+        const weights = new Float32Array(nv * 4);
+        for (let v = 0; v < nv; v += 1) {
+          joints[v * 4] = VPG2_INDEX.Head;
+          weights[v * 4] = 1;
+        }
+        return { ...pr, joints, weights };
+      }),
+    };
+
     for (const m of p.parts) {
       m.skeleton = null;
       m.parent = this.holder;
@@ -530,8 +739,11 @@ export class Creator2Stage {
     const list = planPieces(state, this.data.catalog);
 
     const kits = new Set(list.map((p) => p.kit).filter((k): k is "09" | "10" => Boolean(k)));
-    await Promise.all([...kits].map((k) => this.data.loadKit(k)));
-    await Promise.all(list.map((p) => this.data.loadBytes(p.id)));
+    await Promise.all([
+      ...([...kits].map((k) => this.data.loadKit(k))),
+      ...(list.map((p) => this.data.loadBytes(p.id))),
+      this.ensureShapeProfiles(state),
+    ]);
     if (run !== this.buildTicket || this.disposed) return false;
 
     const next: LoadedPiece[] = [];
@@ -542,7 +754,14 @@ export class Creator2Stage {
     };
 
     for (const planned of list) {
-      const old = this.pieces.find((o) => o.id === planned.id && o.role === planned.role && !next.includes(o));
+      const old = this.pieces.find(
+        (o) =>
+          o.id === planned.id &&
+          o.role === planned.role &&
+          Boolean(o.stripRosterHair) === Boolean(planned.stripRosterHair) &&
+          o.hairOnly === planned.hairOnly &&
+          !next.includes(o),
+      );
       let piece: LoadedPiece;
       if (old) {
         old.color = planned.color;
@@ -598,7 +817,17 @@ export class Creator2Stage {
     for (const p of this.pieces) {
       if (p.attach && head.src?.joints.Head) {
         const hj = head.src.joints.Head;
-        p.offset = [hj[0] + head.offset[0], hj[1] + head.offset[1], hj[2] + head.offset[2]];
+        if (p.hairOnly && p.src?.joints.Head) {
+          // Extracted 2010 or roster hair is already in world coordinates around its own Head joint
+          const pj = p.src.joints.Head;
+          p.offset = [
+            hj[0] + head.offset[0] - pj[0],
+            hj[1] + head.offset[1] - pj[1],
+            hj[2] + head.offset[2] - pj[2],
+          ];
+        } else {
+          p.offset = [hj[0] + head.offset[0], hj[1] + head.offset[1], hj[2] + head.offset[2]];
+        }
       }
     }
 
@@ -718,6 +947,7 @@ export class Creator2Stage {
     if (Math.abs(rig.scale - 1) > 1e-4) arm.scale = [rig.scale, rig.scale, rig.scale];
 
     for (const [i, p] of this.pieces.entries()) {
+      if (!rig.pieces[i].length) continue;
       const { j, b } = p.src!.glb;
       const base = {
         materials: J.materials.length,
@@ -739,6 +969,7 @@ export class Creator2Stage {
         const im = m.name ? p.images?.[m.name] : undefined;
         if (im && m.name) {
           const [slot, def, wrap] = m.name.split("|");
+          const wrapStr = wrap ?? "CC";
           J.images.push({
             name: slot.replace(":", "_"),
             mimeType: "image/png",
@@ -747,11 +978,11 @@ export class Creator2Stage {
           J.samplers.push({
             magFilter: 9728,
             minFilter: 9728,
-            wrapS: GLTF_WRAP_MAP[wrap[0]] ?? 33071,
-            wrapT: GLTF_WRAP_MAP[wrap[1]] ?? 33071,
+            wrapS: GLTF_WRAP_MAP[wrapStr[0]] ?? 33071,
+            wrapT: GLTF_WRAP_MAP[wrapStr[1]] ?? 33071,
           });
           J.textures.push({ source: J.images.length - 1, sampler: J.samplers.length - 1 });
-          n.name = slot[0] === "o" ? def : slot.replace(":", "_");
+          n.name = def ? (slot[0] === "o" ? def : slot.replace(":", "_")) : m.name;
           n.pbrMetallicRoughness ??= {};
           n.pbrMetallicRoughness.baseColorTexture = { index: J.textures.length - 1 };
           delete n.alphaMode;

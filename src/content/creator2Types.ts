@@ -4,6 +4,12 @@
  */
 
 import type { Vec3 } from "./creator2Rig";
+import {
+  defaultBodyMorph,
+  defaultHeadMorph,
+  type Creator2BodyMorph,
+  type Creator2HeadMorph,
+} from "./creator2Morph";
 
 export type Creator2KitId = "09" | "10";
 export type Creator2BodySize = "ms" | "mm" | "ml" | "mx";
@@ -97,7 +103,15 @@ export interface Creator2State {
   acc: Creator2Accessory[];
   height: number;
   bulk: number;
+  bodyMorph: Creator2BodyMorph;
+  headMorph: Creator2HeadMorph;
 }
+
+export type ParsedHairSpec =
+  | { kind: "bald" }
+  | { kind: "orig" }
+  | { kind: "kit"; kit: Creator2KitId; id: string }
+  | { kind: "roster"; rosterId: string };
 
 export interface PlannedPiece {
   role: "body" | "head" | "hair" | "acc";
@@ -107,6 +121,10 @@ export interface PlannedPiece {
   attach?: boolean;
   special?: boolean;
   color?: string | null;
+  /** Strip built-in 3D hair primitives from a roster head when replaced with Bald or another hair. */
+  stripRosterHair?: boolean;
+  /** Keep ONLY hair primitives when extracting a 2010 or roster hairstyle onto another head. */
+  hairOnly?: "10" | "r";
 }
 
 export type RecipeLayer = [textureName: string, color?: string | null, kind?: Creator2DyeKind];
@@ -236,7 +254,7 @@ export function customBody(kit: Creator2KitId = "10"): Creator2BodyState {
 export function customHead(kit: Creator2KitId = "10"): Creator2HeadState {
   return {
     src: kit,
-    hair: kit === "10" ? "a01" : "h001",
+    hair: kit === "10" ? "10:a01" : "09:h001",
     special: "",
     layers: {},
   };
@@ -253,7 +271,60 @@ export function newState(): Creator2State {
     acc: [],
     height: 1,
     bulk: 1,
+    bodyMorph: defaultBodyMorph(),
+    headMorph: defaultHeadMorph(),
   };
+}
+
+export function parseHairSpec(hair: string | undefined, headSrc: string): ParsedHairSpec {
+  if (!hair) return { kind: "bald" };
+  if (hair === "orig") return isKit(headSrc) ? { kind: "bald" } : { kind: "orig" };
+  if (hair.startsWith("10:")) return { kind: "kit", kit: "10", id: hair.slice(3) };
+  if (hair.startsWith("09:")) return { kind: "kit", kit: "09", id: hair.slice(3) };
+  if (hair.startsWith("r:")) return { kind: "roster", rosterId: hair.slice(2) };
+  // Backwards compatibility for legacy bare IDs ("a01", "e19", "h001")
+  if (hair === "e19" || /^a\d+/.test(hair)) return { kind: "kit", kit: "10", id: hair };
+  if (/^h\d+/.test(hair)) return { kind: "kit", kit: "09", id: hair };
+  return isKit(headSrc) ? { kind: "kit", kit: headSrc, id: hair } : { kind: "orig" };
+}
+
+/**
+ * Identify whether a roster head material represents removable 3D hair (never scalp, face,
+ * eyes, teeth `Ha`, eyelashes `_matsu`, beards `_hige`/`_bear`, glasses, or earrings).
+ */
+export function rosterMaterialIsHair(matName: string | undefined, alphaMode?: string): boolean {
+  const name = matName ?? "";
+  if (/eye|face|tooth|teeth|^ha\d*$|neck|lash|matsu|brow|beard|hige|bear|glass|lenz|earring|acce|tatto|torso|feet|body/i.test(name)) {
+    return false;
+  }
+  if (/hair|kami|dread|braid|pony|mohawk|_ke\b/i.test(name)) return true;
+  // Generic alpha-blended hair layers on SvR female/male heads (e.g. Eve's `Material5(BLEND)`)
+  if (alphaMode === "BLEND" && /^Material\d*$/i.test(name)) return true;
+  return false;
+}
+
+/** Identify whether a roster material is skin that should respond to `state.skin` tinting. */
+export function rosterMaterialIsSkin(
+  matName: string | undefined,
+  role?: "body" | "head" | "acc",
+  alphaMode?: string,
+): boolean {
+  const name = matName ?? "";
+  if (
+    /hair|kami|dread|braid|eye|tooth|teeth|^ha\d*$|lash|matsu|glass|lenz|earring|belt|jean|shoe|boot|pant|short|trunk|wrist|tape|glove|shirt|jacket|vest|mask|pad|knee|hiji|elbow/i.test(
+      name,
+    )
+  ) {
+    return false;
+  }
+  if (/face|neck|head|body|arm|hand|leg|skin|torso|momo|koshi|tatto|sune|ude|kata/i.test(name)) {
+    return true;
+  }
+  // Generic opaque face/skin materials on SvR female heads (e.g. Eve's `Material6(OPAQUE)`)
+  if (role === "head" && alphaMode !== "BLEND" && /^Material\d*$/i.test(name)) {
+    return true;
+  }
+  return false;
 }
 
 export function layerMapOf(state: Creator2State, catKey: string): Record<string, Creator2LayerPick> {
@@ -264,6 +335,11 @@ export function slugifyName(name: string): string {
   return name.trim().replace(/[^\w-]+/g, "_") || "wrestler";
 }
 
+function clampNum(v: unknown, lo: number, hi: number, def: number): number {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def;
+}
+
 export function validateState(raw: unknown, catalog: Creator2Catalog): Creator2State | null {
   try {
     if (!raw || typeof raw !== "object") return null;
@@ -272,17 +348,68 @@ export function validateState(raw: unknown, catalog: Creator2Catalog): Creator2S
       typeof x === "string" && (isKit(x) || isMascot(x) || Boolean(rosterById(catalog, x)));
     if (!s.body || !s.head || !ok(s.body.src) || !ok(s.head.src) || isMascot(s.head.src)) return null;
     const n = newState();
+    const rawBm = (s.bodyMorph ?? {}) as Partial<Creator2BodyMorph>;
+    const rawHm = (s.headMorph ?? {}) as Partial<Creator2HeadMorph>;
+    const defBm = defaultBodyMorph();
+    const defHm = defaultHeadMorph();
+
+    const rawHair = s.head.hair;
+    let normalizedHair: string;
+    if (rawHair === undefined) {
+      normalizedHair = isKit(s.head.src) ? "" : "orig";
+    } else {
+      const parsed = parseHairSpec(rawHair, s.head.src);
+      normalizedHair =
+        parsed.kind === "bald"
+          ? ""
+          : parsed.kind === "orig"
+            ? "orig"
+            : parsed.kind === "roster"
+              ? rosterById(catalog, parsed.rosterId)
+                ? `r:${parsed.rosterId}`
+                : ""
+              : `${parsed.kit}:${parsed.id}`;
+    }
+
     const r: Creator2State = {
       ...n,
       ...s,
       name: String(s.name ?? n.name).slice(0, 28),
       body: { ...s.body, layers: { ...(s.body.layers ?? {}) } },
-      head: { ...s.head, layers: { ...(s.head.layers ?? {}) } },
+      head: { ...s.head, hair: normalizedHair, layers: { ...(s.head.layers ?? {}) } },
       acc: (Array.isArray(s.acc) ? s.acc : []).filter(
         (a): a is Creator2Accessory => Boolean(a && isKit(a.kit) && catalog.kits[a.kit]?.acc.includes(a.id)),
       ),
       height: Math.min(1.2, Math.max(0.8, Number(s.height) || 1)),
       bulk: Math.min(1.2, Math.max(0.8, Number(s.bulk) || 1)),
+      bodyMorph: {
+        preset: typeof rawBm.preset === "string" ? rawBm.preset : defBm.preset,
+        shapeSrc: typeof rawBm.shapeSrc === "string" && rosterById(catalog, rawBm.shapeSrc) ? rawBm.shapeSrc : null,
+        shapeAmount: clampNum(rawBm.shapeAmount, 0, 1, defBm.shapeAmount),
+        shoulders: clampNum(rawBm.shoulders, -1, 1, defBm.shoulders),
+        chest: clampNum(rawBm.chest, -1, 1, defBm.chest),
+        abdomen: clampNum(rawBm.abdomen, -1, 1, defBm.abdomen),
+        waist: clampNum(rawBm.waist, -1, 1, defBm.waist),
+        hips: clampNum(rawBm.hips, -1, 1, defBm.hips),
+        arms: clampNum(rawBm.arms, -1, 1, defBm.arms),
+        legs: clampNum(rawBm.legs, -1, 1, defBm.legs),
+        neck: clampNum(rawBm.neck, -1, 1, defBm.neck),
+        feminine: clampNum(rawBm.feminine, 0, 1, defBm.feminine),
+      },
+      headMorph: {
+        preset: typeof rawHm.preset === "string" ? rawHm.preset : defHm.preset,
+        shapeSrc: typeof rawHm.shapeSrc === "string" && rosterById(catalog, rawHm.shapeSrc) ? rawHm.shapeSrc : null,
+        shapeAmount: clampNum(rawHm.shapeAmount, 0, 1, defHm.shapeAmount),
+        size: clampNum(rawHm.size, -1, 1, defHm.size),
+        width: clampNum(rawHm.width, -1, 1, defHm.width),
+        length: clampNum(rawHm.length, -1, 1, defHm.length),
+        jaw: clampNum(rawHm.jaw, -1, 1, defHm.jaw),
+        chin: clampNum(rawHm.chin, -1, 1, defHm.chin),
+        cheeks: clampNum(rawHm.cheeks, -1, 1, defHm.cheeks),
+        brow: clampNum(rawHm.brow, -1, 1, defHm.brow),
+        nose: clampNum(rawHm.nose, -1, 1, defHm.nose),
+        cranium: clampNum(rawHm.cranium, -1, 1, defHm.cranium),
+      },
     };
     // Ensure body.size is supported by the chosen kit (e.g. 2009 kit has no 'mx')
     if (isKit(r.body.src)) {
@@ -316,28 +443,70 @@ export function planPieces(state: Creator2State, catalog: Creator2Catalog): Plan
     list.push({ role: "body", id: `${B.src}_B`, neck: entry?.neck ?? NECK_DEFAULT });
   }
 
-  if (H.src === "10") {
+  const hair = parseHairSpec(H.hair, H.src);
+
+  if (H.special) {
+    // Mascot head works on any character regardless of head.src
     list.push({
       role: "head",
       kit: "10",
       neck: NECK_DEFAULT,
-      special: Boolean(H.special),
-      id: H.special
-        ? `10_${H.special}`
-        : H.hair === "e19"
-          ? "10_e19"
-          : H.hair
-            ? `10_${H.hair}_${big}_H`
-            : `10_${big}_H`,
+      special: true,
+      id: `10_${H.special}`,
     });
+  } else if (H.src === "10") {
+    const native10Hair = hair.kind === "kit" && hair.kit === "10" ? hair.id : "";
+    list.push({
+      role: "head",
+      kit: "10",
+      neck: NECK_DEFAULT,
+      id: native10Hair === "e19"
+        ? "10_e19"
+        : native10Hair
+          ? `10_${native10Hair}_${big}_H`
+          : `10_${big}_H`,
+    });
+    if (hair.kind === "kit" && hair.kit === "09" && catalog.kits["09"].hairMesh.includes(hair.id)) {
+      list.push({ role: "hair", attach: true, kit: "09", id: `09_${hair.id}` });
+    } else if (hair.kind === "roster" && rosterById(catalog, hair.rosterId)) {
+      list.push({ role: "hair", attach: true, hairOnly: "r", id: `${hair.rosterId}_H` });
+    }
   } else if (H.src === "09") {
     list.push({ role: "head", kit: "09", neck: NECK_DEFAULT, id: `09_${big}_H` });
-    if (H.hair && catalog.kits["09"].hairMesh.includes(H.hair)) {
-      list.push({ role: "hair", attach: true, kit: "09", id: `09_${H.hair}` });
+    if (hair.kind === "kit" && hair.kit === "09" && catalog.kits["09"].hairMesh.includes(hair.id)) {
+      list.push({ role: "hair", attach: true, kit: "09", id: `09_${hair.id}` });
+    } else if (hair.kind === "kit" && hair.kit === "10" && hair.id) {
+      list.push({
+        role: "hair",
+        attach: true,
+        kit: "10",
+        hairOnly: "10",
+        id: hair.id === "e19" ? "10_e19" : `10_${hair.id}_mm_H`,
+      });
+    } else if (hair.kind === "roster" && rosterById(catalog, hair.rosterId)) {
+      list.push({ role: "hair", attach: true, hairOnly: "r", id: `${hair.rosterId}_H` });
     }
   } else {
     const entry = rosterById(catalog, H.src);
-    list.push({ role: "head", id: `${H.src}_H`, neck: entry?.neck ?? NECK_DEFAULT });
+    list.push({
+      role: "head",
+      id: `${H.src}_H`,
+      neck: entry?.neck ?? NECK_DEFAULT,
+      stripRosterHair: hair.kind !== "orig",
+    });
+    if (hair.kind === "kit" && hair.kit === "09" && catalog.kits["09"].hairMesh.includes(hair.id)) {
+      list.push({ role: "hair", attach: true, kit: "09", id: `09_${hair.id}` });
+    } else if (hair.kind === "kit" && hair.kit === "10" && hair.id) {
+      list.push({
+        role: "hair",
+        attach: true,
+        kit: "10",
+        hairOnly: "10",
+        id: hair.id === "e19" ? "10_e19" : `10_${hair.id}_mm_H`,
+      });
+    } else if (hair.kind === "roster" && hair.rosterId !== H.src && rosterById(catalog, hair.rosterId)) {
+      list.push({ role: "hair", attach: true, hairOnly: "r", id: `${hair.rosterId}_H` });
+    }
   }
 
   for (const a of state.acc) {
@@ -403,7 +572,9 @@ export function recipeForSlot(
       const o = c?.options.find((opt) => opt.id === H.layers.lip?.id);
       if (o) out.splice(1, 0, [Object.values(o.tex)[0], state.skin, "skin"]);
     }
-    const line = cat.hair.find((h) => h.id === H.hair)?.face;
+    const parsedHair = parseHairSpec(H.hair, H.src);
+    const nativeHairId = parsedHair.kind === "kit" && parsedHair.kit === kit ? parsedHair.id : "";
+    const line = nativeHairId ? cat.hair.find((h) => h.id === nativeHairId)?.face : undefined;
     if (line && !H.special) out.push([line, state.hairColor, "hair"]);
     add("mask");
     return out;
@@ -487,7 +658,7 @@ export function randomizeState(catalog: Creator2Catalog, rand: () => number = Ma
   ])}`;
   s.skin = any(SKIN_COLOURS);
   s.hairColor = any(HAIR_COLOURS);
-  s.head.hair = any(K.hair).id;
+  s.head.hair = `10:${any(K.hair).id}`;
   s.body.size = any(Object.keys(K.skin) as Creator2BodySize[]);
 
   pickLayer(s.head.layers, "face", 1);

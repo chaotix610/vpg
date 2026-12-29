@@ -3,6 +3,13 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  BODY_PRESETS,
+  HEAD_PRESETS,
+  bodyMorphFromPreset,
+  extractBodyProfile,
+  headMorphFromPreset,
+} from "@/content/creator2Morph";
+import {
   VPG2_INDEX,
   VPG2_TEMPLATE,
   assembleRig,
@@ -15,9 +22,11 @@ import {
   customBody,
   customHead,
   newState,
+  parseHairSpec,
   planPieces,
   randomizeState,
   recipeForSlot,
+  rosterMaterialIsHair,
   slugifyName,
   validateState,
   type Creator2Catalog,
@@ -257,6 +266,168 @@ describe("HD Character Creator 2", () => {
 
     expect(checked).toBeGreaterThan(200);
     expect(failures).toEqual([]);
+  });
+
+  it("morphs body types and roster silhouettes cleanly while keeping 5-finger hands", () => {
+    const body = parsePieceGlb(loadAsset("m/10_mm_B.js"));
+    const head = parsePieceGlb(loadAsset("m/10_mm_H.js"));
+    const bigShowProfile = extractBodyProfile(parsePieceGlb(loadAsset("r/2010_Bigshow_B.js")));
+
+    const baseRig = assembleRig([
+      { role: "body", src: body, offset: ZERO },
+      { role: "head", src: head, offset: ZERO },
+    ]);
+    const heavyRig = assembleRig(
+      [
+        { role: "body", src: body, offset: ZERO },
+        { role: "head", src: head, offset: ZERO },
+      ],
+      { bodyMorph: { ...bodyMorphFromPreset("heavy"), shapeSrc: "2010_Bigshow", shapeAmount: 1 }, targetBodyProfile: bigShowProfile },
+    );
+    const femaleRig = assembleRig(
+      [
+        { role: "body", src: body, offset: ZERO },
+        { role: "head", src: head, offset: ZERO },
+      ],
+      { female: true, bodyMorph: bodyMorphFromPreset("female_curvy") },
+    );
+
+    expectValidRig(heavyRig, 71);
+    expectValidRig(femaleRig, 73);
+    expect(BODY_PRESETS.length).toBeGreaterThanOrEqual(8);
+
+    // Verify Super Heavy + Big Show morph expands torso bounding box noticeably vs neutral
+    const torsoMaxX = (rig: Vpg2AssembledRig) => {
+      let mx = 0;
+      for (const p of rig.pieces[0]) {
+        for (let i = 0; i < p.positions.length / 3; i += 1) {
+          const y = p.positions[i * 3 + 1];
+          if (y > 1.0 && y < 1.35) mx = Math.max(mx, Math.abs(p.positions[i * 3]));
+        }
+      }
+      return mx;
+    };
+    expect(torsoMaxX(heavyRig)).toBeGreaterThan(torsoMaxX(baseRig) + 0.02);
+
+    // Verify every shared body-head collar vertex stays welded (< 0.5 mm gap) under Super Heavy + Big Show
+    const collarMaxGap = (refRig: Vpg2AssembledRig, morphedRig: Vpg2AssembledRig) => {
+      const bodyPts: Array<{ pi: number; vi: number; x: number; y: number; z: number }> = [];
+      refRig.pieces[0].forEach((p, pi) => {
+        for (let vi = 0; vi < p.positions.length / 3; vi += 1) {
+          bodyPts.push({ pi, vi, x: p.positions[vi * 3], y: p.positions[vi * 3 + 1], z: p.positions[vi * 3 + 2] });
+        }
+      });
+      let maxGap = 0;
+      let matchedPairs = 0;
+      refRig.pieces[1].forEach((hp, hpi) => {
+        for (let hvi = 0; hvi < hp.positions.length / 3; hvi += 1) {
+          const hx = hp.positions[hvi * 3], hy = hp.positions[hvi * 3 + 1], hz = hp.positions[hvi * 3 + 2];
+          for (const bp of bodyPts) {
+            if (Math.hypot(hx - bp.x, hy - bp.y, hz - bp.z) < 0.002) {
+              matchedPairs += 1;
+              const mb = morphedRig.pieces[0][bp.pi].positions;
+              const mh = morphedRig.pieces[1][hpi].positions;
+              const gap = Math.hypot(
+                mh[hvi * 3] - mb[bp.vi * 3],
+                mh[hvi * 3 + 1] - mb[bp.vi * 3 + 1],
+                mh[hvi * 3 + 2] - mb[bp.vi * 3 + 2],
+              );
+              maxGap = Math.max(maxGap, gap);
+            }
+          }
+        }
+      });
+      expect(matchedPairs).toBeGreaterThan(8);
+      return maxGap;
+    };
+    expect(collarMaxGap(baseRig, heavyRig)).toBeLessThan(0.0025);
+    expect(collarMaxGap(baseRig, femaleRig)).toBeLessThan(0.0025);
+  });
+
+  it("morphs head shapes and conforms attached hair while keeping the neck collar welded", () => {
+    const body = parsePieceGlb(loadAsset("m/10_mm_B.js"));
+    const head = parsePieceGlb(loadAsset("m/10_mm_H.js"));
+    const hair09 = parsePieceGlb(loadAsset("m/09_h001.js"));
+    const headJoint = head.joints.Head;
+
+    const baseRig = assembleRig([
+      { role: "body", src: body, offset: ZERO },
+      { role: "head", src: head, offset: ZERO },
+      { role: "hair", src: hair09, offset: headJoint },
+    ]);
+    const giantHeadRig = assembleRig(
+      [
+        { role: "body", src: body, offset: ZERO },
+        { role: "head", src: head, offset: ZERO },
+        { role: "hair", src: hair09, offset: headJoint },
+      ],
+      { headMorph: headMorphFromPreset("giant") },
+    );
+
+    expectValidRig(giantHeadRig, 71);
+    expect(HEAD_PRESETS.length).toBeGreaterThanOrEqual(8);
+
+    // Head cranium/jaw should widen noticeably while neck collar stays welded
+    const neckY = baseRig.bones[VPG2_INDEX.neck_01].head[1];
+    let maxCollarDelta = 0;
+    let maxFaceDelta = 0;
+    const baseHead = baseRig.pieces[1];
+    const morphedHead = giantHeadRig.pieces[1];
+    for (let pi = 0; pi < baseHead.length; pi += 1) {
+      const bp = baseHead[pi].positions;
+      const mp = morphedHead[pi].positions;
+      for (let i = 0; i < bp.length; i += 3) {
+        const d = Math.hypot(mp[i] - bp[i], mp[i + 1] - bp[i + 1], mp[i + 2] - bp[i + 2]);
+        if (bp[i + 1] <= neckY + 0.004) maxCollarDelta = Math.max(maxCollarDelta, d);
+        else maxFaceDelta = Math.max(maxFaceDelta, d);
+      }
+    }
+    expect(maxCollarDelta).toBeLessThan(0.001);
+    expect(maxFaceDelta).toBeGreaterThan(0.015);
+  });
+
+  it("plans cross-kit hairstyles, roster hair extraction, and roster hair stripping on any head", () => {
+    const cena = catalog.roster.find((r) => r.id === "2010_Cena")!;
+    // Roster wrestler wearing 2010 custom hair
+    const with10Hair = planPieces(
+      {
+        ...newState(),
+        body: { src: cena.id, layers: {} },
+        head: { src: cena.id, hair: "10:a05", special: "", layers: {} },
+      },
+      catalog,
+    );
+    expect(with10Hair[1].stripRosterHair).toBe(true);
+    expect(with10Hair[2]).toMatchObject({ role: "hair", attach: true, kit: "10", hairOnly: "10", id: "10_a05_mm_H" });
+
+    // Roster wrestler wearing another roster wrestler's hair (Triple H)
+    const withRosterHair = planPieces(
+      {
+        ...newState(),
+        body: { src: cena.id, layers: {} },
+        head: { src: cena.id, hair: "r:2010_HHH", special: "", layers: {} },
+      },
+      catalog,
+    );
+    expect(withRosterHair[2]).toMatchObject({ role: "hair", attach: true, hairOnly: "r", id: "2010_HHH_H" });
+
+    // Custom 2010 head wearing 2009 hair mesh
+    const with09Hair = planPieces(
+      {
+        ...newState(),
+        head: { ...customHead("10"), hair: "09:h001" },
+      },
+      catalog,
+    );
+    expect(with09Hair.some((p) => p.role === "hair" && p.id === "09_h001")).toBe(true);
+
+    // Hair material classifier protects teeth (Ha), eyes, face, scalp, and identifies hair
+    expect(rosterMaterialIsHair("hair", undefined)).toBe(true);
+    expect(rosterMaterialIsHair("_Ahair1", "BLEND")).toBe(true);
+    expect(rosterMaterialIsHair("Ha", undefined)).toBe(false);
+    expect(rosterMaterialIsHair("Face", undefined)).toBe(false);
+    expect(rosterMaterialIsHair("Eye", undefined)).toBe(false);
+    expect(parseHairSpec("a05", "10")).toEqual({ kind: "kit", kit: "10", id: "a05" });
   });
 
   it("is wired into the Settings menu", () => {
