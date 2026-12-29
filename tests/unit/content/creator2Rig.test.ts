@@ -244,6 +244,14 @@ describe("HD Character Creator 2", () => {
         }
         const missing = requiredBones.filter((bn) => (counts.get(VPG2_INDEX[bn]) ?? 0) === 0);
         if (missing.length) failures.push(`${dir}/${file}: missing ${missing.join(",")}`);
+        // Guard against leftover unclipped mittens on multi-primitive hands: middle_01 must stay balanced with index_01
+        for (const s of ["l", "r"] as const) {
+          const midCount = counts.get(VPG2_INDEX[`middle_01_${s}`]) ?? 0;
+          const idxCount = counts.get(VPG2_INDEX[`index_01_${s}`]) ?? 0;
+          if (midCount > idxCount * 1.5 + 8) {
+            failures.push(`${dir}/${file}: leftover unclipped ${s} mitten (middle_01=${midCount}, index_01=${idxCount})`);
+          }
+        }
       }
     }
 

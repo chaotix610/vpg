@@ -2,13 +2,23 @@
  * Procedural 5-finger hand splitter and VPG Rig 2.0 finger skinner for
  * HD Character Creator 2.
  *
- * Every SvR 2008/2009/2010 body mesh arrives with a separate thumb and a fused
- * 4-finger (or index + 3-finger) mitten skinned only to `middle_01` / `middle_02`.
- * During `assembleRig()`, this pass clips the fused finger block cleanly at the
- * knuckle plane, seals the palm web, builds four anatomically proportioned
- * 3-phalanx fingers (index, middle, ring, pinky) with UVs and vertex colors
- * projected from the original finger surface, re-weights the existing thumb
- * across `thumb_01..03`, and aligns the VPG Rig 2.0 finger bone heads to match.
+ * Every SvR 2008/2009/2010 body mesh arrives with a separate thumb and fused
+ * fingers (index + 3-finger mitten on 2009/2010, or 4-finger mitten on 2008),
+ * sometimes split across multiple materials/primitives (e.g. Triple H's finger
+ * tape or CM Punk's knuckle tattoos).
+ *
+ * During `assembleRig()`, this pass:
+ * 1. Collects ALL hand primitives on each side (`l` / `r`) as one unified hand.
+ * 2. Finds each hand's true geometric knuckle plane proximal to the original
+ *    index-to-middle V-notch (independent of generic skeleton bone offsets).
+ * 3. Clips every hand primitive cleanly at that knuckle plane and seals the
+ *    palm cross-section watertight.
+ * 4. Builds 4 anatomically proportioned 3-phalanx fingers (index, middle, ring,
+ *    pinky) anchored directly to the clipped palm cross-section, routing each
+ *    segment to its matching source primitive/material with seamless UV & color
+ *    projection.
+ * 5. Re-weights the existing thumb across `thumb_01..03` consistently across
+ *    all hand primitives and aligns all VPG Rig 2.0 finger bone heads to match.
  */
 
 import { VPG2_INDEX, type Vec3, type Vpg2Primitive } from "./creator2Rig";
@@ -18,13 +28,13 @@ type FingerName = "index" | "middle" | "ring" | "pinky";
 
 interface FingerSpec {
   readonly name: FingerName;
-  /** Relative position across [zMax -> zMin] (0 = index outer edge, 1 = pinky outer edge). */
+  /** Relative center across [zMax -> zMin] (0 = index outer edge, 1 = pinky outer edge). */
   readonly zFrac: number;
   /** Length relative to middle finger length. */
   readonly lenFrac: number;
   /** Lateral half-width (Z radius) relative to total 4-finger span width. */
   readonly widthFrac: number;
-  /** Slight knuckle axial recess along the hand axis (in metres, negative = closer to wrist). */
+  /** Knuckle axial offset along the hand axis (in metres, positive = further from wrist). */
   readonly baseShift: number;
   /** Slight vertical knuckle arch offset (in metres). */
   readonly archY: number;
@@ -33,35 +43,35 @@ interface FingerSpec {
 }
 
 const FINGER_SPECS: readonly FingerSpec[] = [
-  { name: "index", zFrac: 0.125, lenFrac: 0.91, widthFrac: 0.118, baseShift: -0.001, archY: 0.0005, splayZ: 0.002 },
-  { name: "middle", zFrac: 0.382, lenFrac: 1.0, widthFrac: 0.12, baseShift: 0.0, archY: 0.0018, splayZ: 0.0 },
-  { name: "ring", zFrac: 0.638, lenFrac: 0.93, widthFrac: 0.114, baseShift: -0.0015, archY: 0.0008, splayZ: -0.0015 },
-  { name: "pinky", zFrac: 0.878, lenFrac: 0.76, widthFrac: 0.1, baseShift: -0.006, archY: -0.001, splayZ: -0.0035 },
+  { name: "index", zFrac: 0.13, lenFrac: 0.91, widthFrac: 0.118, baseShift: 0.001, archY: 0.0005, splayZ: 0.0015 },
+  { name: "middle", zFrac: 0.382, lenFrac: 1.0, widthFrac: 0.12, baseShift: 0.003, archY: 0.0015, splayZ: 0.0 },
+  { name: "ring", zFrac: 0.635, lenFrac: 0.93, widthFrac: 0.114, baseShift: 0.001, archY: 0.0006, splayZ: -0.0015 },
+  { name: "pinky", zFrac: 0.872, lenFrac: 0.77, widthFrac: 0.102, baseShift: -0.004, archY: -0.0008, splayZ: -0.003 },
 ];
 
-/** Rings along each generated finger: normalized length `t`, radius scale, and (boneA, boneB, weightA). */
 interface RingSpec {
   readonly t: number;
   readonly rScale: number;
   readonly seg: 0 | 1 | 2 | 3; // 0 = hand, 1 = _01, 2 = _02, 3 = _03
   readonly nextSeg?: 1 | 2 | 3;
-  readonly blend?: number; // weight of seg (1 - blend goes to nextSeg)
+  readonly blend?: number;
 }
 
 const FINGER_RINGS: readonly RingSpec[] = [
-  { t: -0.09, rScale: 0.92, seg: 0 },
-  { t: 0.0, rScale: 1.02, seg: 0, nextSeg: 1, blend: 0.5 },
+  { t: -0.14, rScale: 0.92, seg: 0 },
+  { t: 0.0, rScale: 1.04, seg: 0, nextSeg: 1, blend: 0.5 },
   { t: 0.21, rScale: 0.96, seg: 1 },
-  { t: 0.43, rScale: 0.93, seg: 1, nextSeg: 2, blend: 0.5 },
+  { t: 0.43, rScale: 0.92, seg: 1, nextSeg: 2, blend: 0.5 },
   { t: 0.59, rScale: 0.86, seg: 2 },
-  { t: 0.74, rScale: 0.83, seg: 2, nextSeg: 3, blend: 0.5 },
-  { t: 0.87, rScale: 0.76, seg: 3 },
-  { t: 0.955, rScale: 0.56, seg: 3 },
+  { t: 0.74, rScale: 0.82, seg: 2, nextSeg: 3, blend: 0.5 },
+  { t: 0.87, rScale: 0.75, seg: 3 },
+  { t: 0.955, rScale: 0.55, seg: 3 },
 ];
 
 const RADIAL_SEGMENTS = 8;
 
 interface SourceTri {
+  primIdx: number;
   ax: number; ay: number; az: number;
   bx: number; by: number; bz: number;
   cx: number; cy: number; cz: number;
@@ -81,6 +91,18 @@ interface VertexDataRow {
   j0: number; j1: number; j2: number; j3: number;
   w0: number; w1: number; w2: number; w3: number;
   c0: number; c1: number; c2: number; c3: number;
+}
+
+interface PrimWork {
+  prim: Vpg2Primitive;
+  hasColors: boolean;
+  origVertCount: number;
+  isThumbVert: Uint8Array;
+  isFingerVert: Uint8Array;
+  rows: VertexDataRow[];
+  newIndices: number[];
+  cutBoundaryEdges: Array<[number, number]>;
+  edgeCache: Map<string, number>;
 }
 
 function boneWeight(p: Vpg2Primitive, v: number, boneIdx: number): number {
@@ -122,7 +144,6 @@ function lerpRow(a: VertexDataRow, b: VertexDataRow, t: number): VertexDataRow {
   const ny = a.ny * s + b.ny * t;
   const nz = a.nz * s + b.nz * t;
   const nl = Math.hypot(nx, ny, nz) || 1;
-  // Blend bone weights and keep top 4 normalized
   const map = new Map<number, number>();
   const addW = (j: number, w: number) => {
     if (w > 1e-4) map.set(j, (map.get(j) ?? 0) + w);
@@ -155,7 +176,6 @@ function lerpRow(a: VertexDataRow, b: VertexDataRow, t: number): VertexDataRow {
   };
 }
 
-/** Closest point on triangle ABC to P, returning squared distance and barycentric coords (wa, wb, wc). */
 function closestPointOnTri(
   px: number, py: number, pz: number,
   t: SourceTri,
@@ -221,16 +241,16 @@ function sampleSurface(
   nx: number, ny: number, nz: number,
   tris: readonly SourceTri[],
   hasColors: boolean,
-): { u: number; v: number; c0: number; c1: number; c2: number; c3: number } {
+  restrictPrimIdx: number = -1,
+): { primIdx: number; u: number; v: number; c0: number; c1: number; c2: number; c3: number } {
   let bestScore = Infinity;
   let bestTri = tris[0];
   let bestWa = 1, bestWb = 0, bestWc = 0;
 
   for (let i = 0; i < tris.length; i += 1) {
     const t = tris[i];
+    if (restrictPrimIdx >= 0 && t.primIdx !== restrictPrimIdx) continue;
     const hit = closestPointOnTri(px, py, pz, t);
-    // Prefer triangles facing a compatible direction (dorsal vs palmar) so we sample
-    // palm skin on the underside and back-of-hand / glove texture on the dorsal side.
     const dot = nx * t.nx + ny * t.ny + nz * t.nz;
     const penalty = dot < -0.15 ? 0.0004 : 0;
     const score = hit.distSq + penalty;
@@ -247,6 +267,7 @@ function sampleSurface(
   const v = bestWa * bestTri.av + bestWb * bestTri.bv + bestWc * bestTri.cv;
   if (hasColors && bestTri.ac && bestTri.bc && bestTri.cc) {
     return {
+      primIdx: bestTri.primIdx,
       u,
       v,
       c0: bestWa * bestTri.ac[0] + bestWb * bestTri.bc[0] + bestWc * bestTri.cc[0],
@@ -255,45 +276,118 @@ function sampleSurface(
       c3: bestWa * bestTri.ac[3] + bestWb * bestTri.bc[3] + bestWc * bestTri.cc[3],
     };
   }
-  return { u, v, c0: 1, c1: 1, c2: 1, c3: 1 };
-}
-
-/** Pick the single primitive in `bodyPrims` that owns the hand mesh on `side`. */
-function findHandPrimitive(bodyPrims: readonly Vpg2Primitive[], s: Side): Vpg2Primitive | null {
-  const side = s === "l" ? 1 : -1;
-  const handIdx = VPG2_INDEX[`hand_${s}`];
-  const mid1Idx = VPG2_INDEX[`middle_01_${s}`];
-  const mid2Idx = VPG2_INDEX[`middle_02_${s}`];
-
-  let best: Vpg2Primitive | null = null;
-  let bestScore = 0;
-
-  for (const p of bodyPrims) {
-    const verts = p.positions.length / 3;
-    let handCount = 0;
-    let fingerCount = 0;
-    for (let i = 0; i < verts; i += 1) {
-      if (p.positions[i * 3] * side <= 0.2) continue;
-      if (boneWeight(p, i, handIdx) > 0.15) handCount += 1;
-      if (boneWeight(p, i, mid1Idx) + boneWeight(p, i, mid2Idx) > 0.15) fingerCount += 1;
-    }
-    if (handCount >= 8 && fingerCount >= 8) {
-      const score = fingerCount * 2 + handCount;
-      if (score > bestScore) {
-        bestScore = score;
-        best = p;
-      }
-    }
-  }
-  return best;
+  return { primIdx: bestTri.primIdx, u, v, c0: 1, c1: 1, c2: 1, c3: 1 };
 }
 
 /**
- * Re-skin existing thumb vertices on `side` across `thumb_01`, `thumb_02`, `thumb_03`,
- * and align `thumb_02`, `thumb_03`, `thumb_04_leaf` bones along the actual thumb geometry.
+ * Find ALL primitives in `bodyPrims` that participate in the hand's finger region on `side`.
+ * Multi-material hands (e.g. Triple H's taped fingers or CM Punk's knuckle tattoos) span 2+
+ * primitives; processing them together guarantees zero leftover unclipped mittens.
  */
-function reskinThumb(
-  rows: VertexDataRow[],
+function findHandPrimitives(
+  bodyPrims: readonly Vpg2Primitive[],
+  s: Side,
+  N: Record<string, Vec3>,
+): Vpg2Primitive[] {
+  const side = s === "l" ? 1 : -1;
+  const mid1Idx = VPG2_INDEX[`middle_01_${s}`];
+  const mid2Idx = VPG2_INDEX[`middle_02_${s}`];
+  const handRef = N[`middle_01_${s}`];
+  const result: Vpg2Primitive[] = [];
+
+  for (const p of bodyPrims) {
+    const verts = p.positions.length / 3;
+    let fingerCount = 0;
+    let sx = 0, sy = 0, sz = 0;
+    for (let i = 0; i < verts; i += 1) {
+      if (p.positions[i * 3] * side <= 0.2) continue;
+      if (boneWeight(p, i, mid1Idx) + boneWeight(p, i, mid2Idx) > 0.08) {
+        fingerCount += 1;
+        sx += p.positions[i * 3];
+        sy += p.positions[i * 3 + 1];
+        sz += p.positions[i * 3 + 2];
+      }
+    }
+    if (fingerCount >= 4) {
+      const cx = sx / fingerCount, cy = sy / fingerCount, cz = sz / fingerCount;
+      const distToHand = Math.hypot(cx - handRef[0], cy - handRef[1], cz - handRef[2]);
+      if (distToHand < 0.25) result.push(p);
+    }
+  }
+  return result;
+}
+
+/**
+ * Sweep cross-sections along `ax = x * side` over the combined non-thumb hand triangles
+ * to locate the exact axial coordinate where the original index finger separates from
+ * the 3-finger mitten (creating 2+ disjoint Z intervals). Returns null for fused 4-finger
+ * mittens (SvR 2008).
+ */
+function findSplitPlaneX(
+  works: readonly PrimWork[],
+  side: 1 | -1,
+  minX: number,
+  maxX: number,
+): number | null {
+  const handLen = maxX - minX;
+  if (handLen < 0.04) return null;
+
+  // Collect all non-thumb hand triangles on this side
+  const tris: Array<[number, number, number, number, number, number]> = []; // x0,z0, x1,z1, x2,z2
+  for (const w of works) {
+    const ix = w.prim.indices;
+    const pos = w.prim.positions;
+    for (let t = 0; t < ix.length; t += 3) {
+      const a = ix[t], b = ix[t + 1], c = ix[t + 2];
+      const ax = pos[a * 3] * side, bx = pos[b * 3] * side, cx = pos[c * 3] * side;
+      if (ax < minX - 0.01 && bx < minX - 0.01 && cx < minX - 0.01) continue;
+      if (w.isThumbVert[a] || w.isThumbVert[b] || w.isThumbVert[c]) continue;
+      tris.push([ax, pos[a * 3 + 2], bx, pos[b * 3 + 2], cx, pos[c * 3 + 2]]);
+    }
+  }
+  if (!tris.length) return null;
+
+  // Sweep from 35% to 75% of hand length in 1.5% increments
+  for (let frac = 0.35; frac <= 0.75; frac += 0.015) {
+    const x = minX + handLen * frac;
+    const segs: Array<[number, number]> = [];
+    for (let i = 0; i < tris.length; i += 1) {
+      const [x0, z0, x1, z1, x2, z2] = tris[i];
+      const hits: number[] = [];
+      const checkEdge = (xa: number, za: number, xb: number, zb: number) => {
+        if ((xa <= x && xb >= x) || (xb <= x && xa >= x)) {
+          const dx = xb - xa;
+          if (Math.abs(dx) > 1e-6) hits.push(za + ((zb - za) * (x - xa)) / dx);
+        }
+      };
+      checkEdge(x0, z0, x1, z1);
+      checkEdge(x1, z1, x2, z2);
+      checkEdge(x2, z2, x0, z0);
+      if (hits.length >= 2) {
+        const lo = Math.min(hits[0], hits[1], hits[hits.length - 1]);
+        const hi = Math.max(hits[0], hits[1], hits[hits.length - 1]);
+        segs.push([lo, hi]);
+      }
+    }
+    if (!segs.length) continue;
+    segs.sort((a, b) => a[0] - b[0]);
+    const merged: Array<[number, number]> = [[segs[0][0], segs[0][1]]];
+    for (let i = 1; i < segs.length; i += 1) {
+      const last = merged[merged.length - 1];
+      if (segs[i][0] <= last[1] + 0.003) last[1] = Math.max(last[1], segs[i][1]);
+      else merged.push([segs[i][0], segs[i][1]]);
+    }
+    if (merged.length >= 2) return x;
+  }
+  return null;
+}
+
+/**
+ * Re-skin existing thumb vertices across ALL hand primitives on `side` using one shared
+ * thumb axis & span so multi-material thumbs deform cleanly across `thumb_01..03`.
+ */
+function reskinThumbUnified(
+  works: readonly PrimWork[],
   s: Side,
   N: Record<string, Vec3>,
 ): void {
@@ -311,33 +405,34 @@ function reskinThumb(
   const dirLen = Math.hypot(dirX, dirY, dirZ) || 0.08;
   const ux = dirX / dirLen, uy = dirY / dirLen, uz = dirZ / dirLen;
 
-  const thumbIndices: number[] = [];
+  const refs: Array<{ w: PrimWork; idx: number }> = [];
   let minProj = Infinity;
   let maxProj = -Infinity;
   let tipX = origTip[0], tipY = origTip[1], tipZ = origTip[2];
 
-  for (let i = 0; i < rows.length; i += 1) {
-    const r = rows[i];
-    if (r.x * side <= 0.2) continue;
-    let tw = 0;
-    if (r.j0 === thumb1Idx) tw += r.w0;
-    if (r.j1 === thumb1Idx) tw += r.w1;
-    if (r.j2 === thumb1Idx) tw += r.w2;
-    if (r.j3 === thumb1Idx) tw += r.w3;
-    if (tw > 0.1) {
-      thumbIndices.push(i);
-      const proj = (r.x - base[0]) * ux + (r.y - base[1]) * uy + (r.z - base[2]) * uz;
-      if (proj < minProj) minProj = proj;
-      if (proj > maxProj) {
-        maxProj = proj;
-        tipX = r.x; tipY = r.y; tipZ = r.z;
+  for (const w of works) {
+    for (let i = 0; i < w.rows.length; i += 1) {
+      const r = w.rows[i];
+      if (r.x * side <= 0.2) continue;
+      let tw = 0;
+      if (r.j0 === thumb1Idx) tw += r.w0;
+      if (r.j1 === thumb1Idx) tw += r.w1;
+      if (r.j2 === thumb1Idx) tw += r.w2;
+      if (r.j3 === thumb1Idx) tw += r.w3;
+      if (tw > 0.1) {
+        refs.push({ w, idx: i });
+        const proj = (r.x - base[0]) * ux + (r.y - base[1]) * uy + (r.z - base[2]) * uz;
+        if (proj < minProj) minProj = proj;
+        if (proj > maxProj) {
+          maxProj = proj;
+          tipX = r.x; tipY = r.y; tipZ = r.z;
+        }
       }
     }
   }
 
-  if (thumbIndices.length < 4 || maxProj <= minProj + 0.008) return;
+  if (refs.length < 4 || maxProj <= minProj + 0.008) return;
 
-  // Align thumb_02, thumb_03, thumb_04_leaf smoothly from thumb_01 to measured tip
   const spanX = tipX - base[0];
   const spanY = tipY - base[1];
   const spanZ = tipZ - base[2];
@@ -348,11 +443,9 @@ function reskinThumb(
   N[`thumb_03_${s}`] = [base[0] + spanX * 0.68, base[1] + spanY * 0.68, base[2] + spanZ * 0.68];
   N[`thumb_04_leaf_${s}`] = [tipX, tipY, tipZ];
 
-  // Measure normalized projection bounds along the actual thumb axis so proximal thumb vertices
-  // always retain thumb_01 influence even on meshes whose source thumb starts distally.
   let pMin = Infinity, pMax = -Infinity;
-  const projs = thumbIndices.map((i) => {
-    const r = rows[i];
+  const projs = refs.map(({ w, idx }) => {
+    const r = w.rows[idx];
     const p = (r.x - base[0]) * ax + (r.y - base[1]) * ay + (r.z - base[2]) * az;
     if (p < pMin) pMin = p;
     if (p > pMax) pMax = p;
@@ -360,10 +453,9 @@ function reskinThumb(
   });
   const pSpan = Math.max(0.01, pMax - pMin);
 
-  for (let idx = 0; idx < thumbIndices.length; idx += 1) {
-    const i = thumbIndices[idx];
-    const r = rows[i];
-    const t = Math.max(0, Math.min(1, (projs[idx] - pMin) / pSpan));
+  for (let k = 0; k < refs.length; k += 1) {
+    const r = refs[k].w.rows[refs[k].idx];
+    const t = Math.max(0, Math.min(1, (projs[k] - pMin) / pSpan));
     let hw = 0;
     if (r.j0 === handIdx) hw += r.w0;
     if (r.j1 === handIdx) hw += r.w1;
@@ -399,398 +491,11 @@ function reskinThumb(
   }
 }
 
-/**
- * Split one side (`"l"` or `"r"`) of `prim` into 5 individual fingers (keeping the
- * existing thumb + palm intact and replacing the fused 4-finger region past the knuckle
- * plane with 4 sculpted, smoothly skinned 3-phalanx fingers).
- */
-function splitHandSide(
-  prim: Vpg2Primitive,
-  s: Side,
-  N: Record<string, Vec3>,
-): void {
-  const side = s === "l" ? 1 : -1;
-  const handIdx = VPG2_INDEX[`hand_${s}`];
-  const thumb1Idx = VPG2_INDEX[`thumb_01_${s}`];
-  const mid1Idx = VPG2_INDEX[`middle_01_${s}`];
-  const mid2Idx = VPG2_INDEX[`middle_02_${s}`];
-
-  const cutX = N[`middle_01_${s}`][0] * side;
-  const wristX = N[`hand_${s}`][0] * side;
-  if (cutX - wristX < 0.03) return;
-
-  const origVertCount = prim.positions.length / 3;
-  const hasColors = prim.colors !== null;
-
-  const isThumbVert = new Uint8Array(origVertCount);
-  const isFingerVert = new Uint8Array(origVertCount);
-  for (let i = 0; i < origVertCount; i += 1) {
-    if (prim.positions[i * 3] * side <= 0.2) continue;
-    if (boneWeight(prim, i, thumb1Idx) > 0.08) isThumbVert[i] = 1;
-    if (boneWeight(prim, i, mid1Idx) + boneWeight(prim, i, mid2Idx) > 0.08) isFingerVert[i] = 1;
-  }
-
-  // First pass: find the 4-finger extent (tipX, zMin, zMax, knuckle/tip Y ranges)
-  let tipX = cutX;
-  for (let i = 0; i < origVertCount; i += 1) {
-    const ax = prim.positions[i * 3] * side;
-    if (ax > cutX && !isThumbVert[i] && isFingerVert[i]) {
-      if (ax > tipX) tipX = ax;
-    }
-  }
-  // Fallback if all distal verts were hand-weighted (none happens, but guard anyway)
-  if (tipX - cutX < 0.025) {
-    for (let i = 0; i < origVertCount; i += 1) {
-      const ax = prim.positions[i * 3] * side;
-      if (ax > cutX && !isThumbVert[i]) {
-        if (ax > tipX) tipX = ax;
-      }
-    }
-  }
-  const rawFingerLen = tipX - cutX;
-  if (rawFingerLen < 0.025) return;
-
-  // Measure the 4-finger lateral span [zMin..zMax] and vertical thickness [yMin..yMax]
-  // from non-thumb vertices cleanly distal to the thumb web (ax > cutX + 0.25 * rawFingerLen)
-  const measureMinX = cutX + rawFingerLen * 0.25;
-  let zMin = Infinity, zMax = -Infinity;
-  let yMin = Infinity, yMax = -Infinity;
-  let knYMin = Infinity, knYMax = -Infinity;
-  let tipYSum = 0, tipYCount = 0;
-
-  for (let i = 0; i < origVertCount; i += 1) {
-    if (isThumbVert[i]) continue;
-    const ax = prim.positions[i * 3] * side;
-    if (ax < measureMinX) continue;
-    const y = prim.positions[i * 3 + 1];
-    const z = prim.positions[i * 3 + 2];
-    if (z < zMin) zMin = z;
-    if (z > zMax) zMax = z;
-    if (y < yMin) yMin = y;
-    if (y > yMax) yMax = y;
-    if (ax < cutX + rawFingerLen * 0.65) {
-      if (y < knYMin) knYMin = y;
-      if (y > knYMax) knYMax = y;
-    }
-    if (ax > cutX + rawFingerLen * 0.70) {
-      tipYSum += y;
-      tipYCount += 1;
-    }
-  }
-
-  if (!Number.isFinite(zMin) || zMax - zMin < 0.02) return;
-
-  const handWidth = zMax - zMin;
-  const zSpanMax = zMax;
-  const baseY = Number.isFinite(knYMin) ? (knYMin + knYMax) * 0.5 : (yMin + yMax) * 0.5;
-  const tipY = tipYCount > 0 ? tipYSum / tipYCount : baseY;
-  const halfThick = Math.max(0.006, Math.min(0.015, ((Number.isFinite(knYMin) ? knYMax - knYMin : yMax - yMin) * 0.5)));
-  const middleLen = Math.max(handWidth * 0.88, Math.min(handWidth * 1.28, rawFingerLen));
-
-  // Build mutable vertex & triangle buffers starting from original vertices
-  const rows: VertexDataRow[] = [];
-  for (let i = 0; i < origVertCount; i += 1) rows.push(readRow(prim, i));
-
-  const newIndices: number[] = [];
-  const sourceFingerTris: SourceTri[] = [];
-  const cutBoundaryEdges: Array<[number, number]> = [];
-
-  const pushTri = (a: number, b: number, c: number) => {
-    newIndices.push(a, b, c);
-  };
-
-  // Clip plane test: a triangle belongs to this side's 4-finger cut if it lies on `side`,
-  // does NOT touch the thumb, and is within the 4-finger Z envelope (or distal to cutX).
-  const thumbZoneZ = zSpanMax + Math.max(0.014, handWidth * 0.18);
-
-  const edgeCache = new Map<string, number>();
-  const getCutVert = (iIn: number, iOut: number): number => {
-    const k = iIn < iOut ? `${iIn}_${iOut}` : `${iOut}_${iIn}`;
-    const existing = edgeCache.get(k);
-    if (existing !== undefined) return existing;
-    const axIn = rows[iIn].x * side;
-    const axOut = rows[iOut].x * side;
-    const t = Math.max(0, Math.min(1, (cutX - axIn) / ((axOut - axIn) || 1e-6)));
-    const row = lerpRow(rows[iIn], rows[iOut], t);
-    row.x = cutX * side;
-    // Pin knuckle-cut rim vertices to the hand bone so the sealed knuckle web moves solidly with the palm
-    row.j0 = handIdx; row.w0 = 1;
-    row.j1 = 0; row.w1 = 0;
-    row.j2 = 0; row.w2 = 0;
-    row.j3 = 0; row.w3 = 0;
-    const idx = rows.length;
-    rows.push(row);
-    edgeCache.set(k, idx);
-    return idx;
-  };
-
-  const recordSourceTri = (ia: number, ib: number, ic: number) => {
-    const a = rows[ia], b = rows[ib], c = rows[ic];
-    const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z;
-    const vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
-    const nx = uy * vz - uz * vy;
-    const ny = uz * vx - ux * vz;
-    const nz = ux * vy - uy * vx;
-    const nl = Math.hypot(nx, ny, nz) || 1;
-    sourceFingerTris.push({
-      ax: a.x, ay: a.y, az: a.z,
-      bx: b.x, by: b.y, bz: b.z,
-      cx: c.x, cy: c.y, cz: c.z,
-      nx: nx / nl, ny: ny / nl, nz: nz / nl,
-      au: a.u, av: a.v,
-      bu: b.u, bv: b.v,
-      cu: c.u, cv: c.v,
-      ...(hasColors
-        ? {
-            ac: [a.c0, a.c1, a.c2, a.c3] as [number, number, number, number],
-            bc: [b.c0, b.c1, b.c2, b.c3] as [number, number, number, number],
-            cc: [c.c0, c.c1, c.c2, c.c3] as [number, number, number, number],
-          }
-        : {}),
-    });
-  };
-
-  for (let t = 0; t < prim.indices.length; t += 3) {
-    const ia = prim.indices[t];
-    const ib = prim.indices[t + 1];
-    const ic = prim.indices[t + 2];
-    const a = rows[ia], b = rows[ib], c = rows[ic];
-
-    // Other side of the body? Keep untouched.
-    if (a.x * side <= 0.2 && b.x * side <= 0.2 && c.x * side <= 0.2) {
-      pushTri(ia, ib, ic);
-      continue;
-    }
-
-    // Thumb triangle? Keep untouched.
-    const touchesThumb = (isThumbVert[ia] || isThumbVert[ib] || isThumbVert[ic]) &&
-      !(isFingerVert[ia] || isFingerVert[ib] || isFingerVert[ic]);
-    const inThumbZ = (a.z + b.z + c.z) / 3 > thumbZoneZ && Math.max(a.x * side, b.x * side, c.x * side) < cutX + 0.025;
-    if (touchesThumb || inThumbZ) {
-      pushTri(ia, ib, ic);
-      continue;
-    }
-
-    const da = a.x * side - cutX;
-    const db = b.x * side - cutX;
-    const dc = c.x * side - cutX;
-
-    if (da <= 1e-5 && db <= 1e-5 && dc <= 1e-5) {
-      // Strictly on the palm/wrist side of the knuckle plane
-      pushTri(ia, ib, ic);
-      continue;
-    }
-
-    // Triangle lies partially or fully in the distal 4-finger region — save for UV/color sampling
-    recordSourceTri(ia, ib, ic);
-
-    if (da >= -1e-5 && db >= -1e-5 && dc >= -1e-5) {
-      // Fully distal to knuckle plane: discard old fused finger triangle
-      continue;
-    }
-
-    // Straddling triangle: clip cleanly at ax = cutX
-    const verts = [
-      { idx: ia, d: da },
-      { idx: ib, d: db },
-      { idx: ic, d: dc },
-    ];
-    const inside = verts.filter((v) => v.d <= 0);
-    const outside = verts.filter((v) => v.d > 0);
-
-    if (inside.length === 1 && outside.length === 2) {
-      // Preserve original cyclic winding order
-      const i0 = verts.findIndex((v) => v.d <= 0);
-      const v0 = verts[i0].idx;
-      const v1 = verts[(i0 + 1) % 3].idx;
-      const v2 = verts[(i0 + 2) % 3].idx;
-      const c1 = getCutVert(v0, v1);
-      const c2 = getCutVert(v0, v2);
-      pushTri(v0, c1, c2);
-      cutBoundaryEdges.push([c1, c2]);
-    } else if (inside.length === 2 && outside.length === 1) {
-      const iOut = verts.findIndex((v) => v.d > 0);
-      const vOut = verts[iOut].idx;
-      const v1 = verts[(iOut + 1) % 3].idx;
-      const v2 = verts[(iOut + 2) % 3].idx;
-      const c1 = getCutVert(v1, vOut);
-      const c2 = getCutVert(v2, vOut);
-      pushTri(v1, v2, c2);
-      pushTri(v1, c2, c1);
-      cutBoundaryEdges.push([c2, c1]);
-    }
-  }
-
-  if (!sourceFingerTris.length) return;
-
-  // Seal the palm knuckle cut plane so there are never open holes between the fingers
-  if (cutBoundaryEdges.length >= 3) {
-    let cx = 0, cy = 0, cz = 0;
-    const uniqueCut = new Set<number>();
-    for (const [e0, e1] of cutBoundaryEdges) {
-      uniqueCut.add(e0);
-      uniqueCut.add(e1);
-    }
-    for (const idx of uniqueCut) {
-      cx += rows[idx].x;
-      cy += rows[idx].y;
-      cz += rows[idx].z;
-    }
-    cx /= uniqueCut.size;
-    cy /= uniqueCut.size;
-    cz /= uniqueCut.size;
-
-    const capSample = sampleSurface(cx, cy, cz, side, 0, 0, sourceFingerTris, hasColors);
-    const centerIdx = rows.length;
-    rows.push({
-      x: cutX * side,
-      y: cy,
-      z: cz,
-      nx: side,
-      ny: 0,
-      nz: 0,
-      u: capSample.u,
-      v: capSample.v,
-      j0: handIdx, j1: 0, j2: 0, j3: 0,
-      w0: 1, w1: 0, w2: 0, w3: 0,
-      c0: capSample.c0, c1: capSample.c1, c2: capSample.c2, c3: capSample.c3,
-    });
-
-    for (const [e0, e1] of cutBoundaryEdges) {
-      const p0 = rows[e0], p1 = rows[e1], pc = rows[centerIdx];
-      const uy = p0.y - pc.y, uz = p0.z - pc.z;
-      const vy = p1.y - pc.y, vz = p1.z - pc.z;
-      const crossX = uy * vz - uz * vy;
-      if (crossX * side >= 0) pushTri(centerIdx, e0, e1);
-      else pushTri(centerIdx, e1, e0);
-    }
-  }
-
-  // Generate 4 sculpted 3-phalanx fingers (Index, Middle, Ring, Pinky) and align VPG2 bones
-  for (const spec of FINGER_SPECS) {
-    const f1Idx = VPG2_INDEX[`${spec.name}_01_${s}`];
-    const f2Idx = VPG2_INDEX[`${spec.name}_02_${s}`];
-    const f3Idx = VPG2_INDEX[`${spec.name}_03_${s}`];
-    const segBone = [handIdx, f1Idx, f2Idx, f3Idx] as const;
-
-    const zBase = zSpanMax - spec.zFrac * handWidth;
-    const zTip = zBase + spec.splayZ;
-    const yBase = baseY + spec.archY;
-    const yTip = tipY + spec.archY * 0.5;
-    const xBase = cutX + spec.baseShift;
-    const len = middleLen * spec.lenFrac;
-
-    const rzBase = Math.max(0.0055, handWidth * spec.widthFrac);
-    const ryBase = Math.max(0.005, Math.min(rzBase * 0.92, halfThick * 0.9));
-
-    // Align the 4 VPG Rig 2.0 bones for this finger to the exact finger centerline
-    const atT = (t: number): Vec3 => [
-      (xBase + len * t) * side,
-      yBase + (yTip - yBase) * Math.max(0, t),
-      zBase + (zTip - zBase) * Math.max(0, t),
-    ];
-    N[`${spec.name}_01_${s}`] = atT(0.0);
-    N[`${spec.name}_02_${s}`] = atT(0.43);
-    N[`${spec.name}_03_${s}`] = atT(0.74);
-    N[`${spec.name}_04_leaf_${s}`] = atT(1.0);
-
-    const ringStartIndices: number[] = [];
-
-    for (let rIdx = 0; rIdx < FINGER_RINGS.length; rIdx += 1) {
-      const ring = FINGER_RINGS[rIdx];
-      const [cx, cy, cz] = atT(ring.t);
-      const rz = rzBase * ring.rScale;
-      const ry = ryBase * ring.rScale;
-      // Tilt normals gently forward near the fingertip dome
-      const tipTilt = ring.t > 0.85 ? (ring.t - 0.85) / 0.15 * 0.65 : 0;
-
-      const j0 = segBone[ring.seg];
-      const j1 = ring.nextSeg != null ? segBone[ring.nextSeg] : 0;
-      const w0 = ring.blend ?? 1;
-      const w1 = ring.nextSeg != null ? 1 - w0 : 0;
-
-      ringStartIndices.push(rows.length);
-
-      for (let k = 0; k < RADIAL_SEGMENTS; k += 1) {
-        const theta = (k / RADIAL_SEGMENTS) * Math.PI * 2;
-        const cosT = Math.cos(theta);
-        const sinT = Math.sin(theta);
-
-        // Slight squircle flattening on palmar/dorsal faces for natural finger cross-section
-        const px = cx;
-        const py = cy + ry * sinT;
-        const pz = cz + rz * cosT;
-
-        const rnx = side * tipTilt;
-        const rny = sinT / ry;
-        const rnz = cosT / rz;
-        const rnl = Math.hypot(rnx, rny, rnz) || 1;
-        const nx = rnx / rnl;
-        const ny = rny / rnl;
-        const nz = rnz / rnl;
-
-        const sample = sampleSurface(px, py, pz, nx, ny, nz, sourceFingerTris, hasColors);
-        rows.push({
-          x: px, y: py, z: pz,
-          nx, ny, nz,
-          u: sample.u, v: sample.v,
-          j0, j1, j2: 0, j3: 0,
-          w0, w1, w2: 0, w3: 0,
-          c0: sample.c0, c1: sample.c1, c2: sample.c2, c3: sample.c3,
-        });
-      }
-    }
-
-    // Fingertip dome apex vertex
-    const [tipXPos, tipYPos, tipZPos] = atT(1.0);
-    const tipSample = sampleSurface(tipXPos, tipYPos, tipZPos, side, 0, 0, sourceFingerTris, hasColors);
-    const tipIdx = rows.length;
-    rows.push({
-      x: tipXPos, y: tipYPos, z: tipZPos,
-      nx: side, ny: 0, nz: 0,
-      u: tipSample.u, v: tipSample.v,
-      j0: f3Idx, j1: 0, j2: 0, j3: 0,
-      w0: 1, w1: 0, w2: 0, w3: 0,
-      c0: tipSample.c0, c1: tipSample.c1, c2: tipSample.c2, c3: tipSample.c3,
-    });
-
-    // Connect rings into outward-facing quads
-    for (let rIdx = 0; rIdx < FINGER_RINGS.length - 1; rIdx += 1) {
-      const r0 = ringStartIndices[rIdx];
-      const r1 = ringStartIndices[rIdx + 1];
-      for (let k = 0; k < RADIAL_SEGMENTS; k += 1) {
-        const kn = (k + 1) % RADIAL_SEGMENTS;
-        const a = r0 + k;
-        const b = r0 + kn;
-        const c = r1 + kn;
-        const d = r1 + k;
-        if (side > 0) {
-          pushTri(a, d, c);
-          pushTri(a, c, b);
-        } else {
-          pushTri(a, b, c);
-          pushTri(a, c, d);
-        }
-      }
-    }
-
-    // Connect last ring to fingertip apex
-    const lastRing = ringStartIndices[FINGER_RINGS.length - 1];
-    for (let k = 0; k < RADIAL_SEGMENTS; k += 1) {
-      const kn = (k + 1) % RADIAL_SEGMENTS;
-      if (side > 0) pushTri(lastRing + k, tipIdx, lastRing + kn);
-      else pushTri(lastRing + k, lastRing + kn, tipIdx);
-    }
-  }
-
-  // Upgrade thumb skinning across thumb_01 / thumb_02 / thumb_03
-  reskinThumb(rows, s, N);
-
-  // Compact out any unreferenced vertices from the discarded old mitten
-  const used = new Int32Array(rows.length).fill(-1);
+function compactAndWrite(w: PrimWork): void {
+  const used = new Int32Array(w.rows.length).fill(-1);
   let nextCompact = 0;
-  for (let i = 0; i < newIndices.length; i += 1) {
-    const v = newIndices[i];
+  for (let i = 0; i < w.newIndices.length; i += 1) {
+    const v = w.newIndices[i];
     if (used[v] === -1) used[v] = nextCompact++;
   }
 
@@ -799,12 +504,12 @@ function splitHandSide(
   const uvs = new Float32Array(nextCompact * 2);
   const joints = new Uint8Array(nextCompact * 4);
   const weights = new Float32Array(nextCompact * 4);
-  const colors = hasColors ? new Float32Array(nextCompact * 4) : null;
+  const colors = w.hasColors ? new Float32Array(nextCompact * 4) : null;
 
-  for (let oldIdx = 0; oldIdx < rows.length; oldIdx += 1) {
+  for (let oldIdx = 0; oldIdx < w.rows.length; oldIdx += 1) {
     const ni = used[oldIdx];
     if (ni === -1) continue;
-    const r = rows[oldIdx];
+    const r = w.rows[oldIdx];
     positions[ni * 3] = r.x;
     positions[ni * 3 + 1] = r.y;
     positions[ni * 3 + 2] = r.z;
@@ -829,18 +534,535 @@ function splitHandSide(
     }
   }
 
-  const indices = new Uint16Array(newIndices.length);
-  for (let i = 0; i < newIndices.length; i += 1) {
-    indices[i] = used[newIndices[i]];
+  const indices = new Uint16Array(w.newIndices.length);
+  for (let i = 0; i < w.newIndices.length; i += 1) {
+    indices[i] = used[w.newIndices[i]];
   }
 
-  prim.positions = positions;
-  prim.normals = normals;
-  prim.uvs = uvs;
-  prim.joints = joints;
-  prim.weights = weights;
-  prim.colors = colors;
-  prim.indices = indices;
+  w.prim.positions = positions;
+  w.prim.normals = normals;
+  w.prim.uvs = uvs;
+  w.prim.joints = joints;
+  w.prim.weights = weights;
+  w.prim.colors = colors;
+  w.prim.indices = indices;
+}
+
+/**
+ * Split one side (`"l"` or `"r"`) across ALL hand primitives jointly into 5 individual,
+ * cleanly attached, VPG Rig 2.0 skinned fingers.
+ */
+function splitHandSideUnified(
+  handPrims: Vpg2Primitive[],
+  s: Side,
+  N: Record<string, Vec3>,
+): void {
+  const side = s === "l" ? 1 : -1;
+  const handIdx = VPG2_INDEX[`hand_${s}`];
+  const thumb1Idx = VPG2_INDEX[`thumb_01_${s}`];
+  const mid1Idx = VPG2_INDEX[`middle_01_${s}`];
+  const mid2Idx = VPG2_INDEX[`middle_02_${s}`];
+
+  const works: PrimWork[] = handPrims.map((prim) => {
+    const origVertCount = prim.positions.length / 3;
+    const isThumbVert = new Uint8Array(origVertCount);
+    const isFingerVert = new Uint8Array(origVertCount);
+    const rows: VertexDataRow[] = [];
+    for (let i = 0; i < origVertCount; i += 1) {
+      rows.push(readRow(prim, i));
+      if (prim.positions[i * 3] * side <= 0.2) continue;
+      if (boneWeight(prim, i, thumb1Idx) > 0.08) isThumbVert[i] = 1;
+      if (boneWeight(prim, i, mid1Idx) + boneWeight(prim, i, mid2Idx) > 0.08) isFingerVert[i] = 1;
+    }
+    return {
+      prim,
+      hasColors: prim.colors !== null,
+      origVertCount,
+      isThumbVert,
+      isFingerVert,
+      rows,
+      newIndices: [],
+      cutBoundaryEdges: [],
+      edgeCache: new Map<string, number>(),
+    };
+  });
+
+  // Measure combined hand axial bounds [handMinX .. tipX] across all hand primitives
+  const boneWristX = N[`hand_${s}`][0] * side;
+  const boneMidX = N[`middle_01_${s}`][0] * side;
+  let handMinX = Infinity;
+  let tipX = -Infinity;
+  let fingerMinX = Infinity;
+
+  for (const w of works) {
+    for (let i = 0; i < w.origVertCount; i += 1) {
+      const ax = w.rows[i].x * side;
+      if (ax <= 0.2) continue;
+      if (w.isThumbVert[i]) continue;
+      const hw = boneWeight(w.prim, i, handIdx);
+      if (hw > 0.08 || w.isFingerVert[i]) {
+        if (ax < handMinX) handMinX = ax;
+      }
+      if (w.isFingerVert[i]) {
+        if (ax > tipX) tipX = ax;
+        if (ax < fingerMinX) fingerMinX = ax;
+      }
+    }
+  }
+
+  if (!Number.isFinite(tipX) || !Number.isFinite(handMinX)) return;
+  // Guard handMinX against wristbands extending far up the forearm
+  const wristRefX = Math.max(handMinX, Math.min(boneWristX, tipX - 0.16));
+  const estHandLen = tipX - wristRefX;
+  if (estHandLen < 0.08) return;
+
+  // Measure the distal 4-finger lateral span [fingZMin .. fingZMax] and tip Y from the distal 35%
+  const distalProbeX = tipX - Math.min(0.065, estHandLen * 0.35);
+  let fingZMin = Infinity, fingZMax = -Infinity;
+  let tipYSum = 0, tipYCount = 0;
+  let distalYMin = Infinity, distalYMax = -Infinity;
+
+  for (const w of works) {
+    for (let i = 0; i < w.origVertCount; i += 1) {
+      if (w.isThumbVert[i]) continue;
+      const ax = w.rows[i].x * side;
+      if (ax < distalProbeX) continue;
+      const y = w.rows[i].y;
+      const z = w.rows[i].z;
+      if (z < fingZMin) fingZMin = z;
+      if (z > fingZMax) fingZMax = z;
+      if (y < distalYMin) distalYMin = y;
+      if (y > distalYMax) distalYMax = y;
+      if (ax > tipX - estHandLen * 0.18) {
+        tipYSum += y;
+        tipYCount += 1;
+      }
+    }
+  }
+
+  if (!Number.isFinite(fingZMin) || fingZMax - fingZMin < 0.025) return;
+  const distalWidth = fingZMax - fingZMin;
+
+  // Locate the exact geometric palm-to-finger split plane `splitX` (where index separates from mitten)
+  const splitX = findSplitPlaneX(works, side, wristRefX, tipX);
+
+  // Place cutX cleanly proximal to the index-to-middle V-notch so every hand slices across
+  // ONE continuous solid palm loop (never through the open V-notch or half-way down the fingers).
+  const targetFingerLen = Math.max(0.078, Math.min(0.115, distalWidth * 1.03));
+  let cutX: number;
+  if (splitX !== null) {
+    // Stay ~10mm proximal to the V-notch; also clamp finger length within sane anatomical bounds
+    const fromSplit = splitX - 0.01;
+    const minCut = tipX - Math.max(targetFingerLen * 1.18, distalWidth * 1.2);
+    const maxCut = tipX - Math.max(0.072, distalWidth * 0.88);
+    cutX = Math.max(minCut, Math.min(maxCut, fromSplit));
+  } else {
+    // Fused 4-finger mitten (SvR 2008): place knuckle plane cleanly using anatomical proportion
+    const fallback = tipX - targetFingerLen;
+    cutX = Math.min(fallback, Math.max(wristRefX + estHandLen * 0.44, boneMidX));
+  }
+
+  const rawFingerLen = tipX - cutX;
+  if (rawFingerLen < 0.04) return;
+
+  const sourceFingerTris: SourceTri[] = [];
+  const thumbZoneZ = fingZMax + Math.max(0.015, distalWidth * 0.2);
+
+  const getCutVert = (w: PrimWork, iIn: number, iOut: number): number => {
+    const k = iIn < iOut ? `${iIn}_${iOut}` : `${iOut}_${iIn}`;
+    const existing = w.edgeCache.get(k);
+    if (existing !== undefined) return existing;
+    const axIn = w.rows[iIn].x * side;
+    const axOut = w.rows[iOut].x * side;
+    const t = Math.max(0, Math.min(1, (cutX - axIn) / ((axOut - axIn) || 1e-6)));
+    const row = lerpRow(w.rows[iIn], w.rows[iOut], t);
+    row.x = cutX * side;
+    // Seal knuckle rim cleanly onto `hand` so the palm web moves solidly with the palm
+    row.j0 = handIdx; row.w0 = 1;
+    row.j1 = 0; row.w1 = 0;
+    row.j2 = 0; row.w2 = 0;
+    row.j3 = 0; row.w3 = 0;
+    const idx = w.rows.length;
+    w.rows.push(row);
+    w.edgeCache.set(k, idx);
+    return idx;
+  };
+
+  // Clip EVERY hand primitive on this side at `cutX` and collect all distal finger source triangles
+  for (let pIdx = 0; pIdx < works.length; pIdx += 1) {
+    const w = works[pIdx];
+    const ix = w.prim.indices;
+
+    const recordSourceTri = (ia: number, ib: number, ic: number) => {
+      const a = w.rows[ia], b = w.rows[ib], c = w.rows[ic];
+      const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z;
+      const vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
+      const nx = uy * vz - uz * vy;
+      const ny = uz * vx - ux * vz;
+      const nz = ux * vy - uy * vx;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      sourceFingerTris.push({
+        primIdx: pIdx,
+        ax: a.x, ay: a.y, az: a.z,
+        bx: b.x, by: b.y, bz: b.z,
+        cx: c.x, cy: c.y, cz: c.z,
+        nx: nx / nl, ny: ny / nl, nz: nz / nl,
+        au: a.u, av: a.v,
+        bu: b.u, bv: b.v,
+        cu: c.u, cv: c.v,
+        ...(w.hasColors
+          ? {
+              ac: [a.c0, a.c1, a.c2, a.c3] as [number, number, number, number],
+              bc: [b.c0, b.c1, b.c2, b.c3] as [number, number, number, number],
+              cc: [c.c0, c.c1, c.c2, c.c3] as [number, number, number, number],
+            }
+          : {}),
+      });
+    };
+
+    for (let t = 0; t < ix.length; t += 3) {
+      const ia = ix[t], ib = ix[t + 1], ic = ix[t + 2];
+      const a = w.rows[ia], b = w.rows[ib], c = w.rows[ic];
+
+      if (a.x * side <= 0.2 && b.x * side <= 0.2 && c.x * side <= 0.2) {
+        w.newIndices.push(ia, ib, ic);
+        continue;
+      }
+
+      const touchesThumb =
+        (w.isThumbVert[ia] || w.isThumbVert[ib] || w.isThumbVert[ic]) &&
+        !(w.isFingerVert[ia] || w.isFingerVert[ib] || w.isFingerVert[ic]);
+      const inThumbZ =
+        (a.z + b.z + c.z) / 3 > thumbZoneZ &&
+        Math.max(a.x * side, b.x * side, c.x * side) < cutX + 0.025;
+      if (touchesThumb || inThumbZ) {
+        w.newIndices.push(ia, ib, ic);
+        continue;
+      }
+
+      const da = a.x * side - cutX;
+      const db = b.x * side - cutX;
+      const dc = c.x * side - cutX;
+
+      if (da <= 1e-5 && db <= 1e-5 && dc <= 1e-5) {
+        w.newIndices.push(ia, ib, ic);
+        continue;
+      }
+
+      recordSourceTri(ia, ib, ic);
+
+      if (da >= -1e-5 && db >= -1e-5 && dc >= -1e-5) {
+        continue;
+      }
+
+      const verts = [
+        { idx: ia, d: da },
+        { idx: ib, d: db },
+        { idx: ic, d: dc },
+      ];
+      const inside = verts.filter((v) => v.d <= 0);
+      const outside = verts.filter((v) => v.d > 0);
+
+      if (inside.length === 1 && outside.length === 2) {
+        const i0 = verts.findIndex((v) => v.d <= 0);
+        const v0 = verts[i0].idx;
+        const v1 = verts[(i0 + 1) % 3].idx;
+        const v2 = verts[(i0 + 2) % 3].idx;
+        const c1 = getCutVert(w, v0, v1);
+        const c2 = getCutVert(w, v0, v2);
+        w.newIndices.push(v0, c1, c2);
+        w.cutBoundaryEdges.push([c1, c2]);
+      } else if (inside.length === 2 && outside.length === 1) {
+        const iOut = verts.findIndex((v) => v.d > 0);
+        const vOut = verts[iOut].idx;
+        const v1 = verts[(iOut + 1) % 3].idx;
+        const v2 = verts[(iOut + 2) % 3].idx;
+        const c1 = getCutVert(w, v1, vOut);
+        const c2 = getCutVert(w, v2, vOut);
+        w.newIndices.push(v1, v2, c2, v1, c2, c1);
+        w.cutBoundaryEdges.push([c2, c1]);
+      }
+    }
+  }
+
+  if (!sourceFingerTris.length) return;
+
+  // Transfer any residual middle_01/middle_02 blend weight on KEPT palm vertices
+  // onto `hand` so the palm stays solid when the middle finger curls.
+  for (const w of works) {
+    for (let i = 0; i < w.origVertCount; i += 1) {
+      const r = w.rows[i];
+      if (r.x * side <= 0.2 || w.isThumbVert[i]) continue;
+      if (r.x * side > cutX + 1e-4) continue;
+      const pairs: Array<[number, number]> = [
+        [r.j0, r.w0],
+        [r.j1, r.w1],
+        [r.j2, r.w2],
+        [r.j3, r.w3],
+      ];
+      let moved = false;
+      const merged = new Map<number, number>();
+      for (const [j, wt] of pairs) {
+        if (wt <= 1e-4) continue;
+        const target = j === mid1Idx || j === mid2Idx ? handIdx : j;
+        if (target !== j) moved = true;
+        merged.set(target, (merged.get(target) ?? 0) + wt);
+      }
+      if (!moved) continue;
+      const top = [...merged].sort((a, b) => b[1] - a[1]).slice(0, 4);
+      const sum = top.reduce((acc, e) => acc + e[1], 0) || 1;
+      r.j0 = top[0]?.[0] ?? handIdx; r.w0 = (top[0]?.[1] ?? 1) / sum;
+      r.j1 = top[1]?.[0] ?? 0;       r.w1 = (top[1]?.[1] ?? 0) / sum;
+      r.j2 = top[2]?.[0] ?? 0;       r.w2 = (top[2]?.[1] ?? 0) / sum;
+      r.j3 = top[3]?.[0] ?? 0;       r.w3 = (top[3]?.[1] ?? 0) / sum;
+    }
+  }
+
+  // Measure the ACTUAL clipped palm cross-section at `ax = cutX` across all primitives
+  const cutPts: Array<{ y: number; z: number }> = [];
+  for (const w of works) {
+    const seen = new Set<number>();
+    for (const [e0, e1] of w.cutBoundaryEdges) {
+      if (!seen.has(e0)) { seen.add(e0); cutPts.push({ y: w.rows[e0].y, z: w.rows[e0].z }); }
+      if (!seen.has(e1)) { seen.add(e1); cutPts.push({ y: w.rows[e1].y, z: w.rows[e1].z }); }
+    }
+  }
+
+  // Seal each primitive's knuckle cut plane cleanly around its own cut boundary
+  for (let pIdx = 0; pIdx < works.length; pIdx += 1) {
+    const w = works[pIdx];
+    if (w.cutBoundaryEdges.length < 3) continue;
+    const uniqueCut = new Set<number>();
+    for (const [e0, e1] of w.cutBoundaryEdges) {
+      uniqueCut.add(e0);
+      uniqueCut.add(e1);
+    }
+    let cy = 0, cz = 0;
+    for (const idx of uniqueCut) {
+      cy += w.rows[idx].y;
+      cz += w.rows[idx].z;
+    }
+    cy /= uniqueCut.size;
+    cz /= uniqueCut.size;
+
+    const capSample = sampleSurface(cutX * side, cy, cz, side, 0, 0, sourceFingerTris, w.hasColors, pIdx);
+    const centerIdx = w.rows.length;
+    w.rows.push({
+      x: cutX * side,
+      y: cy,
+      z: cz,
+      nx: side,
+      ny: 0,
+      nz: 0,
+      u: capSample.u,
+      v: capSample.v,
+      j0: handIdx, j1: 0, j2: 0, j3: 0,
+      w0: 1, w1: 0, w2: 0, w3: 0,
+      c0: capSample.c0, c1: capSample.c1, c2: capSample.c2, c3: capSample.c3,
+    });
+
+    for (const [e0, e1] of w.cutBoundaryEdges) {
+      const p0 = w.rows[e0], p1 = w.rows[e1], pc = w.rows[centerIdx];
+      const uy = p0.y - pc.y, uz = p0.z - pc.z;
+      const vy = p1.y - pc.y, vz = p1.z - pc.z;
+      const crossX = uy * vz - uz * vy;
+      if (crossX * side >= 0) w.newIndices.push(centerIdx, e0, e1);
+      else w.newIndices.push(centerIdx, e1, e0);
+    }
+  }
+
+  // Anchor the 4-finger span [zSpanMin .. zSpanMax] to the clipped palm cross-section
+  // intersected with the original distal finger span so fingers NEVER overhang or detach.
+  let palmZMin = Infinity, palmZMax = -Infinity;
+  let palmYMin = Infinity, palmYMax = -Infinity;
+  for (const pt of cutPts) {
+    if (pt.z < palmZMin) palmZMin = pt.z;
+    if (pt.z > palmZMax) palmZMax = pt.z;
+    if (pt.y < palmYMin) palmYMin = pt.y;
+    if (pt.y > palmYMax) palmYMax = pt.y;
+  }
+
+  const zSpanMin = Number.isFinite(palmZMin) ? Math.max(palmZMin, Math.min(fingZMin, palmZMax - 0.03)) : fingZMin;
+  const zSpanMax = Number.isFinite(palmZMax) ? Math.min(palmZMax, Math.max(fingZMax, palmZMin + 0.03)) : fingZMax;
+  const handWidth = Math.max(0.035, zSpanMax - zSpanMin);
+
+  const globalPalmY = Number.isFinite(palmYMin) ? (palmYMin + palmYMax) * 0.5 : (distalYMin + distalYMax) * 0.5;
+  const globalHalfThick = Math.max(
+    0.006,
+    Math.min(0.016, Number.isFinite(palmYMin) ? (palmYMax - palmYMin) * 0.5 : (distalYMax - distalYMin) * 0.5),
+  );
+  const tipY = tipYCount > 0 ? tipYSum / tipYCount : globalPalmY;
+  const middleLen = Math.max(handWidth * 0.88, Math.min(handWidth * 1.25, rawFingerLen));
+
+  // Local palm cross-section vertical center & half-thickness near a given Z
+  const localPalmY = (zTarget: number): { yMid: number; halfH: number } => {
+    const tol = handWidth * 0.24;
+    let lo = Infinity, hi = -Infinity;
+    for (const pt of cutPts) {
+      if (Math.abs(pt.z - zTarget) <= tol) {
+        if (pt.y < lo) lo = pt.y;
+        if (pt.y > hi) hi = pt.y;
+      }
+    }
+    if (!Number.isFinite(lo) || hi - lo < 0.004) {
+      return { yMid: globalPalmY, halfH: globalHalfThick };
+    }
+    return { yMid: (lo + hi) * 0.5, halfH: Math.max(0.006, Math.min(0.016, (hi - lo) * 0.5)) };
+  };
+
+  // Helper: pick which source primitive owns a point on a finger (e.g. taped finger vs skin,
+  // or CM Punk's knuckle tattoo patch vs distal bare finger)
+  const ownerPrimAt = (px: number, py: number, pz: number): number => {
+    if (works.length === 1) return 0;
+    const hit = sampleSurface(px, py, pz, 0, 1, 0, sourceFingerTris, false, -1);
+    return hit.primIdx;
+  };
+
+  // Generate the 4 sculpted 3-phalanx fingers (Index, Middle, Ring, Pinky)
+  for (const spec of FINGER_SPECS) {
+    const f1Idx = VPG2_INDEX[`${spec.name}_01_${s}`];
+    const f2Idx = VPG2_INDEX[`${spec.name}_02_${s}`];
+    const f3Idx = VPG2_INDEX[`${spec.name}_03_${s}`];
+    const segBone = [handIdx, f1Idx, f2Idx, f3Idx] as const;
+
+    const zBase = zSpanMax - spec.zFrac * handWidth;
+    const zTip = zBase + spec.splayZ;
+    const local = localPalmY(zBase);
+    const yBase = local.yMid + spec.archY;
+    const yTip = (tipY * 0.6 + local.yMid * 0.4) + spec.archY * 0.5;
+    const xBase = cutX + spec.baseShift;
+    const len = middleLen * spec.lenFrac;
+
+    const rzBase = Math.max(0.0055, handWidth * spec.widthFrac);
+    const ryBase = Math.max(0.0052, Math.min(rzBase * 0.96, local.halfH * 0.94));
+
+    const atT = (t: number): Vec3 => [
+      (xBase + len * t) * side,
+      yBase + (yTip - yBase) * Math.max(0, t),
+      zBase + (zTip - zBase) * Math.max(0, t),
+    ];
+
+    N[`${spec.name}_01_${s}`] = atT(0.0);
+    N[`${spec.name}_02_${s}`] = atT(0.43);
+    N[`${spec.name}_03_${s}`] = atT(0.74);
+    N[`${spec.name}_04_leaf_${s}`] = atT(1.0);
+
+    // Precompute ring geometry (positions, normals, bone weights) once
+    interface RingVert {
+      px: number; py: number; pz: number;
+      nx: number; ny: number; nz: number;
+      j0: number; j1: number; w0: number; w1: number;
+    }
+    const rings: RingVert[][] = [];
+    for (let rIdx = 0; rIdx < FINGER_RINGS.length; rIdx += 1) {
+      const ring = FINGER_RINGS[rIdx];
+      const [cx, cy, cz] = atT(ring.t);
+      const rz = rzBase * ring.rScale;
+      const ry = ryBase * ring.rScale;
+      const tipTilt = ring.t > 0.85 ? ((ring.t - 0.85) / 0.15) * 0.65 : 0;
+
+      const j0 = segBone[ring.seg];
+      const j1 = ring.nextSeg != null ? segBone[ring.nextSeg] : 0;
+      const w0 = ring.blend ?? 1;
+      const w1 = ring.nextSeg != null ? 1 - w0 : 0;
+
+      const ringVerts: RingVert[] = [];
+      for (let k = 0; k < RADIAL_SEGMENTS; k += 1) {
+        const theta = (k / RADIAL_SEGMENTS) * Math.PI * 2;
+        const cosT = Math.cos(theta);
+        const sinT = Math.sin(theta);
+        const px = cx;
+        const py = cy + ry * sinT;
+        const pz = cz + rz * cosT;
+
+        const rnx = side * tipTilt;
+        const rny = sinT / ry;
+        const rnz = cosT / rz;
+        const rnl = Math.hypot(rnx, rny, rnz) || 1;
+        ringVerts.push({
+          px, py, pz,
+          nx: rnx / rnl, ny: rny / rnl, nz: rnz / rnl,
+          j0, j1, w0, w1,
+        });
+      }
+      rings.push(ringVerts);
+    }
+
+    const [tipXPos, tipYPos, tipZPos] = atT(1.0);
+
+    // Determine target primitive per ring band (allows Triple H taped fingers & CM Punk knuckle tattoos!)
+    const bandPrims: number[] = [];
+    for (let rIdx = 0; rIdx < FINGER_RINGS.length - 1; rIdx += 1) {
+      const tMid = (FINGER_RINGS[rIdx].t + FINGER_RINGS[rIdx + 1].t) * 0.5;
+      const [mx, my, mz] = atT(Math.max(0.05, tMid));
+      bandPrims.push(ownerPrimAt(mx, my + ryBase * 0.8, mz));
+    }
+    const tipPrim = ownerPrimAt(tipXPos, tipYPos + ryBase * 0.5, tipZPos);
+
+    // Cache emitted ring start indices per (primIdx, rIdx) so adjacent bands sharing a primitive share vertices
+    const ringVertIndex = new Map<string, number>();
+    const ensureRingInPrim = (pIdx: number, rIdx: number): number => {
+      const key = `${pIdx}_${rIdx}`;
+      const existing = ringVertIndex.get(key);
+      if (existing !== undefined) return existing;
+      const w = works[pIdx];
+      const start = w.rows.length;
+      for (const rv of rings[rIdx]) {
+        const sample = sampleSurface(rv.px, rv.py, rv.pz, rv.nx, rv.ny, rv.nz, sourceFingerTris, w.hasColors, pIdx);
+        w.rows.push({
+          x: rv.px, y: rv.py, z: rv.pz,
+          nx: rv.nx, ny: rv.ny, nz: rv.nz,
+          u: sample.u, v: sample.v,
+          j0: rv.j0, j1: rv.j1, j2: 0, j3: 0,
+          w0: rv.w0, w1: rv.w1, w2: 0, w3: 0,
+          c0: sample.c0, c1: sample.c1, c2: sample.c2, c3: sample.c3,
+        });
+      }
+      ringVertIndex.set(key, start);
+      return start;
+    };
+
+    for (let rIdx = 0; rIdx < FINGER_RINGS.length - 1; rIdx += 1) {
+      const pIdx = bandPrims[rIdx];
+      const w = works[pIdx];
+      const r0 = ensureRingInPrim(pIdx, rIdx);
+      const r1 = ensureRingInPrim(pIdx, rIdx + 1);
+      for (let k = 0; k < RADIAL_SEGMENTS; k += 1) {
+        const kn = (k + 1) % RADIAL_SEGMENTS;
+        const a = r0 + k;
+        const b = r0 + kn;
+        const c = r1 + kn;
+        const d = r1 + k;
+        if (side > 0) w.newIndices.push(a, d, c, a, c, b);
+        else w.newIndices.push(a, b, c, a, c, d);
+      }
+    }
+
+    // Fingertip dome cap in `tipPrim`
+    const wTip = works[tipPrim];
+    const lastRing = ensureRingInPrim(tipPrim, FINGER_RINGS.length - 1);
+    const tipSample = sampleSurface(tipXPos, tipYPos, tipZPos, side, 0, 0, sourceFingerTris, wTip.hasColors, tipPrim);
+    const tipIdx = wTip.rows.length;
+    wTip.rows.push({
+      x: tipXPos, y: tipYPos, z: tipZPos,
+      nx: side, ny: 0, nz: 0,
+      u: tipSample.u, v: tipSample.v,
+      j0: f3Idx, j1: 0, j2: 0, j3: 0,
+      w0: 1, w1: 0, w2: 0, w3: 0,
+      c0: tipSample.c0, c1: tipSample.c1, c2: tipSample.c2, c3: tipSample.c3,
+    });
+    for (let k = 0; k < RADIAL_SEGMENTS; k += 1) {
+      const kn = (k + 1) % RADIAL_SEGMENTS;
+      if (side > 0) wTip.newIndices.push(lastRing + k, tipIdx, lastRing + kn);
+      else wTip.newIndices.push(lastRing + k, lastRing + kn, tipIdx);
+    }
+  }
+
+  // Upgrade thumb skinning across all hand primitives consistently
+  reskinThumbUnified(works, s, N);
+
+  // Compact and write back all modified hand primitives
+  for (const w of works) compactAndWrite(w);
 }
 
 /**
@@ -848,7 +1070,7 @@ function splitHandSide(
  */
 export function splitHands(bodyPrims: Vpg2Primitive[], N: Record<string, Vec3>): void {
   for (const s of ["l", "r"] as const) {
-    const handPrim = findHandPrimitive(bodyPrims, s);
-    if (handPrim) splitHandSide(handPrim, s, N);
+    const handPrims = findHandPrimitives(bodyPrims, s, N);
+    if (handPrims.length) splitHandSideUnified(handPrims, s, N);
   }
 }
