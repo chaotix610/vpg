@@ -43,10 +43,10 @@ interface FingerSpec {
 }
 
 const FINGER_SPECS: readonly FingerSpec[] = [
-  { name: "index", zFrac: 0.13, lenFrac: 0.91, widthFrac: 0.118, baseShift: 0.001, archY: 0.0005, splayZ: 0.0015 },
-  { name: "middle", zFrac: 0.382, lenFrac: 1.0, widthFrac: 0.12, baseShift: 0.003, archY: 0.0015, splayZ: 0.0 },
-  { name: "ring", zFrac: 0.635, lenFrac: 0.93, widthFrac: 0.114, baseShift: 0.001, archY: 0.0006, splayZ: -0.0015 },
-  { name: "pinky", zFrac: 0.872, lenFrac: 0.77, widthFrac: 0.102, baseShift: -0.004, archY: -0.0008, splayZ: -0.003 },
+  { name: "index", zFrac: 0.12, lenFrac: 0.91, widthFrac: 0.12, baseShift: 0.002, archY: 0.0005, splayZ: 0.001 },
+  { name: "middle", zFrac: 0.376, lenFrac: 1.0, widthFrac: 0.122, baseShift: 0.004, archY: 0.0015, splayZ: 0.0 },
+  { name: "ring", zFrac: 0.634, lenFrac: 0.93, widthFrac: 0.118, baseShift: 0.002, archY: 0.0006, splayZ: -0.001 },
+  { name: "pinky", zFrac: 0.892, lenFrac: 0.78, widthFrac: 0.108, baseShift: -0.002, archY: -0.0006, splayZ: -0.002 },
 ];
 
 interface RingSpec {
@@ -828,27 +828,71 @@ function splitHandSideUnified(
     }
   }
 
-  // Seal each primitive's knuckle cut plane cleanly around its own cut boundary
+  // Anchor the 4-finger lateral span [zSpanMin .. zSpanMax] directly to the ACTUAL clipped
+  // palm knuckle width so the pinky sits 100% flush with the outer ulnar edge of the palm
+  // (never leaving a bare palm ledge when the original mitten tapered inward at the fingertips).
+  let palmZMin = Infinity, palmZMax = -Infinity;
+  let palmYMin = Infinity, palmYMax = -Infinity;
+  for (const pt of cutPts) {
+    if (pt.z < palmZMin) palmZMin = pt.z;
+    if (pt.z > palmZMax) palmZMax = pt.z;
+    if (pt.y < palmYMin) palmYMin = pt.y;
+    if (pt.y > palmYMax) palmYMax = pt.y;
+  }
+
+  const zSpanMin = Number.isFinite(palmZMin) ? palmZMin : fingZMin;
+  // On the index (+Z) side, cap by fingZMax + tiny tolerance so thumb-web flare never pulls index into thumb
+  const zSpanMax = Number.isFinite(palmZMax)
+    ? Math.min(palmZMax, fingZMax + Math.max(0.006, distalWidth * 0.06))
+    : fingZMax;
+  const handWidth = Math.max(0.035, zSpanMax - zSpanMin);
+  const zMid = (zSpanMin + zSpanMax) * 0.5;
+
+  // Gently curve the clipped palm rim along a natural knuckle arch (highest at middle,
+  // receding ~3mm at the outer pinky & index corners) so the palm flows organically into
+  // all four fingers without sharp square corners.
+  const archOffsetAtZ = (z: number): number => {
+    const u = Math.min(1, Math.abs(z - zMid) / (handWidth * 0.5 + 1e-6));
+    return (0.0025 - 0.0055 * u * u);
+  };
+  for (const w of works) {
+    const seen = new Set<number>();
+    for (const [e0, e1] of w.cutBoundaryEdges) {
+      for (const idx of [e0, e1]) {
+        if (seen.has(idx)) continue;
+        seen.add(idx);
+        w.rows[idx].x = (cutX + archOffsetAtZ(w.rows[idx].z)) * side;
+      }
+    }
+  }
+
+  // Seal each closed palm primitive's knuckle cut plane (skip flat dorsal decal strips
+  // such as CM Punk's `finger_02` that have almost no vertical thickness).
   for (let pIdx = 0; pIdx < works.length; pIdx += 1) {
     const w = works[pIdx];
-    if (w.cutBoundaryEdges.length < 3) continue;
+    if (w.cutBoundaryEdges.length < 4) continue;
     const uniqueCut = new Set<number>();
     for (const [e0, e1] of w.cutBoundaryEdges) {
       uniqueCut.add(e0);
       uniqueCut.add(e1);
     }
     let cy = 0, cz = 0;
+    let loY = Infinity, hiY = -Infinity;
     for (const idx of uniqueCut) {
-      cy += w.rows[idx].y;
+      const y = w.rows[idx].y;
+      cy += y;
       cz += w.rows[idx].z;
+      if (y < loY) loY = y;
+      if (y > hiY) hiY = y;
     }
+    if (hiY - loY < 0.008) continue;
     cy /= uniqueCut.size;
     cz /= uniqueCut.size;
 
     const capSample = sampleSurface(cutX * side, cy, cz, side, 0, 0, sourceFingerTris, w.hasColors, pIdx);
     const centerIdx = w.rows.length;
     w.rows.push({
-      x: cutX * side,
+      x: (cutX + archOffsetAtZ(cz)) * side,
       y: cy,
       z: cz,
       nx: side,
@@ -871,28 +915,13 @@ function splitHandSideUnified(
     }
   }
 
-  // Anchor the 4-finger span [zSpanMin .. zSpanMax] to the clipped palm cross-section
-  // intersected with the original distal finger span so fingers NEVER overhang or detach.
-  let palmZMin = Infinity, palmZMax = -Infinity;
-  let palmYMin = Infinity, palmYMax = -Infinity;
-  for (const pt of cutPts) {
-    if (pt.z < palmZMin) palmZMin = pt.z;
-    if (pt.z > palmZMax) palmZMax = pt.z;
-    if (pt.y < palmYMin) palmYMin = pt.y;
-    if (pt.y > palmYMax) palmYMax = pt.y;
-  }
-
-  const zSpanMin = Number.isFinite(palmZMin) ? Math.max(palmZMin, Math.min(fingZMin, palmZMax - 0.03)) : fingZMin;
-  const zSpanMax = Number.isFinite(palmZMax) ? Math.min(palmZMax, Math.max(fingZMax, palmZMin + 0.03)) : fingZMax;
-  const handWidth = Math.max(0.035, zSpanMax - zSpanMin);
-
   const globalPalmY = Number.isFinite(palmYMin) ? (palmYMin + palmYMax) * 0.5 : (distalYMin + distalYMax) * 0.5;
   const globalHalfThick = Math.max(
     0.006,
     Math.min(0.016, Number.isFinite(palmYMin) ? (palmYMax - palmYMin) * 0.5 : (distalYMax - distalYMin) * 0.5),
   );
   const tipY = tipYCount > 0 ? tipYSum / tipYCount : globalPalmY;
-  const middleLen = Math.max(handWidth * 0.88, Math.min(handWidth * 1.25, rawFingerLen));
+  const middleLen = Math.max(handWidth * 0.85, Math.min(handWidth * 1.18, rawFingerLen));
 
   // Local palm cross-section vertical center & half-thickness near a given Z
   const localPalmY = (zTarget: number): { yMid: number; halfH: number } => {
@@ -910,11 +939,12 @@ function splitHandSideUnified(
     return { yMid: (lo + hi) * 0.5, halfH: Math.max(0.006, Math.min(0.016, (hi - lo) * 0.5)) };
   };
 
-  // Helper: pick which source primitive owns a point on a finger (e.g. taped finger vs skin,
-  // or CM Punk's knuckle tattoo patch vs distal bare finger)
-  const ownerPrimAt = (px: number, py: number, pz: number): number => {
+  // Pick which source primitive owns a finger quad given its centroid & outward surface normal
+  // (keeps dorsal knuckle tattoos on top while palm skin stays on the underside, and routes
+  // full 3D taped fingers cleanly into their taped material).
+  const ownerPrimAt = (px: number, py: number, pz: number, nx: number, ny: number, nz: number): number => {
     if (works.length === 1) return 0;
-    const hit = sampleSurface(px, py, pz, 0, 1, 0, sourceFingerTris, false, -1);
+    const hit = sampleSurface(px, py, pz, nx, ny, nz, sourceFingerTris, false, -1);
     return hit.primIdx;
   };
 
@@ -990,16 +1020,7 @@ function splitHandSideUnified(
 
     const [tipXPos, tipYPos, tipZPos] = atT(1.0);
 
-    // Determine target primitive per ring band (allows Triple H taped fingers & CM Punk knuckle tattoos!)
-    const bandPrims: number[] = [];
-    for (let rIdx = 0; rIdx < FINGER_RINGS.length - 1; rIdx += 1) {
-      const tMid = (FINGER_RINGS[rIdx].t + FINGER_RINGS[rIdx + 1].t) * 0.5;
-      const [mx, my, mz] = atT(Math.max(0.05, tMid));
-      bandPrims.push(ownerPrimAt(mx, my + ryBase * 0.8, mz));
-    }
-    const tipPrim = ownerPrimAt(tipXPos, tipYPos + ryBase * 0.5, tipZPos);
-
-    // Cache emitted ring start indices per (primIdx, rIdx) so adjacent bands sharing a primitive share vertices
+    // Cache emitted ring start indices per (primIdx, rIdx) so adjacent quads sharing a primitive share vertices
     const ringVertIndex = new Map<string, number>();
     const ensureRingInPrim = (pIdx: number, rIdx: number): number => {
       const key = `${pIdx}_${rIdx}`;
@@ -1023,12 +1044,19 @@ function splitHandSideUnified(
     };
 
     for (let rIdx = 0; rIdx < FINGER_RINGS.length - 1; rIdx += 1) {
-      const pIdx = bandPrims[rIdx];
-      const w = works[pIdx];
-      const r0 = ensureRingInPrim(pIdx, rIdx);
-      const r1 = ensureRingInPrim(pIdx, rIdx + 1);
       for (let k = 0; k < RADIAL_SEGMENTS; k += 1) {
         const kn = (k + 1) % RADIAL_SEGMENTS;
+        const va = rings[rIdx][k], vb = rings[rIdx][kn], vc = rings[rIdx + 1][kn], vd = rings[rIdx + 1][k];
+        const qx = (va.px + vb.px + vc.px + vd.px) * 0.25;
+        const qy = (va.py + vb.py + vc.py + vd.py) * 0.25;
+        const qz = (va.pz + vb.pz + vc.pz + vd.pz) * 0.25;
+        const qnx = (va.nx + vb.nx + vc.nx + vd.nx) * 0.25;
+        const qny = (va.ny + vb.ny + vc.ny + vd.ny) * 0.25;
+        const qnz = (va.nz + vb.nz + vc.nz + vd.nz) * 0.25;
+        const pIdx = ownerPrimAt(qx, qy, qz, qnx, qny, qnz);
+        const w = works[pIdx];
+        const r0 = ensureRingInPrim(pIdx, rIdx);
+        const r1 = ensureRingInPrim(pIdx, rIdx + 1);
         const a = r0 + k;
         const b = r0 + kn;
         const c = r1 + kn;
@@ -1039,6 +1067,7 @@ function splitHandSideUnified(
     }
 
     // Fingertip dome cap in `tipPrim`
+    const tipPrim = ownerPrimAt(tipXPos, tipYPos, tipZPos, side, 0, 0);
     const wTip = works[tipPrim];
     const lastRing = ensureRingInPrim(tipPrim, FINGER_RINGS.length - 1);
     const tipSample = sampleSurface(tipXPos, tipYPos, tipZPos, side, 0, 0, sourceFingerTris, wTip.hasColors, tipPrim);
