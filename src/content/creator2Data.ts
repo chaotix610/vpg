@@ -152,12 +152,13 @@ export function tintEyePixels(d: Uint8ClampedArray, color: string): Uint8Clamped
     const b = d[i + 2];
     const [h, s, v] = rgbToHsv(r, g, b);
 
-    // Exclude bright white sclera (high value + low saturation) and black pupil (very low value)
-    const notPupil = smoothstep(0.11, 0.22, v);
+    // Exclude bright white sclera/catchlights (high value + low saturation) and black pupil (very low value)
+    const notPupil = smoothstep(0.14, 0.26, v);
     const notSclera = 1 - smoothstep(0.58, 0.76, v) * (1 - smoothstep(0.14, 0.28, s));
+    const notNeutralHighlight = 1 - smoothstep(0.28, 0.45, v) * (1 - smoothstep(0.06, 0.14, s));
     // Also exclude warm skin eyelids if any appear along the border of an eye texture
     const isWarmSkin = (h < 0.11 || h > 0.94) && v > 0.50 && s > 0.20 && s < 0.52;
-    const irisWeight = isWarmSkin ? 0 : clamp01(notPupil * notSclera);
+    const irisWeight = isWarmSkin ? 0 : clamp01(notPupil * notSclera * notNeutralHighlight);
 
     if (irisWeight > 0.01) {
       // Preserve natural iris shading & catchlights while adopting target hue/saturation

@@ -74,7 +74,14 @@ export interface UnifiedManifest {
   version: number;
   baseBody: string;
   baseHead: string;
-  textures: { bodySkin: string; headSkin: string; eyes: string; teeth: string };
+  textures: {
+    bodySkin: string;
+    headSkin: string;
+    bodySkinFemale?: string;
+    headSkinFemale?: string;
+    eyes: string;
+    teeth: string;
+  };
   neckCollar: { bodyVertexIndices: number[]; headVertexIndices: number[] };
   femaleRig: { breast_l: Vec3; breast_r: Vec3 };
   bodyMorphs: UnifiedMorphEntry[];
@@ -141,6 +148,8 @@ export function parseUnifiedManifest(raw: unknown): UnifiedManifest {
     textures: {
       bodySkin: path(tex.bodySkin, "textures.bodySkin"),
       headSkin: path(tex.headSkin, "textures.headSkin"),
+      ...(tex.bodySkinFemale != null ? { bodySkinFemale: path(tex.bodySkinFemale, "textures.bodySkinFemale") } : {}),
+      ...(tex.headSkinFemale != null ? { headSkinFemale: path(tex.headSkinFemale, "textures.headSkinFemale") } : {}),
       eyes: path(tex.eyes, "textures.eyes"),
       teeth: path(tex.teeth, "textures.teeth"),
     },

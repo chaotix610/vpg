@@ -5,6 +5,8 @@
   "textures": {
     "bodySkin": "textures/base_body_skin.png",
     "headSkin": "textures/base_head_skin.png",
+    "bodySkinFemale": "textures/base_body_skin_female.png",
+    "headSkinFemale": "textures/base_head_skin_female.png",
     "eyes": "textures/base_eyes.png",
     "teeth": "textures/base_teeth.png"
   },

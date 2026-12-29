@@ -13,6 +13,7 @@ import {
   parseUnifiedMorph,
   planUnifiedMorphs,
 } from "@/content/creator2Unified";
+import { planUnifiedLayers } from "@/content/creator2UnifiedTexture";
 
 const repo = new URL("../../../", import.meta.url);
 const assets = new URL("public/assets/characters/creator2/unified/", repo);
@@ -178,6 +179,15 @@ describe("HD Character Creator 2 unified assets", () => {
     expect(deformed.every(Number.isFinite)).toBe(true);
     expect(deformed.some((p, i) => p !== hairBase[i])).toBe(true);
     expect(rig.pieces[2][0].positions).toEqual(deformed);
+  });
+
+  it("picks dedicated male and female base skin textures cleanly", () => {
+    const maleState = { skin: null, eyeColor: null, hairColor: "#4a2f1d", inkOver: false, unified: newUnifiedState("male") };
+    const femaleState = { skin: null, eyeColor: null, hairColor: "#4a2f1d", inkOver: false, unified: newUnifiedState("female") };
+    expect(planUnifiedLayers("body", "skin", maleState, manifest)[0]?.file).toBe("textures/base_body_skin.png");
+    expect(planUnifiedLayers("head", "skin", maleState, manifest)[0]?.file).toBe("textures/base_head_skin.png");
+    expect(planUnifiedLayers("body", "skin", femaleState, manifest)[0]?.file).toBe("textures/base_body_skin_female.png");
+    expect(planUnifiedLayers("head", "skin", femaleState, manifest)[0]?.file).toBe("textures/base_head_skin_female.png");
   });
 
   it("ships no roster outfits or multi-attire switcher", () => {

@@ -346,60 +346,14 @@ def build_teeth_mesh(arm_obj, dz):
     return teeth_obj
 
 
-def bake_ao_map(obj, tex_size=512):
-    """Bake Cycles Ambient Occlusion for obj onto a numpy-like flat RGBA float buffer."""
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
-    scene.cycles.samples = 32
-    scene.cycles.use_denoising = False
-
-    img = bpy.data.images.new(f"ao_{obj.name}", width=tex_size, height=tex_size, alpha=False, float_buffer=False)
-    mat = bpy.data.materials.new(name=f"BakeAO_{obj.name}")
-    mat.use_nodes = True
-    nt = mat.node_tree
-    nt.nodes.clear()
-    out_n = nt.nodes.new("ShaderNodeOutputMaterial")
-    em_n = nt.nodes.new("ShaderNodeEmission")
-    ao_n = nt.nodes.new("ShaderNodeAmbientOcclusion")
-    ao_n.samples = 16
-    ao_n.inputs["Distance"].default_value = 0.25
-    tex_n = nt.nodes.new("ShaderNodeTexImage")
-    tex_n.image = img
-    nt.links.new(ao_n.outputs["AO"], em_n.inputs["Color"])
-    nt.links.new(em_n.outputs["Emission"], out_n.inputs["Surface"])
-    nt.nodes.active = tex_n
-
-    old_mats = list(obj.data.materials)
-    obj.data.materials.clear()
-    obj.data.materials.append(mat)
-
-    # Hide other objects during bake? No, keep body+head visible together so neck collar AO matches seamlessly!
-    bpy.ops.object.select_all(action="DESELECT")
-    obj.select_set(True)
-    bpy.context.view_layer.objects.active = obj
-    scene.render.bake.margin = 8
-    bpy.ops.object.bake(type="EMIT")
-
-    pixels = list(img.pixels[:])
-    # Restore
-    obj.data.materials.clear()
-    for m in old_mats:
-        obj.data.materials.append(m)
-    bpy.data.materials.remove(mat)
-    bpy.data.images.remove(img)
-    return pixels
-
-
-def save_rgb_png(rgb_float, out_path: Path):
-    """Save top-down HxWx3 float [0,1] numpy array as sRGB PNG using Blender's built-in image writer."""
+def save_rgb_png(rgb_float, out_path: Path, colorspace="sRGB"):
+    """Save top-down HxWx3 float [0,1] numpy array as PNG using Blender's built-in image writer."""
     import numpy as np
     H, W, _ = rgb_float.shape
-    # Blender expects bottom-up RGBA flat float array
     rgba = np.ones((H, W, 4), dtype=np.float32)
     rgba[:, :, :3] = np.clip(rgb_float[::-1, :, :], 0.0, 1.0)
     img = bpy.data.images.new(out_path.stem, width=W, height=H, alpha=False, float_buffer=False)
-    img.colorspace_settings.name = "sRGB"
+    img.colorspace_settings.name = colorspace
     img.pixels.foreach_set(rgba.ravel())
     img.filepath_raw = str(out_path)
     img.file_format = "PNG"
@@ -414,12 +368,10 @@ def gaussian_blur_2d(arr, sigma: float):
     x = np.arange(-radius, radius + 1, dtype=np.float32)
     k = np.exp(-0.5 * (x / max(1e-3, sigma)) ** 2)
     k /= k.sum()
-    # Horizontal
     pad_x = np.pad(arr, ((0, 0), (radius, radius)), mode="edge")
     tmp = np.zeros_like(arr)
     for i, w in enumerate(k):
         tmp += w * pad_x[:, i:i + arr.shape[1]]
-    # Vertical
     pad_y = np.pad(tmp, ((radius, radius), (0, 0)), mode="edge")
     out = np.zeros_like(arr)
     for i, w in enumerate(k):
@@ -427,130 +379,618 @@ def gaussian_blur_2d(arr, sigma: float):
     return out
 
 
-def generate_textures(body_obj, head_obj, eyes_obj, dz):
-    """Generate clean 512x512 body/head skin textures, 256x256 eyes, and 128x128 teeth."""
+def make_fbm_noise(H: int, W: int, seed: int):
+    """Multi-octave organic skin dermis/pore noise (coarse mottling + medium grain + fine pores)."""
+    import numpy as np
+    rng = np.random.default_rng(seed)
+    n_coarse = gaussian_blur_2d(rng.normal(0.0, 1.0, (H, W)).astype(np.float32), 11.0)
+    n_mid = gaussian_blur_2d(rng.normal(0.0, 1.0, (H, W)).astype(np.float32), 3.2)
+    n_fine = gaussian_blur_2d(rng.normal(0.0, 1.0, (H, W)).astype(np.float32), 0.75)
+    # Normalize each octave to unit std
+    for a in (n_coarse, n_mid, n_fine):
+        s = float(np.std(a)) or 1.0
+        a /= s
+    return n_coarse, n_mid, n_fine
+
+
+def bake_cycles_channel(obj, mode: str, tex_size=512, src_normal_img=None, src_uv_name="OrigUV",
+                        selected_source=None, cage_extrusion=0.025, max_ray_distance=0.07):
+    """
+    Bake a high-resolution Cycles map onto obj's active 'UVMap':
+      - mode == 'ao': Ambient Occlusion (perturbed by src_normal_img if given)
+      - mode == 'studio_shade': Soft balanced overhead + front/back anatomical diffuse shading using ZBrush normal
+      - mode == 'tangent_normal': Re-baked 512x512 tangent-space normal map
+    """
+    import numpy as np
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 24 if mode == "ao" else 8
+    scene.cycles.use_denoising = False
+
+    img = bpy.data.images.new(f"bake_{mode}_{obj.name}", width=tex_size, height=tex_size, alpha=False, float_buffer=False)
+    if mode == "tangent_normal":
+        img.colorspace_settings.name = "Non-Color"
+
+    def build_shader(mat_name, uv_layer_name, nrm_img):
+        mat = bpy.data.materials.new(name=mat_name)
+        mat.use_nodes = True
+        nt = mat.node_tree
+        nt.nodes.clear()
+        out_n = nt.nodes.new("ShaderNodeOutputMaterial")
+
+        # Build perturbed world normal from ZBrush normal map if supplied
+        nrm_socket = None
+        if nrm_img is not None:
+            uv_n = nt.nodes.new("ShaderNodeUVMap")
+            uv_n.uv_map = uv_layer_name
+            ntex = nt.nodes.new("ShaderNodeTexImage")
+            ntex.image = nrm_img
+            nt.links.new(uv_n.outputs["UV"], ntex.inputs["Vector"])
+            nmap = nt.nodes.new("ShaderNodeNormalMap")
+            nmap.uv_map = uv_layer_name
+            nmap.inputs["Strength"].default_value = 0.95
+            nt.links.new(ntex.outputs["Color"], nmap.inputs["Color"])
+            nrm_socket = nmap.outputs["Normal"]
+
+        if mode == "tangent_normal":
+            bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+            if nrm_socket is not None:
+                nt.links.new(nrm_socket, bsdf.inputs["Normal"])
+            nt.links.new(bsdf.outputs["BSDF"], out_n.inputs["Surface"])
+        elif mode == "ao":
+            em_n = nt.nodes.new("ShaderNodeEmission")
+            ao_n = nt.nodes.new("ShaderNodeAmbientOcclusion")
+            ao_n.samples = 16
+            ao_n.inputs["Distance"].default_value = 0.22
+            if nrm_socket is not None:
+                nt.links.new(nrm_socket, ao_n.inputs["Normal"])
+            nt.links.new(ao_n.outputs["AO"], em_n.inputs["Color"])
+            nt.links.new(em_n.outputs["Emission"], out_n.inputs["Surface"])
+        elif mode == "studio_shade":
+            # Balanced overhead + gentle front/back hemisphere shading driven by ZBrush sculpted normal!
+            # Output RGB = (N.x*0.5+0.5, N.y*0.5+0.5, N.z*0.5+0.5) world-space normal so Python can
+            # compute exact multi-light wrap shading + rim + cavity cleanly with zero banding!
+            em_n = nt.nodes.new("ShaderNodeEmission")
+            vec_math = nt.nodes.new("ShaderNodeVectorMath")
+            vec_math.operation = "MULTIPLY_ADD"
+            vec_math.inputs[1].default_value = (0.5, 0.5, 0.5)
+            vec_math.inputs[2].default_value = (0.5, 0.5, 0.5)
+            if nrm_socket is not None:
+                nt.links.new(nrm_socket, vec_math.inputs[0])
+            else:
+                geom = nt.nodes.new("ShaderNodeNewGeometry")
+                nt.links.new(geom.outputs["Normal"], vec_math.inputs[0])
+            nt.links.new(vec_math.outputs["Vector"], em_n.inputs["Color"])
+            nt.links.new(em_n.outputs["Emission"], out_n.inputs["Surface"])
+        return mat
+
+    # Target material holding active Image Texture node for bake output
+    if selected_source is None:
+        mat = build_shader(f"Bake_{mode}_{obj.name}", src_uv_name, src_normal_img)
+        tex_n = mat.node_tree.nodes.new("ShaderNodeTexImage")
+        tex_n.image = img
+        mat.node_tree.nodes.active = tex_n
+        old_mats = list(obj.data.materials)
+        obj.data.materials.clear()
+        obj.data.materials.append(mat)
+
+        # Ensure 'UVMap' is the active bake UV while 'OrigUV' is read by ShaderNodeUVMap
+        obj.data.uv_layers.active = obj.data.uv_layers["UVMap"]
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        scene.render.bake.use_selected_to_active = False
+        scene.render.bake.margin = 10
+        bpy.ops.object.bake(type="NORMAL" if mode == "tangent_normal" else "EMIT")
+
+        obj.data.materials.clear()
+        for m in old_mats:
+            obj.data.materials.append(m)
+        bpy.data.materials.remove(mat)
+    else:
+        src_mat = build_shader(f"BakeSrc_{mode}", selected_source.data.uv_layers[0].name, src_normal_img)
+        old_src_mats = list(selected_source.data.materials)
+        selected_source.data.materials.clear()
+        selected_source.data.materials.append(src_mat)
+
+        dst_mat = bpy.data.materials.new(name=f"BakeDst_{mode}")
+        dst_mat.use_nodes = True
+        tex_n = dst_mat.node_tree.nodes.new("ShaderNodeTexImage")
+        tex_n.image = img
+        dst_mat.node_tree.nodes.active = tex_n
+        old_dst_mats = list(obj.data.materials)
+        obj.data.materials.clear()
+        obj.data.materials.append(dst_mat)
+
+        obj.data.uv_layers.active = obj.data.uv_layers["UVMap"]
+        bpy.ops.object.select_all(action="DESELECT")
+        selected_source.select_set(True)
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        scene.render.bake.use_selected_to_active = True
+        scene.render.bake.cage_extrusion = cage_extrusion
+        scene.render.bake.max_ray_distance = max_ray_distance
+        scene.render.bake.margin = 10
+        bpy.ops.object.bake(type="NORMAL" if mode == "tangent_normal" else "EMIT")
+
+        scene.render.bake.use_selected_to_active = False
+        selected_source.data.materials.clear()
+        for m in old_src_mats:
+            selected_source.data.materials.append(m)
+        obj.data.materials.clear()
+        for m in old_dst_mats:
+            obj.data.materials.append(m)
+        bpy.data.materials.remove(src_mat)
+        bpy.data.materials.remove(dst_mat)
+
+    arr = np.array(img.pixels[:], dtype=np.float32).reshape((tex_size, tex_size, 4))[::-1, :, :3]
+    bpy.data.images.remove(img)
+    return arr
+
+
+def build_anatomical_skin_png(
+    obj,
+    ao_rgb,
+    wnrm_rgb,
+    tan_nrm_rgb,
+    out_path: Path,
+    dz: float,
+    is_head: bool,
+    is_female: bool,
+    collar_coords,
+):
+    """
+    Compose an AAA realistic pro-wrestler blank base skin texture (512x512):
+      - ZBrush sculpted normal-map directional anatomical shading (balanced front/back/top!)
+      - Tangent-normal curvature cavity (warm reddish-brown subsurface creases, raised highlights)
+      - Cycles Ambient Occlusion (sculpted crevices)
+      - Multi-octave organic human skin pores & dermis mottling
+      - 3D-mapped anatomical vascular & surface zones (cheeks/nose/ears/lips/eyelids/brow-shadow
+        on head; shoulders/elbows/knees/knuckles/palms/soles/fingernails/toenails on body)
+      - Exact SKIN_REF calibration & exact collar-seam color continuity
+    """
     import numpy as np
 
-    # Hide eyes/teeth during skin AO bake so eye sockets stay cleanly shaded
+    H = W = 512
+    ao = ao_rgb[:, :, 0]
+
+    # World-space normal N in [-1, 1] (Blender Z-up, -Y front, +Y back, +X left)
+    N = wnrm_rgb * 2.0 - 1.0
+    nlen = np.maximum(1e-5, np.linalg.norm(N, axis=-1, keepdims=True))
+    N = N / nlen
+    nx, ny, nz = N[:, :, 0], N[:, :, 1], N[:, :, 2]
+
+    # Balanced overhead pro-wrestling arena anatomical wrap shading:
+    # Overhead key (0, -0.30, 0.95) + balanced back-top fill (0, +0.30, 0.95) ->
+    # defines pecs, abs, ribs, delts, biceps, traps, lats, spine groove, glutes, quads, calves,
+    # cheekbones, brow, nose, lips, and chin symmetrically without darkening the back!
+    up_dot = np.clip(nz * 0.5 + 0.5, 0.0, 1.0)
+    front_top = np.clip((-ny * 0.35 + nz * 0.94) * 0.5 + 0.5, 0.0, 1.0)
+    back_top = np.clip((ny * 0.35 + nz * 0.94) * 0.5 + 0.5, 0.0, 1.0)
+    # Use whichever side faces front/back so both front torso and back torso stay equally sculptural
+    side_sculpt = np.where(ny < 0.0, front_top, back_top)
+    sculpt_light = 0.55 * up_dot + 0.45 * side_sculpt
+
+    # Extract high-frequency micro-sculpt detail from the world normal & tangent normal:
+    # High-pass of sculpt_light captures muscles, ribs, knuckles, nails, eyelids, philtrum, ears!
+    sculpt_low = gaussian_blur_2d(sculpt_light, 10.0)
+    sculpt_detail = sculpt_light - sculpt_low
+
+    # Tangent normal curvature (divergence of tangent XY -> negative in creases/grooves, positive on ridges!)
+    tn = tan_nrm_rgb * 2.0 - 1.0
+    dx_t = np.gradient(tn[:, :, 0], axis=1)
+    dy_t = np.gradient(tn[:, :, 1], axis=0)
+    curv = np.clip(-(dx_t + dy_t) * 1.4, -0.35, 0.35)
+    curv_soft = gaussian_blur_2d(curv, 1.2)
+
+    # Combine macro AO + anatomical directional shading + fine ZBrush muscle/feature detail
+    # Keep strength slightly gentler/silkier on female skin, slightly punchier on male skin!
+    detail_gain = 0.34 if not is_female else 0.22
+    ao_gain = 0.26 if not is_female else 0.21
+    curv_gain = 0.24 if not is_female else 0.16
+
+    shade = (
+        (1.0 - ao_gain) + ao_gain * ao
+        + (sculpt_light - 0.55) * (0.14 if not is_female else 0.11)
+        + sculpt_detail * detail_gain
+        + curv_soft * curv_gain
+    )
+    shade = np.clip(shade, 0.68, 1.18)
+
+    # Subsurface scatter warmth in cavities/creases: crevices shift slightly warmer/redder (real living skin!)
+    crevice = np.clip((0.92 - ao) * 1.5 + np.clip(-curv_soft, 0.0, 0.35) * 1.8, 0.0, 1.0)
+
+    # Multi-octave organic skin pores & dermis mottling
+    seed = (101 if is_head else 41) + (500 if is_female else 0)
+    n_coarse, n_mid, n_fine = make_fbm_noise(H, W, seed)
+    pore_amp = 0.011 if not is_female else 0.0075
+    mottle_amp = 0.018 if not is_female else 0.012
+    # Subtle hemoglobin/melanin RGB shift across coarse mottling (real dermis never varies purely grayscale!)
+    dr_mottle = n_coarse * mottle_amp + n_mid * 0.009 + n_fine * pore_amp
+    dg_mottle = n_coarse * (mottle_amp * 0.65) + n_mid * 0.007 + n_fine * (pore_amp * 0.90)
+    db_mottle = -n_coarse * (mottle_amp * 0.45) + n_mid * 0.006 + n_fine * (pore_amp * 0.80)
+
+    # Base skin RGB centered on SKIN_REF = (196, 132, 109)
+    r = np.full((H, W), SKIN_REF_SRGB[0], dtype=np.float32) * shade + dr_mottle
+    g = np.full((H, W), SKIN_REF_SRGB[1], dtype=np.float32) * (shade - crevice * 0.045) + dg_mottle
+    b = np.full((H, W), SKIN_REF_SRGB[2], dtype=np.float32) * (shade - crevice * 0.060) + db_mottle
+
+    # --- 3D-mapped Anatomical Color Zones ---
+    me = obj.data
+    uv_data = me.uv_layers["UVMap"].data
+
+    def raster_masks(mask_defs):
+        masks = {k: np.zeros((H, W), dtype=np.float32) for k in mask_defs}
+        for poly in me.polygons:
+            c3 = Vector((0.0, 0.0, 0.0))
+            cu = 0.0
+            cv = 0.0
+            for li in poly.loop_indices:
+                c3 += me.vertices[me.loops[li].vertex_index].co
+                cu += uv_data[li].uv.x
+                cv += uv_data[li].uv.y
+            n = len(poly.loop_indices)
+            c3 /= n
+            cu /= n
+            cv /= n
+            px = int(max(0, min(W - 1, cu * W)))
+            py = int(max(0, min(H - 1, (1.0 - cv) * H)))
+            pn = poly.normal
+            for k, fn in mask_defs.items():
+                val, rad = fn(c3, pn)
+                if val > 0.0:
+                    y0, y1 = max(0, py - rad), min(H, py + rad + 1)
+                    x0, x1 = max(0, px - rad), min(W, px + rad + 1)
+                    masks[k][y0:y1, x0:x1] = np.maximum(masks[k][y0:y1, x0:x1], val)
+        return masks
+
+    if not is_head:
+        def m_joints(c3, pn):
+            # Subtle warm blood-flow flush on elbows, knees, shoulders, knuckles, chest
+            z = c3.z - dz
+            # Kneecaps (front)
+            if 0.44 <= z <= 0.56 and c3.y < -0.02 and 0.04 <= abs(c3.x) <= 0.18:
+                return (0.85, 6)
+            # Elbows (back)
+            if 0.38 <= abs(c3.x) <= 0.52 and c3.y > 0.05 and 1.32 <= z <= 1.44:
+                return (0.80, 5)
+            # Knuckles & fingers (dorsal)
+            if abs(c3.x) >= 0.72 and pn.z > 0.25:
+                return (0.75, 4)
+            # Upper chest / clavicles / deltoids
+            if 1.24 <= z <= 1.44 and c3.y < -0.02 and abs(c3.x) < 0.28:
+                return (0.45, 7)
+            return (0.0, 0)
+
+        def m_palms_soles(c3, pn):
+            z = c3.z - dz
+            # Inner palms (down-facing hands) & foot soles
+            if abs(c3.x) >= 0.68 and pn.z < -0.35:
+                return (1.0, 5)
+            if z < 0.025 and pn.z < -0.45:
+                return (0.9, 5)
+            return (0.0, 0)
+
+        def m_nails(c3, pn):
+            z = c3.z - dz
+            # Fingernails (far dorsal tips of fingers & thumb)
+            if abs(c3.x) >= 0.855 and pn.z > 0.45:
+                return (0.9, 2)
+            # Toenails (far front top of toes)
+            if z < 0.032 and c3.y < -0.105 and pn.z > 0.35:
+                return (0.85, 2)
+            return (0.0, 0)
+
+        def m_nipples(c3, pn):
+            # Very subtle anatomical torso landmark shading on male chest only (never harsh, cleanly skin-tintable!)
+            if is_female:
+                return (0.0, 0)
+            z = c3.z - dz
+            d = math.hypot((abs(c3.x) - 0.112) / 0.015, (z - 1.275) / 0.014)
+            if c3.y < -0.06 and d < 1.0:
+                return ((1.0 - d) * 0.75, 3)
+            return (0.0, 0)
+
+        def m_navel(c3, pn):
+            z = c3.z - dz
+            d = math.hypot(c3.x / 0.014, (z - 1.032) / 0.015)
+            if c3.y < -0.05 and d < 1.0:
+                return (1.0 - d, 3)
+            return (0.0, 0)
+
+        masks = raster_masks({
+            "joints": m_joints,
+            "palms": m_palms_soles,
+            "nails": m_nails,
+            "nipples": m_nipples,
+            "navel": m_navel,
+        })
+        w_j = gaussian_blur_2d(masks["joints"], 12.0) * 0.16
+        w_p = gaussian_blur_2d(masks["palms"], 7.0) * 0.14
+        w_n = gaussian_blur_2d(masks["nails"], 1.8) * 0.38
+        w_np = gaussian_blur_2d(masks["nipples"], 3.0) * 0.24
+        w_nv = gaussian_blur_2d(masks["navel"], 3.5) * 0.22
+
+        # Warm vascular joint flush
+        r += w_j * 0.055
+        g -= w_j * 0.018
+        b -= w_j * 0.022
+        # Slightly paler/rosier palms & soles
+        r = r * (1.0 - w_p) + (SKIN_REF_SRGB[0] * 1.12) * w_p
+        g = g * (1.0 - w_p) + (SKIN_REF_SRGB[1] * 1.08) * w_p
+        b = b * (1.0 - w_p) + (SKIN_REF_SRGB[2] * 1.06) * w_p
+        # Subtle natural pale-pinkish nails
+        r = r * (1.0 - w_n) + (SKIN_REF_SRGB[0] * 1.18) * w_n
+        g = g * (1.0 - w_n) + (SKIN_REF_SRGB[1] * 1.16) * w_n
+        b = b * (1.0 - w_n) + (SKIN_REF_SRGB[2] * 1.14) * w_n
+        # Subtle warm-brown anatomical landmarks (navel depth & subtle male pec landmark)
+        r = r * (1.0 - w_np) + (SKIN_REF_SRGB[0] * 0.78) * w_np
+        g = g * (1.0 - w_np) + (SKIN_REF_SRGB[1] * 0.64) * w_np
+        b = b * (1.0 - w_np) + (SKIN_REF_SRGB[2] * 0.62) * w_np
+        r *= (1.0 - w_nv * 0.28)
+        g *= (1.0 - w_nv * 0.34)
+        b *= (1.0 - w_nv * 0.36)
+    else:
+        # Classic AAA 3-zone portrait skin color theory (100% hairless, zero beard/stubble/bangs!)
+        def m_forehead(c3, pn):
+            z = c3.z - dz
+            if z >= 1.648 and c3.y < 0.02:
+                return (min(1.0, (z - 1.648) / 0.045), 8)
+            return (0.0, 0)
+
+        def m_midface_flush(c3, pn):
+            z = c3.z - dz
+            # Cheeks, nose bridge, nose tip, ears
+            if c3.y < -0.025 and 1.572 <= z <= 1.630 and abs(c3.x) <= 0.072:
+                return (0.85, 8)
+            if abs(c3.x) >= 0.068 and 1.570 <= z <= 1.655:
+                return (0.75, 6)
+            return (0.0, 0)
+
+        def m_jaw_zone(c3, pn):
+            z = c3.z - dz
+            if not is_female and c3.y < -0.02 and 1.518 <= z <= 1.568 and abs(c3.x) <= 0.065:
+                return (0.65, 8)
+            return (0.0, 0)
+
+        def m_lips(c3, pn):
+            z = c3.z - dz
+            if abs(c3.x) < 0.028 and c3.y < -0.076 and 1.545 <= z <= 1.569:
+                d = math.hypot(c3.x / 0.027, (z - 1.557) / 0.0115)
+                if d < 1.0:
+                    return (1.0 - d * d, 4)
+            return (0.0, 0)
+
+        def m_lip_crease(c3, pn):
+            z = c3.z - dz
+            if abs(c3.x) < 0.025 and c3.y < -0.072 and 1.554 <= z <= 1.560:
+                return (1.0, 2)
+            return (0.0, 0)
+
+        def m_lashline(c3, pn):
+            z = c3.z - dz
+            if 0.018 <= abs(c3.x) <= 0.048 and c3.y < -0.062 and 1.622 <= z <= 1.644:
+                return (1.0, 3)
+            return (0.0, 0)
+
+        def m_brow_bone_shadow(c3, pn):
+            # Subtle, skin-compatible anatomical brow-arch shadow (soft warm taupe, NOT painted hair!)
+            # Gives natural human expression on the blank base with every hair color!
+            z = c3.z - dz
+            if c3.y < -0.070 and 0.014 <= abs(c3.x) <= 0.056:
+                arch_z = 1.6495 + 0.005 * math.sin(max(0.0, min(1.0, (abs(c3.x) - 0.014) / 0.042)) * math.pi)
+                if is_female:
+                    arch_z += 0.0025
+                dz_b = abs(z - arch_z)
+                band = 0.0055 if not is_female else 0.0042
+                if dz_b < band:
+                    t = 1.0 - (dz_b / band)
+                    return (t * t, 3)
+            return (0.0, 0)
+
+        def m_nostrils(c3, pn):
+            z = c3.z - dz
+            if 0.004 <= abs(c3.x) <= 0.016 and c3.y < -0.088 and 1.576 <= z <= 1.586 and pn.z < -0.25:
+                return (1.0, 2)
+            return (0.0, 0)
+
+        masks = raster_masks({
+            "forehead": m_forehead,
+            "midface": m_midface_flush,
+            "jaw": m_jaw_zone,
+            "lips": m_lips,
+            "lip_crease": m_lip_crease,
+            "lashline": m_lashline,
+            "brow_shadow": m_brow_bone_shadow,
+            "nostrils": m_nostrils,
+        })
+        w_f = gaussian_blur_2d(masks["forehead"], 14.0) * 0.14
+        w_m = gaussian_blur_2d(masks["midface"], 14.0) * (0.18 if is_female else 0.15)
+        w_jw = gaussian_blur_2d(masks["jaw"], 14.0) * 0.10
+        w_lp = gaussian_blur_2d(masks["lips"], 3.5) * (0.56 if is_female else 0.44)
+        w_lc = gaussian_blur_2d(masks["lip_crease"], 1.8) * 0.34
+        w_ls = gaussian_blur_2d(masks["lashline"], 2.4) * (0.28 if is_female else 0.22)
+        w_br = gaussian_blur_2d(masks["brow_shadow"], 3.2) * (0.26 if is_female else 0.28)
+        w_no = gaussian_blur_2d(masks["nostrils"], 2.0) * 0.36
+
+        # Forehead slightly warmer golden-ivory bone highlight
+        r += w_f * 0.032
+        g += w_f * 0.022
+        b -= w_f * 0.008
+        # Midface (cheeks/nose/ears) warm healthy vascular flush
+        r += w_m * 0.068
+        g -= w_m * 0.018
+        b -= w_m * 0.018
+        # Male lower jaw very subtle cool/neutral skin undertone (zero stubble dots)
+        r -= w_jw * 0.024
+        g -= w_jw * 0.014
+        b += w_jw * 0.006
+        # Natural sculpted lips
+        lip_r = SKIN_REF_SRGB[0] * (0.94 if is_female else 0.88)
+        lip_g = SKIN_REF_SRGB[1] * (0.58 if is_female else 0.62)
+        lip_b = SKIN_REF_SRGB[2] * (0.62 if is_female else 0.62)
+        r = r * (1.0 - w_lp) + lip_r * w_lp
+        g = g * (1.0 - w_lp) + lip_g * w_lp
+        b = b * (1.0 - w_lp) + lip_b * w_lp
+        # Inner lip crease + nostril cavity depth
+        r *= (1.0 - w_lc * 0.42 - w_no * 0.45)
+        g *= (1.0 - w_lc * 0.48 - w_no * 0.50)
+        b *= (1.0 - w_lc * 0.48 - w_no * 0.50)
+        # Eyelid lashline depth (makes 3D eyes look deeply set and alive!)
+        r *= (1.0 - w_ls * 0.45)
+        g *= (1.0 - w_ls * 0.50)
+        b *= (1.0 - w_ls * 0.52)
+        # Subtle anatomical brow-arch shadow
+        r *= (1.0 - w_br * 0.34)
+        g *= (1.0 - w_br * 0.38)
+        b *= (1.0 - w_br * 0.42)
+
+    # Calibrate collar-band median cleanly to SKIN_REF so body & head match 0.00 at the neck seam!
+    collar_pts = []
+    kd_col = KDTree(len(collar_coords))
+    for i, c in enumerate(collar_coords):
+        kd_col.insert(c, i)
+    kd_col.balance()
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            co = me.vertices[me.loops[li].vertex_index].co
+            _, _, d = kd_col.find(co)
+            if d < 0.025:
+                px = int(max(0, min(W - 1, uv_data[li].uv.x * W)))
+                py = int(max(0, min(H - 1, (1.0 - uv_data[li].uv.y) * H)))
+                collar_pts.append((py, px))
+    if collar_pts:
+        ys = np.array([p[0] for p in collar_pts])
+        xs = np.array([p[1] for p in collar_pts])
+        mr = float(np.median(r[ys, xs])) or SKIN_REF_SRGB[0]
+        mg = float(np.median(g[ys, xs])) or SKIN_REF_SRGB[1]
+        mb = float(np.median(b[ys, xs])) or SKIN_REF_SRGB[2]
+        r *= SKIN_REF_SRGB[0] / mr
+        g *= SKIN_REF_SRGB[1] / mg
+        b *= SKIN_REF_SRGB[2] / mb
+
+    rgb = np.clip(np.stack([r, g, b], axis=-1), 0.0, 1.0)
+    save_rgb_png(rgb, out_path, colorspace="sRGB")
+    print(f"Wrote upgraded anatomical skin {out_path} ({W}x{H})")
+    return rgb
+
+
+def generate_textures(body_obj, head_obj, eyes_obj, collar_coords, dz, male_normal_img, fem_src_body=None, fem_normal_img=None):
+    """
+    Generate upgraded AAA 512x512 anatomical base skin textures (Male & Female),
+    512x512 tangent normal maps, 256x256 eyes, and 128x128 teeth.
+    """
+    import numpy as np
+
     eyes_obj.hide_render = True
     teeth_obj = bpy.data.objects.get("UnifiedTeeth")
     if teeth_obj:
         teeth_obj.hide_render = True
 
-    print("Baking Cycles AO for UnifiedBody (512x512)...")
-    body_ao_raw = bake_ao_map(body_obj, 512)
-    print("Baking Cycles AO for UnifiedHead (512x512)...")
-    head_ao_raw = bake_ao_map(head_obj, 512)
+    # Ensure Male rest pose (female_base = 0.0)
+    for o in (body_obj, head_obj):
+        if o.data.shape_keys and "female_base" in o.data.shape_keys.key_blocks:
+            o.data.shape_keys.key_blocks["female_base"].value = 0.0
+
+    # --- 1. Male ZBrush Normal-Map Driven Cycles Bakes (100% pixel-exact OrigUV -> UVMap!) ---
+    print("Baking Male ZBrush Normal Map, Cycles AO, and Studio Shading (512x512)...")
+    b_tan_m = bake_cycles_channel(body_obj, "tangent_normal", 512, src_normal_img=male_normal_img, src_uv_name="OrigUV")
+    h_tan_m = bake_cycles_channel(head_obj, "tangent_normal", 512, src_normal_img=male_normal_img, src_uv_name="OrigUV")
+    save_rgb_png(b_tan_m, TEX_DIR / "base_body_normal.png", colorspace="Non-Color")
+    save_rgb_png(h_tan_m, TEX_DIR / "base_head_normal.png", colorspace="Non-Color")
+
+    b_ao_m = bake_cycles_channel(body_obj, "ao", 512, src_normal_img=male_normal_img, src_uv_name="OrigUV")
+    h_ao_m = bake_cycles_channel(head_obj, "ao", 512, src_normal_img=male_normal_img, src_uv_name="OrigUV")
+    b_wn_m = bake_cycles_channel(body_obj, "studio_shade", 512, src_normal_img=male_normal_img, src_uv_name="OrigUV")
+    h_wn_m = bake_cycles_channel(head_obj, "studio_shade", 512, src_normal_img=male_normal_img, src_uv_name="OrigUV")
+
+    build_anatomical_skin_png(
+        body_obj, b_ao_m, b_wn_m, b_tan_m, TEX_DIR / "base_body_skin.png", dz,
+        is_head=False, is_female=False, collar_coords=collar_coords,
+    )
+    build_anatomical_skin_png(
+        head_obj, h_ao_m, h_wn_m, h_tan_m, TEX_DIR / "base_head_skin.png", dz,
+        is_head=True, is_female=False, collar_coords=collar_coords,
+    )
+
+    # --- 2. Female ZBrush Normal-Map Driven Cycles Bakes (female_base = 1.0!) ---
+    if fem_src_body is not None and fem_normal_img is not None:
+        print("Baking Female ZBrush Anatomical Skin Shading (512x512)...")
+        for o in (body_obj, head_obj):
+            if o.data.shape_keys and "female_base" in o.data.shape_keys.key_blocks:
+                o.data.shape_keys.key_blocks["female_base"].value = 1.0
+        # First keep fem_src_body HIDDEN from render so it NEVER occludes self-AO on body_obj / head_obj!
+        fem_src_body.hide_viewport = True
+        fem_src_body.hide_render = True
+        b_ao_f_geo = bake_cycles_channel(body_obj, "ao", 512, src_normal_img=None, src_uv_name="UVMap")
+        h_ao_f_geo = bake_cycles_channel(head_obj, "ao", 512, src_normal_img=None, src_uv_name="UVMap")
+        b_wn_f_geo = bake_cycles_channel(body_obj, "studio_shade", 512, src_normal_img=None, src_uv_name="UVMap")
+        h_wn_f_geo = bake_cycles_channel(head_obj, "studio_shade", 512, src_normal_img=None, src_uv_name="UVMap")
+
+        # Now unhide fem_src_body ONLY for Selected-to-Active transfer of T_Superhero_Female_Normal!
+        fem_src_body.hide_viewport = False
+        fem_src_body.hide_render = False
+        b_wn_f_s2a = bake_cycles_channel(
+            body_obj, "studio_shade", 512, src_normal_img=fem_normal_img, selected_source=fem_src_body,
+            cage_extrusion=0.04, max_ray_distance=0.09,
+        )
+        b_tan_f_s2a = bake_cycles_channel(
+            body_obj, "tangent_normal", 512, src_normal_img=fem_normal_img, selected_source=fem_src_body,
+            cage_extrusion=0.04, max_ray_distance=0.09,
+        )
+        fem_src_body.hide_viewport = True
+        fem_src_body.hide_render = True
+        # Smoothly blend female ZBrush normal detail where Selected-to-Active aligned cleanly
+        n_geo = b_wn_f_geo * 2.0 - 1.0
+        n_s2a = b_wn_f_s2a * 2.0 - 1.0
+        valid_2d = np.clip((np.sum(n_geo * n_s2a, axis=-1) - 0.65) / 0.25, 0.0, 1.0)
+        valid = gaussian_blur_2d(valid_2d, 2.5)[:, :, None]
+        b_wn_f = b_wn_f_geo * (1.0 - valid * 0.78) + b_wn_f_s2a * (valid * 0.78)
+        flat_tan = np.zeros_like(b_tan_f_s2a)
+        flat_tan[:, :, 0] = 0.5
+        flat_tan[:, :, 1] = 0.5
+        flat_tan[:, :, 2] = 1.0
+        b_tan_f = flat_tan * (1.0 - valid * 0.72) + b_tan_f_s2a * (valid * 0.72)
+
+        # For female head, blend subtle softened ZBrush facial detail (eyelids/lips/nostrils/ears) onto female head
+        h_tan_f = flat_tan * 0.45 + h_tan_m * 0.55
+
+        fem_src_body.hide_render = True
+        build_anatomical_skin_png(
+            body_obj, b_ao_f_geo, b_wn_f, b_tan_f, TEX_DIR / "base_body_skin_female.png", dz,
+            is_head=False, is_female=True, collar_coords=collar_coords,
+        )
+        build_anatomical_skin_png(
+            head_obj, h_ao_f_geo, h_wn_f_geo, h_tan_f, TEX_DIR / "base_head_skin_female.png", dz,
+            is_head=True, is_female=True, collar_coords=collar_coords,
+        )
+        # Restore male pose
+        for o in (body_obj, head_obj):
+            if o.data.shape_keys and "female_base" in o.data.shape_keys.key_blocks:
+                o.data.shape_keys.key_blocks["female_base"].value = 0.0
 
     eyes_obj.hide_render = False
     if teeth_obj:
         teeth_obj.hide_render = False
 
-    def make_skin_png(ao_raw, obj, out_path: Path, is_head: bool):
-        H = W = 512
-        arr = np.array(ao_raw, dtype=np.float32).reshape((H, W, 4))
-        # Blender image is bottom-up; flip vertically for PNG top-down
-        arr = arr[::-1, :, :]
-        ao = arr[:, :, 0]
-        # Soft gentle AO curve (keep skin luminous and clean, never muddy!)
-        ao_soft = np.clip(0.84 + 0.19 * ao, 0.78, 1.03)
-
-        # Deterministic subtle micro skin grain (symmetric feel, ultra subtle +/-1.5%)
-        rng = np.random.default_rng(42 if not is_head else 99)
-        grain = rng.normal(0.0, 0.012, size=(H, W)).astype(np.float32)
-
-        # Base skin color centered on SKIN_REF = (196, 132, 109)
-        base_r = np.full((H, W), SKIN_REF_SRGB[0], dtype=np.float32) * ao_soft + grain
-        base_g = np.full((H, W), SKIN_REF_SRGB[1], dtype=np.float32) * ao_soft + grain * 0.85
-        base_b = np.full((H, W), SKIN_REF_SRGB[2], dtype=np.float32) * ao_soft + grain * 0.75
-
-        if is_head:
-            # Subtle anatomical face tone masks derived directly from 3D vertex positions rasterized into UV!
-            # Add gentle natural lip warmth, subtle cheek warmth, subtle upper-eyelid crease (ZERO hair/beard!)
-            lip_mask = np.zeros((H, W), dtype=np.float32)
-            cheek_mask = np.zeros((H, W), dtype=np.float32)
-            eyelid_mask = np.zeros((H, W), dtype=np.float32)
-
-            me = obj.data
-            uv_data = me.uv_layers[0].data
-            for poly in me.polygons:
-                # polygon center in 3D & UV
-                c3 = Vector((0.0, 0.0, 0.0))
-                cu = 0.0
-                cv = 0.0
-                for li in poly.loop_indices:
-                    c3 += me.vertices[me.loops[li].vertex_index].co
-                    cu += uv_data[li].uv.x
-                    cv += uv_data[li].uv.y
-                n = len(poly.loop_indices)
-                c3 /= n
-                cu /= n
-                cv /= n
-                px = int(max(0, min(W - 1, cu * W)))
-                py = int(max(0, min(H - 1, (1.0 - cv) * H)))
-
-                z_rel = c3.z - dz
-                # Lips region (front mouth: |x| < 0.028, y < -0.075, z in [1.545, 1.568])
-                if abs(c3.x) < 0.027 and c3.y < -0.076 and 1.546 <= z_rel <= 1.568:
-                    d = math.hypot(c3.x / 0.027, (z_rel - 1.557) / 0.011)
-                    if d < 1.0:
-                        lip_mask[max(0, py - 4):min(H, py + 5), max(0, px - 4):min(W, px + 5)] = max(
-                            lip_mask[py, px], (1.0 - d)
-                        )
-                # Subtle cheek & nose warmth
-                if 0.025 <= abs(c3.x) <= 0.068 and c3.y < -0.045 and 1.575 <= z_rel <= 1.620:
-                    cheek_mask[max(0, py - 6):min(H, py + 7), max(0, px - 6):min(W, px + 7)] = 1.0
-                # Subtle eyelid lashline depth (NO eyebrows/hair painted)
-                if 0.018 <= abs(c3.x) <= 0.048 and c3.y < -0.062 and 1.618 <= z_rel <= 1.644:
-                    eyelid_mask[max(0, py - 3):min(H, py + 4), max(0, px - 3):min(W, px + 4)] = 1.0
-
-            lip_w = gaussian_blur_2d(lip_mask, 4.5) * 0.42
-            cheek_w = gaussian_blur_2d(cheek_mask, 14.0) * 0.08
-            lid_w = gaussian_blur_2d(eyelid_mask, 3.0) * 0.14
-
-            # Natural lip shade (slightly rosier/deeper skin-compatible tone)
-            base_r = base_r * (1.0 - lip_w) + (SKIN_REF_SRGB[0] * 0.90) * lip_w
-            base_g = base_g * (1.0 - lip_w) + (SKIN_REF_SRGB[1] * 0.64) * lip_w
-            base_b = base_b * (1.0 - lip_w) + (SKIN_REF_SRGB[2] * 0.64) * lip_w
-
-            # Subtle cheek warmth
-            base_r += cheek_w * 0.06
-            base_g -= cheek_w * 0.02
-            base_b -= cheek_w * 0.02
-
-            # Subtle lashline crease depth
-            base_r *= (1.0 - lid_w)
-            base_g *= (1.0 - lid_w)
-            base_b *= (1.0 - lid_w)
-
-        rgb = np.stack([base_r, base_g, base_b], axis=-1)
-        save_rgb_png(rgb, out_path)
-        print(f"Wrote {out_path} ({W}x{H})")
-
-    make_skin_png(body_ao_raw, body_obj, TEX_DIR / "base_body_skin.png", is_head=False)
-    make_skin_png(head_ao_raw, head_obj, TEX_DIR / "base_head_skin.png", is_head=True)
-
-    # Generate crisp 256x256 eyeball texture centered at UV (0.5, 0.5)
+    # --- 3. Crisp 256x256 eyeball texture (clean black pupil + bright white catchlight on iris rim) ---
     S = 256
     yy, xx = np.mgrid[0:S, 0:S].astype(np.float32)
-    # UV (0.5, 0.5) -> pixel (128, 128)
     dx = (xx - 128.0) / 128.0
     dy = (yy - 128.0) / 128.0
     r = np.sqrt(dx * dx + dy * dy)
     ang = np.arctan2(dy, dx)
 
-    # Sclera (bright clean off-white with subtle edge shading)
     sclera_shade = np.clip(1.0 - 0.14 * np.clip((r - 0.25) / 0.75, 0.0, 1.0) ** 1.5, 0.84, 0.99)
     er = sclera_shade * 0.97
     eg = sclera_shade * 0.96
     eb = sclera_shade * 0.95
 
-    # Iris (radius 0.075 .. 0.205 -> realistic human iris proportion on superhero-male eyeball UV!)
     iris_r = 0.205
     pupil_r = 0.082
     limbal = np.exp(-((r - iris_r) / 0.022) ** 2)
     in_iris = np.clip((iris_r - r) / 0.016, 0.0, 1.0)
-    # Radial iris fibers (neutral steel-blue/hazel so tintEyePixels recolors EVERY eye color cleanly!)
     fibers = 0.5 + 0.25 * np.sin(ang * 28.0) + 0.15 * np.sin(ang * 53.0 + 1.3) + 0.10 * np.cos(ang * 17.0 - 0.7)
     rad_grad = 0.75 + 0.35 * np.clip((r - pupil_r) / (iris_r - pupil_r), 0.0, 1.0) * (1.0 - 0.35 * np.clip((r - 0.14) / 0.065, 0.0, 1.0))
     ir_r = np.clip((0.26 + 0.12 * fibers) * rad_grad, 0.0, 1.0)
@@ -561,33 +1001,31 @@ def generate_textures(body_obj, head_obj, eyes_obj, dz):
     eg = eg * (1.0 - in_iris) + ir_g * in_iris
     eb = eb * (1.0 - in_iris) + ir_b * in_iris
 
-    # Limbal ring (subtle dark ring around iris edge)
     er *= (1.0 - 0.55 * limbal)
     eg *= (1.0 - 0.55 * limbal)
     eb *= (1.0 - 0.55 * limbal)
 
-    # Pupil (deep black)
-    in_pupil = np.clip((pupil_r - r) / 0.012, 0.0, 1.0)
-    er = er * (1.0 - in_pupil) + 0.04 * in_pupil
-    eg = eg * (1.0 - in_pupil) + 0.04 * in_pupil
-    eb = eb * (1.0 - in_pupil) + 0.05 * in_pupil
+    # Pure deep-black pupil core (strictly untouched by iris tint)
+    in_pupil = np.clip((pupil_r - r) / 0.008, 0.0, 1.0)
+    er = er * (1.0 - in_pupil) + 0.03 * in_pupil
+    eg = eg * (1.0 - in_pupil) + 0.03 * in_pupil
+    eb = eb * (1.0 - in_pupil) + 0.03 * in_pupil
 
-    # Crisp subtle catchlight upper-left of pupil
-    cl = np.exp(-(((dx + 0.045) ** 2 + (dy + 0.045) ** 2) / (0.024 ** 2)))
-    er = np.clip(er + cl * 0.85, 0.0, 1.0)
-    eg = np.clip(eg + cl * 0.85, 0.0, 1.0)
-    eb = np.clip(eb + cl * 0.88, 0.0, 1.0)
+    # Crisp specular catchlight positioned cleanly in the upper-left iris (outside pupil core r > 0.085)
+    cl = np.exp(-(((dx + 0.088) ** 2 + (dy + 0.072) ** 2) / (0.022 ** 2)))
+    er = np.clip(er + cl * 0.90, 0.0, 1.0)
+    eg = np.clip(eg + cl * 0.90, 0.0, 1.0)
+    eb = np.clip(eb + cl * 0.90, 0.0, 1.0)
 
     eye_rgb = np.stack([er, eg, eb], axis=-1)
     save_rgb_png(eye_rgb, TEX_DIR / "base_eyes.png")
     print(f"Wrote {TEX_DIR / 'base_eyes.png'} (256x256)")
 
-    # Generate clean 128x128 natural ivory teeth texture
+    # --- 4. Clean 128x128 natural ivory teeth texture ---
     T = 128
     ty, tx = np.mgrid[0:T, 0:T].astype(np.float32)
     u = tx / T
     v = ty / T
-    # Subtle vertical tooth divisions & gum-line gradient
     tooth_div = 0.94 + 0.06 * np.abs(np.sin(u * math.pi * 10.0)) ** 0.3
     vert_grad = 0.92 + 0.08 * np.sin(v * math.pi)
     tr = np.clip(0.95 * tooth_div * vert_grad, 0, 1)
@@ -598,7 +1036,8 @@ def generate_textures(body_obj, head_obj, eyes_obj, dz):
     print(f"Wrote {TEX_DIR / 'base_teeth.png'} (128x128)")
 
 
-def assign_pbr_material(obj, mat_name: str, image_path: Path | None, base_color=(0.8, 0.8, 0.8, 1.0), roughness=0.72):
+def assign_pbr_material(obj, mat_name: str, image_path: Path | None, base_color=(0.8, 0.8, 0.8, 1.0),
+                        roughness=0.72, normal_path: Path | None = None, normal_strength=0.42):
     mat = bpy.data.materials.new(name=mat_name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -614,6 +1053,16 @@ def assign_pbr_material(obj, mat_name: str, image_path: Path | None, base_color=
         nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
     else:
         bsdf.inputs["Base Color"].default_value = base_color
+    if normal_path is not None and normal_path.exists():
+        nimg = bpy.data.images.load(str(normal_path), check_existing=True)
+        nimg.colorspace_settings.name = "Non-Color"
+        nimg.pack()
+        ntex = nt.nodes.new("ShaderNodeTexImage")
+        ntex.image = nimg
+        nmap = nt.nodes.new("ShaderNodeNormalMap")
+        nmap.inputs["Strength"].default_value = normal_strength
+        nt.links.new(ntex.outputs["Color"], nmap.inputs["Color"])
+        nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
     obj.data.materials.clear()
     obj.data.materials.append(mat)
     return mat
@@ -947,13 +1396,16 @@ def compute_female_base_morph(arm_male, body_obj, head_obj, eyes_obj, teeth_obj,
         "breast_r": bl_to_gltf(f_bones["breast_r"]),
     }
 
-    # Cleanup imported female reference objects
+    # Keep superhero-female_body hidden until female texture bake finishes, then caller removes it
     bm_f.free()
     for o in list(added_f):
-        if o.name in bpy.data.objects:
+        if o != body_fem and o.name in bpy.data.objects:
             bpy.data.objects.remove(o, do_unlink=True)
-
-    return bone_head_deltas, breast_heads
+    body_fem.parent = None
+    body_fem.hide_viewport = True
+    body_fem.hide_render = True
+    fem_normal_img = bpy.data.images.get("T_Superhero_Female_Normal")
+    return bone_head_deltas, breast_heads, body_fem, fem_normal_img
 
 
 def export_selected_glb(objs, out_path: Path, export_morphs=True):
@@ -1169,6 +1621,21 @@ def render_checkpoint1_previews(arm_male, body_obj, head_obj, eyes_obj, teeth_ob
     if long_hair:
         orig_mats[long_hair] = list(long_hair.data.materials)
 
+    # Render female previews with the dedicated female skin textures!
+    fem_body_mat = assign_pbr_material(
+        body_obj, "PreviewFemaleBody", TEX_DIR / "base_body_skin_female.png", roughness=0.68,
+    )
+    fem_head_mat = assign_pbr_material(
+        head_obj, "PreviewFemaleHead", TEX_DIR / "base_head_skin_female.png", roughness=0.66,
+    )
+    # Restore male mats immediately after constructing female preview mats
+    body_obj.data.materials.clear()
+    for m in orig_mats[body_obj]:
+        body_obj.data.materials.append(m)
+    head_obj.data.materials.clear()
+    for m in orig_mats[head_obj]:
+        head_obj.data.materials.append(m)
+
     def set_mode(female_val: float, clay: bool, hair_obj=None):
         for o in [body_obj, head_obj, eyes_obj, teeth_obj]:
             if o.data.shape_keys and "female_base" in o.data.shape_keys.key_blocks:
@@ -1181,6 +1648,10 @@ def render_checkpoint1_previews(arm_male, body_obj, head_obj, eyes_obj, teeth_ob
             o.data.materials.clear()
             if clay:
                 o.data.materials.append(clay_mat)
+            elif female_val > 0.5 and o == body_obj:
+                o.data.materials.append(fem_body_mat)
+            elif female_val > 0.5 and o == head_obj:
+                o.data.materials.append(fem_head_mat)
             else:
                 for m in mats:
                     o.data.materials.append(m)
@@ -1213,6 +1684,8 @@ def render_checkpoint1_previews(arm_male, body_obj, head_obj, eyes_obj, teeth_ob
     for o in lights + [cam]:
         bpy.data.objects.remove(o, do_unlink=True)
     bpy.data.materials.remove(clay_mat)
+    bpy.data.materials.remove(fem_body_mat)
+    bpy.data.materials.remove(fem_head_mat)
     print(f"Rendered {len(shots)} Checkpoint 1 previews to {out_dir}")
 
 
@@ -1258,23 +1731,49 @@ def main():
     # 4. Build clean watertight UnifiedTeeth submesh recessed inside mouth cavity
     teeth_obj = build_teeth_mesh(arm_male, male_dz)
 
-    # 5. Author dedicated clean non-overlapping 512x512 UVs on UnifiedBody & UnifiedHead
+    # 5. Preserve original artist UV as 'OrigUV' for pixel-exact ZBrush normal transfer, then pack 'UVMap'
+    male_normal_img = bpy.data.images.get("T_Superhero_Male_Normal")
+    for o in (body_obj, head_obj):
+        orig_uv = o.data.uv_layers.new(name="OrigUV")
+        src_uv = o.data.uv_layers["UVMap"]
+        for li in range(len(src_uv.data)):
+            orig_uv.data[li].uv = src_uv.data[li].uv.copy()
+        o.data.uv_layers.active = src_uv
+
     unwrap_body_uvs(body_obj, male_dz)
     unwrap_head_uvs(head_obj, male_dz)
 
-    # 6. Bake Cycles AO + clean neutral skin, eyes, and teeth textures
-    generate_textures(body_obj, head_obj, eyes_obj, male_dz)
-
-    # Assign clean PBR materials with packed textures
-    assign_pbr_material(body_obj, "unified_body_skin", TEX_DIR / "base_body_skin.png", roughness=0.72)
-    assign_pbr_material(head_obj, "unified_head_skin", TEX_DIR / "base_head_skin.png", roughness=0.70)
-    assign_pbr_material(eyes_obj, "unified_eyes", TEX_DIR / "base_eyes.png", roughness=0.18)
-    assign_pbr_material(teeth_obj, "unified_teeth", TEX_DIR / "base_teeth.png", roughness=0.30)
-
-    # 7. Sculpt Female Base Morph (`female_base`) sharing exact vertex topology & 0.0 mm collar lock
-    bone_head_deltas, breast_heads = compute_female_base_morph(
+    # 6. Sculpt Female Base Morph (`female_base`) sharing exact vertex topology & 0.0 mm collar lock
+    bone_head_deltas, breast_heads, fem_src_body, fem_normal_img = compute_female_base_morph(
         arm_male, body_obj, head_obj, eyes_obj, teeth_obj, collar_coords, male_dz
     )
+
+    # 7. Bake AAA realistic Male & Female base skin textures + tangent normal maps + eyes + teeth
+    generate_textures(
+        body_obj, head_obj, eyes_obj, collar_coords, male_dz,
+        male_normal_img=male_normal_img,
+        fem_src_body=fem_src_body,
+        fem_normal_img=fem_normal_img,
+    )
+
+    # Remove temporary female reference & OrigUV before GLB export (keep single clean UVMap!)
+    if fem_src_body.name in bpy.data.objects:
+        bpy.data.objects.remove(fem_src_body, do_unlink=True)
+    for o in (body_obj, head_obj):
+        if "OrigUV" in o.data.uv_layers:
+            o.data.uv_layers.remove(o.data.uv_layers["OrigUV"])
+
+    # Assign clean PBR materials with packed upgraded skin & subtle normal maps
+    assign_pbr_material(
+        body_obj, "unified_body_skin", TEX_DIR / "base_body_skin.png",
+        roughness=0.66, normal_path=TEX_DIR / "base_body_normal.png", normal_strength=0.40,
+    )
+    assign_pbr_material(
+        head_obj, "unified_head_skin", TEX_DIR / "base_head_skin.png",
+        roughness=0.64, normal_path=TEX_DIR / "base_head_normal.png", normal_strength=0.38,
+    )
+    assign_pbr_material(eyes_obj, "unified_eyes", TEX_DIR / "base_eyes.png", roughness=0.16)
+    assign_pbr_material(teeth_obj, "unified_teeth", TEX_DIR / "base_teeth.png", roughness=0.28)
 
     # 8. Export base_body.glb & base_head.glb (with shape keys + exact 71-bone VPG Rig 2.0)
     body_glb = OUT_DIR / "base_body.glb"
@@ -1353,6 +1852,8 @@ def main():
         "textures": {
             "bodySkin": "textures/base_body_skin.png",
             "headSkin": "textures/base_head_skin.png",
+            "bodySkinFemale": "textures/base_body_skin_female.png",
+            "headSkinFemale": "textures/base_head_skin_female.png",
             "eyes": "textures/base_eyes.png",
             "teeth": "textures/base_teeth.png",
         },

@@ -51,14 +51,18 @@ export function planUnifiedLayers(
     if (file) out.push({ file, tint, color });
   };
 
+  const isFemale = u.sex === "female";
+
   if (part === "head") {
-    add(fileOf(manifest.faces, u.face) ?? manifest.textures.headSkin, "skin", state.skin);
+    const defaultHead = (isFemale && manifest.textures.headSkinFemale) || manifest.textures.headSkin;
+    add(fileOf(manifest.faces, u.face) ?? defaultHead, "skin", state.skin);
     if (u.hair) add(fileOf(manifest.hairlines, u.hairline), "hair", state.hairColor);
     add(fileOf(manifest.facialHair, u.facialHair), "hair", state.hairColor);
     return out;
   }
 
-  add(manifest.textures.bodySkin, "skin", state.skin);
+  const defaultBody = (isFemale && manifest.textures.bodySkinFemale) || manifest.textures.bodySkin;
+  add(defaultBody, "skin", state.skin);
   const ink = () => u.tattoos.forEach((id) => add(fileOf(manifest.tattoos, id), "none", null));
   const rank = (category: string) => {
     const at = UNIFIED_LAYER_ORDER.indexOf(category);
