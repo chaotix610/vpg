@@ -13,6 +13,7 @@
     :screen-class="`c2-screen c2-screen--${screen}`"
     :toast-message="toastMessage"
     :toast-error="toastError"
+    @pointermove="ignoreHover = false"
   >
     <!-- Boot error fallback -->
     <div v-if="bootError" class="caw-error" role="alert">
@@ -87,6 +88,7 @@
         :root-scale="screen === 'roster' || screen === 'options'"
         :back-active="isBackFocused"
         @back="handleBackAction"
+        @back-hover="focusBackByMouse"
       />
 
       <!-- ========================================================= SCREEN 0: ROSTER SELECT -->
@@ -109,7 +111,7 @@
           <span class="roster-count">{{ deduplicatedRoster.length }} WRESTLERS</span>
         </div>
 
-        <div class="menu-stack menu-stack--scroll" role="listbox" aria-label="Wrestlers">
+        <div ref="rosterListEl" class="menu-stack menu-stack--scroll" role="listbox" aria-label="Wrestlers">
           <ConfigMenuBar
             v-for="(item, idx) in rosterMenuItems"
             :key="item.key"
@@ -373,6 +375,7 @@
             <span class="game-bar__k">NAME</span>
             <span class="game-bar__v">
               <input
+                ref="profileNameInput"
                 v-model="state.name"
                 type="text"
                 maxlength="28"
@@ -532,6 +535,7 @@
           </div>
 
           <div
+            ref="pickerGridEl"
             class="picker-grid"
             :class="{
               'picker-grid--swatches': picker.isColour,
@@ -539,15 +543,17 @@
             }"
           >
             <button
-              v-for="item in filteredPickerItems"
+              v-for="(item, idx) in filteredPickerItems"
               :key="item.id"
               type="button"
               class="picker-cell"
               :class="{
+                'picker-cell--active': pickerCursor === idx,
                 'picker-cell--current': item.selected,
                 'picker-cell--thumb': !picker.isColour && picker.hasThumbs,
               }"
               :aria-pressed="item.selected"
+              @mouseenter="!ignoreHover && (pickerCursor = idx)"
               @click="choosePickerItem(item)"
             >
               <span
@@ -577,8 +583,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from "vue";
 import { playMenuCue } from "@/audio/menuAudio";
+import {
+  isInteractivePointerTarget,
+  pollGamepadBindings,
+  virtualInputFor,
+  virtualInputForBinding,
+  type VirtualInput,
+} from "@/input/VirtualController";
 import {
   APPEARANCE_LEFT_CATEGORIES,
   APPEARANCE_RIGHT_CATEGORIES,
@@ -802,8 +815,13 @@ function clonePlain<T>(value: T): T {
 
 const stageCanvas = ref<HTMLCanvasElement | null>(null);
 const rosterSearchInput = ref<HTMLInputElement | null>(null);
+const rosterListEl = ref<HTMLDivElement | null>(null);
+const pickerGridEl = ref<HTMLDivElement | null>(null);
+const profileNameInput = ref<HTMLInputElement | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 const kitsLoaded = ref(0);
+const ignoreHover = ref(false);
+const pickerCursor = ref(0);
 
 const dataStore = new Creator2DataStore();
 const stage = shallowRef<Creator2Stage | null>(null);
@@ -903,15 +921,19 @@ const isBackFocused = computed(() => {
 
 const controllerHints = computed<ControllerHintItem[]>(() => {
   if (picker.value) {
-    return [
+    const hints: ControllerHintItem[] = [
+      { icons: ["dPad"], label: "MOVE" },
       { icons: ["a"], label: "SELECT" },
       { icons: ["b"], label: "CLOSE" },
     ];
+    if (picker.value.tabs.length > 1) hints.unshift({ icons: ["l", "r"], label: "TABS" });
+    return hints;
   }
   return [
     { icons: ["dPad"], label: "MOVE" },
     { icons: ["a"], label: "SELECT" },
     { icons: ["b"], label: "BACK" },
+    { icons: ["z"], label: "CAM" },
     { icons: ["c"], label: "ORBIT / ZOOM" },
   ];
 });
@@ -1098,7 +1120,8 @@ function loadRosterWrestlerState(w: DeduplicatedRosterWrestler): void {
   });
 }
 
-function hoverRoster(idx: number): void {
+function hoverRoster(idx: number, fromMouse = true): void {
+  if (fromMouse && ignoreHover.value) return;
   rosterFocusBack.value = false;
   rosterCursor.value = idx;
   const item = rosterMenuItems.value[idx];
@@ -1455,8 +1478,28 @@ const filteredPickerItems = computed(() => {
 function selectPickerTab(tabId: string): void {
   if (!picker.value) return;
   picker.value.activeTab = tabId;
+  const selIdx = filteredPickerItems.value.findIndex((i) => i.selected);
+  pickerCursor.value = selIdx >= 0 ? selIdx : 0;
   playMenuCue("select");
 }
+
+watch(
+  () => picker.value,
+  (p) => {
+    if (!p) return;
+    const selIdx = filteredPickerItems.value.findIndex((i) => i.selected);
+    pickerCursor.value = selIdx >= 0 ? selIdx : 0;
+    void nextTick(() => {
+      pickerGridEl.value?.querySelector(".picker-cell--active")?.scrollIntoView({ block: "nearest" });
+    });
+  },
+);
+
+watch(pickerCursor, () => {
+  void nextTick(() => {
+    pickerGridEl.value?.querySelector(".picker-cell--active")?.scrollIntoView({ block: "nearest" });
+  });
+});
 
 function choosePickerItem(item: PickerOption): void {
   item.apply();
@@ -2697,107 +2740,419 @@ async function onExportGlb(): Promise<void> {
   }
 }
 
-// ------------------------------------------------------------------ keyboard / D-Pad navigation
+// ------------------------------------------------------------------ VirtualController input (keyboard + gamepad + pointer)
 
-function onKeyDown(e: KeyboardEvent): void {
+const CAMERA_INPUTS = new Set<VirtualInput>(["cUp", "cDown", "cLeft", "cRight", "stickUp", "stickDown", "stickLeft", "stickRight"]);
+const REPEATABLE = new Set<VirtualInput>(["up", "down", "left", "right", "l", "r"]);
+const heldCamera = new Set<VirtualInput>();
+
+function focusBackByMouse(): void {
+  if (ignoreHover.value) return;
+  if (screen.value === "roster") rosterFocusBack.value = true;
+  else if (screen.value === "options") optionsFocusBack.value = true;
+  else if (screen.value === "appearance") appearanceFocus.value = { zone: "back" };
+  else if (screen.value === "appearanceDetail") detailFocusBack.value = true;
+  else if (screen.value === "profile") profileFocusBack.value = true;
+}
+
+function scrollActiveRosterIntoView(): void {
+  void nextTick(() => {
+    rosterListEl.value?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  });
+}
+
+function activateProfileCursor(idx: number): void {
+  if (idx === 0) {
+    profileNameInput.value?.focus();
+    profileNameInput.value?.select();
+  } else if (idx === 1) {
+    nudgeProportion("height", 0.02);
+  } else if (idx === 2) {
+    nudgeProportion("bulk", 0.02);
+  } else if (idx === 3) {
+    onSave();
+  } else if (idx === 4) {
+    triggerOpenFile();
+  } else if (idx === 5) {
+    onRandomize();
+  } else if (idx === 6) {
+    void onCapturePng();
+  } else if (idx === 7) {
+    void onExportGlb();
+  } else if (idx === 8 && activeSavedIndex.value >= 0) {
+    deleteCurrentSaved();
+  }
+}
+
+function handlePickerInput(input: VirtualInput, repeat: boolean): void {
+  const p = picker.value;
+  if (!p) return;
+  const items = filteredPickerItems.value;
+  const n = items.length;
+  const cols = p.isColour || p.hasThumbs ? 4 : 3;
+
+  if ((input === "l" || input === "r") && p.tabs.length > 1) {
+    const at = Math.max(0, p.tabs.findIndex((t) => t.id === p.activeTab));
+    const nextTab = p.tabs[(at + (input === "r" ? 1 : -1) + p.tabs.length) % p.tabs.length];
+    selectPickerTab(nextTab.id);
+    return;
+  }
+  if (input === "b" && !repeat) {
+    closePicker();
+    return;
+  }
+  if (input === "a" && !repeat) {
+    const chosen = items[pickerCursor.value];
+    if (chosen) choosePickerItem(chosen);
+    return;
+  }
+  if (!n) return;
+
+  let next = Math.min(n - 1, Math.max(0, pickerCursor.value));
+  if (input === "up") next = Math.max(0, next - cols);
+  else if (input === "down") next = Math.min(n - 1, next + cols);
+  else if (input === "left") next = Math.max(0, next - 1);
+  else if (input === "right") next = Math.min(n - 1, next + 1);
+  else if (input === "l") next = Math.max(0, next - 20);
+  else if (input === "r") next = Math.min(n - 1, next + 20);
+  else return;
+
+  if (next === pickerCursor.value) {
+    playMenuCue("deny");
+    return;
+  }
+  ignoreHover.value = true;
+  pickerCursor.value = next;
+  playMenuCue("move");
+}
+
+function onVirtualInput(input: VirtualInput, repeat: boolean): void {
+  if (CAMERA_INPUTS.has(input)) return;
+  if (repeat && !REPEATABLE.has(input)) return;
+
   if (typing.value) {
-    if (e.key === "Escape") {
+    if (input === "b" && !repeat) {
       (document.activeElement as HTMLElement | null)?.blur?.();
       typing.value = false;
     }
     return;
   }
+
+  if (picker.value) {
+    handlePickerInput(input, repeat);
+    return;
+  }
+
+  if (input === "b" && !repeat) {
+    handleBackAction();
+    return;
+  }
+
+  if (input === "z" && !repeat) {
+    setCamMode(camMode.value === "body" ? "face" : "body");
+    playMenuCue("toggle");
+    return;
+  }
+
+  if ((input === "l" || input === "r") && !repeat) {
+    const dir = input === "r" ? 1 : -1;
+    if (activeRosterWrestler.value && activeRosterWrestler.value.attires.length > 1) {
+      stepWrestlerAttire(dir);
+    }
+    return;
+  }
+
+  const isUp = input === "up";
+  const isDown = input === "down";
+  const isLeft = input === "left";
+  const isRight = input === "right";
+
+  if (screen.value === "roster") {
+    const count = rosterMenuItems.value.length;
+    if (isRight) {
+      if (!rosterFocusBack.value) {
+        ignoreHover.value = true;
+        rosterFocusBack.value = true;
+        playMenuCue("move");
+      }
+      return;
+    }
+    if (isLeft && rosterFocusBack.value) {
+      ignoreHover.value = true;
+      rosterFocusBack.value = false;
+      playMenuCue("move");
+      return;
+    }
+    if (isUp || isDown) {
+      ignoreHover.value = true;
+      rosterFocusBack.value = false;
+      const next = (rosterCursor.value + (isDown ? 1 : -1) + count) % count;
+      hoverRoster(next, false);
+      playMenuCue("move");
+      scrollActiveRosterIntoView();
+      return;
+    }
+    if (input === "a" && !repeat) {
+      if (rosterFocusBack.value) return handleBackAction();
+      activateRoster(rosterCursor.value);
+    }
+    return;
+  }
+
+  if (screen.value === "options") {
+    const count = optionMenuItems.value.length;
+    const curOpt = optionMenuItems.value[optionsCursor.value];
+    if (isUp || isDown) {
+      ignoreHover.value = true;
+      optionsFocusBack.value = false;
+      optionsCursor.value = (optionsCursor.value + (isDown ? 1 : -1) + count) % count;
+      playMenuCue("move");
+      return;
+    }
+    if (isLeft || isRight) {
+      ignoreHover.value = true;
+      if (optionsFocusBack.value) {
+        if (isLeft) {
+          optionsFocusBack.value = false;
+          playMenuCue("move");
+        }
+        return;
+      }
+      if (curOpt?.kind === "attire") {
+        stepWrestlerAttire(isRight ? 1 : -1);
+      } else if (isRight) {
+        optionsFocusBack.value = true;
+        playMenuCue("move");
+      }
+      return;
+    }
+    if (input === "a" && !repeat) {
+      if (optionsFocusBack.value) return handleBackAction();
+      activateOption(optionsCursor.value);
+    }
+    return;
+  }
+
+  if (screen.value === "appearance") {
+    const dir = isUp ? "up" : isDown ? "down" : isLeft ? "left" : isRight ? "right" : null;
+    if (dir) {
+      ignoreHover.value = true;
+      const next = moveAppearanceFocus(appearanceFocus.value, dir);
+      if (next !== appearanceFocus.value) {
+        appearanceFocus.value = next;
+        playMenuCue("move");
+      }
+      return;
+    }
+    if (input === "a" && !repeat) {
+      const f = appearanceFocus.value;
+      if (f.zone === "back") return handleBackAction();
+      const list = f.zone === "left" ? APPEARANCE_LEFT_CATEGORIES : APPEARANCE_RIGHT_CATEGORIES;
+      if (list[f.index]) openAppearanceCategory(list[f.index]);
+    }
+    return;
+  }
+
+  if (screen.value === "appearanceDetail") {
+    const rows = detailRows.value;
+    const n = rows.length;
+    if (isUp) {
+      ignoreHover.value = true;
+      if (detailFocusBack.value) {
+        detailFocusBack.value = false;
+        detailCursor.value = Math.max(0, n - 1);
+      } else if (detailCursor.value === 0) {
+        detailFocusBack.value = true;
+      } else {
+        detailCursor.value -= 1;
+      }
+      playMenuCue("move");
+      return;
+    }
+    if (isDown) {
+      ignoreHover.value = true;
+      if (detailFocusBack.value) {
+        detailFocusBack.value = false;
+        detailCursor.value = 0;
+      } else {
+        detailCursor.value = (detailCursor.value + 1) % Math.max(1, n);
+      }
+      playMenuCue("move");
+      return;
+    }
+    if (isLeft || isRight) {
+      ignoreHover.value = true;
+      if (detailFocusBack.value) {
+        if (isLeft) {
+          detailFocusBack.value = false;
+          playMenuCue("move");
+        }
+        return;
+      }
+      const row = rows[detailCursor.value];
+      if (row?.step) row.step(isRight ? 1 : -1);
+      else if (isRight) {
+        detailFocusBack.value = true;
+        playMenuCue("move");
+      }
+      return;
+    }
+    if (input === "a" && !repeat) {
+      if (detailFocusBack.value) return handleBackAction();
+      const row = rows[detailCursor.value];
+      if (row) activateDetailRow(row);
+    }
+    return;
+  }
+
+  if (screen.value === "profile") {
+    const n = activeSavedIndex.value >= 0 ? 9 : 8;
+    if (isUp) {
+      ignoreHover.value = true;
+      if (profileFocusBack.value) {
+        profileFocusBack.value = false;
+        profileCursor.value = n - 1;
+      } else if (profileCursor.value === 0) {
+        profileFocusBack.value = true;
+      } else {
+        profileCursor.value -= 1;
+      }
+      playMenuCue("move");
+      return;
+    }
+    if (isDown) {
+      ignoreHover.value = true;
+      if (profileFocusBack.value) {
+        profileFocusBack.value = false;
+        profileCursor.value = 0;
+      } else {
+        profileCursor.value = (profileCursor.value + 1) % n;
+      }
+      playMenuCue("move");
+      return;
+    }
+    if (isLeft || isRight) {
+      ignoreHover.value = true;
+      if (profileFocusBack.value) {
+        if (isLeft) {
+          profileFocusBack.value = false;
+          playMenuCue("move");
+        }
+        return;
+      }
+      if (profileCursor.value === 1) nudgeProportion("height", isRight ? 0.02 : -0.02);
+      else if (profileCursor.value === 2) nudgeProportion("bulk", isRight ? 0.02 : -0.02);
+      else if (isRight) {
+        profileFocusBack.value = true;
+        playMenuCue("move");
+      }
+      return;
+    }
+    if (input === "a" && !repeat) {
+      if (profileFocusBack.value) return handleBackAction();
+      activateProfileCursor(profileCursor.value);
+    }
+  }
+}
+
+function onKeyDown(e: KeyboardEvent): void {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+
+  if (typing.value) {
+    if (e.key === "Escape" || e.key === "Enter") {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      typing.value = false;
+    }
+    return;
+  }
+
   if (e.key === "/" && screen.value === "roster" && !picker.value) {
     e.preventDefault();
     rosterSearchInput.value?.focus();
     return;
   }
-  if (e.key === "Escape" || e.key === "Backspace") {
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    handleBackAction();
+
+  // Let keyboard users press Enter/Space on focused HUD buttons or sliders natively
+  if (
+    (e.key === "Enter" || e.key === " ") &&
+    e.target instanceof Element &&
+    e.target.closest(".c2-stage-controls, .morph-panel, .picker-tabs, .picker-close")
+  ) {
     return;
   }
-  if (picker.value) return;
 
-  if (screen.value === "roster") {
-    const count = rosterMenuItems.value.length;
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      hoverRoster((rosterCursor.value + 1) % count);
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      hoverRoster((rosterCursor.value - 1 + count) % count);
-    } else if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      activateRoster(rosterCursor.value);
-    }
-  } else if (screen.value === "options") {
-    const count = optionMenuItems.value.length;
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      optionsCursor.value = (optionsCursor.value + 1) % count;
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      optionsCursor.value = (optionsCursor.value - 1 + count) % count;
-    } else if (e.key === "ArrowLeft" && optionMenuItems.value[optionsCursor.value]?.kind === "attire") {
-      e.preventDefault();
-      stepWrestlerAttire(-1);
-    } else if (e.key === "ArrowRight" && optionMenuItems.value[optionsCursor.value]?.kind === "attire") {
-      e.preventDefault();
-      stepWrestlerAttire(1);
-    } else if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      activateOption(optionsCursor.value);
-    }
-  } else if (screen.value === "appearance") {
-    if (e.key === "ArrowUp") {
-      e.preventDefault();
-      appearanceFocus.value = moveAppearanceFocus(appearanceFocus.value, "up");
-    } else if (e.key === "ArrowDown") {
-      e.preventDefault();
-      appearanceFocus.value = moveAppearanceFocus(appearanceFocus.value, "down");
-    } else if (e.key === "ArrowLeft") {
-      e.preventDefault();
-      appearanceFocus.value = moveAppearanceFocus(appearanceFocus.value, "left");
-    } else if (e.key === "ArrowRight") {
-      e.preventDefault();
-      appearanceFocus.value = moveAppearanceFocus(appearanceFocus.value, "right");
-    } else if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      const f = appearanceFocus.value;
-      if (f.zone === "back") handleBackAction();
-      else {
-        const list = f.zone === "left" ? APPEARANCE_LEFT_CATEGORIES : APPEARANCE_RIGHT_CATEGORIES;
-        if (list[f.index]) openAppearanceCategory(list[f.index]);
-      }
-    }
-  } else if (screen.value === "appearanceDetail") {
-    const rows = detailRows.value;
-    if (!rows.length) return;
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      detailCursor.value = (detailCursor.value + 1) % rows.length;
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      detailCursor.value = (detailCursor.value - 1 + rows.length) % rows.length;
-    } else if (e.key === "ArrowLeft") {
-      e.preventDefault();
-      rows[detailCursor.value]?.step?.(-1);
-    } else if (e.key === "ArrowRight") {
-      e.preventDefault();
-      rows[detailCursor.value]?.step?.(1);
-    } else if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      activateDetailRow(rows[detailCursor.value]);
-    }
+  const input = virtualInputFor(e);
+  if (!input) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (CAMERA_INPUTS.has(input)) heldCamera.add(input);
+  onVirtualInput(input, e.repeat);
+}
+
+function onKeyUp(e: KeyboardEvent): void {
+  const input = virtualInputFor(e);
+  if (input) heldCamera.delete(input);
+}
+
+function onPointerDown(e: PointerEvent): void {
+  if (isInteractivePointerTarget(e)) return;
+  const input = virtualInputFor(e);
+  if (!input) return;
+  e.preventDefault();
+  onVirtualInput(input, false);
+}
+
+function releaseCamera(): void {
+  heldCamera.clear();
+}
+
+let camRaf = 0;
+let lastCamTime = 0;
+function tickCamera(now: number): void {
+  const dt = lastCamTime ? Math.min((now - lastCamTime) / 1000, 0.1) : 0;
+  lastCamTime = now;
+  if (stage.value && heldCamera.size && dt && !typing.value) {
+    const orbit =
+      (heldCamera.has("stickLeft") || heldCamera.has("cLeft") ? 1 : 0) -
+      (heldCamera.has("stickRight") || heldCamera.has("cRight") ? 1 : 0);
+    const zoom =
+      (heldCamera.has("stickDown") || heldCamera.has("cDown") ? 1 : 0) -
+      (heldCamera.has("stickUp") || heldCamera.has("cUp") ? 1 : 0);
+    if (orbit || zoom) stage.value.nudgeCamera(orbit * 2.1 * dt, zoom * 12 * dt);
   }
+  camRaf = requestAnimationFrame(tickCamera);
 }
 
 // ------------------------------------------------------------------ lifecycle
 
+let stopGamepad: (() => void) | null = null;
+
 onMounted(async () => {
   document.addEventListener("keydown", onKeyDown);
+  document.addEventListener("keyup", onKeyUp);
+  window.addEventListener("pointerdown", onPointerDown);
+  window.addEventListener("blur", releaseCamera);
+  stopGamepad = pollGamepadBindings(
+    (binding, repeat) => {
+      const input = virtualInputForBinding(binding);
+      if (!input) return;
+      if (CAMERA_INPUTS.has(input)) heldCamera.add(input);
+      onVirtualInput(input, repeat);
+    },
+    {
+      onRelease(binding) {
+        const input = virtualInputForBinding(binding);
+        if (input) heldCamera.delete(input);
+      },
+      repeat(binding) {
+        const input = virtualInputForBinding(binding);
+        return Boolean(input && REPEATABLE.has(input));
+      },
+    },
+  );
+  camRaf = requestAnimationFrame(tickCamera);
   try {
     const cat = await dataStore.init();
     if (disposed) return;
@@ -2841,6 +3196,11 @@ onBeforeUnmount(() => {
   window.clearTimeout(toastTimer);
   window.clearTimeout(previewTimer);
   document.removeEventListener("keydown", onKeyDown);
+  document.removeEventListener("keyup", onKeyUp);
+  window.removeEventListener("pointerdown", onPointerDown);
+  window.removeEventListener("blur", releaseCamera);
+  stopGamepad?.();
+  cancelAnimationFrame(camRaf);
   stage.value?.dispose();
   stage.value = null;
 });
@@ -3399,7 +3759,8 @@ onBeforeUnmount(() => {
   background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgba(255, 255, 255, 0.35) 3px 5px);
 }
 
-.picker-cell:hover {
+.picker-cell:hover,
+.picker-cell--active {
   background: var(--vpg-cfg-frame-border);
   color: var(--vpg-cfg-text-active);
 }
