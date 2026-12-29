@@ -35,19 +35,6 @@
 
         <template #hud-controls>
           <div class="c2-stage-controls" @mousedown.prevent>
-            <div class="c2-btn-group" role="group" aria-label="Pose">
-              <button
-                v-for="p in poseList"
-                :key="p.id"
-                type="button"
-                class="c2-hud-btn"
-                :aria-pressed="pose === p.id"
-                @click="setPose(p.id)"
-              >
-                {{ p.label }}
-              </button>
-            </div>
-
             <div class="c2-btn-group" role="group" aria-label="Camera">
               <button
                 type="button"
@@ -984,7 +971,6 @@ import {
   JACKET_NAMES,
   MASCOT_HEAD_FOR,
   PANTS_NAMES,
-  POSES,
   SIZES,
   SKIN_COLOURS,
   SPECIAL_HEAD_LABELS,
@@ -1009,7 +995,6 @@ import {
   type Creator2HairEntry,
   type Creator2KitId,
   type Creator2Option,
-  type Creator2PoseId,
   type Creator2State,
   type Creator2TabId,
   type Creator2ViewId,
@@ -1063,7 +1048,6 @@ const kitLoadedTick = ref(0);
 const state = reactive<Creator2State>(newState());
 const savedList = ref<Creator2State[]>(store.get<Creator2State[]>("mine", []));
 const tab = ref<Creator2TabId>("roster");
-const pose = ref<Creator2PoseId>("stand");
 const camMode = ref<Creator2CamMode>("body");
 const view = ref<Creator2ViewId>("tex");
 const rosterQuery = ref("");
@@ -1082,11 +1066,6 @@ const toastError = ref(false);
 let toastTimer: number | null = null;
 let lastBuild: Promise<void> = Promise.resolve();
 let stopGamepad: (() => void) | null = null;
-
-const poseList = (Object.entries(POSES) as Array<[Creator2PoseId, { label: string }]>).map(([id, def]) => ({
-  id,
-  label: def.label,
-}));
 
 const controllerHints: readonly ControllerHintItem[] = [
   { icons: ["stick"], label: "ORBIT / ZOOM" },
@@ -1262,16 +1241,6 @@ function selectTab(next: Creator2TabId): void {
   playMenuCue("move");
   if (panelBody.value) panelBody.value.scrollTop = 0;
   void ensureVisibleKitLoaded();
-}
-
-function setPose(next: Creator2PoseId): void {
-  pose.value = next;
-  if (stage.value) {
-    stage.value.pose = next;
-    stage.value.applyPose();
-    stage.value.frame();
-  }
-  playMenuCue("toggle");
 }
 
 function setCamMode(next: Creator2CamMode): void {

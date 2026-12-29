@@ -8,7 +8,6 @@ import type { Vec3 } from "./creator2Rig";
 export type Creator2KitId = "09" | "10";
 export type Creator2BodySize = "ms" | "mm" | "ml" | "mx";
 export type Creator2MascotId = "mk1" | "mk2" | "mk3";
-export type Creator2PoseId = "stand" | "guard" | "victory" | "tpose";
 export type Creator2ViewId = "tex" | "texlit" | "wire" | "clay" | "claylit";
 export type Creator2CamMode = "body" | "face";
 export type Creator2TabId = "roster" | "head" | "body" | "outfit" | "gear" | "ink" | "extras";
@@ -164,21 +163,6 @@ export const VIEWS: ReadonlyArray<{ id: Creator2ViewId; label: string }> = [
   { id: "clay", label: "Clay" },
   { id: "claylit", label: "Clay Lit" },
 ];
-
-export interface PoseDef {
-  readonly label: string;
-  readonly upperarm?: Vec3;
-  readonly lowerarm?: Vec3;
-  readonly thigh?: Vec3;
-  readonly calf?: Vec3;
-}
-
-export const POSES: Readonly<Record<Creator2PoseId, PoseDef>> = {
-  stand: { label: "Stand", upperarm: [0, 0, -66], lowerarm: [0, -22, 0], thigh: [0, 0, 5] },
-  guard: { label: "Guard", upperarm: [0, -55, -38], lowerarm: [0, -88, 18], thigh: [-14, 0, 9], calf: [20, 0, 0] },
-  victory: { label: "Victory", upperarm: [0, 0, 48], lowerarm: [0, 0, 22], thigh: [0, 0, 8] },
-  tpose: { label: "T-Pose" },
-};
 
 export const SWATCH_COLOURS = [
   "#1a1a1c",

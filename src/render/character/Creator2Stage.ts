@@ -3,6 +3,7 @@
  * posing, and glTF 2.0 GLB exporter for HD Character Creator 2.
  */
 
+import type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
@@ -17,7 +18,6 @@ import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTextur
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
-import { Axis } from "@babylonjs/core/Maths/math.axis";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -27,12 +27,15 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Bone } from "@babylonjs/core/Bones/bone";
 import { Skeleton } from "@babylonjs/core/Bones/skeleton";
 import { Scene } from "@babylonjs/core/scene";
+import { GLTFLoaderAnimationStartMode } from "@babylonjs/loaders/glTF/glTFFileLoader.pure";
+import "@babylonjs/core/Animations/animatable";
 import "@babylonjs/core/Culling/ray";
 import "../registerLoaders";
 
+import { ANIM_DIR, encodePath } from "@/content/animationLibrary";
+import { CREATOR_PREVIEW_ANIMATIONS } from "@/content/characterCatalog";
 import type { ComposedCreator2Image, Creator2DataStore } from "@/content/creator2Data";
 import {
-  VPG2_INDEX,
   VPG2_METRES,
   assembleRig,
   parsePieceGlb,
@@ -42,17 +45,16 @@ import {
 } from "@/content/creator2Rig";
 import {
   NECK_DEFAULT,
-  POSES,
   isKit,
   isMascot,
   planPieces,
   rosterById,
   type Creator2CamMode,
-  type Creator2PoseId,
   type Creator2State,
   type Creator2ViewId,
   type PlannedPiece,
 } from "@/content/creator2Types";
+import { describeAsset, retarget, type LoadedAsset } from "@/render/viewer/retarget";
 
 interface LoadedPiece extends PlannedPiece {
   container: AssetContainer;
@@ -128,11 +130,15 @@ export class Creator2Stage {
   private rig: Vpg2AssembledRig | null = null;
   private skeleton: Skeleton | null = null;
   private bones: Record<string, TransformNode> = {};
+  private rigNodes = new Map<string, TransformNode>();
+  private rigRest = new Map<string, Vector3>();
+  private idleClip: LoadedAsset | null = null;
+  private idleClipPromise: Promise<LoadedAsset | null> | null = null;
+  private idleGroup: AnimationGroup | null = null;
   private buildTicket = 0;
   private lastState: Creator2State | null = null;
   private disposed = false;
 
-  pose: Creator2PoseId = "stand";
   camMode: Creator2CamMode = "body";
   view: Creator2ViewId = "tex";
 
@@ -224,6 +230,12 @@ export class Creator2Stage {
       this.frame();
     });
     this.resizeObserver.observe(canvas);
+
+    void this.ensureIdleClip().then(() => {
+      if (!this.disposed && this.rig && !this.idleGroup) {
+        this.applyIdleAnimation(false);
+      }
+    });
   }
 
   get currentRig(): Vpg2AssembledRig | null {
@@ -327,12 +339,42 @@ export class Creator2Stage {
     const neck = bodyNeck[1] * s.height;
     const face = this.camMode === "face";
     const top = Math.max(neck * 1.24, this.headTop() * s.height);
-    const high = this.pose === "victory" ? Math.max(top, neck * 1.62) : top;
+    const high = top;
     const tall = face ? Math.max(5.5, (top - neck) * 1.7) : high * 1.34;
-    const wide = face ? 5.5 : this.pose === "tpose" ? 22 : this.pose === "victory" ? 15 : 10;
+    const wide = face ? 5.5 : 10;
     const aspect = Math.max(0.2, this.engine.getAspectRatio(this.cam));
     this.cam.target = new Vector3(0, face ? neck + (top - neck) * 0.42 : high * 0.56, 0);
     this.cam.radius = Math.max(tall, wide / aspect) / 2 / Math.tan(this.cam.fov / 2) + (face ? 1.8 : 1.4);
+  }
+
+  private ensureIdleClip(): Promise<LoadedAsset | null> {
+    if (this.idleClip) return Promise.resolve(this.idleClip);
+    if (this.idleClipPromise) return this.idleClipPromise;
+
+    const clipPath = CREATOR_PREVIEW_ANIMATIONS[0]?.clip;
+    if (!clipPath) return Promise.resolve(null);
+
+    this.idleClipPromise = (async () => {
+      const base = import.meta.env.VITE_ASSET_BASE || import.meta.env.BASE_URL;
+      const prefix = base.endsWith("/") ? base : `${base}/`;
+      const url = prefix + encodePath(ANIM_DIR + clipPath);
+      const container = await LoadAssetContainerAsync(url, this.scene, {
+        pluginExtension: ".glb",
+        pluginOptions: { gltf: { animationStartMode: GLTFLoaderAnimationStartMode.NONE } },
+      });
+      if (this.disposed) {
+        container.dispose();
+        return null;
+      }
+      this.idleClip = describeAsset(clipPath, container);
+      return this.idleClip;
+    })().catch((err) => {
+      console.warn("Failed to load idle animation clip:", err);
+      this.idleClipPromise = null;
+      return null;
+    });
+
+    return this.idleClipPromise;
   }
 
   private buildSkeleton(): void {
@@ -344,6 +386,8 @@ export class Creator2Stage {
     this.skeleton?.dispose();
     this.skeleton = new Skeleton("VPG_Rig_2_0", "vpg", this.scene);
     this.bones = {};
+    this.rigNodes = new Map();
+    this.rigRest = new Map();
     const made: Bone[] = [];
     for (const b of this.rig.bones) {
       const node = new TransformNode(b.name, this.scene);
@@ -354,6 +398,8 @@ export class Creator2Stage {
       node.position = at;
       node.rotationQuaternion = q;
       this.bones[b.name] = node;
+      this.rigNodes.set(b.name, node);
+      this.rigRest.set(b.name, at.clone());
       const bone = new Bone(b.name, this.skeleton, b.parent >= 0 ? made[b.parent] : null, Matrix.Compose(Vector3.One(), q, at));
       bone.linkTransformNode(node);
       made.push(bone);
@@ -363,6 +409,10 @@ export class Creator2Stage {
   fitRig(state: Creator2State): void {
     this.lastState = state;
     if (!this.pieces.length || !this.pieces.every((p) => p.src && p.parts) || !this.data.catalog) return;
+    const prevFrame = this.idleGroup ? this.idleGroup.getCurrentFrame() : null;
+    this.idleGroup?.dispose();
+    this.idleGroup = null;
+
     const female = Boolean(rosterById(this.data.catalog, state.body.src)?.female);
     this.rig = assembleRig(
       this.pieces.map((p) => ({ role: p.role, src: p.src!, offset: p.offset })),
@@ -386,33 +436,24 @@ export class Creator2Stage {
       });
     });
     this.holder.scaling.setAll(this.rig.scale / VPG2_METRES);
-    this.applyPose();
+    this.applyIdleAnimation(prevFrame !== null, prevFrame);
   }
 
-  applyPose(): void {
-    if (!this.rig) return;
-    const P = POSES[this.pose];
-    const deg = Math.PI / 180;
-    for (const bone of ["upperarm", "lowerarm", "thigh", "calf"] as const) {
-      for (const [side, s] of [
-        ["l", 1],
-        ["r", -1],
-      ] as const) {
-        const b = this.rig.bones[VPG2_INDEX[`${bone}_${side}`]];
-        const node = this.bones[b.name];
-        if (!node) continue;
-        const rest = Quaternion.FromArray(b.rotation);
-        const up = Quaternion.FromArray(this.rig.bones[b.parent].world);
-        const r = P[bone];
-        if (!r) {
-          node.rotationQuaternion = rest;
-          continue;
-        }
-        const R = Quaternion.RotationAxis(Axis.X, r[0] * deg)
-          .multiply(Quaternion.RotationAxis(Axis.Y, r[1] * deg * s))
-          .multiply(Quaternion.RotationAxis(Axis.Z, r[2] * deg * s));
-        node.rotationQuaternion = Quaternion.Inverse(up).multiply(R).multiply(up).multiply(rest);
-      }
+  private applyIdleAnimation(preserveTime: boolean, prevFrame: number | null = null): void {
+    if (this.disposed || !this.rig || !this.idleClip) return;
+    const frame = preserveTime ? (prevFrame ?? this.idleGroup?.getCurrentFrame() ?? null) : null;
+    this.idleGroup?.dispose();
+    this.idleGroup = null;
+
+    const { group } = retarget(
+      this.idleClip,
+      { nodes: this.rigNodes, rest: this.rigRest },
+      this.scene,
+    );
+    this.idleGroup = group;
+    group.start(true, 1.0, group.from, group.to);
+    if (frame !== null) {
+      group.goToFrame(Math.min(Math.max(frame, group.from), group.to));
     }
   }
 
@@ -768,6 +809,10 @@ export class Creator2Stage {
   dispose(): void {
     this.disposed = true;
     this.resizeObserver.disconnect();
+    this.idleGroup?.dispose();
+    this.idleGroup = null;
+    this.idleClip?.container.dispose();
+    this.idleClip = null;
     for (const p of this.pieces) p.container.dispose();
     this.pieces = [];
     this.skeleton?.dispose();
