@@ -913,18 +913,17 @@ def build_anatomical_skin_png(
     is_head: bool,
     is_female: bool,
     collar_coords,
-    hhh_rgb=None,
-    hhh_mask=None,
+    pos_map=None,
 ):
     """
-    Compose an AAA realistic pro-wrestler blank base skin texture (512x512):
-      - ZBrush sculpted normal-map directional anatomical shading (balanced front/back/top!)
-      - Tangent-normal curvature cavity (warm reddish-brown subsurface creases, raised highlights)
-      - Cycles Ambient Occlusion (sculpted crevices)
-      - Multi-octave organic human skin pores & dermis mottling
-      - 3D-mapped anatomical vascular & surface zones (cheeks/nose/ears/lips/eyelids/brow-shadow
-        on head; shoulders/elbows/knees/knuckles/palms/soles/fingernails/toenails on body)
-      - Exact SKIN_REF calibration & exact collar-seam color continuity
+    Compose a crisp, photorealistic pro-wrestler blank base skin texture (512x512):
+      - 100% pixel-exact ZBrush sculpted normal-map overhead wrestling-arena muscle lighting
+      - Deep normal-derived anatomical curvature grooves (pecs, sternum, 6-pack abs, serratus,
+        clavicles, deltoids, biceps, triceps, traps, lats, quads, teardrops, kneecaps, calves)
+      - Triple H measured 3-stop photographic skin ramp with strong warm subsurface saturation
+        in muscle shadows (R/G ~ 1.88, R/B ~ 2.46) so muscles stay bold & warm even under Fair tint!
+      - Sub-pixel 3D-mapped realistic male nipples & navel (from pos_map) and 3-zone portrait head
+      - Exact collar-band color continuity between body and head
     """
     import numpy as np
 
@@ -937,78 +936,142 @@ def build_anatomical_skin_png(
     N = N / nlen
     nx, ny, nz = N[:, :, 0], N[:, :, 1], N[:, :, 2]
 
-    # Balanced overhead pro-wrestling arena anatomical wrap shading:
-    # Overhead key (0, -0.30, 0.95) + balanced back-top fill (0, +0.30, 0.95) ->
-    # defines pecs, abs, ribs, delts, biceps, traps, lats, spine groove, glutes, quads, calves,
-    # cheekbones, brow, nose, lips, and chin symmetrically without darkening the back!
+    # Overhead pro-wrestling arena keylight:
+    # Strong top-down + angled front/back directional shading so upper pecs, delts, upper abs,
+    # biceps, traps, lats, and quads catch bright sunlit highlights while under-pecs, ab grooves,
+    # serratus, clavicles, and thigh sweeps drop cleanly into rich warm shadow!
     up_dot = np.clip(nz * 0.5 + 0.5, 0.0, 1.0)
-    front_top = np.clip((-ny * 0.35 + nz * 0.94) * 0.5 + 0.5, 0.0, 1.0)
-    back_top = np.clip((ny * 0.35 + nz * 0.94) * 0.5 + 0.5, 0.0, 1.0)
-    # Use whichever side faces front/back so both front torso and back torso stay equally sculptural
-    side_sculpt = np.where(ny < 0.0, front_top, back_top)
-    sculpt_light = 0.55 * up_dot + 0.45 * side_sculpt
+    front_key = np.clip((-ny * 0.42 + nz * 0.91) * 0.5 + 0.5, 0.0, 1.0)
+    back_key = np.clip((ny * 0.42 + nz * 0.91) * 0.5 + 0.5, 0.0, 1.0)
+    side_sculpt = np.where(ny < 0.0, front_key, back_key)
+    sculpt_light = 0.48 * up_dot + 0.52 * side_sculpt
 
-    # Extract high-frequency micro-sculpt detail from the world normal & tangent normal:
-    # High-pass of sculpt_light captures muscles, ribs, knuckles, nails, eyelids, philtrum, ears!
-    sculpt_low = gaussian_blur_2d(sculpt_light, 10.0)
-    sculpt_detail = sculpt_light - sculpt_low
+    # Multi-scale ZBrush muscle relief (medium muscle mounds + crisp muscle-edge crevices!)
+    sculpt_broad = gaussian_blur_2d(sculpt_light, 16.0)
+    sculpt_med = gaussian_blur_2d(sculpt_light, 5.0)
+    muscle_mounds = sculpt_light - sculpt_broad
+    muscle_fine = sculpt_light - sculpt_med
 
-    # Tangent normal curvature (divergence of tangent XY -> negative in creases/grooves, positive on ridges!)
+    # Tangent normal curvature (negative in muscle grooves/crevices, positive on ridges!)
     tn = tan_nrm_rgb * 2.0 - 1.0
     dx_t = np.gradient(tn[:, :, 0], axis=1)
     dy_t = np.gradient(tn[:, :, 1], axis=0)
-    curv = np.clip(-(dx_t + dy_t) * 1.4, -0.35, 0.35)
-    curv_soft = gaussian_blur_2d(curv, 1.2)
+    curv_fine = gaussian_blur_2d(np.clip(-(dx_t + dy_t) * 1.8, -0.55, 0.55), 1.0)
+    curv_broad = gaussian_blur_2d(np.clip(-(dx_t + dy_t) * 2.6, -0.60, 0.60), 3.2)
 
-    # Combine macro AO + anatomical directional shading + fine ZBrush muscle/feature detail
-    # For Male Body: bold, sculptural pro-wrestler muscle relief (inspired by Triple H!) with sunlit
-    # upper-muscle highlights and rich warm anatomical grooves (never muddy gray!)
-    detail_gain = 0.44 if (not is_female and not is_head) else (0.30 if not is_female else 0.22)
-    ao_gain = 0.30 if (not is_female and not is_head) else (0.24 if not is_female else 0.21)
-    curv_gain = 0.30 if (not is_female and not is_head) else (0.22 if not is_female else 0.16)
+    if (not is_head) and (not is_female):
+        # Male Body: bold, crisp Triple-H photographic muscle definition!
+        # Compute shading scalar s in [0, 1] (0.0 = deep muscle crease, 0.52 = midtone, 1.0 = sunlit highlight)
+        s = (
+            0.52
+            + (ao - 0.88) * 0.95
+            + (sculpt_light - 0.56) * 0.68
+            + muscle_mounds * 1.15
+            + muscle_fine * 0.55
+            + curv_broad * 1.05
+            + curv_fine * 0.45
+        )
+        # Mild S-curve contrast boost so muscle highlights pop and creases read crisply in unlit TEX mode!
+        s = np.clip(s, 0.0, 1.0)
+        s = np.clip(0.5 + (s - 0.5) * 1.18, 0.0, 1.0)
 
-    shade = (
-        (1.0 - ao_gain) + ao_gain * ao
-        + (sculpt_light - 0.52) * (0.20 if (not is_female and not is_head) else (0.14 if not is_female else 0.11))
-        + sculpt_detail * detail_gain
-        + curv_soft * curv_gain
-    )
-    shade = np.clip(shade, 0.64, 1.24)
+        # Triple H measured 3-stop photographic skin ramp (warm saturated sienna shadows -> luminous highlights!)
+        # Stops calibrated so under Fair tint (#f3c9a8), highlights stay crisp (~236,192,163) without clipping
+        # and muscle shadows stay rich warm cinnamon-peach (~159,103,80) — matching Triple H side-by-side!
+        c_shad = np.array([128.0 / 255.0, 68.0 / 255.0, 52.0 / 255.0], dtype=np.float32)   # R/G=1.88, R/B=2.46
+        c_mid  = np.array([169.0 / 255.0, 108.0 / 255.0, 86.0 / 255.0], dtype=np.float32)  # R/G=1.56, R/B=1.97
+        c_high = np.array([194.0 / 255.0, 129.0 / 255.0, 107.0 / 255.0], dtype=np.float32) # R/G=1.50, R/B=1.81
 
-    # Subsurface scatter warmth in cavities/creases: crevices shift warm reddish-sienna (real living muscle!)
-    crevice = np.clip((0.93 - ao) * 1.65 + np.clip(-curv_soft, 0.0, 0.35) * 2.1, 0.0, 1.0)
+        lo_t = np.clip(s * 2.0, 0.0, 1.0)
+        hi_t = np.clip((s - 0.5) * 2.0, 0.0, 1.0)
+        # Smooth ease between shadow -> mid -> highlight
+        r = np.where(s < 0.5, c_shad[0] + (c_mid[0] - c_shad[0]) * lo_t, c_mid[0] + (c_high[0] - c_mid[0]) * hi_t)
+        g = np.where(s < 0.5, c_shad[1] + (c_mid[1] - c_shad[1]) * lo_t, c_mid[1] + (c_high[1] - c_mid[1]) * hi_t)
+        b = np.where(s < 0.5, c_shad[2] + (c_mid[2] - c_shad[2]) * lo_t, c_mid[2] + (c_high[2] - c_mid[2]) * hi_t)
 
-    # Clean organic skin pores (drastically reduced coarse mottling -> crisp luminous pro-wrestler skin, zero mud!)
-    seed = (101 if is_head else 41) + (500 if is_female else 0)
-    n_coarse, n_mid, n_fine = make_fbm_noise(H, W, seed)
-    pore_amp = 0.0085 if not is_female else 0.0065
-    mottle_amp = 0.0065 if not is_female else 0.0055
-    dr_mottle = n_coarse * mottle_amp + n_mid * 0.0055 + n_fine * pore_amp
-    dg_mottle = n_coarse * (mottle_amp * 0.65) + n_mid * 0.0045 + n_fine * (pore_amp * 0.90)
-    db_mottle = -n_coarse * (mottle_amp * 0.40) + n_mid * 0.0040 + n_fine * (pore_amp * 0.80)
+        # Ultra-clean subtle skin pores ONLY (zero muddy coarse blotches!)
+        _, n_mid, n_fine = make_fbm_noise(H, W, 41)
+        r += n_mid * 0.0030 + n_fine * 0.0065
+        g += n_mid * 0.0024 + n_fine * 0.0058
+        b += n_mid * 0.0020 + n_fine * 0.0050
 
-    # Base skin RGB centered on SKIN_REF = (196, 132, 109)
-    r = np.full((H, W), SKIN_REF_SRGB[0], dtype=np.float32) * shade + dr_mottle
-    g = np.full((H, W), SKIN_REF_SRGB[1], dtype=np.float32) * (shade - crevice * 0.058) + dg_mottle
-    b = np.full((H, W), SKIN_REF_SRGB[2], dtype=np.float32) * (shade - crevice * 0.075) + db_mottle
+        # Sub-pixel accurate 3D anatomical landmarks from pos_map (crisp nipples, navel, & pec/ab emphasis!)
+        if pos_map is not None:
+            px = pos_map[:, :, 0]
+            py = pos_map[:, :, 1]
+            pz = pos_map[:, :, 2] - dz
+            ax = np.abs(px)
+            front = (py < -0.045)
 
-    # Blend Triple H's real photographic muscle shading & natural chest/ab/back/arm definition onto Male Body!
-    if (not is_head) and (not is_female) and hhh_rgb is not None and hhh_mask is not None:
-        # Normalize HHH's median skin color cleanly onto SKIN_REF so it merges seamlessly with limbs & collar
-        valid_px = hhh_mask > 0.45
-        if np.any(valid_px):
-            hr_med = float(np.median(hhh_rgb[valid_px, 0])) or SKIN_REF_SRGB[0]
-            hg_med = float(np.median(hhh_rgb[valid_px, 1])) or SKIN_REF_SRGB[1]
-            hb_med = float(np.median(hhh_rgb[valid_px, 2])) or SKIN_REF_SRGB[2]
-            hhh_r = np.clip(hhh_rgb[:, :, 0] * (SKIN_REF_SRGB[0] / hr_med), 0.0, 1.0)
-            hhh_g = np.clip(hhh_rgb[:, :, 1] * (SKIN_REF_SRGB[1] / hg_med), 0.0, 1.0)
-            hhh_b = np.clip(hhh_rgb[:, :, 2] * (SKIN_REF_SRGB[2] / hb_med), 0.0, 1.0)
-            # Re-inject crisp 512x512 ZBrush high-frequency muscle/pore detail on top of Triple H's photographic shading!
-            hf = np.clip(1.0 + sculpt_detail * 0.24 + curv_soft * 0.16, 0.85, 1.15)
-            w_hhh = np.clip(hhh_mask * 0.72, 0.0, 0.76)
-            r = r * (1.0 - w_hhh) + (hhh_r * hf + dr_mottle * 0.7) * w_hhh
-            g = g * (1.0 - w_hhh) + (hhh_g * hf + dg_mottle * 0.7) * w_hhh
-            b = b * (1.0 - w_hhh) + (hhh_b * hf + db_mottle * 0.7) * w_hhh
+            # Extra anatomical pec-under-shadow & sternum cleft polish (aligned to UnifiedBody's exact 3D chest!)
+            # Lower pec curve: z drops from ~1.258 at sternum to ~1.242 at x=0.10 then rises toward armpit at x=0.17
+            pec_bottom_z = 1.242 + 0.016 * ((ax - 0.095) / 0.085) ** 2
+            under_pec = np.exp(-((pz - (pec_bottom_z - 0.010)) / 0.016) ** 2) * np.clip(1.0 - np.abs(ax - 0.095) / 0.085, 0.0, 1.0)
+            under_pec = np.where(front & (ax > 0.012) & (ax < 0.185), under_pec, 0.0)
+            # Sternum vertical cleft between left & right pecs (z in [1.255, 1.365], |x| < 0.020)
+            sternum = np.exp(-(ax / 0.012) ** 2) * np.clip(1.0 - np.abs(pz - 1.310) / 0.062, 0.0, 1.0)
+            sternum = np.where(front, sternum, 0.0)
+            # Subtle upper-pec highlight glow (gives that unmistakable Triple H muscular fullness!)
+            pec_hi = np.exp(-(((ax - 0.095) / 0.058) ** 2 + ((pz - 1.305) / 0.042) ** 2))
+            pec_hi = np.where(front, pec_hi, 0.0)
+
+            w_shad = np.clip(under_pec * 0.42 + sternum * 0.34, 0.0, 0.55)
+            r = r * (1.0 - w_shad) + c_shad[0] * w_shad
+            g = g * (1.0 - w_shad) + c_shad[1] * w_shad
+            b = b * (1.0 - w_shad) + c_shad[2] * w_shad
+
+            w_hi = np.clip(pec_hi * 0.30, 0.0, 0.32)
+            r = r * (1.0 - w_hi) + c_high[0] * w_hi
+            g = g * (1.0 - w_hi) + c_high[1] * w_hi
+            b = b * (1.0 - w_hi) + c_high[2] * w_hi
+
+            # Realistic Triple-H nipples on the lower-outer pec curve (|x|=0.106, z_rel=1.268)
+            d_nip = np.sqrt(((ax - 0.106) / 0.0125) ** 2 + ((pz - 1.268) / 0.0110) ** 2)
+            w_areola = np.where(front, np.clip(1.0 - d_nip * d_nip, 0.0, 1.0), 0.0)
+            w_nip_core = np.where(front, np.clip(1.0 - (d_nip / 0.42) ** 2, 0.0, 1.0), 0.0)
+            nip_rgb = np.array([124.0 / 255.0, 68.0 / 255.0, 56.0 / 255.0], dtype=np.float32)
+            core_rgb = np.array([98.0 / 255.0, 50.0 / 255.0, 42.0 / 255.0], dtype=np.float32)
+            r = r * (1.0 - w_areola * 0.62) + nip_rgb[0] * (w_areola * 0.62)
+            g = g * (1.0 - w_areola * 0.62) + nip_rgb[1] * (w_areola * 0.62)
+            b = b * (1.0 - w_areola * 0.62) + nip_rgb[2] * (w_areola * 0.62)
+            r = r * (1.0 - w_nip_core * 0.45) + core_rgb[0] * (w_nip_core * 0.45)
+            g = g * (1.0 - w_nip_core * 0.45) + core_rgb[1] * (w_nip_core * 0.45)
+            b = b * (1.0 - w_nip_core * 0.45) + core_rgb[2] * (w_nip_core * 0.45)
+
+            # Crisp realistic navel at x=0, z_rel=1.036
+            d_nav = np.sqrt((ax / 0.0085) ** 2 + ((pz - 1.036) / 0.0115) ** 2)
+            w_nav = np.where(front, np.clip(1.0 - d_nav * d_nav, 0.0, 1.0), 0.0)
+            r = r * (1.0 - w_nav * 0.50) + (c_shad[0] * 0.72) * (w_nav * 0.50)
+            g = g * (1.0 - w_nav * 0.50) + (c_shad[1] * 0.68) * (w_nav * 0.50)
+            b = b * (1.0 - w_nav * 0.50) + (c_shad[2] * 0.66) * (w_nav * 0.50)
+    else:
+        # Head (Male/Female) & Female Body: clean, luminous skin matched to the exact same warm palette!
+        detail_gain = 0.28 if not is_female else 0.22
+        ao_gain = 0.24 if not is_female else 0.21
+        curv_gain = 0.22 if not is_female else 0.16
+
+        shade = (
+            (1.0 - ao_gain) + ao_gain * ao
+            + (sculpt_light - 0.52) * (0.15 if not is_female else 0.11)
+            + muscle_fine * detail_gain
+            + curv_fine * curv_gain
+        )
+        shade = np.clip(shade, 0.68, 1.18)
+        crevice = np.clip((0.93 - ao) * 1.65 + np.clip(-curv_fine, 0.0, 0.35) * 2.0, 0.0, 1.0)
+
+        seed = (101 if is_head else 41) + (500 if is_female else 0)
+        n_coarse, n_mid, n_fine = make_fbm_noise(H, W, seed)
+        pore_amp = 0.0070 if not is_female else 0.0060
+        mottle_amp = 0.0040 if not is_female else 0.0045
+        dr_mottle = n_coarse * mottle_amp + n_mid * 0.0040 + n_fine * pore_amp
+        dg_mottle = n_coarse * (mottle_amp * 0.65) + n_mid * 0.0032 + n_fine * (pore_amp * 0.90)
+        db_mottle = -n_coarse * (mottle_amp * 0.40) + n_mid * 0.0028 + n_fine * (pore_amp * 0.80)
+
+        # Match Triple H warm midtone on Male Head (169,108,86) so collar blends 0.00 with Male Body!
+        ref_rgb = (169.0 / 255.0, 108.0 / 255.0, 86.0 / 255.0) if not is_female else SKIN_REF_SRGB
+        r = np.full((H, W), ref_rgb[0], dtype=np.float32) * shade + dr_mottle
+        g = np.full((H, W), ref_rgb[1], dtype=np.float32) * (shade - crevice * 0.060) + dg_mottle
+        b = np.full((H, W), ref_rgb[2], dtype=np.float32) * (shade - crevice * 0.078) + db_mottle
 
     # --- 3D-mapped Anatomical Color Zones ---
     me = obj.data
@@ -1077,16 +1140,12 @@ def build_anatomical_skin_png(
             return (0.0, 0)
 
         def m_nipples(c3, pn):
-            # Very subtle anatomical torso landmark shading on male chest only (never harsh, cleanly skin-tintable!)
-            if is_female:
-                return (0.0, 0)
-            z = c3.z - dz
-            d = math.hypot((abs(c3.x) - 0.112) / 0.015, (z - 1.275) / 0.014)
-            if c3.y < -0.06 and d < 1.0:
-                return ((1.0 - d) * 0.75, 3)
+            # Male nipples are rendered at sub-pixel precision via pos_map above; skip coarse poly mask
             return (0.0, 0)
 
         def m_navel(c3, pn):
+            if not is_female:
+                return (0.0, 0)
             z = c3.z - dz
             d = math.hypot(c3.x / 0.014, (z - 1.032) / 0.015)
             if c3.y < -0.05 and d < 1.0:
@@ -1255,14 +1314,16 @@ def build_anatomical_skin_png(
                 py = int(max(0, min(H - 1, (1.0 - uv_data[li].uv.y) * H)))
                 collar_pts.append((py, px))
     if collar_pts:
+        # Calibrate collar-band median cleanly to target skin ref (Triple H warm midtone on Male, SKIN_REF on Female)
+        target_col = (169.0 / 255.0, 108.0 / 255.0, 86.0 / 255.0) if not is_female else SKIN_REF_SRGB
         ys = np.array([p[0] for p in collar_pts])
         xs = np.array([p[1] for p in collar_pts])
-        mr = float(np.median(r[ys, xs])) or SKIN_REF_SRGB[0]
-        mg = float(np.median(g[ys, xs])) or SKIN_REF_SRGB[1]
-        mb = float(np.median(b[ys, xs])) or SKIN_REF_SRGB[2]
-        r *= SKIN_REF_SRGB[0] / mr
-        g *= SKIN_REF_SRGB[1] / mg
-        b *= SKIN_REF_SRGB[2] / mb
+        mr = float(np.median(r[ys, xs])) or target_col[0]
+        mg = float(np.median(g[ys, xs])) or target_col[1]
+        mb = float(np.median(b[ys, xs])) or target_col[2]
+        r *= target_col[0] / mr
+        g *= target_col[1] / mg
+        b *= target_col[2] / mb
 
     rgb = np.clip(np.stack([r, g, b], axis=-1), 0.0, 1.0)
     save_rgb_png(rgb, out_path, colorspace="sRGB")
@@ -1299,14 +1360,13 @@ def generate_textures(body_obj, head_obj, eyes_obj, collar_coords, dz, male_norm
     b_wn_m = bake_cycles_channel(body_obj, "studio_shade", 512, src_normal_img=male_normal_img, src_uv_name="OrigUV")
     h_wn_m = bake_cycles_channel(head_obj, "studio_shade", 512, src_normal_img=male_normal_img, src_uv_name="OrigUV")
 
-    # Bake exact 3D position map on UnifiedBody (used for Triple H muscle alignment + crisp brief-cut trunks!)
+    # Bake exact 3D position map on UnifiedBody (used for sub-pixel chest landmarks + crisp brief-cut trunks!)
     b_pos_m = bake_position_map(body_obj, 512)
-    hhh_rgb, hhh_mask = bake_hhh_muscle_reference(body_obj, b_pos_m, dz, 512)
 
     build_anatomical_skin_png(
         body_obj, b_ao_m, b_wn_m, b_tan_m, TEX_DIR / "base_body_skin.png", dz,
         is_head=False, is_female=False, collar_coords=collar_coords,
-        hhh_rgb=hhh_rgb, hhh_mask=hhh_mask,
+        pos_map=b_pos_m,
     )
     build_anatomical_skin_png(
         head_obj, h_ao_m, h_wn_m, h_tan_m, TEX_DIR / "base_head_skin.png", dz,
