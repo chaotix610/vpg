@@ -30,11 +30,14 @@ from mathutils.kdtree import KDTree
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SRC_MALE = REPO_ROOT / "public/assets/characters/models/quarternius/base-characters/superhero-male.glb"
 SRC_FEMALE = REPO_ROOT / "public/assets/characters/models/quarternius/base-characters/superhero-female.glb"
+SRC_HHH = REPO_ROOT / "public/assets/characters/models/HD_Characters/HHH.glb"
+SRC_AUSTIN = REPO_ROOT / "public/assets/characters/models/steve-austin.glb"
 SRC_HAIR_SHORT = REPO_ROOT / "public/assets/characters/models/quarternius/hairstyles/hair-simple-parted.glb"
 SRC_HAIR_LONG = REPO_ROOT / "public/assets/characters/models/quarternius/hairstyles/hair-long.glb"
 
 OUT_DIR = REPO_ROOT / "public/assets/characters/creator2/unified"
 TEX_DIR = OUT_DIR / "textures"
+CLOTHING_LAYER_DIR = OUT_DIR / "clothing_layers"
 MORPH_BODY_DIR = OUT_DIR / "morphs/body"
 MORPH_HEAD_DIR = OUT_DIR / "morphs/head"
 HAIR_DIR = OUT_DIR / "hair"
@@ -54,7 +57,7 @@ def linear_to_srgb(c: float) -> float:
 
 
 def ensure_dirs():
-    for d in [OUT_DIR, TEX_DIR, MORPH_BODY_DIR, MORPH_HEAD_DIR, HAIR_DIR, BLEND_OUT.parent]:
+    for d in [OUT_DIR, TEX_DIR, CLOTHING_LAYER_DIR, MORPH_BODY_DIR, MORPH_HEAD_DIR, HAIR_DIR, BLEND_OUT.parent]:
         d.mkdir(parents=True, exist_ok=True)
 
 
@@ -346,6 +349,377 @@ def build_teeth_mesh(arm_obj, dz):
     return teeth_obj
 
 
+def save_rgba_png(rgba_float, out_path: Path, colorspace="sRGB"):
+    """Save top-down HxWx4 float [0,1] numpy array as RGBA PNG with transparency."""
+    import numpy as np
+    H, W, _ = rgba_float.shape
+    flipped = np.clip(rgba_float[::-1, :, :], 0.0, 1.0).astype(np.float32)
+    img = bpy.data.images.new(out_path.stem, width=W, height=H, alpha=True, float_buffer=False)
+    img.colorspace_settings.name = colorspace
+    img.pixels.foreach_set(flipped.ravel())
+    img.filepath_raw = str(out_path)
+    img.file_format = "PNG"
+    img.save()
+    bpy.data.images.remove(img)
+
+
+def bake_position_map(obj, tex_size=512):
+    """Bake exact 3D world-space (X, Y, Z) per texel on obj's UVMap into a float32 HxWx3 numpy array."""
+    import numpy as np
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 1
+    scene.cycles.use_denoising = False
+
+    # Encode (x+2)/4, (y+2)/4, (z+0.5)/4 into [0,1] float buffer
+    img = bpy.data.images.new(f"pos_{obj.name}", width=tex_size, height=tex_size, alpha=False, float_buffer=True)
+    img.colorspace_settings.name = "Non-Color"
+    mat = bpy.data.materials.new(name=f"BakePos_{obj.name}")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out_n = nt.nodes.new("ShaderNodeOutputMaterial")
+    em_n = nt.nodes.new("ShaderNodeEmission")
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    vadd = nt.nodes.new("ShaderNodeVectorMath")
+    vadd.operation = "ADD"
+    vadd.inputs[1].default_value = (2.0, 2.0, 0.5)
+    vscale = nt.nodes.new("ShaderNodeVectorMath")
+    vscale.operation = "SCALE"
+    vscale.inputs["Scale"].default_value = 0.25
+    tex_n = nt.nodes.new("ShaderNodeTexImage")
+    tex_n.image = img
+    nt.links.new(geom.outputs["Position"], vadd.inputs[0])
+    nt.links.new(vadd.outputs["Vector"], vscale.inputs[0])
+    nt.links.new(vscale.outputs["Vector"], em_n.inputs["Color"])
+    nt.links.new(em_n.outputs["Emission"], out_n.inputs["Surface"])
+    nt.nodes.active = tex_n
+
+    old_mats = list(obj.data.materials)
+    obj.data.materials.clear()
+    obj.data.materials.append(mat)
+    obj.data.uv_layers.active = obj.data.uv_layers["UVMap"]
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    scene.render.bake.use_selected_to_active = False
+    scene.render.bake.margin = 2
+    bpy.ops.object.bake(type="EMIT")
+
+    raw = np.array(img.pixels[:], dtype=np.float32).reshape((tex_size, tex_size, 4))[::-1, :, :3]
+    pos = raw * 4.0 - np.array([2.0, 2.0, 0.5], dtype=np.float32)
+
+    obj.data.materials.clear()
+    for m in old_mats:
+        obj.data.materials.append(m)
+    bpy.data.materials.remove(mat)
+    bpy.data.images.remove(img)
+    return pos
+
+
+def bake_hhh_muscle_reference(body_obj, pos_map, dz, tex_size=512):
+    """
+    Import Triple H (`HHH.glb`), strip dark cloth stripes (trunks bottom band on Body,
+    black elbow stripe on Arm), align HHH's torso & upper arms cleanly to UnifiedBody,
+    and bake Triple H's authentic photographic muscle shading onto UnifiedBody's 512x512 UVMap!
+    Returns (hhh_rgb_srgb, hhh_weight_mask) where hhh_weight_mask is in [0, 1].
+    """
+    import numpy as np
+
+    if not SRC_HHH.exists():
+        return None, None
+
+    added = import_glb(SRC_HHH)
+    hhh_body = next((o for o in added if o.type == "MESH" and o.name.endswith("_Body")), None)
+    hhh_arm = next((o for o in added if o.type == "MESH" and o.name.endswith("_Arm")), None)
+    if hhh_body is None:
+        for o in added:
+            if o.name in bpy.data.objects:
+                bpy.data.objects.remove(o, do_unlink=True)
+        return None, None
+
+    # Helper: extract image from material, strip dark cloth stripes, and convert to clean sRGB emission
+    def clean_hhh_material(mesh_obj, strip_bottom_frac=0.0, strip_mid_band=None):
+        mat = mesh_obj.data.materials[0]
+        src_img = next((n.image for n in mat.node_tree.nodes if n.type == "TEX_IMAGE" and n.image), None)
+        if src_img is None:
+            return None
+        w, h = src_img.size
+        # Blender pixels are bottom-up RGBA sRGB floats
+        arr = np.array(src_img.pixels[:], dtype=np.float32).reshape((h, w, 4))
+        # Flip to top-down for easier row indexing
+        td = arr[::-1, :, :].copy()
+
+        # Strip bottom black trunks edge on HHH Body (rows near bottom where luminance drops sharply)
+        if strip_bottom_frac > 0.0:
+            cut = int(h * (1.0 - strip_bottom_frac))
+            ref_row = td[max(0, cut - 4):cut, :, :].mean(axis=0, keepdims=True)
+            td[cut:, :, :] = ref_row
+
+        # Strip horizontal black elbow band in middle of HHH Arm texture
+        if strip_mid_band is not None:
+            r0, r1 = int(h * strip_mid_band[0]), int(h * strip_mid_band[1])
+            above = td[max(0, r0 - 3):r0, :, :].mean(axis=0, keepdims=True)
+            below = td[r1:min(h, r1 + 3), :, :].mean(axis=0, keepdims=True)
+            for rr in range(r0, r1):
+                t = (rr - r0) / max(1, (r1 - r0 - 1))
+                td[rr:rr + 1, :, :] = above * (1.0 - t) + below * t
+
+        # Write cleaned texture into a temporary image
+        clean_img = bpy.data.images.new(f"HHH_clean_{mesh_obj.name}", width=w, height=h, alpha=False, float_buffer=False)
+        clean_img.colorspace_settings.name = "sRGB"
+        clean_img.pixels.foreach_set(td[::-1, :, :].ravel())
+
+        em_mat = bpy.data.materials.new(name=f"HHH_Emit_{mesh_obj.name}")
+        em_mat.use_nodes = True
+        nt = em_mat.node_tree
+        nt.nodes.clear()
+        out_n = nt.nodes.new("ShaderNodeOutputMaterial")
+        em_n = nt.nodes.new("ShaderNodeEmission")
+        tex_n = nt.nodes.new("ShaderNodeTexImage")
+        tex_n.image = clean_img
+        tex_n.interpolation = "Cubic"
+        nt.links.new(tex_n.outputs["Color"], em_n.inputs["Color"])
+        nt.links.new(em_n.outputs["Emission"], out_n.inputs["Surface"])
+        mesh_obj.data.materials.clear()
+        mesh_obj.data.materials.append(em_mat)
+        return clean_img, em_mat
+
+    # Detach from HHH armature and bake geometry in world space aligned to UnifiedBody
+    cleanup_imgs = []
+    cleanup_mats = []
+    bake_sources = []
+
+    # Measure UnifiedBody torso bounds (z in [0.95+dz, 1.46+dz], |x| < 0.22)
+    ub_torso = [v.co for v in body_obj.data.vertices if (0.95 + dz) <= v.co.z <= (1.46 + dz) and abs(v.co.x) < 0.23]
+    ub_tx = max(abs(v.x) for v in ub_torso)
+    ub_ty_min = min(v.y for v in ub_torso)
+    ub_ty_max = max(v.y for v in ub_torso)
+    ub_tz_min = min(v.z for v in ub_torso)
+    ub_tz_max = max(v.z for v in ub_torso)
+
+    def align_mesh_to_box(mesh_obj, target_x_half, target_y_min, target_y_max, target_z_min, target_z_max):
+        mesh_obj.parent = None
+        mesh_obj.modifiers.clear()
+        mesh_obj.matrix_world = Matrix.Identity(4)
+        vs = [v.co for v in mesh_obj.data.vertices]
+        sx_half = max(1e-4, max(abs(v.x) for v in vs))
+        sy_min, sy_max = min(v.y for v in vs), max(v.y for v in vs)
+        sz_min, sz_max = min(v.z for v in vs), max(v.z for v in vs)
+        sy_c = 0.5 * (sy_min + sy_max)
+        ty_c = 0.5 * (target_y_min + target_y_max)
+        scale_x = target_x_half / sx_half
+        scale_y = (target_y_max - target_y_min) / max(1e-4, sy_max - sy_min)
+        scale_z = (target_z_max - target_z_min) / max(1e-4, sz_max - sz_min)
+        for v in mesh_obj.data.vertices:
+            v.co.x *= scale_x
+            v.co.y = (v.co.y - sy_c) * scale_y + ty_c
+            v.co.z = (v.co.z - sz_min) * scale_z + target_z_min
+        mesh_obj.data.update()
+
+    # Align HHH torso cleanly onto UnifiedBody torso (chest + abs + upper back + traps)
+    # Note: Skip HHH_body_Arm (which carries a painted black elbow strap) so arms stay 100% clean bare muscle!
+    align_mesh_to_box(hhh_body, ub_tx * 1.02, ub_ty_min, ub_ty_max, 0.96 + dz, 1.47 + dz)
+    res_b = clean_hhh_material(hhh_body, strip_bottom_frac=0.16)
+    if res_b:
+        cleanup_imgs.append(res_b[0])
+        cleanup_mats.append(res_b[1])
+        bake_sources.append(hhh_body)
+
+    # Bake Triple H torso + arms cleanly onto UnifiedBody UVMap via Cycles Selected-to-Active
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 8
+    scene.cycles.use_denoising = False
+
+    out_img = bpy.data.images.new("HHH_Baked", width=tex_size, height=tex_size, alpha=True, float_buffer=False)
+    out_img.colorspace_settings.name = "sRGB"
+    # Fill alpha=0 so we know exact hit mask!
+    out_img.pixels.foreach_set(np.zeros((tex_size * tex_size * 4,), dtype=np.float32))
+
+    dst_mat = bpy.data.materials.new("HHH_BakeDst")
+    dst_mat.use_nodes = True
+    tex_n = dst_mat.node_tree.nodes.new("ShaderNodeTexImage")
+    tex_n.image = out_img
+    dst_mat.node_tree.nodes.active = tex_n
+    old_dst_mats = list(body_obj.data.materials)
+    body_obj.data.materials.clear()
+    body_obj.data.materials.append(dst_mat)
+    body_obj.data.uv_layers.active = body_obj.data.uv_layers["UVMap"]
+
+    # Hide all non-source objects so Selected-to-Active hits ONLY HHH torso & arms
+    for o in bpy.data.objects:
+        if o in bake_sources or o == body_obj:
+            o.hide_viewport = False
+            o.hide_render = False
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for s in bake_sources:
+        s.select_set(True)
+    body_obj.select_set(True)
+    bpy.context.view_layer.objects.active = body_obj
+    scene.render.bake.use_selected_to_active = True
+    scene.render.bake.cage_extrusion = 0.06
+    scene.render.bake.max_ray_distance = 0.14
+    scene.render.bake.margin = 12
+    bpy.ops.object.bake(type="EMIT")
+    scene.render.bake.use_selected_to_active = False
+
+    rgba = np.array(out_img.pixels[:], dtype=np.float32).reshape((tex_size, tex_size, 4))[::-1, :, :]
+    hhh_rgb = rgba[:, :, :3]
+
+    # Build clean smooth 3D coverage mask over torso (z in [0.99, 1.44], |x| < 0.24)
+    # leaving collar neck base, pelvis, arms/hands, and legs cleanly blended!
+    px_x = pos_map[:, :, 0]
+    px_z = pos_map[:, :, 2] - dz
+    t_bot = np.clip((px_z - 0.97) / 0.05, 0.0, 1.0)
+    t_top = np.clip((1.445 - px_z) / 0.045, 0.0, 1.0)
+    t_lat = np.clip((0.235 - np.abs(px_x)) / 0.055, 0.0, 1.0)
+    hit = np.clip((hhh_rgb.mean(axis=-1) - 0.12) / 0.12, 0.0, 1.0)
+    mask = gaussian_blur_2d(t_bot * t_top * t_lat * hit, 3.0)
+
+    # Restore & cleanup all HHH temp objects/materials/images
+    body_obj.data.materials.clear()
+    for m in old_dst_mats:
+        body_obj.data.materials.append(m)
+    bpy.data.materials.remove(dst_mat)
+    bpy.data.images.remove(out_img)
+    for m in cleanup_mats:
+        bpy.data.materials.remove(m)
+    for im in cleanup_imgs:
+        bpy.data.images.remove(im)
+    for o in added:
+        if o.name in bpy.data.objects:
+            bpy.data.objects.remove(o, do_unlink=True)
+
+    print(f"Baked Triple H muscle reference onto UnifiedBody (coverage={float((mask > 0.3).mean()) * 100:.1f}%)")
+    return hhh_rgb, mask
+
+
+def generate_classic_black_trunks_layer(pos_map, ao_rgb, wnrm_rgb, dz, out_path: Path):
+    """
+    Generate a crisp 512x512 transparent RGBA body-UV clothing layer of short classic black
+    pro-wrestling trunks (matching Steve Austin / classic brief-cut trunks with high front V-cut
+    leg openings, horizontal waistband below the navel, and real Austin black spandex fabric folds).
+    ZERO skin pixels!
+    """
+    import numpy as np
+
+    H = W = 512
+
+    # 1. Extract Steve Austin's real 1024x512 black spandex fabric from steve-austin.glb (`austin_trunks`)
+    austin_fabric = None
+    if SRC_AUSTIN.exists():
+        added = import_glb(SRC_AUSTIN)
+        at_mat = bpy.data.materials.get("austin_trunks")
+        if at_mat and at_mat.use_nodes:
+            at_img = next((n.image for n in at_mat.node_tree.nodes if n.type == "TEX_IMAGE" and n.image), None)
+            if at_img and at_img.size[0] > 0:
+                aw, ah = at_img.size
+                raw_a = np.array(at_img.pixels[:], dtype=np.float32).reshape((ah, aw, 4))[::-1, :, :3]
+                # Bottom 36% of austin_trunks is pure black spandex fabric with folds, sheen, and center seam!
+                r0 = int(ah * 0.65)
+                r1 = int(ah * 0.99)
+                austin_fabric = raw_a[r0:r1, :, :].copy()
+                print(f"Loaded Steve Austin black trunks fabric swatch ({austin_fabric.shape[1]}x{austin_fabric.shape[0]})")
+        for o in added:
+            if o.name in bpy.data.objects:
+                bpy.data.objects.remove(o, do_unlink=True)
+
+    # 2. Evaluate exact 3D brief-cut trunks geometry on UnifiedBody using pos_map (X, Y, Z)
+    x = pos_map[:, :, 0]
+    y = pos_map[:, :, 1]
+    z = pos_map[:, :, 2] - dz
+    ax = np.abs(x)
+
+    # Exclude arms/hands/distant invalid background texels
+    in_pelvis_x = (ax < 0.25) & (z > 0.72) & (z < 1.12)
+
+    # Waistband top line: crisp horizontal line right below the navel (navel at z ~ 1.032)
+    z_top = 1.012 - 0.004 * np.clip(1.0 - ax / 0.16, 0.0, 1.0) * np.clip(-y / 0.12, 0.0, 1.0)
+
+    # Front vs Back smooth blend factor (y < 0 is front in Blender, y > 0 is back)
+    back_w = np.clip((y - (-0.015)) / 0.065, 0.0, 1.0)
+    back_w = back_w * back_w * (3.0 - 2.0 * back_w)
+
+    # Front high-cut wrestling brief leg curve (matches Image #1 & Steve Austin's classic trunks!)
+    u_hip = np.clip(ax / 0.158, 0.0, 1.0)
+    z_leg_front = 0.798 + 0.128 * (u_hip ** 1.30)
+
+    # Back full athletic brief coverage over glutes
+    z_leg_back = 0.814 + 0.106 * (u_hip ** 2.15)
+
+    z_leg = z_leg_front * (1.0 - back_w) + z_leg_back * back_w
+
+    # Crisp anti-aliased signed-distance alpha mask (2.2 mm soft AA edge) + filter isolated 1px gutter noise
+    d_top = (z_top - z) / 0.0032
+    d_bot = (z - z_leg) / 0.0035
+    alpha = np.where(in_pelvis_x, np.clip(np.minimum(d_top, d_bot), 0.0, 1.0), 0.0).astype(np.float32)
+    # Remove any stray 1-2px gutter specks outside the actual trunks islands
+    local_density = gaussian_blur_2d(alpha, 2.0)
+    alpha = np.where(local_density > 0.15, alpha, 0.0).astype(np.float32)
+
+    # 3. Map Steve Austin's real black spandex fabric cylindrically onto the trunks
+    ang = np.arctan2(x, -y)  # 0 at front center, +/-pi at back center
+    u_cyl = (ang / (2.0 * math.pi) + 0.5) % 1.0
+    v_cyl = np.clip((z_top - z) / np.maximum(0.05, z_top - z_leg), 0.0, 1.0)
+
+    if austin_fabric is not None:
+        fh, fw, _ = austin_fabric.shape
+        # Bilinear sample of Steve Austin's real black trunks fabric
+        fu = np.clip(u_cyl * (fw - 1), 0.0, fw - 1.001)
+        fv = np.clip(v_cyl * (fh - 1), 0.0, fh - 1.001)
+        x0 = fu.astype(np.int32)
+        y0 = fv.astype(np.int32)
+        x1 = np.minimum(x0 + 1, fw - 1)
+        y1 = np.minimum(y0 + 1, fh - 1)
+        wx = (fu - x0)[:, :, None]
+        wy = (fv - y0)[:, :, None]
+        fab = (
+            austin_fabric[y0, x0] * (1.0 - wx) * (1.0 - wy)
+            + austin_fabric[y0, x1] * wx * (1.0 - wy)
+            + austin_fabric[y1, x0] * (1.0 - wx) * wy
+            + austin_fabric[y1, x1] * wx * wy
+        )
+        # Keep rich charcoal-black spandex dynamic range so folds read clearly in both TEX and LIT modes
+        fab = np.clip(fab * 1.18 + 0.028, 0.04, 0.28)
+    else:
+        fab = np.full((H, W, 3), 0.11, dtype=np.float32)
+
+    # Add crisp realistic waistband elastic structure (top 2.2 cm) + subtle stitched seams & hem!
+    dist_top_m = z_top - z
+    dist_bot_m = z - z_leg
+    in_waistband = np.clip((0.022 - dist_top_m) / 0.0025, 0.0, 1.0) * np.clip(dist_top_m / 0.002, 0.0, 1.0)
+    waist_seam = np.exp(-((dist_top_m - 0.022) / 0.0018) ** 2)
+    hem_seam = np.exp(-((dist_bot_m - 0.010) / 0.0018) ** 2)
+    center_seam = np.exp(-(ax / 0.0022) ** 2) * np.clip(-y / 0.06, 0.0, 1.0) * (1.0 - in_waistband)
+
+    # 3D anatomical lighting on the black spandex fabric (soft specular/diffuse wrap from wnrm + AO)
+    N = wnrm_rgb * 2.0 - 1.0
+    nlen = np.maximum(1e-5, np.linalg.norm(N, axis=-1, keepdims=True))
+    N = N / nlen
+    ao = ao_rgb[:, :, 0]
+    wrap = 0.72 + 0.28 * np.clip(N[:, :, 2] * 0.45 + np.abs(N[:, :, 1]) * 0.55, 0.0, 1.0)
+    spandex_sheen = np.power(np.clip(N[:, :, 2] * 0.55 + np.abs(N[:, :, 1]) * 0.65, 0.0, 1.0), 4.0) * 0.055
+
+    rgb = fab * (0.76 + 0.28 * ao[:, :, None]) * wrap[:, :, None] + spandex_sheen[:, :, None]
+    # Subtle darker elastic waistband with faint stitched seam line
+    rgb = rgb * (1.0 - 0.14 * in_waistband[:, :, None])
+    rgb = rgb * (1.0 - 0.28 * waist_seam[:, :, None] - 0.22 * hem_seam[:, :, None] - 0.18 * center_seam[:, :, None])
+    # Faint highlight bevel just above waistband stitch
+    waist_hi = np.exp(-((dist_top_m - 0.019) / 0.0016) ** 2) * 0.025
+    rgb = np.clip(rgb + waist_hi[:, :, None], 0.03, 0.34)
+
+    # Zero out RGB cleanly where alpha == 0 (zero skin bleed anywhere!)
+    rgb = np.where(alpha[:, :, None] > 0.01, rgb, 0.0)
+    rgba = np.concatenate([rgb, alpha[:, :, None]], axis=-1)
+    save_rgba_png(rgba, out_path, colorspace="sRGB")
+    print(f"Wrote classic black trunks clothing layer {out_path} (coverage={float((alpha > 0.5).mean()) * 100:.1f}%)")
+    return rgba
+
+
 def save_rgb_png(rgb_float, out_path: Path, colorspace="sRGB"):
     """Save top-down HxWx3 float [0,1] numpy array as PNG using Blender's built-in image writer."""
     import numpy as np
@@ -539,6 +913,8 @@ def build_anatomical_skin_png(
     is_head: bool,
     is_female: bool,
     collar_coords,
+    hhh_rgb=None,
+    hhh_mask=None,
 ):
     """
     Compose an AAA realistic pro-wrestler blank base skin texture (512x512):
@@ -585,36 +961,54 @@ def build_anatomical_skin_png(
     curv_soft = gaussian_blur_2d(curv, 1.2)
 
     # Combine macro AO + anatomical directional shading + fine ZBrush muscle/feature detail
-    # Keep strength slightly gentler/silkier on female skin, slightly punchier on male skin!
-    detail_gain = 0.34 if not is_female else 0.22
-    ao_gain = 0.26 if not is_female else 0.21
-    curv_gain = 0.24 if not is_female else 0.16
+    # For Male Body: bold, sculptural pro-wrestler muscle relief (inspired by Triple H!) with sunlit
+    # upper-muscle highlights and rich warm anatomical grooves (never muddy gray!)
+    detail_gain = 0.44 if (not is_female and not is_head) else (0.30 if not is_female else 0.22)
+    ao_gain = 0.30 if (not is_female and not is_head) else (0.24 if not is_female else 0.21)
+    curv_gain = 0.30 if (not is_female and not is_head) else (0.22 if not is_female else 0.16)
 
     shade = (
         (1.0 - ao_gain) + ao_gain * ao
-        + (sculpt_light - 0.55) * (0.14 if not is_female else 0.11)
+        + (sculpt_light - 0.52) * (0.20 if (not is_female and not is_head) else (0.14 if not is_female else 0.11))
         + sculpt_detail * detail_gain
         + curv_soft * curv_gain
     )
-    shade = np.clip(shade, 0.68, 1.18)
+    shade = np.clip(shade, 0.64, 1.24)
 
-    # Subsurface scatter warmth in cavities/creases: crevices shift slightly warmer/redder (real living skin!)
-    crevice = np.clip((0.92 - ao) * 1.5 + np.clip(-curv_soft, 0.0, 0.35) * 1.8, 0.0, 1.0)
+    # Subsurface scatter warmth in cavities/creases: crevices shift warm reddish-sienna (real living muscle!)
+    crevice = np.clip((0.93 - ao) * 1.65 + np.clip(-curv_soft, 0.0, 0.35) * 2.1, 0.0, 1.0)
 
-    # Multi-octave organic skin pores & dermis mottling
+    # Clean organic skin pores (drastically reduced coarse mottling -> crisp luminous pro-wrestler skin, zero mud!)
     seed = (101 if is_head else 41) + (500 if is_female else 0)
     n_coarse, n_mid, n_fine = make_fbm_noise(H, W, seed)
-    pore_amp = 0.011 if not is_female else 0.0075
-    mottle_amp = 0.018 if not is_female else 0.012
-    # Subtle hemoglobin/melanin RGB shift across coarse mottling (real dermis never varies purely grayscale!)
-    dr_mottle = n_coarse * mottle_amp + n_mid * 0.009 + n_fine * pore_amp
-    dg_mottle = n_coarse * (mottle_amp * 0.65) + n_mid * 0.007 + n_fine * (pore_amp * 0.90)
-    db_mottle = -n_coarse * (mottle_amp * 0.45) + n_mid * 0.006 + n_fine * (pore_amp * 0.80)
+    pore_amp = 0.0085 if not is_female else 0.0065
+    mottle_amp = 0.0065 if not is_female else 0.0055
+    dr_mottle = n_coarse * mottle_amp + n_mid * 0.0055 + n_fine * pore_amp
+    dg_mottle = n_coarse * (mottle_amp * 0.65) + n_mid * 0.0045 + n_fine * (pore_amp * 0.90)
+    db_mottle = -n_coarse * (mottle_amp * 0.40) + n_mid * 0.0040 + n_fine * (pore_amp * 0.80)
 
     # Base skin RGB centered on SKIN_REF = (196, 132, 109)
     r = np.full((H, W), SKIN_REF_SRGB[0], dtype=np.float32) * shade + dr_mottle
-    g = np.full((H, W), SKIN_REF_SRGB[1], dtype=np.float32) * (shade - crevice * 0.045) + dg_mottle
-    b = np.full((H, W), SKIN_REF_SRGB[2], dtype=np.float32) * (shade - crevice * 0.060) + db_mottle
+    g = np.full((H, W), SKIN_REF_SRGB[1], dtype=np.float32) * (shade - crevice * 0.058) + dg_mottle
+    b = np.full((H, W), SKIN_REF_SRGB[2], dtype=np.float32) * (shade - crevice * 0.075) + db_mottle
+
+    # Blend Triple H's real photographic muscle shading & natural chest/ab/back/arm definition onto Male Body!
+    if (not is_head) and (not is_female) and hhh_rgb is not None and hhh_mask is not None:
+        # Normalize HHH's median skin color cleanly onto SKIN_REF so it merges seamlessly with limbs & collar
+        valid_px = hhh_mask > 0.45
+        if np.any(valid_px):
+            hr_med = float(np.median(hhh_rgb[valid_px, 0])) or SKIN_REF_SRGB[0]
+            hg_med = float(np.median(hhh_rgb[valid_px, 1])) or SKIN_REF_SRGB[1]
+            hb_med = float(np.median(hhh_rgb[valid_px, 2])) or SKIN_REF_SRGB[2]
+            hhh_r = np.clip(hhh_rgb[:, :, 0] * (SKIN_REF_SRGB[0] / hr_med), 0.0, 1.0)
+            hhh_g = np.clip(hhh_rgb[:, :, 1] * (SKIN_REF_SRGB[1] / hg_med), 0.0, 1.0)
+            hhh_b = np.clip(hhh_rgb[:, :, 2] * (SKIN_REF_SRGB[2] / hb_med), 0.0, 1.0)
+            # Re-inject crisp 512x512 ZBrush high-frequency muscle/pore detail on top of Triple H's photographic shading!
+            hf = np.clip(1.0 + sculpt_detail * 0.24 + curv_soft * 0.16, 0.85, 1.15)
+            w_hhh = np.clip(hhh_mask * 0.72, 0.0, 0.76)
+            r = r * (1.0 - w_hhh) + (hhh_r * hf + dr_mottle * 0.7) * w_hhh
+            g = g * (1.0 - w_hhh) + (hhh_g * hf + dg_mottle * 0.7) * w_hhh
+            b = b * (1.0 - w_hhh) + (hhh_b * hf + db_mottle * 0.7) * w_hhh
 
     # --- 3D-mapped Anatomical Color Zones ---
     me = obj.data
@@ -905,13 +1299,23 @@ def generate_textures(body_obj, head_obj, eyes_obj, collar_coords, dz, male_norm
     b_wn_m = bake_cycles_channel(body_obj, "studio_shade", 512, src_normal_img=male_normal_img, src_uv_name="OrigUV")
     h_wn_m = bake_cycles_channel(head_obj, "studio_shade", 512, src_normal_img=male_normal_img, src_uv_name="OrigUV")
 
+    # Bake exact 3D position map on UnifiedBody (used for Triple H muscle alignment + crisp brief-cut trunks!)
+    b_pos_m = bake_position_map(body_obj, 512)
+    hhh_rgb, hhh_mask = bake_hhh_muscle_reference(body_obj, b_pos_m, dz, 512)
+
     build_anatomical_skin_png(
         body_obj, b_ao_m, b_wn_m, b_tan_m, TEX_DIR / "base_body_skin.png", dz,
         is_head=False, is_female=False, collar_coords=collar_coords,
+        hhh_rgb=hhh_rgb, hhh_mask=hhh_mask,
     )
     build_anatomical_skin_png(
         head_obj, h_ao_m, h_wn_m, h_tan_m, TEX_DIR / "base_head_skin.png", dz,
         is_head=True, is_female=False, collar_coords=collar_coords,
+    )
+
+    # Generate classic short black wrestling trunks texture layer (using Steve Austin's black spandex fabric!)
+    generate_classic_black_trunks_layer(
+        b_pos_m, b_ao_m, b_wn_m, dz, CLOTHING_LAYER_DIR / "trunks_black_classic.png"
     )
 
     # --- 2. Female ZBrush Normal-Map Driven Cycles Bakes (female_base = 1.0!) ---
@@ -1869,7 +2273,15 @@ def main():
             {"id": "female_base", "label": "Female Base", "file": "morphs/head/female_base.json", "female": True}
         ],
         "hairMeshes": hair_entries,
-        "clothingLayers": [],
+        "clothingLayers": [
+            {
+                "id": "trunks_black_classic",
+                "label": "Classic Black Trunks",
+                "category": "ring_attire",
+                "file": "clothing_layers/trunks_black_classic.png",
+                "dyeable": True,
+            }
+        ],
         "clothingMeshes": [],
         "faces": [],
         "facialHair": [],

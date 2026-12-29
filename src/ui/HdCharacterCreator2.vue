@@ -1145,7 +1145,12 @@ function loadUnifiedBase(sex: UnifiedSex): void {
   if (keepQueriedBase && state.unified?.sex === sex) return;
   activeSavedIndex.value = -1;
   const name = UNIFIED_BASES.find((b) => b.sex === sex)!.name;
-  applyStateObject({ ...newState(), name, unified: newUnifiedState(sex) });
+  const u = newUnifiedState(sex);
+  // Equip classic short black trunks by default on the Male unified base (removable/dyeable in Ring Attire)
+  if (sex === "male" && unifiedManifest.value?.clothingLayers.some((e) => e.id === "trunks_black_classic")) {
+    u.layers = [{ id: "trunks_black_classic", color: null }];
+  }
+  applyStateObject({ ...newState(), name, unified: u });
 }
 
 function hoverRoster(idx: number, fromMouse = true): void {
@@ -3324,8 +3329,10 @@ function applyUnifiedQuery(q: NonNullable<ReturnType<typeof parseUnifiedQuery>>)
   u.hairline = q.hairline ?? "";
   u.hair = q.hair ?? (q.hairline ? PAINTED_HAIR : "");
   u.tattoos = q.tattoos;
-  u.layers = q.clothing.filter((id) => m?.clothingLayers.some((e) => e.id === id)).map((id) => ({ id, color: null }));
-  u.meshes = q.clothing.filter((id) => m?.clothingMeshes.some((e) => e.id === id)).map((id) => ({ id, color: null }));
+  if (q.clothing.length) {
+    u.layers = q.clothing.filter((id) => m?.clothingLayers.some((e) => e.id === id)).map((id) => ({ id, color: null }));
+    u.meshes = q.clothing.filter((id) => m?.clothingMeshes.some((e) => e.id === id)).map((id) => ({ id, color: null }));
+  }
   state.skin = q.skin ?? null;
   state.eyeColor = q.eyes ?? null;
   if (q.hairColor) state.hairColor = q.hairColor;

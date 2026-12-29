@@ -120,7 +120,15 @@
       "category": "hair"
     }
   ],
-  "clothingLayers": [],
+  "clothingLayers": [
+    {
+      "id": "trunks_black_classic",
+      "label": "Classic Black Trunks",
+      "category": "ring_attire",
+      "file": "clothing_layers/trunks_black_classic.png",
+      "dyeable": true
+    }
+  ],
   "clothingMeshes": [],
   "faces": [],
   "facialHair": [],
