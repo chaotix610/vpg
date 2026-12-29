@@ -230,25 +230,9 @@ export function dyePixels(d: Uint8ClampedArray, color: string, hair: boolean): U
   return o;
 }
 
-export interface Creator2FaceManifestEntry {
-  readonly id: string;
-  readonly name: string;
-  readonly female: boolean;
-  readonly face: string;
-  readonly facialHair: string | null;
-  readonly hairline: string | null;
-}
-
-export interface Creator2FaceManifest {
-  readonly version: number;
-  readonly size: number;
-  readonly faces: Readonly<Record<string, Creator2FaceManifestEntry>>;
-}
-
 export class Creator2DataStore {
   readonly baseUrl: string;
   catalog: Creator2Catalog | null = null;
-  faceManifest: Creator2FaceManifest | null = null;
   thumbs: Record<string, string> = {};
   readonly bytes = new Map<string, Uint8Array>();
   readonly tex: Partial<Record<Creator2KitId, Record<string, string>>> = {};
@@ -291,52 +275,9 @@ export class Creator2DataStore {
   }
 
   async init(): Promise<Creator2Catalog> {
-    await Promise.all([
-      this.loadScript("catalog.js"),
-      this.loadScript("thumbs.js"),
-      this.loadKit("10"),
-      this.loadFaceManifest(),
-    ]);
+    await Promise.all([this.loadScript("catalog.js"), this.loadScript("thumbs.js"), this.loadKit("10")]);
     if (!this.catalog) throw new Error("Creator 2 catalog failed to load");
     return this.catalog;
-  }
-
-  private async loadFaceManifest(): Promise<void> {
-    try {
-      const res = await fetch(`${this.baseUrl}faces/manifest.json`);
-      if (res.ok) {
-        this.faceManifest = (await res.json()) as Creator2FaceManifest;
-      }
-    } catch {
-      // Optional asset manifest — gracefully falls back if unavailable
-    }
-  }
-
-  async loadPngPixels(relPath: string): Promise<ImageData | null> {
-    const key = `url:${relPath}`;
-    const cached = this.pixels.get(key);
-    if (cached) return cached;
-    try {
-      const res = await fetch(`${this.baseUrl}${relPath}`);
-      if (!res.ok) return null;
-      const blob = await res.blob();
-      const bmp = await createImageBitmap(blob);
-      const c = document.createElement("canvas");
-      c.width = bmp.width;
-      c.height = bmp.height;
-      const g = c.getContext("2d", { willReadFrequently: true });
-      if (!g) {
-        bmp.close();
-        return null;
-      }
-      g.drawImage(bmp, 0, 0);
-      bmp.close();
-      const data = g.getImageData(0, 0, c.width, c.height);
-      this.pixels.set(key, data);
-      return data;
-    } catch {
-      return null;
-    }
   }
 
   loadKit(kit: Creator2KitId): Promise<void> {
@@ -392,7 +333,7 @@ export class Creator2DataStore {
     kit: Creator2KitId,
     slot: string,
     def: string,
-    piece: Pick<PlannedPiece, "role" | "color" | "special" | "rosterFace" | "rosterHairline">,
+    piece: Pick<PlannedPiece, "role" | "color" | "special">,
   ): Promise<ComposedCreator2Image | null> {
     if (!this.catalog) return null;
     const layers = recipeForSlot(
@@ -406,9 +347,7 @@ export class Creator2DataStore {
     );
     let out: { w: number; h: number; data: Uint8ClampedArray } | null = null;
     for (const [name, color, kind] of layers) {
-      let im = name.startsWith("url:")
-        ? await this.loadPngPixels(name.slice(4))
-        : await this.loadTexturePixels(kit, name);
+      let im = await this.loadTexturePixels(kit, name);
       if (!im) im = out ? null : await this.loadTexturePixels(kit, def);
       if (!im) continue;
       let d: Uint8ClampedArray = im.data;

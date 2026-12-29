@@ -32,7 +32,6 @@ export type Creator2PartKind =
   | "roster-head"
   | "roster-face"
   | "roster-hair"
-  | "roster-facial-hair"
   | "roster-outfit"
   | "layer"
   | "hair-mesh"
@@ -185,7 +184,6 @@ export function defaultCreator2Folders(): Record<string, Creator2PartFolder[]> {
       { id: "roster-hair", label: "Roster Hair" },
     ],
     facial_hair: [
-      { id: "roster-beards", label: "Roster Facial Hair" },
       { id: "beard-2010", label: "2010 Facial Hair" },
       { id: "beard-2009", label: "2009 Facial Hair" },
     ],
@@ -388,21 +386,6 @@ export function buildDefaultCreator2PartsCatalog(catalog: Creator2Catalog): Crea
       year: w.primary.year,
       wrestlerName: w.name,
     });
-    if (!w.primary.female) {
-      items.push({
-        id: `r:${w.primary.id}:facial-hair`,
-        label: `${w.name} Facial Hair`,
-        category: "facial_hair",
-        subcategory: "roster-beards",
-        kind: "roster-facial-hair",
-        kit: "r",
-        optionId: w.primary.id,
-        textureRef: `facial_hair/${w.primary.id}.png`,
-        thumbKey: w.primary.id,
-        year: w.primary.year,
-        wrestlerName: w.name,
-      });
-    }
   }
 
   // 5. ALL ROSTER OUTFITS (ALL YEARS preserved so Undertaker 2008/2009/2010 etc. are all swappable!)

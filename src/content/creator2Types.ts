@@ -72,11 +72,9 @@ export interface Creator2BodyState {
   src: string;
   size?: Creator2BodySize;
   jacket?: string;
-  jacketKit?: Creator2KitId;
   jtex?: string;
   jcolor?: string | null;
   pants?: string;
-  pantsKit?: Creator2KitId;
   ptex?: string;
   pcolor?: string | null;
   layers: Record<string, Creator2LayerPick>;
@@ -99,8 +97,6 @@ export interface Creator2State {
   name: string;
   body: Creator2BodyState;
   head: Creator2HeadState;
-  /** Optional clothing-only attire overlay extracted from any roster wrestler (ZERO skin meshes/textures!). */
-  attire: string | null;
   skin: string | null;
   eyeColor: string | null;
   hairColor: string;
@@ -119,7 +115,7 @@ export type ParsedHairSpec =
   | { kind: "roster"; rosterId: string };
 
 export interface PlannedPiece {
-  role: "body" | "head" | "hair" | "acc" | "clothing";
+  role: "body" | "head" | "hair" | "acc";
   id: string;
   kit?: Creator2KitId;
   neck?: Vec3;
@@ -130,25 +126,6 @@ export interface PlannedPiece {
   stripRosterHair?: boolean;
   /** Keep ONLY hair primitives when extracting a 2010 or roster hairstyle onto another head. */
   hairOnly?: "10" | "r";
-  /** Keep ONLY clothing/attire primitives (ZERO skin meshes or skin textures!) conformed onto the active body. */
-  attireOnly?: boolean;
-  /** Keep ONLY jacket (`j:*`) or pants (`p:*`) clothing overlay primitives from a kit body GLB. */
-  clothingOnly?: "jacket" | "pants";
-  /** Clean hairless roster face ID projected onto the universal closed bald head (`10_mm_H`). */
-  rosterFace?: string;
-  /** Optional separated hairline/buzzcut texture ID composited ONLY when wearing matching hair (NEVER when Bald!). */
-  rosterHairline?: string;
-  /** Optional same-character alternate attire GLB ID whose clothing textures transfer directly onto this 2010 body mesh. */
-  attireTextureSrc?: string;
-}
-
-export interface PlanPiecesOptions {
-  /** When true, transfer compatible alternate-year clothing textures directly onto the active 2010 body mesh. */
-  directAttireTransfer?: boolean;
-  /** When true, render roster faces on the single universal closed bald head (`10_mm_H`) using clean hairless face PNGs. */
-  useUniversalHead?: boolean;
-  /** Optional callback to check whether a roster character has a separated hairline PNG. */
-  hasRosterHairline?: (rosterId: string) => boolean;
 }
 
 export type RecipeLayer = [textureName: string, color?: string | null, kind?: Creator2DyeKind];
@@ -302,7 +279,6 @@ export function newState(): Creator2State {
     name: "New challenger",
     body: customBody(),
     head: customHead(),
-    attire: null,
     skin: null,
     eyeColor: null,
     hairColor: "#4a2f1d",
@@ -451,7 +427,6 @@ export function validateState(raw: unknown, catalog: Creator2Catalog): Creator2S
       ...n,
       ...s,
       name: String(s.name ?? n.name).slice(0, 28),
-      attire: typeof s.attire === "string" && rosterById(catalog, s.attire) ? s.attire : null,
       eyeColor: typeof s.eyeColor === "string" ? s.eyeColor : null,
       body: { ...s.body, layers: { ...(s.body.layers ?? {}) } },
       head: { ...s.head, hair: normalizedHair, layers: { ...(s.head.layers ?? {}) } },
@@ -502,79 +477,23 @@ export function validateState(raw: unknown, catalog: Creator2Catalog): Creator2S
   }
 }
 
-export function planPieces(
-  state: Creator2State,
-  catalog: Creator2Catalog,
-  opts: PlanPiecesOptions = {},
-): PlannedPiece[] {
+export function planPieces(state: Creator2State, catalog: Creator2Catalog): PlannedPiece[] {
   const B = state.body;
   const H = state.head;
   const list: PlannedPiece[] = [];
   const size = B.size ?? "mm";
   const big = isKit(B.src) && /m[lx]/.test(size) ? "ml" : "mm";
 
-  // When a clothing-only attire overlay is active from another wrestler (or an older year version):
-  // - If `opts.directAttireTransfer` is true (compatible 2009 -> 2010 mesh on the same wrestler),
-  //   keep the wrestler's native 2010 body mesh and swap ONLY clothing textures directly onto it!
-  // - Otherwise dress the unified bare base body (`10_mm_B`) + extracted clothing-only overlay so
-  //   ZERO duplicate skin meshes/textures or conflicting baked-in clothes appear underneath!
-  const hasAttire = Boolean(state.attire && rosterById(catalog, state.attire));
-  const useDirectTransfer = hasAttire && Boolean(opts.directAttireTransfer) && !isKit(B.src) && !isMascot(B.src);
-  const hasAttireOverlay = hasAttire && !useDirectTransfer;
-
   if (isMascot(B.src)) {
     list.push({ role: "body", id: `10_${B.src}_B`, kit: "10", neck: NECK_DEFAULT });
-  } else if (hasAttireOverlay) {
-    const baseKit: Creator2KitId = isKit(B.src) ? B.src : "10";
-    const baseSize = baseKit === "09" && size === "mx" ? "ml" : size;
-    list.push({ role: "body", id: `${baseKit}_${baseSize}_B`, kit: baseKit, neck: NECK_DEFAULT });
-    const attireEntry = rosterById(catalog, state.attire!);
-    list.push({
-      role: "clothing",
-      id: `${state.attire}_B`,
-      neck: attireEntry?.neck ?? NECK_DEFAULT,
-      attireOnly: true,
-    });
-    if (B.jacket) {
-      const jk = B.jacketKit ?? baseKit;
-      list.push({ role: "clothing", kit: jk, id: `${jk}_mm_j${B.jacket}_B`, clothingOnly: "jacket" });
-    }
-    if (B.pants) {
-      const pk = B.pantsKit ?? baseKit;
-      list.push({ role: "clothing", kit: pk, id: `${pk}_mm_p${B.pants}_B`, clothingOnly: "pants" });
-    }
   } else if (isKit(B.src)) {
-    const sameJacket = Boolean(B.jacket && (!B.jacketKit || B.jacketKit === B.src));
-    const samePants = Boolean(B.pants && (!B.pantsKit || B.pantsKit === B.src));
-    const j = sameJacket ? `j${B.jacket}` : "";
-    const p = samePants ? `p${B.pants}` : "";
+    const j = B.jacket ? `j${B.jacket}` : "";
+    const p = B.pants ? `p${B.pants}` : "";
     const suffix = j || p ? `_${j}${p}` : "";
     list.push({ role: "body", id: `${B.src}_${size}${suffix}_B`, kit: B.src, neck: NECK_DEFAULT });
-    if (B.jacket && !sameJacket) {
-      const jk = B.jacketKit!;
-      list.push({ role: "clothing", kit: jk, id: `${jk}_mm_j${B.jacket}_B`, clothingOnly: "jacket" });
-    }
-    if (B.pants && !samePants) {
-      const pk = B.pantsKit!;
-      list.push({ role: "clothing", kit: pk, id: `${pk}_mm_p${B.pants}_B`, clothingOnly: "pants" });
-    }
   } else {
     const entry = rosterById(catalog, B.src);
-    list.push({
-      role: "body",
-      id: `${B.src}_B`,
-      neck: entry?.neck ?? NECK_DEFAULT,
-      attireTextureSrc: useDirectTransfer ? state.attire! : undefined,
-    });
-    // Standalone 2010/2009 Jacket & Pants meshes overlay directly onto ANY roster body!
-    if (B.jacket) {
-      const jk = B.jacketKit ?? "10";
-      list.push({ role: "clothing", kit: jk, id: `${jk}_mm_j${B.jacket}_B`, clothingOnly: "jacket" });
-    }
-    if (B.pants) {
-      const pk = B.pantsKit ?? "10";
-      list.push({ role: "clothing", kit: pk, id: `${pk}_mm_p${B.pants}_B`, clothingOnly: "pants" });
-    }
+    list.push({ role: "body", id: `${B.src}_B`, neck: entry?.neck ?? NECK_DEFAULT });
   }
 
   const hair = parseHairSpec(H.hair, H.src);
@@ -588,24 +507,12 @@ export function planPieces(
       special: true,
       id: `10_${H.special}`,
     });
-  } else if (H.src === "10" || (!isKit(H.src) && opts.useUniversalHead)) {
-    const isRosterUniversal = !isKit(H.src);
+  } else if (H.src === "10") {
     const native10Hair = hair.kind === "kit" && hair.kit === "10" ? hair.id : "";
-    // Separated roster hairline/buzzcut ONLY renders when wearing that wrestler's hair (NEVER when Bald!)
-    const rosterHairline =
-      hair.kind === "orig" && isRosterUniversal
-        ? opts.hasRosterHairline?.(H.src)
-          ? H.src
-          : undefined
-        : hair.kind === "roster" && opts.hasRosterHairline?.(hair.rosterId)
-          ? hair.rosterId
-          : undefined;
     list.push({
       role: "head",
       kit: "10",
       neck: NECK_DEFAULT,
-      rosterFace: isRosterUniversal ? H.src : undefined,
-      rosterHairline,
       id: native10Hair === "e19"
         ? "10_e19"
         : native10Hair
@@ -614,9 +521,6 @@ export function planPieces(
     });
     if (hair.kind === "kit" && hair.kit === "09" && catalog.kits["09"].hairMesh.includes(hair.id)) {
       list.push({ role: "hair", attach: true, kit: "09", id: `09_${hair.id}` });
-    } else if (hair.kind === "orig" && isRosterUniversal) {
-      // Extract ONLY the character's 3D hair mesh onto the universal closed bald head!
-      list.push({ role: "hair", attach: true, hairOnly: "r", id: `${H.src}_H` });
     } else if (hair.kind === "roster" && rosterById(catalog, hair.rosterId)) {
       list.push({ role: "hair", attach: true, hairOnly: "r", id: `${hair.rosterId}_H` });
     }
@@ -671,7 +575,7 @@ export function recipeForSlot(
   kit: Creator2KitId,
   slot: string,
   def: string,
-  piece: Pick<PlannedPiece, "role" | "color" | "special" | "rosterFace" | "rosterHairline">,
+  piece: Pick<PlannedPiece, "role" | "color" | "special">,
 ): RecipeLayer[] {
   const cat = catalog.kits[kit];
   const [cls, part] = slot.split(":");
@@ -709,12 +613,7 @@ export function recipeForSlot(
       return out.slice(-1);
     }
     if (!part.startsWith("face")) return [[def]];
-    // Clean hairless & facial-hair-free roster face projected into canonical `10_mm_H` UV space
-    if (piece.rosterFace) {
-      out.push([`url:faces/${piece.rosterFace}.png`, state.skin, "skin"]);
-    } else {
-      add("face", "skin");
-    }
+    add("face", "skin");
     add("lip", "skin");
     add("paint");
     {
@@ -723,19 +622,9 @@ export function recipeForSlot(
       if (o) out.push([Object.values(o.tex)[0], state.hairColor, "hair"]);
     }
     {
-      const beardPick = H.layers.beard;
-      if (beardPick?.id?.startsWith("rfh:")) {
-        const fhId = beardPick.id.slice(4);
-        out.push([
-          `url:facial_hair/${fhId}.png`,
-          beardPick.color ?? null,
-          beardPick.color ? "hair" : "none",
-        ]);
-      } else {
-        const c = cat.cats.find((entry) => entry.key === "beard");
-        const o = c?.options.find((opt) => opt.id === beardPick?.id);
-        if (o) out.push([Object.values(o.tex)[0], beardPick?.color ?? state.hairColor, "hair"]);
-      }
+      const c = cat.cats.find((entry) => entry.key === "beard");
+      const o = c?.options.find((opt) => opt.id === H.layers.beard?.id);
+      if (o) out.push([Object.values(o.tex)[0], state.hairColor, "hair"]);
     }
     if (part.startsWith("face")) {
       const c = cat.cats.find((entry) => entry.key === "lip");
@@ -745,12 +634,7 @@ export function recipeForSlot(
     const parsedHair = parseHairSpec(H.hair, H.src);
     const nativeHairId = parsedHair.kind === "kit" && parsedHair.kit === kit ? parsedHair.id : "";
     const line = nativeHairId ? cat.hair.find((h) => h.id === nativeHairId)?.face : undefined;
-    if (line && !H.special) {
-      out.push([line, state.hairColor, "hair"]);
-    } else if (piece.rosterHairline && !H.special) {
-      // Separated hairline/buzzcut texture — ONLY composited when wearing matching roster hair!
-      out.push([`url:hairlines/${piece.rosterHairline}.png`, null, "none"]);
-    }
+    if (line && !H.special) out.push([line, state.hairColor, "hair"]);
     add("mask");
     return out;
   }
