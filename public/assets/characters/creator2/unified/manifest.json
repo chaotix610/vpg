@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "baseBody": "base_body.glb",
+  "baseHead": "base_head.glb",
+  "textures": {
+    "bodySkin": "textures/base_body_skin.png",
+    "headSkin": "textures/base_head_skin.png",
+    "eyes": "textures/base_eyes.png",
+    "teeth": "textures/base_teeth.png"
+  },
+  "neckCollar": {
+    "bodyVertexIndices": [
+      3540,
+      3541,
+      3542,
+      3543,
+      3544,
+      3545,
+      3546,
+      3547,
+      3548,
+      3549,
+      3550,
+      3551,
+      3552,
+      3553,
+      3554,
+      3555,
+      3556,
+      4574,
+      4575,
+      4576,
+      4577,
+      4578,
+      4579,
+      4580,
+      4581,
+      4582,
+      4583,
+      4584,
+      4585,
+      4586,
+      4587
+    ],
+    "headVertexIndices": [
+      90,
+      91,
+      92,
+      93,
+      94,
+      95,
+      96,
+      97,
+      98,
+      99,
+      100,
+      101,
+      102,
+      103,
+      128,
+      129,
+      134,
+      228,
+      229,
+      230,
+      231,
+      232,
+      233,
+      234,
+      235,
+      236,
+      237,
+      238,
+      261,
+      262,
+      267
+    ]
+  },
+  "femaleRig": {
+    "breast_l": [
+      0.090908,
+      1.305885,
+      0.068445
+    ],
+    "breast_r": [
+      -0.090908,
+      1.305885,
+      0.068445
+    ]
+  },
+  "bodyMorphs": [
+    {
+      "id": "female_base",
+      "label": "Female Base",
+      "file": "morphs/body/female_base.json",
+      "female": true
+    }
+  ],
+  "headMorphs": [
+    {
+      "id": "female_base",
+      "label": "Female Base",
+      "file": "morphs/head/female_base.json",
+      "female": true
+    }
+  ],
+  "hairMeshes": [
+    {
+      "id": "sample_short_hair",
+      "label": "Sample Short Parted Hair",
+      "file": "hair/sample_short_hair.glb",
+      "category": "hair"
+    },
+    {
+      "id": "sample_long_hair",
+      "label": "Sample Long Hair",
+      "file": "hair/sample_long_hair.glb",
+      "category": "hair"
+    }
+  ],
+  "clothingLayers": [],
+  "clothingMeshes": [],
+  "faces": [],
+  "facialHair": [],
+  "hairlines": [],
+  "tattoos": []
+}
