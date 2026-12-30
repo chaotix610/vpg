@@ -361,6 +361,10 @@ def clean_manifold_and_export(obj, out_glb: Path, ensure_double_sided: bool = Tr
             nt.links.remove(l)
         nt.links.new(bsdf.outputs["BSDF"], out_n.inputs["Surface"])
 
+    # Smooth shading on all polygons so Clay & Lit views match high-poly smoothness (no faceted subdivision grid!)
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
+
     # Keep only this object selected and export clean GLB
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
