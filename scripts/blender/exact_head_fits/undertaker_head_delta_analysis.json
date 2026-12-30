@@ -1,6 +1,7 @@
 {
   "character": "undertaker",
-  "label": "Undertaker (Exact High-Poly Fit)",
+  "label": "Undertaker (Blender Sculpt Exact Fit)",
+  "method": "blender_shrinkwrap_corrective_smooth_and_sculpt_brushes",
   "targetGlb": "public/assets/characters/models/Undertaker-highpoly.glb",
   "baseGlb": "public/assets/characters/creator2/unified/base_head.glb",
   "morphFile": "public/assets/characters/creator2/unified/morphs/head/undertaker_exact.json",
@@ -10,12 +11,12 @@
     -0.04692
   ],
   "fitQuality": {
-    "flippedTriangles": 46,
-    "frontFaceVerticesEvaluated": 842,
-    "meanSurfaceErrorMm": 0.564,
-    "medianSurfaceErrorMm": 0.1,
-    "p95SurfaceErrorMm": 2.668,
-    "maxSurfaceErrorMm": 19.039
+    "flippedTriangles": 0,
+    "frontFaceVerticesEvaluated": 692,
+    "meanSurfaceErrorMm": 1.59,
+    "medianSurfaceErrorMm": 0.235,
+    "p95SurfaceErrorMm": 8.04,
+    "maxSurfaceErrorMm": 54.503
   },
   "landmarkDeltasMm": {
     "ala_l": {
@@ -414,178 +415,178 @@
     "forehead": {
       "vertexCount": 66,
       "meanDeltaMm": [
-        0.0,
-        -0.71,
-        5.19
+        -0.0,
+        3.3,
+        2.11
       ],
-      "meanWidthExpandMm": 0.14,
+      "meanWidthExpandMm": 0.89,
       "maxAbsMm": [
-        4.86,
-        7.31,
-        8.57
+        3.46,
+        7.18,
+        8.15
       ],
-      "rmsMm": 6.48,
-      "p95MagMm": 8.86
+      "rmsMm": 5.33,
+      "p95MagMm": 8.69
     },
     "brow_ridge": {
       "vertexCount": 28,
       "meanDeltaMm": [
-        0.0,
-        4.12,
+        -0.0,
+        3.02,
         5.3
       ],
-      "meanWidthExpandMm": -0.87,
+      "meanWidthExpandMm": -1.12,
       "maxAbsMm": [
-        3.26,
-        6.69,
-        8.41
+        3.93,
+        5.77,
+        10.48
       ],
-      "rmsMm": 7.41,
-      "p95MagMm": 9.31
+      "rmsMm": 7.55,
+      "p95MagMm": 10.58
     },
     "eyes_sockets": {
       "vertexCount": 148,
       "meanDeltaMm": [
         -0.0,
-        7.07,
-        -3.78
+        6.8,
+        -4.42
       ],
-      "meanWidthExpandMm": -3.25,
+      "meanWidthExpandMm": -3.12,
       "maxAbsMm": [
-        10.77,
-        13.72,
-        8.93
+        11.09,
+        13.52,
+        9.31
       ],
-      "rmsMm": 10.11,
-      "p95MagMm": 13.21
+      "rmsMm": 10.23,
+      "p95MagMm": 13.29
     },
     "nose": {
       "vertexCount": 230,
       "meanDeltaMm": [
-        -0.0,
-        11.71,
-        4.53
+        0.0,
+        11.83,
+        4.49
       ],
-      "meanWidthExpandMm": 0.9,
+      "meanWidthExpandMm": 1.05,
       "maxAbsMm": [
-        5.59,
-        15.0,
-        8.53
+        5.87,
+        14.93,
+        9.92
       ],
-      "rmsMm": 13.36,
-      "p95MagMm": 15.74
+      "rmsMm": 13.52,
+      "p95MagMm": 15.7
     },
     "cheeks": {
       "vertexCount": 80,
       "meanDeltaMm": [
-        -0.0,
-        8.6,
-        -2.05
+        0.0,
+        8.18,
+        -2.81
       ],
-      "meanWidthExpandMm": 2.94,
+      "meanWidthExpandMm": 2.85,
       "maxAbsMm": [
-        10.5,
-        13.84,
-        10.6
+        10.99,
+        13.77,
+        21.16
       ],
-      "rmsMm": 11.86,
-      "p95MagMm": 14.88
+      "rmsMm": 13.18,
+      "p95MagMm": 22.66
     },
     "mouth_lips": {
       "vertexCount": 220,
       "meanDeltaMm": [
-        -0.0,
-        8.04,
-        7.15
+        0.0,
+        5.88,
+        11.93
       ],
-      "meanWidthExpandMm": 1.98,
+      "meanWidthExpandMm": -0.33,
       "maxAbsMm": [
-        5.0,
-        12.7,
-        23.07
+        2.81,
+        11.53,
+        22.94
       ],
-      "rmsMm": 12.4,
-      "p95MagMm": 20.16
+      "rmsMm": 13.84,
+      "p95MagMm": 18.9
     },
     "chin": {
       "vertexCount": 44,
       "meanDeltaMm": [
         0.0,
-        -0.83,
-        19.19
+        -2.7,
+        10.54
       ],
-      "meanWidthExpandMm": 2.99,
+      "meanWidthExpandMm": 2.09,
       "maxAbsMm": [
-        9.04,
-        7.8,
-        23.07
+        5.58,
+        12.08,
+        22.94
       ],
-      "rmsMm": 20.36,
-      "p95MagMm": 21.44
+      "rmsMm": 16.04,
+      "p95MagMm": 21.41
     },
     "jawline": {
       "vertexCount": 90,
       "meanDeltaMm": [
-        0.0,
-        4.78,
-        1.04
+        -0.0,
+        0.98,
+        -2.65
       ],
-      "meanWidthExpandMm": 11.41,
+      "meanWidthExpandMm": 8.45,
       "maxAbsMm": [
-        17.39,
-        24.54,
-        18.19
+        16.35,
+        7.99,
+        30.36
       ],
-      "rmsMm": 16.63,
-      "p95MagMm": 21.42
+      "rmsMm": 16.06,
+      "p95MagMm": 23.92
     },
     "ears": {
       "vertexCount": 82,
       "meanDeltaMm": [
         0.0,
-        -0.35,
-        -1.65
+        -2.08,
+        -2.95
       ],
-      "meanWidthExpandMm": 9.63,
+      "meanWidthExpandMm": 7.08,
       "maxAbsMm": [
-        12.3,
-        3.63,
-        6.33
+        10.97,
+        6.69,
+        12.53
       ],
-      "rmsMm": 10.23,
-      "p95MagMm": 12.82
+      "rmsMm": 9.79,
+      "p95MagMm": 12.49
     },
     "cranium_back": {
       "vertexCount": 198,
       "meanDeltaMm": [
-        -0.0,
-        -7.09,
-        -6.07
+        0.0,
+        1.36,
+        -0.7
       ],
-      "meanWidthExpandMm": 8.29,
+      "meanWidthExpandMm": 5.03,
       "maxAbsMm": [
-        17.81,
-        10.68,
-        16.77
+        16.19,
+        7.77,
+        7.04
       ],
-      "rmsMm": 14.51,
-      "p95MagMm": 20.67
+      "rmsMm": 8.51,
+      "p95MagMm": 14.97
     },
     "neck": {
       "vertexCount": 186,
       "meanDeltaMm": [
-        -0.0,
-        11.74,
-        7.15
+        0.0,
+        0.02,
+        1.23
       ],
-      "meanWidthExpandMm": 2.89,
+      "meanWidthExpandMm": 0.97,
       "maxAbsMm": [
-        16.08,
-        43.59,
-        18.5
+        8.83,
+        12.41,
+        20.21
       ],
-      "rmsMm": 21.59,
-      "p95MagMm": 43.18
+      "rmsMm": 7.11,
+      "p95MagMm": 14.58
     }
   },
   "eyeTransform": {
@@ -593,7 +594,7 @@
     "leftCenterDeltaMm": [
       -2.51,
       3.77,
-      -1.5
+      -1.3
     ]
   },
   "teethDeltaMm": [
