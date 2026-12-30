@@ -224,7 +224,11 @@ describe("HD Character Creator 2 unified assets", () => {
       for (const { id: pick } of unified[field]) listed<UnifiedFileEntry>(stacks[field], pick);
     }
     expect(normalizeUnifiedState(unified)).toEqual(unified);
-    expect(unified).toMatchObject({ sex, bodyMorph: null, headMorph: null });
+    expect(unified).toMatchObject({
+      sex,
+      bodyMorph: preset.bodyMorph ?? null,
+      headMorph: preset.headMorph ?? null,
+    });
     expect(unified.sliders).toEqual(Object.fromEntries(UNIFIED_SLIDER_KEYS.map((key) => [key, preset.sliders[key] ?? 0])));
     expect(Object.values(unified.sliders).every((value) => Number.isFinite(value) && Math.abs(value) <= 100)).toBe(true);
   });

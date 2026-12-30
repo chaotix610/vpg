@@ -463,6 +463,8 @@ export interface UnifiedRosterPreset {
   hairColor: string;
   /** Any of the 75 sliders; the rest are 0. */
   sliders: Partial<UnifiedSliders>;
+  bodyMorph?: string;
+  headMorph?: string;
   face?: string;
   hair?: string;
   frontHair?: string;
@@ -489,7 +491,7 @@ export interface UnifiedRosterPreset {
 }
 
 const PRESET_PARTS = [
-  "face", "hair", "frontHair", "hairline", "eyeType", "eyebrows", "eyelashes", "makeup", "facialHair", "facepaint", "hat",
+  "bodyMorph", "headMorph", "face", "hair", "frontHair", "hairline", "eyeType", "eyebrows", "eyelashes", "makeup", "facialHair", "facepaint", "hat",
 ] as const;
 const PRESET_COLOURS = [
   "eyebrowsColor", "eyelashesColor", "makeupColor", "mouthColor", "facialHairColor", "facepaintColor", "hatColor",
@@ -578,8 +580,13 @@ export function unifiedStateFromPreset(
   if (loose) ({ id: hat, color: hatColor } = loose);
   meshes = meshes.filter((p) => p.id !== hat);
 
+  const bodyMorph = part(preset.bodyMorph, manifest.bodyMorphs) || null;
+  const headMorph = part(preset.headMorph, manifest.headMorphs) || null;
+
   const unified: Creator2UnifiedState = {
     ...newUnifiedState(preset.sex),
+    bodyMorph,
+    headMorph,
     sliders: normalizeSliders(preset.sliders),
     face: part(preset.face, manifest.faces),
     hair,

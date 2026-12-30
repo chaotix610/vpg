@@ -512,9 +512,18 @@ def fit_head(target_glb: Path, character_id: str, label: str):
     bt_raw, bt_idx = base_meshes["UnifiedTeeth"]
 
     tgt_meshes, _ = load_glb_meshes(target_glb)
-    th_raw, th_idx = tgt_meshes["Undertaker_head_face"]
-    te_raw, te_idx = tgt_meshes["Undertaker_head_Material4"]
-    tt_raw, tt_idx = tgt_meshes["Undertaker_head_Material5"]
+    def pick_mesh(substrs: tuple[str, ...]):
+        for s in substrs:
+            for k, v in tgt_meshes.items():
+                if "BACKUP" in k or "hair" in k.lower():
+                    continue
+                if s.lower() in k.lower():
+                    return v
+        raise KeyError(f"Could not find mesh matching {substrs} in {list(tgt_meshes.keys())}")
+
+    th_raw, th_idx = pick_mesh(("head_face", "face"))
+    te_raw, te_idx = pick_mesh(("Material4", "eyes", "eye"))
+    tt_raw, tt_idx = pick_mesh(("Material5", "teeth", "mouth"))
 
     bh_w, bh_widx, bh_r2w = weld_vertices(bh_raw, bh_idx)
     th_w, th_widx, _ = weld_vertices(th_raw, th_idx)
@@ -617,21 +626,21 @@ def fit_head(target_glb: Path, character_id: str, label: str):
         & (base_nrm[:, 2] < 0.72)
     )
 
-    # Inner mouth cavity (behind teeth/lips) & tight inner lip slit rim
+    # Inner mouth cavity (strictly inside lips, leaving mouth corners free to project cleanly!)
     my_b = base_lm["mouth_center"][1]
     inner_mouth = (
-        (np.abs(bh_w[:, 0]) < 0.032)
-        & (bh_w[:, 1] > my_b - 0.018)
-        & (bh_w[:, 1] < my_b + 0.018)
+        (np.abs(bh_w[:, 0]) < 0.022)
+        & (bh_w[:, 1] > my_b - 0.015)
+        & (bh_w[:, 1] < my_b + 0.015)
         & (bh_w[:, 2] < 0.075)
     )
-    # Tight inner mouth slit fold (only the innermost crease, leaving outer lips to BVH projection!)
+    # Tight inner mouth slit fold (central slit only — corners deform smoothly without pinching!)
     lip_slit_rim = (
-        (np.abs(bh_w[:, 0]) < 0.025)
-        & (np.abs(bh_w[:, 1] - my_b) < 0.0024)
-        & (bh_w[:, 2] >= 0.074)
+        (np.abs(bh_w[:, 0]) < 0.021)
+        & (np.abs(bh_w[:, 1] - my_b) < 0.0022)
+        & (bh_w[:, 2] >= 0.075)
         & (~inner_mouth)
-        & (base_nrm[:, 2] < 0.45)
+        & (base_nrm[:, 2] < 0.42)
     )
     print(f"Feature rings detected: eyelid_rim={eyelid_rim.sum()} verts, lip_slit_rim={lip_slit_rim.sum()} verts")
 
@@ -695,10 +704,13 @@ def fit_head(target_glb: Path, character_id: str, label: str):
         & (~inner_socket)
         & (~inner_mouth)
     )
+    # Smooth neck transition below the jaw so the neck never pinches above the collar
+    is_neck_zone = (bh_w[:, 1] < 1.548) & (~is_collar)
     stiff_scale = np.full(len(bh_w), 2.4, dtype=np.float64)
     stiff_scale[core_detail_mask] = 0.55
-    stiff_scale[brow_eye_nose_mouth] = 0.22
-    stiff_scale[inner_socket | inner_mouth] = 3.5  # keep hidden cavities untangled!
+    stiff_scale[brow_eye_nose_mouth] = 0.28
+    stiff_scale[is_neck_zone] = 3.2
+    stiff_scale[inner_socket | inner_mouth] = 4.0  # keep hidden cavities untangled!
 
     # Weighted biharmonic operator: L^T diag(stiff_scale) L (symmetric positive semi-definite!)
     LtSL = L.T @ (stiff_scale[:, None] * L)
@@ -706,11 +718,11 @@ def fit_head(target_glb: Path, character_id: str, label: str):
     # Stage 3: Multi-resolution Spatially-Varying BIHARMONIC Non-Rigid Surface Registration!
     schedule = [
         # (iters, lam_biharm, max_dist, min_ndot, feat_weight)
-        (3, 5.00, 0.045, 0.22, 4.5),
-        (3, 1.80, 0.032, 0.28, 5.5),
-        (3, 0.70, 0.024, 0.32, 7.0),
-        (3, 0.30, 0.018, 0.35, 8.0),
-        (4, 0.14, 0.015, 0.38, 8.5),
+        (3, 5.00, 0.045, 0.22, 3.5),
+        (3, 1.80, 0.032, 0.28, 4.0),
+        (3, 0.70, 0.024, 0.32, 4.8),
+        (3, 0.30, 0.018, 0.35, 5.0),
+        (4, 0.14, 0.015, 0.38, 4.8),
     ]
 
     for stage_idx, (n_it, lam, max_d, min_ndot, feat_w) in enumerate(schedule):
@@ -722,7 +734,7 @@ def fit_head(target_glb: Path, character_id: str, label: str):
             brow_y = tgt_lm["glabella"][1]
             scalp_feather_y = brow_y + 0.056 - np.clip((0.065 - V[:, 2]) * 0.40, 0.0, 0.048)
             w_top = 1.0 - smoothstep(scalp_feather_y - 0.030, scalp_feather_y, V[:, 1])
-            w_bot = smoothstep(collar_y_max + 0.014, tgt_y_min + 0.016, V[:, 1])
+            w_bot = smoothstep(collar_y_max + 0.008, collar_y_max + 0.036, V[:, 1])
             w_neck_back = 1.0 - (1.0 - smoothstep(-0.020, 0.022, V[:, 2])) * (
                 1.0 - smoothstep(tgt_y_min + 0.012, tgt_y_min + 0.058, V[:, 1])
             )
@@ -744,7 +756,7 @@ def fit_head(target_glb: Path, character_id: str, label: str):
                     continue
                 if i in mouth_rim_targets:
                     P_tgt[i] = mouth_rim_targets[i]
-                    W[i] = feat_w
+                    W[i] = feat_w * 0.55
                     continue
                 if w_cov[i] < 1e-3:
                     continue
@@ -770,7 +782,7 @@ def fit_head(target_glb: Path, character_id: str, label: str):
             for ci in collar_h_w:
                 V[ci] = bh_w[ci]
 
-    # Guaranteed 0 flipped triangles: untangle any inverted crease triangles in displacement space
+    # Gentle local neighbor relaxation in displacement space on any flipped crease triangles
     n_flip, dots = count_flipped_tris(bh_w, V, bh_widx)
     if n_flip > 0:
         bad0 = np.nonzero(dots < 0.0)[0]
@@ -782,24 +794,17 @@ def fit_head(target_glb: Path, character_id: str, label: str):
             adj[a].update((b, c))
             adj[b].update((a, c))
             adj[c].update((a, b))
-        for step in range(240):
+        for step in range(120):
             n_flip, dots = count_flipped_tris(bh_w, V, bh_widx)
             if n_flip == 0:
                 break
-            bad_tris = np.nonzero(dots < 0.08)[0]
-            bad_verts = set(int(v) for t in bad_tris for v in bh_widx[t])
-            if step > 40:
-                ring = set(bad_verts)
-                for v in bad_verts:
-                    ring.update(adj[v])
-                bad_verts = ring
-            bad_verts -= collar_h_w
+            bad_tris = np.nonzero(dots < 0.05)[0]
+            bad_verts = set(int(v) for t in bad_tris for v in bh_widx[t]) - collar_h_w
             dV = V - bh_w
             dV_new = dV.copy()
-            shrink = 0.96 if step > 80 else 1.0
             for v in bad_verts:
                 nb = list(adj[v])
-                dV_new[v] = (0.45 * dV[v] + 0.55 * dV[nb].mean(axis=0)) * shrink
+                dV_new[v] = 0.55 * dV[v] + 0.45 * dV[nb].mean(axis=0)
             V = symmetrize_positions(bh_w + dV_new, mirror_map)
             for ci in collar_h_w:
                 V[ci] = bh_w[ci]
@@ -842,10 +847,10 @@ def fit_head(target_glb: Path, character_id: str, label: str):
     eye_scale = float(np.clip(tgt_extra["eye_r"] / max(b_eye_r, 1e-4), 0.86, 1.05))
     scaled_r = b_eye_r * eye_scale
 
-    # Target cornea Z_max minus 1.2mm so eyelids wrap crisply over the cornea without ANY poke-through!
+    # Target cornea Z_max minus 0.6mm so eyelids wrap cleanly over visible eyeballs with zero poke-through
     t_cornea_l = tgt_lm["eye_cornea_l"]
-    t_eye_center_l = np.array([t_cornea_l[0], t_cornea_l[1], t_cornea_l[2] - scaled_r - 0.0012])
-    t_eye_center_r = np.array([-t_cornea_l[0], t_cornea_l[1], t_cornea_l[2] - scaled_r - 0.0012])
+    t_eye_center_l = np.array([t_cornea_l[0], t_cornea_l[1], t_cornea_l[2] - scaled_r - 0.0006])
+    t_eye_center_r = np.array([-t_cornea_l[0], t_cornea_l[1], t_cornea_l[2] - scaled_r - 0.0006])
 
     be_fitted = be_raw.copy()
     l_mask = be_raw[:, 0] > 0
@@ -853,9 +858,9 @@ def fit_head(target_glb: Path, character_id: str, label: str):
     be_fitted[~l_mask] = (be_raw[~l_mask] - b_eye_r_c) * eye_scale + t_eye_center_r
     eye_deltas = be_fitted - be_raw
 
-    # Exact Teeth placement: cleanly tucked behind the fitted mouth slit
+    # Exact Teeth placement: cleanly tucked well behind the closed mouth slit (zero poke-through!)
     bt_c = bt_raw.mean(axis=0)
-    teeth_target_c = np.array([0.0, tgt_lm["mouth_center"][1], tgt_lm["mouth_center"][2] - 0.022])
+    teeth_target_c = np.array([0.0, tgt_lm["mouth_center"][1], tgt_lm["mouth_center"][2] - 0.034])
     bt_fitted = bt_raw + (teeth_target_c - bt_c)
     teeth_deltas = bt_fitted - bt_raw
 
