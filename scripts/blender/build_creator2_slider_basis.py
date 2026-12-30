@@ -178,16 +178,16 @@ def build_body_sliders():
         if key == "height":
             # -100 ~= 0.72x (Hornswoggle 4'4"), +100 ~= 1.18x (Khali 7'2")
             if sign > 0:
-                d[:, 0] = x * 0.08
+                d[:, 0] = x * 0.09
                 d[:, 1] = y * 0.18
-                d[:, 2] = z * 0.08
+                d[:, 2] = z * 0.09
             else:
-                d[:, 0] = -x * 0.14
+                d[:, 0] = -x * 0.22
                 d[:, 1] = -y * 0.28
-                d[:, 2] = -z * 0.14
+                d[:, 2] = -z * 0.18
 
         elif key == "neckHeight":
-            amt = 0.042 if sign > 0 else -0.032
+            amt = 0.048 if sign > 0 else -0.036
             # Smooth stretch in upper trapezius/neck base, carrying collar & head cleanly
             w_rad = 1.0 - smoothstep(0.11, 0.22, ax)
             d[:, 1] = smooth_segment_stretch(y, 1.37, 1.47, amt) * (0.35 + 0.65 * w_rad)
@@ -197,17 +197,22 @@ def build_body_sliders():
 
         elif key == "neckWidth":
             if is_female:
-                amt = 0.20 if sign > 0 else -0.18
+                amt = 0.22 if sign > 0 else -0.20
                 w = smoothstep(1.36, 1.435, y) * (1.0 - smoothstep(0.075, 0.145, ax))
+                d[:, 0] = x * amt * w
             else:
-                amt = 0.28 if sign > 0 else -0.22
-                w = smoothstep(1.38, 1.45, y) * (1.0 - smoothstep(0.10, 0.18, ax))
-            d[:, 0] = x * amt * w
+                amt = 0.44 if sign > 0 else -0.26
+                w = smoothstep(1.35, 1.445, y) * (1.0 - smoothstep(0.11, 0.21, ax))
+                d[:, 0] = x * amt * w
+                # Heavyweight neck width also thickens trapezius slope subtly when positive
+                if sign > 0:
+                    w_trap = bell(ax, 0.11, 0.085) * bell(y, 1.435, 0.065)
+                    d[:, 1] = 0.018 * w_trap
 
         elif key == "neckDepth":
-            amt = 0.30 if sign > 0 else -0.22
+            amt = 0.44 if sign > 0 else -0.26
             zc = -0.025
-            w = smoothstep(1.38, 1.45, y) * (1.0 - smoothstep(0.10, 0.17, ax))
+            w = smoothstep(1.37, 1.45, y) * (1.0 - smoothstep(0.10, 0.18, ax))
             d[:, 2] = (z - zc) * amt * w
 
         elif key == "chestHeight":
@@ -244,8 +249,8 @@ def build_body_sliders():
                     d[:, 0] = -sx * (dx_b * 0.38 + 0.008) * w_dome
                     d[:, 2] = -0.008 * w_dome
             else:
-                amt = 0.24 if sign > 0 else -0.18
-                w_y = bell(y, 1.30, 0.15)
+                amt = 0.34 if sign > 0 else -0.24
+                w_y = bell(y, 1.30, 0.16)
                 # Carry arms outward cleanly so shoulders/arms follow chest width without squashing
                 in_torso = 1.0 - smoothstep(0.18, 0.26, ax)
                 arm_carry = smoothstep(0.18, 0.26, ax) * smoothstep(1.22, 1.34, y)
@@ -264,84 +269,84 @@ def build_body_sliders():
                 else:
                     d[:, 2] = -0.030 * w_dome
             else:
-                amt_f = 0.38 if sign > 0 else -0.22
-                amt_b = 0.22 if sign > 0 else -0.16
-                w = bell(y, 1.29, 0.15) * (1.0 - smoothstep(0.19, 0.28, ax))
+                amt_f = 0.54 if sign > 0 else -0.28
+                amt_b = 0.32 if sign > 0 else -0.20
+                w = bell(y, 1.29, 0.16) * (1.0 - smoothstep(0.19, 0.28, ax))
                 zc = -0.025
                 dz = z - zc
                 scale_z = np.where(dz >= 0, amt_f, amt_b)
                 d[:, 2] = dz * scale_z * w
 
         elif key == "shouldersHeight":
-            amt = 0.042 if sign > 0 else -0.038
-            w = smoothstep(0.08, 0.20, ax) * smoothstep(1.24, 1.36, y)
+            amt = 0.052 if sign > 0 else -0.042
+            w = smoothstep(0.065, 0.20, ax) * smoothstep(1.24, 1.36, y)
             d[:, 1] = amt * w
 
         elif key == "shouldersWidth":
-            amt = 0.068 if sign > 0 else (-0.026 if is_female else -0.044)
+            amt = 0.076 if sign > 0 else (-0.030 if is_female else -0.052)
             # Smooth outward expansion across deltoid & carrying whole arm cleanly!
             w_y = smoothstep(1.18, 1.34, y)
             w_x = smoothstep(0.05, 0.25, ax)
             d[:, 0] = sx * amt * w_y * w_x
 
         elif key == "shouldersDepth":
-            amt = 0.34 if sign > 0 else -0.22
-            w = bell(ax, 0.21, 0.10) * bell(y, 1.40, 0.10)
+            amt = 0.52 if sign > 0 else -0.26
+            w = bell(ax, 0.19, 0.12) * bell(y, 1.39, 0.11)
             zc = -0.055
             d[:, 2] = (z - zc) * amt * w
 
         elif key == "abdomenHeight":
-            amt = 0.058 if sign > 0 else -0.050
+            amt = 0.062 if sign > 0 else -0.052
             d[:, 1] = smooth_segment_stretch(y, 0.96, 1.22, amt)
 
         elif key == "abdomenWidth":
-            amt = 0.36 if sign > 0 else -0.20
-            w = bell(y, 1.11, 0.16) * (1.0 - smoothstep(0.17, 0.25, ax))
+            amt = 0.54 if sign > 0 else -0.26
+            w = bell(y, 1.12, 0.19) * (1.0 - smoothstep(0.17, 0.26, ax))
             d[:, 0] = x * amt * w
 
         elif key == "abdomenDepth":
             # Asymmetric: +100 builds Big Show / Mark Henry heavyweight belly; -100 flattens lean abs!
-            w = bell(y, 1.08, 0.21) * (1.0 - smoothstep(0.17, 0.26, ax))
+            w = bell(y, 1.09, 0.22) * (1.0 - smoothstep(0.17, 0.26, ax))
             zc = -0.020
             dz = z - zc
             if sign > 0:
                 belly = smoothstep(-0.02, 0.06, dz) * (1.0 - smoothstep(0.13, 0.21, ax))
-                d[:, 2] = (dz * 0.40 + 0.070 * belly) * w
+                d[:, 2] = (dz * 0.48 + 0.075 * belly) * w
             else:
-                scale_z = np.where(dz >= 0, -0.28, -0.16)
+                scale_z = np.where(dz >= 0, -0.32, -0.18)
                 d[:, 2] = dz * scale_z * w
 
         elif key == "waistWidth":
-            amt = 0.30 if sign > 0 else -0.20
-            w = bell(y, 0.97, 0.15) * (1.0 - smoothstep(0.18, 0.26, ax))
+            amt = 0.50 if sign > 0 else -0.26
+            w = bell(y, 0.97, 0.17) * (1.0 - smoothstep(0.18, 0.27, ax))
             d[:, 0] = x * amt * w
 
         elif key == "waistDepth":
-            w = bell(y, 0.96, 0.15) * (1.0 - smoothstep(0.18, 0.26, ax))
+            w = bell(y, 0.96, 0.17) * (1.0 - smoothstep(0.18, 0.27, ax))
             zc = -0.015
             dz = z - zc
             if sign > 0:
-                scale_z = np.where(dz >= 0, 0.40, 0.30)
+                scale_z = np.where(dz >= 0, 0.50, 0.36)
                 d[:, 2] = dz * scale_z * w
             else:
-                d[:, 2] = dz * (-0.22) * w
+                d[:, 2] = dz * (-0.28) * w
 
         elif key == "armsHeight":
             # Arm length (stretch/shorten along X from shoulder 0.21 to wrist 0.67, carrying hands rigidly!)
-            amt = 0.090 if sign > 0 else -0.135
+            amt = 0.110 if sign > 0 else -0.185
             w_y = smoothstep(1.22, 1.32, y)
             d[:, 0] = sx * smooth_segment_stretch(ax, 0.21, 0.67, amt) * w_y
 
         elif key == "armsWidth":
             # Arm vertical girth (Y in T-pose)
-            amt = 0.38 if sign > 0 else -0.26
+            amt = 0.48 if sign > 0 else -0.32
             w = smoothstep(0.20, 0.30, ax) * (1.0 - smoothstep(0.64, 0.70, ax)) * smoothstep(1.24, 1.33, y)
             yc = 1.406
             d[:, 1] = (y - yc) * amt * w
 
         elif key == "armsDepth":
             # Arm front-back girth (Z in T-pose)
-            amt = 0.38 if sign > 0 else -0.26
+            amt = 0.48 if sign > 0 else -0.32
             w = smoothstep(0.20, 0.30, ax) * (1.0 - smoothstep(0.64, 0.70, ax)) * smoothstep(1.24, 1.33, y)
             zc = -0.065
             d[:, 2] = (z - zc) * amt * w
@@ -373,13 +378,12 @@ def build_body_sliders():
 
         elif key == "legsWidth":
             # Thigh & calf lateral width around each leg's centerline (x_c = +/-0.105)
-            amt = 0.28 if sign > 0 else -0.22
-            w_y = smoothstep(0.08, 0.18, y) * (1.0 - smoothstep(0.84, 0.96, y))
+            amt = 0.44 if sign > 0 else -0.32
+            w_y = smoothstep(0.08, 0.18, y) * (1.0 - smoothstep(0.86, 0.98, y))
             # Prevent inner thighs from crossing x=0 when expanding (+100)
             xc = sx * 0.108
             dx = x - xc
             if sign > 0:
-                # Dampen inward expansion near x=0 so inner thighs never self-intersect!
                 inward = (dx * sx < 0)
                 dx_eff = np.where(inward, dx * smoothstep(0.015, 0.065, ax), dx)
                 d[:, 0] = dx_eff * amt * w_y
@@ -387,8 +391,8 @@ def build_body_sliders():
                 d[:, 0] = dx * amt * w_y
 
         elif key == "legsDepth":
-            amt = 0.34 if sign > 0 else -0.22
-            w_y = smoothstep(0.08, 0.18, y) * (1.0 - smoothstep(0.84, 0.96, y))
+            amt = 0.48 if sign > 0 else -0.30
+            w_y = smoothstep(0.08, 0.18, y) * (1.0 - smoothstep(0.86, 0.98, y))
             zc = -0.025
             d[:, 2] = (z - zc) * amt * w_y
 
@@ -566,7 +570,7 @@ def build_head_sliders():
 
         # --- HEAD SHAPE (3) ---
         if key == "headHeight":
-            amt = 0.11 * sign
+            amt = (0.18 if sign > 0 else -0.13)
             w = smoothstep(1.50, 1.55, y)
             d[:, 1] = (y - 1.52) * amt * w
             ey = (EYE_Y - 1.52) * amt
@@ -575,14 +579,14 @@ def build_head_sliders():
             teeth_d = [0, ty, 0]
 
         elif key == "headWidth":
-            amt = 0.13 * sign
+            amt = (0.18 if sign > 0 else -0.18)
             w = smoothstep(1.50, 1.56, y)
             d[:, 0] = x * amt * w
             ex = EYE_X * amt
             eye_tr = {"left": [ex, 0, 0], "right": [-ex, 0, 0], "scale": [amt*0.35, 0, 0], "rotZ": 0}
 
         elif key == "headDepth":
-            amt = 0.13 * sign
+            amt = (0.20 if sign > 0 else -0.14)
             w = smoothstep(1.50, 1.56, y)
             d[:, 2] = (z + 0.005) * amt * w
             ez = (EYE_Z + 0.005) * amt
@@ -592,30 +596,30 @@ def build_head_sliders():
 
         # --- FOREHEAD SHAPE (4) ---
         elif key == "foreheadSize":
-            amt = 0.12 * sign
+            amt = (0.15 if sign > 0 else -0.11)
             w = smoothstep(1.655, 1.685, y) * smoothstep(-0.02, 0.04, z)
             d[:, 0] = x * amt * w
             d[:, 1] = (y - 1.655) * amt * w
             d[:, 2] = (z - 0.01) * amt * w
 
         elif key == "foreheadHeight":
-            amt = 0.018 * sign
+            amt = 0.024 if sign > 0 else -0.016
             w = smoothstep(1.658, 1.695, y) * smoothstep(-0.05, 0.03, z)
             d[:, 1] = amt * w
 
         elif key == "foreheadWidth":
-            amt = 0.15 * sign
+            amt = (0.19 if sign > 0 else -0.14)
             w = smoothstep(1.655, 1.690, y) * smoothstep(-0.03, 0.035, z)
             d[:, 0] = x * amt * w
 
         elif key == "foreheadDepth":
-            amt = 0.016 * sign
+            amt = (0.022 if sign > 0 else -0.016)
             w = smoothstep(1.655, 1.688, y) * (1.0 - smoothstep(1.735, 1.755, y)) * smoothstep(0.01, 0.055, z)
             d[:, 2] = amt * w
 
         # --- FACE SHAPE (4) ---
         elif key == "faceSize":
-            amt = 0.10 * sign
+            amt = 0.16 * sign
             w = bell(y, 1.60, 0.085) * front_only * collar_safe
             d[:, 0] = x * amt * w
             d[:, 1] = (y - 1.60) * amt * w
@@ -626,20 +630,20 @@ def build_head_sliders():
             teeth_d = [0, (MOUTH_Y-1.60)*amt, (MOUTH_Z-0.02)*amt]
 
         elif key == "faceHeight":
-            amt = 0.11 * sign
+            amt = 0.22 * sign
             w = bell(y, 1.59, 0.090) * front_only * collar_safe
             d[:, 1] = (y - 1.60) * amt * w
             eye_tr = {"left": [0, (EYE_Y-1.60)*amt, 0], "right": [0, (EYE_Y-1.60)*amt, 0], "scale": [0, 0, 0], "rotZ": 0}
             teeth_d = [0, (MOUTH_Y-1.60)*amt, 0]
 
         elif key == "faceWidth":
-            amt = 0.14 * sign
+            amt = 0.22 * sign
             w = bell(y, 1.59, 0.085) * front_only * collar_safe
             d[:, 0] = x * amt * w
             eye_tr = {"left": [EYE_X*amt*0.65, 0, 0], "right": [-EYE_X*amt*0.65, 0, 0], "scale": [0, 0, 0], "rotZ": 0}
 
         elif key == "faceDepth":
-            amt = 0.015 * sign
+            amt = 0.022 * sign
             w = bell(y, 1.595, 0.080) * front_only * collar_safe
             d[:, 2] = amt * w
             eye_tr = {"left": [0, 0, amt*0.85], "right": [0, 0, amt*0.85], "scale": [0, 0, 0], "rotZ": 0}
@@ -806,28 +810,28 @@ def build_head_sliders():
 
             if key == "jawHeight":
                 # +100 lengthens chin downward, -100 shortens chin upward
-                d[:, 1] = (-0.013 * sign) * w_chin
+                d[:, 1] = (-0.020 * sign) * w_chin
 
             elif key == "jawWidth":
-                d[:, 0] = x * (0.20 * sign) * w_jaw
+                d[:, 0] = x * (0.30 * sign) * w_jaw
 
             elif key == "jawDepth":
-                d[:, 2] = (0.015 * sign) * w_chin
+                d[:, 2] = (0.021 * sign) * w_chin
 
             elif key == "jawOutline":
                 # Square/angular back-jaw corners vs tapered V-jaw
-                d[:, 0] = sx * (0.012 * sign) * w_gonial
-                d[:, 1] = (-0.006 * sign) * w_gonial
+                d[:, 0] = sx * (0.018 * sign) * w_gonial
+                d[:, 1] = (-0.009 * sign) * w_gonial
 
             elif key == "jawUpperLine":
-                d[:, 0] = sx * (0.011 * sign) * w_upper_jaw
+                d[:, 0] = sx * (0.016 * sign) * w_upper_jaw
 
             elif key == "jawThickness":
                 # Heavy thick under-jaw/chin (+100) vs sharp chiseled jawline (-100)
                 w_under = bell(y, 1.525, 0.028) * smoothstep(-0.01, 0.045, z) * collar_safe
-                d[:, 1] = (-0.010 * sign) * w_under
-                d[:, 2] = (0.007 * sign) * w_under
-                d[:, 0] = x * (0.10 * sign) * w_under
+                d[:, 1] = (-0.016 * sign) * w_under
+                d[:, 2] = (0.011 * sign) * w_under
+                d[:, 0] = x * (0.16 * sign) * w_under
 
         # --- EARS (4) ---
         elif key.startswith("ears"):
