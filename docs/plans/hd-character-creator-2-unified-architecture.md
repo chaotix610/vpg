@@ -10,7 +10,7 @@
 1. **Original-GLB Visual Quality:** Every assembled wrestler (e.g., Jeff Hardy, Undertaker, Hornswoggle, Eve) must look solid, cleanly proportioned, and recognizable — with **zero** holes in bodies, **zero** shoulder/armpit tears, **zero** lumpy/deformed heads, and **zero** missing tops/backs of heads.
 2. **Pure-Slider CAW Parity (`-100` to `+100`, `0` Centered):**
    - Both **Unified Base (Male)** and **Unified Base (Female)** sit at **`0`** on every adjustable slider metric.
-   - All existing roster characters are recreated purely using the **68 slider metrics** (fit automatically against their original GLBs and tuned until exact) plus their baked hairless face textures and modular parts — so every roster superstar is 100% inspectable, editable, and reproducible by the player in Creator 2 with no hidden per-wrestler residual sculpts.
+   - All existing roster characters are recreated purely using the **75 slider metrics** (fit automatically against their original GLBs and tuned until exact) plus their baked hairless face textures and modular parts — so every roster superstar is 100% inspectable, editable, and reproducible by the player in Creator 2 with no hidden per-wrestler residual sculpts.
 3. **Strictly ONE Roster Entry Per Character (Newest Only):**
    - Each character appears **once** (their newest version only — e.g., one Undertaker, one Jeff Hardy, one John Cena, one Triple H).
    - No `"2 ATTIRES" / "3 ATTIRES"` multi-version switcher and no whole-body `roster-outfit` overlays.
@@ -25,7 +25,7 @@
 
 ---
 
-## 2. Editor Organization & Metrics Specification (17 Categories, 68 Pure Sliders)
+## 2. Editor Organization & Metrics Specification (17 Categories, 75 Pure Sliders)
 
 All numeric sliders use **`-100` to `+100`** with **`0` in the middle** on Base Male and Base Female.
 
@@ -51,15 +51,15 @@ All numeric sliders use **`-100` to `+100`** with **`0` in the middle** on Base 
    1. **Hairstyle** (3D hair mesh options)
    2. **Front Hairstyle** (separate 3D bangs/fringe meshes or hairline overlays)
    3. **Color** (Color Picker)
-4. **Face** (`33` sliders + options & color pickers)
+4. **Face** (`40` sliders + options & color pickers)
    1. **Face Shape** — Size, Height, Width, Depth (4 sliders)
    2. **Eyes**
-      1. **Type** (Select from options — iris/sclera styles)
-      2. **Color** (Color Picker — iris-only tint)
-      3. **Eyelashes** — Type (options) + Color (Color Picker)
-      4. **Eyebrows** — Type (options) + Color (Color Picker) *(base head skins will be eyebrow-free with a default removable/dyeable `Natural` brow layer)*
-      5. **Makeup** (Select from options — eye shadow, liner, blush overlays)
-      *(Optional candidate during Phase 1.5 if pilot likeness needs it: Eyes Shape — Size, Height, Width, Y-Axis, X-Axis, Depth, Angle.)*
+      1. **Shape** — Size, Height, Width, Y-Axis, X-Axis, Depth, Angle (7 sliders; moves eyelids & 3D eyeballs in lockstep)
+      2. **Type** (Select from options — iris/sclera styles)
+      3. **Color** (Color Picker — iris-only tint)
+      4. **Eyelashes** — Type (options) + Color (Color Picker)
+      5. **Eyebrows** — Type (options) + Color (Color Picker) *(base head skins are eyebrow-free with a default removable/dyeable `Natural` brow layer)*
+      6. **Makeup** (Select from options — eye shadow, liner, blush overlays)
    3. **Nose -> Shape** — Size, Height, Width, Length, Nostril Height, Nostril Width, Depth, Angle (8 sliders)
    4. **Cheeks -> Shape** — Size, X-Axis, Y-Axis, Depth (4 sliders)
    5. **Mouth**
