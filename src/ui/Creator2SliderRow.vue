@@ -1,159 +1,210 @@
 <!--
-  One -100 to +100 slider as a menu row: a centred track with a tick at 0, the value and a
-  reset button. The screen handles the D-Pad; dragging goes through the range input.
+  Retro console -100 to +100 slider row styled after the VPG Parameters page
+  (ConfigParamSlider): a ConfigMenuBar header (cobalt-blue -> luminous lavender
+  when active) paired with a crisp white horizontal rail, a subtle center 0 tick,
+  and a white rounded capsule knob displaying the live value in VPG pixel font.
 -->
 <template>
-  <div class="slider-row" :class="{ 'slider-row--active': active, 'slider-row--set': value !== 0 }">
-    <label class="slider-row__label" :for="id">{{ label }}</label>
-    <span class="slider-row__track" :style="{ '--from': `${Math.min(at, 50)}%`, '--to': `${Math.max(at, 50)}%` }">
-      <input
-        :id="id"
-        type="range"
-        min="-100"
-        max="100"
-        step="1"
-        :value="value"
-        :data-slider="sliderKey"
-        @input="emit('change', Number(($event.target as HTMLInputElement).value))"
-        @change="emit('commit')"
-      />
-    </span>
-    <output class="slider-row__value" :for="id">{{ shown }}</output>
-    <button
-      type="button"
-      class="slider-row__reset"
-      :disabled="value === 0"
-      :aria-label="`Reset ${label} to 0`"
-      title="Reset to 0"
-      @mousedown.prevent
-      @click.stop="emit('reset')"
-    >
-      0
-    </button>
+  <div
+    class="cfg-param-slider"
+    :class="{ 'cfg-param-slider--active': active, 'cfg-param-slider--set': value !== 0 }"
+  >
+    <div class="cfg-param-slider__head">
+      <ConfigMenuBar
+        variant="category"
+        :active="active"
+        class="cfg-param-slider__bar"
+        @click="emit('reset')"
+      >
+        <span class="cfg-param-slider__label">{{ label }}</span>
+        <span
+          v-if="value !== 0"
+          class="cfg-param-slider__reset-pill"
+          title="Click header to reset to 0"
+        >
+          RESET 0
+        </span>
+      </ConfigMenuBar>
+    </div>
+
+    <div class="cfg-param-slider__track-wrap">
+      <div class="cfg-param-slider__rail">
+        <div class="cfg-param-slider__line" />
+        <span class="cfg-param-slider__zero-tick" aria-hidden="true" />
+        <span
+          class="cfg-param-slider__knob"
+          :style="{ left: `${knobPercent}%` }"
+          aria-hidden="true"
+        >
+          {{ shown }}
+        </span>
+        <input
+          :id="id"
+          type="range"
+          class="cfg-param-slider__input"
+          :aria-label="label"
+          min="-100"
+          max="100"
+          step="1"
+          :value="value"
+          :data-slider="sliderKey"
+          @input="onRangeInput"
+          @change="emit('commit')"
+        />
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
+import ConfigMenuBar from "@/ui/configuration-menus/ConfigMenuBar.vue";
 
 const props = defineProps<{ sliderKey: string; label: string; value: number; active: boolean }>();
 const emit = defineEmits<{ change: [value: number]; commit: []; reset: [] }>();
 
 const id = computed(() => `c2-slider-${props.sliderKey}`);
-const at = computed(() => (props.value + 100) / 2);
+const knobPercent = computed(() => {
+  const clamped = Math.min(100, Math.max(-100, props.value));
+  const frac = (clamped + 100) / 200;
+  // Inset 12%..88% so the white line remains visible past the capsule at -100 and +100 (matching ConfigParamSlider).
+  return 12 + frac * 76;
+});
 const shown = computed(() => {
   const v = Math.round(props.value);
   return v > 0 ? `+${v}` : String(v);
 });
+
+function onRangeInput(event: Event): void {
+  const next = Number((event.target as HTMLInputElement).value);
+  if (Number.isFinite(next) && next !== props.value) {
+    emit("change", next);
+  }
+}
 </script>
 
 <style scoped>
-.slider-row {
-  display: grid;
-  grid-template-columns: 8.4rem minmax(0, 1fr) 2.7rem 1.6rem;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.35rem;
-  padding: 0.22rem 0.7rem;
-  background: var(--vpg-cfg-bar-idle);
-  color: var(--vpg-cfg-text);
-  font-family: var(--vpg-font-pixel);
-  font-size: 0.86rem;
-  letter-spacing: 0.06em;
-  text-shadow: 1px 1px 0 rgba(7, 14, 34, 0.85);
+.cfg-param-slider {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+  pointer-events: auto;
 }
 
-.slider-row--active {
-  background: var(--vpg-cfg-bar-active);
-  color: var(--vpg-cfg-text-active);
-  text-shadow: none;
+.cfg-param-slider__head {
+  display: flex;
+  align-items: stretch;
 }
 
-.slider-row__label {
+.cfg-param-slider__bar {
+  width: 100%;
+  min-height: clamp(2.05rem, 4.2vh, 2.55rem);
+  justify-content: space-between;
+  padding-inline: 0.85rem;
+}
+
+.cfg-param-slider__label {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* The thumb is 12px wide, so its middle travels from 6px to 100% - 6px. */
-.slider-row__track {
+.cfg-param-slider__reset-pill {
+  flex: none;
+  margin-left: 0.5rem;
+  padding: 0.08rem 0.36rem;
+  border: 1px solid currentColor;
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  opacity: 0.78;
+}
+
+.cfg-param-slider__track-wrap {
   position: relative;
-  height: 1.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.15rem;
+  padding: 0 7%;
+  cursor: pointer;
+}
+
+.cfg-param-slider__rail {
+  position: relative;
+  width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
 }
 
-.slider-row__track::before {
-  content: "";
-  position: absolute;
-  inset: calc(50% - 3px) 6px;
-  background: linear-gradient(
-    to right,
-    rgba(10, 16, 36, 0.8) var(--from),
-    var(--vpg-cfg-accent-lime) var(--from) var(--to),
-    rgba(10, 16, 36, 0.8) var(--to)
-  );
-}
-
-.slider-row__track::after {
-  content: "";
-  position: absolute;
-  left: calc(50% - 1px);
-  top: 2px;
-  bottom: 2px;
-  width: 2px;
-  background: currentColor;
-  opacity: 0.75;
-}
-
-.slider-row__track input {
-  position: relative;
-  z-index: 1;
+.cfg-param-slider__line {
   width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: #ffffff;
+  box-shadow: 0 1px 6px rgba(6, 4, 22, 0.85);
+}
+
+.cfg-param-slider__zero-tick {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 1px 4px rgba(6, 4, 22, 0.8);
+  pointer-events: none;
+}
+
+.cfg-param-slider__knob {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  min-width: 2.4rem;
+  height: 1.98rem;
+  padding: 0 0.42rem;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0e071a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--vpg-font-pixel);
+  font-size: 0.94rem;
+  font-weight: 400;
+  line-height: 1;
+  -webkit-font-smoothing: none;
+  box-shadow: 0 2px 8px rgba(6, 4, 22, 0.8);
+  transition: transform 80ms ease, background 80ms ease, box-shadow 80ms ease;
+  pointer-events: none;
+}
+
+.cfg-param-slider--active .cfg-param-slider__line {
+  background: #f0e4ff;
+  box-shadow: 0 0 10px rgba(204, 168, 255, 0.75);
+}
+
+.cfg-param-slider--active .cfg-param-slider__knob {
+  background: #ffffff;
+  transform: translate(-50%, -50%) scale(1.08);
+  box-shadow: 0 0 0 2px #cca8ff, 0 0 14px rgba(204, 168, 255, 0.85);
+}
+
+.cfg-param-slider__input {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 12%;
+  width: 76%;
   height: 100%;
   margin: 0;
-  background: transparent;
-  appearance: none;
+  opacity: 0;
   cursor: ew-resize;
 }
 
-.slider-row__track input::-webkit-slider-thumb {
-  appearance: none;
-  width: 12px;
-  height: 1.1rem;
-  border: 2px solid #0b1430;
-  background: #ffffff;
-}
-
-.slider-row__track input::-moz-range-thumb {
-  box-sizing: border-box;
-  width: 12px;
-  height: 1.1rem;
-  border: 2px solid #0b1430;
-  border-radius: 0;
-  background: #ffffff;
-}
-
-.slider-row__track input:focus-visible {
+.cfg-param-slider__input:focus-visible ~ .cfg-param-slider__knob {
   outline: 2px solid var(--vpg-cfg-frame-border);
-}
-
-.slider-row__value {
-  text-align: right;
-}
-
-.slider-row__reset {
-  padding: 0.1rem 0;
-  border: 1px solid currentColor;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 0.74rem;
-  cursor: pointer;
-}
-
-.slider-row__reset:disabled {
-  opacity: 0.3;
-  cursor: default;
 }
 </style>
