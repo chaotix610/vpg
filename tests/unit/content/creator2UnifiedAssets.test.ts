@@ -5,13 +5,23 @@ import {
   applyVertexDeltaMorph,
   assembleUnifiedRig,
   bindMeshToSurface,
+  BODY_SLIDER_KEYS,
   computeNeckCollarMaxGap,
   deformBoundMesh,
+  FACE_SLIDER_KEYS,
+  HEAD_SLIDER_KEYS,
+  newUnifiedBase,
   newUnifiedState,
+  parseSliderManifest,
   parseUnifiedGlb,
   parseUnifiedManifest,
   parseUnifiedMorph,
   planUnifiedMorphs,
+  readSliderBasis,
+  skinVertexCount,
+  UNIFIED_SLIDER_KEYS,
+  type UnifiedSex,
+  type UnifiedSliders,
 } from "@/content/creator2Unified";
 import { planUnifiedLayers } from "@/content/creator2UnifiedTexture";
 
@@ -31,6 +41,13 @@ const morphPlans = (sex: "male" | "female", target: "body" | "head") =>
   planUnifiedMorphs(newUnifiedState(sex), manifest, target);
 const loadMorphPlan = (plan: ReturnType<typeof morphPlans>) =>
   plan.map(({ entry, amount }) => ({ delta: readMorph(entry.file), amount }));
+const loadSliderBasis = (target: "body" | "head") => {
+  const file = manifest.sliders?.[target];
+  if (!file) throw new Error(`The shipped manifest is missing its ${target} slider basis`);
+  const descriptor = parseSliderManifest(readJson(new URL(file, assets)));
+  return readSliderBasis(descriptor, readFileSync(new URL(descriptor.binFile, assets)));
+};
+const sliderBasis = { body: loadSliderBasis("body"), head: loadSliderBasis("head") };
 
 describe("HD Character Creator 2 unified assets", () => {
   it("loads the version 1 manifest and resolves every referenced file", () => {
@@ -47,6 +64,8 @@ describe("HD Character Creator 2 unified assets", () => {
     const lists = [
       manifest.bodyMorphs, manifest.headMorphs, manifest.hairMeshes, manifest.clothingLayers,
       manifest.clothingMeshes, manifest.faces, manifest.facialHair, manifest.hairlines, manifest.tattoos,
+      manifest.eyeTypes ?? [], manifest.eyebrows ?? [], manifest.eyelashes ?? [], manifest.makeup ?? [],
+      manifest.facepaint ?? [], manifest.frontHairMeshes ?? [], manifest.entranceProps ?? [], manifest.rosterPresets ?? [],
     ];
     const files = [
       manifest.baseBody, manifest.baseHead, ...Object.values(manifest.textures),
@@ -54,6 +73,73 @@ describe("HD Character Creator 2 unified assets", () => {
     ];
     for (const file of files) {
       expect(statSync(new URL(file, assets)).isFile(), file).toBe(true);
+    }
+  });
+
+  it("ships exact binary coverage for 27 body and 47 head sliders", () => {
+    expect(new Set(UNIFIED_SLIDER_KEYS).size).toBe(75);
+    expect(Object.keys(sliderBasis.body.manifest.sliders).sort()).toEqual(
+      BODY_SLIDER_KEYS.filter((key) => key !== "muscleDefinition").sort(),
+    );
+    expect(Object.keys(sliderBasis.head.manifest.sliders).sort()).toEqual([...HEAD_SLIDER_KEYS, ...FACE_SLIDER_KEYS].sort());
+    for (const [target, piece] of [["body", body], ["head", head]] as const) {
+      const { manifest: descriptor, data } = sliderBasis[target];
+      expect(descriptor.target).toBe(target);
+      expect(descriptor.vertexCount).toBe(skinVertexCount(piece));
+      const channelBytes = descriptor.vertexCount * 6;
+      const offsets = Object.values(descriptor.sliders).flatMap(({ posOffset, negOffset, femalePosOffset, femaleNegOffset }) =>
+        [posOffset, negOffset, femalePosOffset, femaleNegOffset].filter((offset) => offset !== undefined),
+      ).sort((a, b) => a - b);
+      expect(offsets).toEqual(offsets.map((_, index) => index * channelBytes));
+      expect(statSync(new URL(descriptor.binFile, assets)).size).toBe(offsets.length * channelBytes);
+      for (const offset of offsets) {
+        expect(data.subarray(offset / 2, (offset + channelBytes) / 2).some((value) => value !== 0), `${target} at byte ${offset}`).toBe(true);
+      }
+    }
+  });
+
+  it.each([
+    ["male", -100], ["male", 100], ["female", -100], ["female", 100],
+  ] as const)("keeps the %s rig finite and grounded with a closed collar at %i", (sex, endpoint) => {
+    const input = {
+      manifest, body, head, sex, sliderBasis,
+      bodyMorphs: loadMorphPlan(morphPlans(sex, "body")),
+      headMorphs: loadMorphPlan(morphPlans(sex, "head")),
+    };
+    const neutral = assembleUnifiedRig(input);
+    const checkRig = (sliders: Partial<UnifiedSliders>, label: string) => {
+      const rig = assembleUnifiedRig({ ...input, sliders });
+      expect((rig.collarGap * 1000).toFixed(4), label).toBe("0.0000");
+      const bodyPositions = rig.pieces[0][0].positions;
+      const lowestY = bodyPositions.reduce((min, p, index) => index % 3 === 1 ? Math.min(min, p) : min, Infinity);
+      expect(lowestY, label).toBeGreaterThanOrEqual(-0.001);
+      expect(lowestY, label).toBeLessThanOrEqual(0.001);
+      expect(rig.pieces.flat().every(({ positions, normals }) => positions.every(Number.isFinite) && normals.every(Number.isFinite)), label).toBe(true);
+      expect(rig.bones.every(({ translation, rotation, head, inverseBind }) =>
+        [...translation, ...rotation, ...head, ...inverseBind].every(Number.isFinite),
+      ), label).toBe(true);
+      return rig;
+    };
+    for (const key of UNIFIED_SLIDER_KEYS) {
+      const rig = checkRig({ [key]: endpoint }, key);
+      const moved = rig.pieces.some((piece, i) => piece.some(({ positions }, j) =>
+        positions.some((p, k) => p !== neutral.pieces[i][j].positions[k]),
+      ));
+      expect(moved, key).toBe(key !== "muscleDefinition");
+    }
+    checkRig(Object.fromEntries(UNIFIED_SLIDER_KEYS.map((key) => [key, endpoint])), "all sliders together");
+  });
+
+  it.each([
+    ["male", "base_body_skin"], ["female", "base_body_skin_female"],
+  ] as const)("uses the shipped Muscle Definition image pair for the %s base", (sex: UnifiedSex, filename) => {
+    const unified = newUnifiedBase(sex, manifest);
+    const state = { skin: null, eyeColor: null, hairColor: "#4a2f1d", inkOver: false, unified };
+    for (const [value, image] of [[-100, "soft"], [100, "ripped"]] as const) {
+      unified.sliders.muscleDefinition = value;
+      expect(planUnifiedLayers("body", "skin", state, manifest)[0]?.mix).toEqual({
+        file: `textures/${filename}_${image}.png`, amount: 1,
+      });
     }
   });
 
