@@ -113,6 +113,11 @@
       "label": "Female Base",
       "file": "morphs/head/female_base.json",
       "female": true
+    },
+    {
+      "id": "undertaker_exact",
+      "label": "Undertaker (Exact High-Poly Fit)",
+      "file": "morphs/head/undertaker_exact.json"
     }
   ],
   "hairMeshes": [
