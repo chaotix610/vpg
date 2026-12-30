@@ -127,6 +127,30 @@
       "label": "Sample Long Hair",
       "file": "hair/sample_long_hair.glb",
       "category": "hair"
+    },
+    {
+      "id": "jeff_hardy_hair",
+      "label": "Jeff Hardy Long Spiked Hair",
+      "file": "hair/jeff_hardy_hair.glb",
+      "category": "hair"
+    },
+    {
+      "id": "undertaker_hair",
+      "label": "Undertaker Long Hair",
+      "file": "hair/undertaker_hair.glb",
+      "category": "hair"
+    },
+    {
+      "id": "hornswoggle_hair",
+      "label": "Hornswoggle Tousled Hair",
+      "file": "hair/hornswoggle_hair.glb",
+      "category": "hair"
+    },
+    {
+      "id": "eve_hair",
+      "label": "Eve Long Wavy Hair",
+      "file": "hair/eve_hair.glb",
+      "category": "hair"
     }
   ],
   "clothingLayers": [
@@ -143,10 +167,172 @@
       "category": "ring_attire",
       "file": "clothing_layers/female_base_attire.png",
       "dyeable": true
+    },
+    {
+      "id": "jeff_hardy_tank_2010",
+      "label": "Jeff Hardy Racerback Tank (2010)",
+      "category": "upper_body",
+      "file": "clothing_layers/jeff_hardy_tank_2010.png",
+      "dyeable": true
+    },
+    {
+      "id": "jeff_hardy_sleeves_2010",
+      "label": "Jeff Hardy Mesh Sleeves (2010)",
+      "category": "wristband",
+      "file": "clothing_layers/jeff_hardy_sleeves_2010.png",
+      "dyeable": false
+    },
+    {
+      "id": "jeff_hardy_sleeves_2008",
+      "label": "Jeff Hardy Rainbow Sleeves (2008)",
+      "category": "wristband",
+      "file": "clothing_layers/jeff_hardy_sleeves_2008.png",
+      "dyeable": false
+    },
+    {
+      "id": "undertaker_singlet_2010",
+      "label": "Undertaker Singlet (2010)",
+      "category": "upper_body",
+      "file": "clothing_layers/undertaker_singlet_2010.png",
+      "dyeable": true
+    },
+    {
+      "id": "undertaker_tights_2010",
+      "label": "Undertaker Silver Skull Tights (2010)",
+      "category": "ring_attire",
+      "file": "clothing_layers/undertaker_tights_2010.png",
+      "dyeable": false
+    },
+    {
+      "id": "undertaker_tights_2009",
+      "label": "Undertaker Purple Skull Tights (2009)",
+      "category": "ring_attire",
+      "file": "clothing_layers/undertaker_tights_2009.png",
+      "dyeable": false
+    },
+    {
+      "id": "undertaker_tights_2008",
+      "label": "Undertaker Silver Emblem Tights (2008)",
+      "category": "ring_attire",
+      "file": "clothing_layers/undertaker_tights_2008.png",
+      "dyeable": true
+    },
+    {
+      "id": "undertaker_elbow_pads",
+      "label": "Undertaker Elbow Pad",
+      "category": "elbow_pad",
+      "file": "clothing_layers/undertaker_elbow_pads.png",
+      "dyeable": true
+    },
+    {
+      "id": "undertaker_wrist_tape",
+      "label": "Undertaker Wrist Tape",
+      "category": "wristband",
+      "file": "clothing_layers/undertaker_wrist_tape.png",
+      "dyeable": true
+    },
+    {
+      "id": "undertaker_gloves_2010",
+      "label": "Undertaker Fingerless Gloves",
+      "category": "gloves",
+      "file": "clothing_layers/undertaker_gloves_2010.png",
+      "dyeable": true
+    },
+    {
+      "id": "hornswoggle_vest_2010",
+      "label": "Hornswoggle Irish Vest (2010)",
+      "category": "upper_body",
+      "file": "clothing_layers/hornswoggle_vest_2010.png",
+      "dyeable": false
+    },
+    {
+      "id": "eve_sandals_2010",
+      "label": "Eve Strappy Sandals (2010)",
+      "category": "feet",
+      "file": "clothing_layers/eve_sandals_2010.png",
+      "dyeable": true
     }
   ],
-  "clothingMeshes": [],
-  "faces": [],
+  "clothingMeshes": [
+    {
+      "id": "jeff_hardy_pants_2010",
+      "label": "Jeff Hardy Cargo Pants (2010)",
+      "category": "ring_attire",
+      "target": "body",
+      "file": "clothing_meshes/jeff_hardy_pants_2010.glb",
+      "dyeable": true
+    },
+    {
+      "id": "jeff_hardy_pants_2009",
+      "label": "Jeff Hardy Cargo Pants (2009)",
+      "category": "ring_attire",
+      "target": "body",
+      "file": "clothing_meshes/jeff_hardy_pants_2009.glb",
+      "dyeable": true
+    },
+    {
+      "id": "jeff_hardy_boots_2010",
+      "label": "Jeff Hardy Boots (2010)",
+      "category": "feet",
+      "target": "body",
+      "file": "clothing_meshes/jeff_hardy_boots_2010.glb",
+      "dyeable": true
+    },
+    {
+      "id": "undertaker_boots_2010",
+      "label": "Undertaker Tall Boots (2010)",
+      "category": "feet",
+      "target": "body",
+      "file": "clothing_meshes/undertaker_boots_2010.glb",
+      "dyeable": true
+    },
+    {
+      "id": "hornswoggle_jacket_2010",
+      "label": "Hornswoggle Tailcoat Jacket (2010)",
+      "category": "upper_body",
+      "target": "body",
+      "file": "clothing_meshes/hornswoggle_jacket_2010.glb",
+      "dyeable": true
+    },
+    {
+      "id": "hornswoggle_pants_2010",
+      "label": "Hornswoggle Irish Trousers (2010)",
+      "category": "ring_attire",
+      "target": "body",
+      "file": "clothing_meshes/hornswoggle_pants_2010.glb",
+      "dyeable": true
+    },
+    {
+      "id": "hornswoggle_shoes_2010",
+      "label": "Hornswoggle Irish Sneakers (2010)",
+      "category": "feet",
+      "target": "body",
+      "file": "clothing_meshes/hornswoggle_shoes_2010.glb",
+      "dyeable": false
+    },
+    {
+      "id": "hornswoggle_hat",
+      "label": "Hornswoggle Leprechaun Hat",
+      "category": "hats_caps",
+      "target": "head",
+      "file": "clothing_meshes/hornswoggle_hat.glb",
+      "dyeable": true
+    },
+    {
+      "id": "eve_dress_2010",
+      "label": "Eve Mini-Dress (2010)",
+      "category": "ring_attire",
+      "target": "body",
+      "file": "clothing_meshes/eve_dress_2010.glb",
+      "dyeable": true
+    }
+  ],
+  "faces": [
+    { "id": "jeff_hardy",  "label": "Jeff Hardy",  "file": "faces/jeff_hardy.png" },
+    { "id": "undertaker",  "label": "Undertaker",  "file": "faces/undertaker.png" },
+    { "id": "hornswoggle", "label": "Hornswoggle", "file": "faces/hornswoggle.png" },
+    { "id": "eve",         "label": "Eve",         "file": "faces/eve.png" }
+  ],
   "eyeTypes": [
     { "id": "eye_realistic", "label": "Realistic", "file": "eyes/eye_realistic.png" },
     { "id": "eye_intense",   "label": "Intense",   "file": "eyes/eye_intense.png" },
@@ -172,18 +358,34 @@
     { "id": "makeup_glam",         "label": "Full Glam",    "file": "makeup/makeup_glam.png",         "dyeable": false }
   ],
   "facialHair": [
-    { "id": "stubble_light",      "label": "Light Stubble",      "file": "facial_hair/stubble_light.png",      "dyeable": true },
-    { "id": "goatee_classic",     "label": "Classic Goatee",     "file": "facial_hair/goatee_classic.png",     "dyeable": true },
-    { "id": "beard_full",         "label": "Full Beard",         "file": "facial_hair/beard_full.png",         "dyeable": true },
-    { "id": "mustache_handlebar", "label": "Handlebar Mustache", "file": "facial_hair/mustache_handlebar.png", "dyeable": true }
+    { "id": "stubble_light",       "label": "Light Stubble",       "file": "facial_hair/stubble_light.png",       "dyeable": true },
+    { "id": "goatee_classic",      "label": "Classic Goatee",      "file": "facial_hair/goatee_classic.png",      "dyeable": true },
+    { "id": "beard_full",          "label": "Full Beard",          "file": "facial_hair/beard_full.png",          "dyeable": true },
+    { "id": "mustache_handlebar",  "label": "Handlebar Mustache",  "file": "facial_hair/mustache_handlebar.png",  "dyeable": true },
+    { "id": "jeff_hardy_goatee",   "label": "Jeff Hardy Goatee",   "file": "facial_hair/jeff_hardy_goatee.png",   "dyeable": true },
+    { "id": "undertaker_goatee",   "label": "Undertaker Goatee",   "file": "facial_hair/undertaker_goatee.png",   "dyeable": true },
+    { "id": "hornswoggle_beard",   "label": "Hornswoggle Beard",   "file": "facial_hair/hornswoggle_beard.png",   "dyeable": true }
   ],
   "facepaint": [
     { "id": "warrior_stripes", "label": "Warrior Stripes", "file": "facepaint/warrior_stripes.png", "dyeable": true },
     { "id": "crow_classic",    "label": "Classic Crow",    "file": "facepaint/crow_classic.png",    "dyeable": false }
   ],
   "frontHairMeshes": [],
-  "hairlines": [],
-  "tattoos": [],
+  "hairlines": [
+    { "id": "jeff_hardy_hairline", "label": "Jeff Hardy Hairline", "file": "hairlines/jeff_hardy_hairline.png" },
+    { "id": "undertaker_hairline", "label": "Undertaker Hairline", "file": "hairlines/undertaker_hairline.png" }
+  ],
+  "tattoos": [
+    { "id": "undertaker_arms",  "label": "Undertaker Arm Sleeves",  "region": "arms",  "file": "tattoos/undertaker_arms.png" },
+    { "id": "undertaker_chest", "label": "Undertaker Chest Tattoo", "region": "chest", "file": "tattoos/undertaker_chest.png" },
+    { "id": "undertaker_neck",  "label": "Undertaker Neck Tattoo",  "region": "neck",  "file": "tattoos/undertaker_neck.png" },
+    { "id": "jeff_hardy_neck",  "label": "Jeff Hardy Neck Tattoo",  "region": "neck",  "file": "tattoos/jeff_hardy_neck.png" }
+  ],
   "entranceProps": [],
-  "rosterPresets": []
+  "rosterPresets": [
+    { "id": "2010_Jeff",        "label": "Jeff Hardy",  "file": "roster_presets/jeff_hardy.json" },
+    { "id": "2010_Taker",       "label": "Undertaker",  "file": "roster_presets/undertaker.json" },
+    { "id": "2010_Hornswoggle", "label": "Hornswoggle", "file": "roster_presets/hornswoggle.json" },
+    { "id": "2010_Eve",         "label": "Eve",         "file": "roster_presets/eve.json" }
+  ]
 }

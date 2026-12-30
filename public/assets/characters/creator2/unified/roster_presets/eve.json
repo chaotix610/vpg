@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "2010_Eve",
+  "name": "Eve",
+  "sex": "female",
+  "skin": "#d4926c",
+  "eyeColor": "#5b3f2b",
+  "hairColor": "#3a2518",
+  "face": "eve",
+  "hair": "eve_hair",
+  "eyeType": "eye_realistic",
+  "eyebrows": "",
+  "eyebrowsColor": "#362317",
+  "eyelashes": "lashes_natural",
+  "eyelashesColor": "#141010",
+  "makeup": "makeup_smoky_eyes",
+  "makeupColor": "#3a2826",
+  "mouthColor": "#c87a74",
+  "layers": [
+    { "id": "eve_sandals_2010", "color": null }
+  ],
+  "meshes": [
+    { "id": "eve_dress_2010", "color": null }
+  ],
+  "sliders": {
+    "height": -4,
+    "muscleDefinition": 15,
+    "chestDepth": 20,
+    "chestHeight": 16,
+    "chestWidth": 18,
+    "shouldersWidth": -6,
+    "abdomenWidth": -12,
+    "waistWidth": -18,
+    "waistDepth": -10,
+    "armsWidth": -12,
+    "legsHeight": 8,
+    "legsWidth": -8,
+    "headWidth": -6,
+    "faceSize": -6,
+    "cheeksSize": 8,
+    "jawWidth": -12,
+    "noseWidth": -10,
+    "mouthThickness": 12
+  }
+}

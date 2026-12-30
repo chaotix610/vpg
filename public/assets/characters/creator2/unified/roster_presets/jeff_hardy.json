@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "2010_Jeff",
+  "name": "Jeff Hardy",
+  "sex": "male",
+  "skin": "#d69b78",
+  "eyeColor": "#4e6a4a",
+  "hairColor": "#b8b4c4",
+  "face": "jeff_hardy",
+  "hair": "jeff_hardy_hair",
+  "hairline": "jeff_hardy_hairline",
+  "eyeType": "eye_realistic",
+  "eyebrows": "",
+  "eyebrowsColor": "#261f1c",
+  "facialHair": "jeff_hardy_goatee",
+  "facialHairColor": "#221b18",
+  "tattoos": [
+    "jeff_hardy_neck"
+  ],
+  "layers": [
+    { "id": "jeff_hardy_tank_2010", "color": null },
+    { "id": "jeff_hardy_sleeves_2010", "color": null }
+  ],
+  "meshes": [
+    { "id": "jeff_hardy_pants_2010", "color": null },
+    { "id": "jeff_hardy_boots_2010", "color": null }
+  ],
+  "sliders": {
+    "height": 18,
+    "muscleDefinition": 25,
+    "shouldersWidth": 6,
+    "chestDepth": 5,
+    "chestWidth": 6,
+    "abdomenWidth": -12,
+    "waistWidth": -14,
+    "armsWidth": -6,
+    "legsHeight": 8,
+    "legsWidth": -6,
+    "headWidth": -4,
+    "faceDepth": -8,
+    "jawWidth": -8,
+    "jawOutline": 14,
+    "cheeksSize": -10,
+    "noseLength": 6,
+    "eyeDepth": -10
+  }
+}

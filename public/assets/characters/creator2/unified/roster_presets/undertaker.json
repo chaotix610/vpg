@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "2010_Taker",
+  "name": "Undertaker",
+  "sex": "male",
+  "skin": "#cf9a7a",
+  "eyeColor": "#687886",
+  "hairColor": "#1c1512",
+  "face": "undertaker",
+  "hair": "undertaker_hair",
+  "hairline": "undertaker_hairline",
+  "eyeType": "eye_realistic",
+  "eyebrows": "",
+  "eyebrowsColor": "#281e1a",
+  "facialHair": "undertaker_goatee",
+  "facialHairColor": "#3c281e",
+  "tattoos": [
+    "undertaker_arms",
+    "undertaker_chest",
+    "undertaker_neck"
+  ],
+  "layers": [
+    { "id": "undertaker_singlet_2010", "color": null },
+    { "id": "undertaker_tights_2010", "color": null },
+    { "id": "undertaker_elbow_pads", "color": null },
+    { "id": "undertaker_wrist_tape", "color": null },
+    { "id": "undertaker_gloves_2010", "color": null }
+  ],
+  "meshes": [
+    { "id": "undertaker_boots_2010", "color": null }
+  ],
+  "sliders": {
+    "height": 82,
+    "muscleDefinition": 10,
+    "neckHeight": 16,
+    "neckWidth": 22,
+    "shouldersWidth": 34,
+    "shouldersDepth": 15,
+    "chestWidth": 24,
+    "chestDepth": 22,
+    "abdomenWidth": 32,
+    "abdomenDepth": 20,
+    "waistWidth": 24,
+    "waistDepth": 16,
+    "armsWidth": 16,
+    "armsDepth": 14,
+    "legsHeight": 22,
+    "legsWidth": 14,
+    "headHeight": 8,
+    "headWidth": 12,
+    "faceDepth": -12,
+    "jawWidth": 18,
+    "jawHeight": 10,
+    "eyeDepth": -16,
+    "noseWidth": 12,
+    "noseLength": 10
+  }
+}

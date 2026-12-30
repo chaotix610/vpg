@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "2010_Hornswoggle",
+  "name": "Hornswoggle",
+  "sex": "male",
+  "skin": "#df9e7b",
+  "eyeColor": "#5c7c9a",
+  "hairColor": "#c9a65c",
+  "face": "hornswoggle",
+  "hair": "hornswoggle_hair",
+  "eyeType": "eye_realistic",
+  "eyebrows": "",
+  "eyebrowsColor": "#9c7a44",
+  "facialHair": "hornswoggle_beard",
+  "facialHairColor": "#5e4124",
+  "hat": "hornswoggle_hat",
+  "hatColor": null,
+  "layers": [
+    { "id": "hornswoggle_vest_2010", "color": null }
+  ],
+  "meshes": [
+    { "id": "hornswoggle_jacket_2010", "color": null },
+    { "id": "hornswoggle_pants_2010", "color": null },
+    { "id": "hornswoggle_shoes_2010", "color": null }
+  ],
+  "sliders": {
+    "height": -100,
+    "legsHeight": -75,
+    "armsHeight": -10,
+    "neckHeight": -45,
+    "muscleDefinition": -30,
+    "chestWidth": 18,
+    "chestDepth": 15,
+    "shouldersWidth": 12,
+    "abdomenWidth": 32,
+    "abdomenDepth": 28,
+    "waistWidth": 36,
+    "waistDepth": 26,
+    "armsWidth": 14,
+    "legsWidth": 26,
+    "feetDepth": 10,
+    "headHeight": 16,
+    "headWidth": 24,
+    "headDepth": 16,
+    "faceSize": 12,
+    "cheeksSize": 24,
+    "jawWidth": 22,
+    "noseWidth": 16,
+    "earsSize": 12
+  }
+}
