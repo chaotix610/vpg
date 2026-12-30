@@ -22,7 +22,7 @@ export default defineComponent({
       ended: false,
       // A viewer bookmark (#character=…&animation=…) skips the menus.
       startInViewer: hasViewerHash(),
-      // ?unified=male|female opens HD Character Creator 2 on that base mesh.
+      // ?unified=male|female, ?preset=<wrestler> and ?roster=<wrestler> open HD Character Creator 2 on them.
       startInCreator2: !hasViewerHash() && hasUnifiedQuery(),
     };
   },

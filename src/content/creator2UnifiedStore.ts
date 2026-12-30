@@ -8,11 +8,13 @@ import {
   parseUnifiedGlb,
   parseUnifiedManifest,
   parseUnifiedMorph,
+  parseUnifiedRosterPreset,
   parseSliderManifest,
   readSliderBasis,
   type UnifiedManifest,
   type UnifiedMorphDelta,
   type UnifiedParsedPiece,
+  type UnifiedRosterPreset,
   type UnifiedSliderBasis,
 } from "./creator2Unified";
 
@@ -133,6 +135,17 @@ export class Creator2UnifiedStore {
 
   morph(file: string): Promise<UnifiedMorphDelta> {
     return this.once(`morph:${file}`, async () => parseUnifiedMorph(await this.json(file)));
+  }
+
+  /** A roster wrestler as unified parts, or null for one the manifest has no preset for. */
+  async loadRosterPreset(id: string): Promise<UnifiedRosterPreset | null> {
+    const entry = (await this.manifest())?.rosterPresets?.find((e) => e.id === id);
+    if (!entry) return null;
+    return this.once(`preset:${id}`, async () => {
+      const preset = parseUnifiedRosterPreset(await this.json(entry.file));
+      if (preset.id !== id) throw new Error(`Roster preset ${entry.file} is for ${preset.id}, not ${id}`);
+      return preset;
+    });
   }
 
   /** A slider descriptor together with its .bin file. */

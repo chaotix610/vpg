@@ -34,6 +34,9 @@ export const UNIFIED_LAYER_ORDER: readonly string[] = [
   "entrance_attire",
 ];
 
+/** Tattoo regions on the head's texture; every other region is on the body's. */
+const HEAD_TATTOOS: ReadonlySet<string> = new Set(["head", "neck"]);
+
 const MUSCLE_NORMALS = { soft: 0.05, ripped: 0.45 };
 
 /** Strength of the body's normal map at a Muscle Definition setting; `base` is the file's own. */
@@ -77,10 +80,18 @@ export function planUnifiedLayers(
   };
 
   const isFemale = u.sex === "female";
+  /** Tattoos drawn on this part: the neck above the collar ring belongs to the head's texture. */
+  const ink = () => {
+    for (const id of u.tattoos) {
+      const entry = manifest.tattoos.find((t) => t.id === id);
+      if (entry && HEAD_TATTOOS.has(entry.region) === (part === "head")) add(entry.file, "none", null);
+    }
+  };
 
   if (part === "head") {
     const defaultHead = (isFemale && manifest.textures.headSkinFemale) || manifest.textures.headSkin;
     add(fileOf(manifest.faces, u.face) ?? defaultHead, "skin", state.skin);
+    ink();
     const overlay = (
       list: readonly UnifiedOverlayEntry[] | undefined,
       id: string,
@@ -105,7 +116,6 @@ export function planUnifiedLayers(
   const defaultBody = (isFemale && manifest.textures.bodySkinFemale) || manifest.textures.bodySkin;
   const mix = muscleMix(u.sliders.muscleDefinition, isFemale, manifest.textures);
   out.push({ file: defaultBody, tint: "skin", color: state.skin, ...(mix ? { mix } : {}) });
-  const ink = () => u.tattoos.forEach((id) => add(fileOf(manifest.tattoos, id), "none", null));
   const rank = (category: string) => {
     const at = UNIFIED_LAYER_ORDER.indexOf(category);
     return at < 0 ? UNIFIED_LAYER_ORDER.length : at;

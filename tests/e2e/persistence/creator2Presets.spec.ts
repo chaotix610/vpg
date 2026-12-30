@@ -1,0 +1,74 @@
+import { readFileSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+
+const UNIFIED = "public/assets/characters/creator2/unified/";
+const stage = (page: Page) => page.locator("canvas.stage-canvas");
+const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("vpg.creator2.current") ?? "null"));
+
+/** Serve a preset for Jeff Hardy, made of parts that ship with the base meshes, whatever presets are installed. */
+async function installPreset(page: Page, file: object | string = {}) {
+  const manifest = JSON.parse(readFileSync(`${UNIFIED}manifest.json`, "utf8"));
+  manifest.rosterPresets = [{ id: "2010_Jeff", label: "Jeff Hardy", file: "roster_presets/e2e_jeff.json" }];
+  await page.route("**/creator2/unified/manifest.json", (route) => route.fulfill({ json: manifest }));
+  const preset = {
+    version: 1, id: "2010_Jeff", name: "Jeff Hardy", sex: "male", skin: "#dfa984", eyeColor: "#4a8c50", hairColor: "#b01522",
+    sliders: { height: 10, chestWidth: -20 }, hair: "sample_long_hair", facialHair: "goatee_classic", eyebrows: "brows_natural",
+    layers: [{ id: "trunks_black_classic", color: null }],
+  };
+  await page.route("**/roster_presets/e2e_jeff.json", (route) =>
+    route.fulfill(typeof file === "string" ? { body: file } : { json: { ...preset, ...file } }));
+}
+
+async function open(page: Page, search: string) {
+  await page.goto(`./${search}`);
+  await expect(stage(page)).toHaveAttribute("data-ready", "true", { timeout: 60_000 });
+}
+
+test.describe("Creator 2 roster presets", () => {
+  test.setTimeout(120_000);
+
+  test("open from the address, take overrides, and fill the appearance menu", async ({ page }) => {
+    await installPreset(page);
+    await open(page, "?preset=jeff_hardy&facialHair=&sliders=height:-90");
+    await expect(stage(page)).toHaveAttribute("data-unified", "male");
+    await expect(stage(page)).toHaveAttribute("data-wrestler", "2010_Jeff");
+    const state = await saved(page);
+    expect(Object.keys(state.unified.sliders)).toHaveLength(75);
+    expect(state).toMatchObject({
+      name: "Jeff Hardy", skin: "#dfa984", hairColor: "#b01522",
+      unified: { hair: "sample_long_hair", facialHair: "", sliders: { height: -90, chestWidth: -20, jawWidth: 0 } },
+    });
+
+    const row = page.locator('[data-wrestler-id="2010_Jeff"]');
+    await expect(row).toContainText("UNIFIED");
+    await expect(row).toHaveAttribute("aria-selected", "true");
+    // Selecting the row keeps what the address changed
+    await row.click();
+    await page.locator('[data-option-id="appearance"]').click();
+    await expect(page.locator("[data-appearance-cat]")).toHaveCount(17);
+    expect((await saved(page)).unified.sliders.height).toBe(-90);
+  });
+
+  test("load when a roster row is chosen, and show the original for &legacy=1", async ({ page }) => {
+    await installPreset(page);
+    await open(page, "?roster=2010_Jeff&legacy=1");
+    await expect(stage(page)).toHaveAttribute("data-wrestler", "2010_Jeff");
+    await expect(stage(page)).not.toHaveAttribute("data-unified");
+    await expect(page.locator('[data-wrestler-id="2010_Jeff"]')).not.toContainText("UNIFIED");
+
+    await open(page, "?roster=2010_Cena");
+    await expect(stage(page)).not.toHaveAttribute("data-unified");
+    await page.locator('[data-wrestler-id="2010_Jeff"]').click();
+    await expect(stage(page)).toHaveAttribute("data-unified", "male");
+    await expect(stage(page)).toHaveAttribute("data-ready", "true");
+    expect((await saved(page)).unified).toMatchObject({ facialHair: "goatee_classic", sliders: { height: 10 } });
+  });
+
+  test("fall back to the original when the preset file is broken", async ({ page }) => {
+    await installPreset(page, { sex: "x" });
+    await open(page, "?preset=2010_Jeff");
+    await expect(stage(page)).toHaveAttribute("data-wrestler", "2010_Jeff");
+    await expect(stage(page)).not.toHaveAttribute("data-unified");
+    await expect(page.getByText(/SEX IS NEITHER/)).toBeVisible();
+  });
+});

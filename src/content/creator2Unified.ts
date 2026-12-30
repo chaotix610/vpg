@@ -447,6 +447,179 @@ export function normalizeUnifiedState(raw: unknown): Creator2UnifiedState | null
   };
 }
 
+// ---------------------------------------------------------------------------
+// Roster presets
+// ---------------------------------------------------------------------------
+
+/** A roster wrestler rebuilt from the unified parts (`unified/roster_presets/<id>.json`). */
+export interface UnifiedRosterPreset {
+  version: number;
+  /** The wrestler's id in the Creator 2 catalog, such as `2010_Jeff`. */
+  id: string;
+  name: string;
+  sex: UnifiedSex;
+  skin: string | null;
+  eyeColor: string | null;
+  hairColor: string;
+  /** Any of the 75 sliders; the rest are 0. */
+  sliders: Partial<UnifiedSliders>;
+  face?: string;
+  hair?: string;
+  frontHair?: string;
+  hairline?: string;
+  eyeType?: string;
+  eyebrows?: string;
+  eyebrowsColor?: string | null;
+  eyelashes?: string;
+  eyelashesColor?: string | null;
+  makeup?: string;
+  makeupColor?: string | null;
+  mouthColor?: string | null;
+  facialHair?: string;
+  facialHairColor?: string | null;
+  facepaint?: string;
+  facepaintColor?: string | null;
+  hat?: string;
+  hatColor?: string | null;
+  tattoos?: string[];
+  layers?: UnifiedPick[];
+  meshes?: UnifiedPick[];
+  entranceAttire?: UnifiedPick[];
+  entranceProps?: UnifiedPick[];
+}
+
+const PRESET_PARTS = [
+  "face", "hair", "frontHair", "hairline", "eyeType", "eyebrows", "eyelashes", "makeup", "facialHair", "facepaint", "hat",
+] as const;
+const PRESET_COLOURS = [
+  "eyebrowsColor", "eyelashesColor", "makeupColor", "mouthColor", "facialHairColor", "facepaintColor", "hatColor",
+] as const;
+const PRESET_PICKS = ["layers", "meshes", "entranceAttire", "entranceProps"] as const;
+
+/** Check a downloaded roster preset. Throws with the offending field; fields it does not know are left out. */
+export function parseUnifiedRosterPreset(raw: unknown): UnifiedRosterPreset {
+  if (!isRecord(raw)) throw new Error("Roster preset: not an object");
+  const fail = (what: string): never => {
+    throw new Error(`Roster preset ${typeof raw.id === "string" && raw.id ? raw.id : "?"}: ${what}`);
+  };
+  const text = (v: unknown, what: string): string => (typeof v === "string" && v.trim() ? v : fail(`${what} is missing`));
+  const colour = (v: unknown, what: string): string | null => {
+    if (v == null) return null;
+    return typeof v === "string" && HEX.test(v) ? v.toLowerCase() : fail(`${what} is not a #rrggbb colour`);
+  };
+  const { sex, sliders: values } = raw;
+  const version = raw.version ?? 1;
+  if (typeof version !== "number" || !Number.isInteger(version) || version < 1) return fail("version is not a whole number");
+  const id = text(raw.id, "id");
+  const name = text(raw.name, "name");
+  if (sex !== "male" && sex !== "female") return fail("sex is neither male nor female");
+  if (!isRecord(values)) return fail("sliders are missing");
+  const sliders: Partial<UnifiedSliders> = {};
+  for (const [key, v] of Object.entries(values)) {
+    if (!isSliderKey(key)) return fail(`${key} is not a slider`);
+    if (typeof v !== "number" || !Number.isFinite(v)) return fail(`sliders.${key} is not a number`);
+    sliders[key] = clampSlider(v);
+  }
+  const out: UnifiedRosterPreset = {
+    version,
+    id,
+    name,
+    sex,
+    skin: colour(raw.skin, "skin"),
+    eyeColor: colour(raw.eyeColor, "eyeColor"),
+    hairColor: colour(raw.hairColor, "hairColor") ?? fail("hairColor is missing"),
+    sliders,
+  };
+  for (const key of PRESET_PARTS) {
+    const v = raw[key];
+    if (v == null) continue;
+    out[key] = typeof v === "string" ? v : fail(`${key} is not a part id`);
+  }
+  for (const key of PRESET_COLOURS) if (raw[key] !== undefined) out[key] = colour(raw[key], key);
+  if (raw.tattoos != null) {
+    if (!Array.isArray(raw.tattoos)) return fail("tattoos is not a list");
+    out.tattoos = raw.tattoos.map((t, i) => text(t, `tattoos[${i}]`));
+  }
+  for (const key of PRESET_PICKS) {
+    const list = raw[key];
+    if (list == null) continue;
+    if (!Array.isArray(list)) return fail(`${key} is not a list`);
+    out[key] = list.map((pick: unknown, i): UnifiedPick => {
+      const what = `${key}[${i}]`;
+      if (!isRecord(pick)) return fail(`${what} is not an object`);
+      return { id: text(pick.id, `${what}.id`), color: colour(pick.color, `${what}.color`) };
+    });
+  }
+  return out;
+}
+
+/** The look of a roster preset. Parts the manifest does not list are left off. */
+export function unifiedStateFromPreset(
+  preset: UnifiedRosterPreset,
+  manifest: UnifiedManifest,
+): { name: string; skin: string | null; eyeColor: string | null; hairColor: string; unified: Creator2UnifiedState } {
+  type List = ReadonlyArray<{ id: string }> | undefined;
+  const listed = (id: string, ...lists: List[]) => lists.some((list) => list?.some((e) => e.id === id));
+  const part = (id: string | undefined, ...lists: List[]) => (id && listed(id, ...lists) ? id : "");
+  const picks = (from: readonly UnifiedPick[] | undefined, ...lists: List[]) =>
+    (from ?? []).filter((p, i, all) => listed(p.id, ...lists) && all.findIndex((q) => q.id === p.id) === i);
+
+  const hairline = part(preset.hairline, manifest.hairlines);
+  let hair = part(preset.hair, manifest.hairMeshes);
+  // Also when the 3D hair is not installed yet; an empty `hair` says bald
+  if (!hair && hairline && preset.hair !== "") hair = PAINTED_HAIR;
+
+  // The HATS menu only knows `hat`, so that is where a hat belongs
+  const isHat = (id: string) => manifest.clothingMeshes.some((e) => e.id === id && e.category === "hats_caps");
+  let meshes = picks(preset.meshes, manifest.clothingMeshes);
+  let hat = part(preset.hat, manifest.clothingMeshes);
+  let hatColor = preset.hatColor ?? null;
+  const loose = hat ? undefined : meshes.find((p) => isHat(p.id));
+  if (loose) ({ id: hat, color: hatColor } = loose);
+  meshes = meshes.filter((p) => p.id !== hat);
+
+  const unified: Creator2UnifiedState = {
+    ...newUnifiedState(preset.sex),
+    sliders: normalizeSliders(preset.sliders),
+    face: part(preset.face, manifest.faces),
+    hair,
+    hairline,
+    frontHair: part(preset.frontHair, manifest.frontHairMeshes, manifest.hairlines),
+    eyeType: part(preset.eyeType, manifest.eyeTypes),
+    eyebrows: part(preset.eyebrows, manifest.eyebrows),
+    eyelashes: part(preset.eyelashes, manifest.eyelashes),
+    makeup: part(preset.makeup, manifest.makeup),
+    facialHair: part(preset.facialHair, manifest.facialHair),
+    facepaint: part(preset.facepaint, manifest.facepaint),
+    ...Object.fromEntries(PRESET_COLOURS.map((k) => [k, preset[k] ?? null])),
+    hat,
+    hatColor,
+    tattoos: [...new Set(preset.tattoos)].filter((id) => listed(id, manifest.tattoos)),
+    layers: picks(preset.layers, manifest.clothingLayers),
+    meshes,
+    entranceAttire: picks(preset.entranceAttire, manifest.clothingMeshes, manifest.clothingLayers),
+    entranceProps: picks(preset.entranceProps, manifest.entranceProps),
+  };
+  const { name, skin, eyeColor, hairColor } = preset;
+  return { name, skin, eyeColor, hairColor, unified: normalizeUnifiedState(unified)! };
+}
+
+/** Find a wrestler by id (`2010_Jeff`) or by name (`jeff_hardy`, `jeff`), in any case. An id goes first. */
+export function findRosterEntry<T extends { id: string }>(
+  entries: readonly T[],
+  wanted: string,
+  namesOf: (entry: T) => ReadonlyArray<string | undefined>,
+): T | undefined {
+  const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  const key = slug(wanted);
+  if (!key) return undefined;
+  return (
+    entries.find((e) => slug(e.id) === key) ??
+    entries.find((e) => namesOf(e).some((name) => name && slug(name) === key)) ??
+    entries.find((e) => slug(e.id).replace(/^\d{4}_/, "") === key)
+  );
+}
+
 export interface UnifiedMorphPick {
   entry: UnifiedMorphEntry;
   amount: number;
@@ -484,16 +657,25 @@ export function femaleBaseMorph(
   return list.find((m) => /female/i.test(m.id)) ?? (target === "body" ? list.find((m) => m.female) : undefined);
 }
 
+/** What the address asks for. A part that is "" or an empty list is taken off; one that is missing stays as it was. */
 export interface UnifiedQuery {
-  sex: UnifiedSex;
+  /** A unified base, or null where `preset` or `roster` names a wrestler. */
+  sex: UnifiedSex | null;
+  /** Id or name of a roster wrestler, as a unified preset. */
+  preset?: string;
+  /** Id or name of a roster wrestler, as their row in the roster shows them. */
+  roster?: string;
+  /** Show roster wrestlers as the original SvR models even where they have a preset. */
+  legacy: boolean;
   hair?: string;
   hairline?: string;
   face?: string;
   facialHair?: string;
   bodyMorph?: string;
   headMorph?: string;
-  tattoos: string[];
-  clothing: string[];
+  tattoos?: string[];
+  /** Layers, meshes and entrance attire together. */
+  clothing?: string[];
   view?: string;
   cam?: "body" | "face";
   skin?: string;
@@ -502,11 +684,10 @@ export interface UnifiedQuery {
   /** Only the sliders named in the address. */
   sliders: Partial<UnifiedSliders>;
   entrance: boolean;
-  props: string[];
+  props?: string[];
   frontHair?: string;
   eyeType?: string;
   eyelashes?: string;
-  /** "" takes the default eyebrows off. */
   eyebrows?: string;
   makeup?: string;
   facepaint?: string;
@@ -514,25 +695,35 @@ export interface UnifiedQuery {
   mouthColor?: string;
 }
 
-/** Read `?unified=female&hair=…&view=clay&cam=face&skin=86502f&sliders=height:50,chestWidth:40&entrance=1` for previews and Playwright. */
+/**
+ * Read `?unified=female&hair=…&view=clay&cam=face&skin=86502f&sliders=height:50,chestWidth:40&entrance=1`,
+ * `?preset=2010_Jeff&hair=&tattoos=` or `?roster=2010_Jeff&legacy=1` for previews and Playwright.
+ */
 export function parseUnifiedQuery(search: string): UnifiedQuery | null {
   const q = new URLSearchParams(search);
-  const sex = q.get("unified");
-  if (sex !== "male" && sex !== "female") return null;
-  const text = (k: string) => q.get(k) || undefined;
+  const base = q.get("unified");
+  const preset = q.get("preset")?.trim() || undefined;
+  const roster = q.get("roster")?.trim() || undefined;
+  const sex = !preset && !roster && (base === "male" || base === "female") ? base : null;
+  if (!sex && !preset && !roster) return null;
+  const text = (k: string) => q.get(k) ?? undefined;
+  const on = (k: string) => q.get(k) === "1" || q.get(k) === "true";
   const colour = (k: string) => {
     const v = `#${(q.get(k) ?? "").replace(/^#/, "")}`;
     return HEX.test(v) ? v.toLowerCase() : undefined;
   };
-  const many = (k: string) => (q.get(k) ?? "").split(",").filter(Boolean);
+  const many = (k: string) => q.get(k)?.split(",").filter(Boolean);
   const cam = q.get("cam");
   const sliders: Partial<UnifiedSliders> = {};
-  for (const part of many("sliders")) {
+  for (const part of many("sliders") ?? []) {
     const [key, value] = part.split(":");
     if (isSliderKey(key)) sliders[key] = clampSlider(Number(value));
   }
   return {
     sex,
+    preset,
+    roster,
+    legacy: on("legacy"),
     hair: text("hair"),
     hairline: text("hairline"),
     face: text("face"),
@@ -547,17 +738,49 @@ export function parseUnifiedQuery(search: string): UnifiedQuery | null {
     eyes: colour("eyes"),
     hairColor: colour("hairColor"),
     sliders,
-    entrance: q.get("entrance") === "1" || q.get("entrance") === "true",
+    entrance: on("entrance"),
     props: many("props"),
     frontHair: text("frontHair"),
     eyeType: text("eyeType"),
     eyelashes: text("eyelashes"),
-    eyebrows: q.get("eyebrows") ?? undefined,
+    eyebrows: text("eyebrows"),
     makeup: text("makeup"),
     facepaint: text("facepaint"),
     hat: text("hat"),
     mouthColor: colour("mouthColor"),
   };
+}
+
+/** Change a base or a roster preset, in place, by what the address names. */
+export function applyUnifiedQuery(u: Creator2UnifiedState, q: UnifiedQuery, manifest: UnifiedManifest | null): void {
+  for (const key of [
+    "face", "facialHair", "hairline", "hair", "frontHair", "eyeType", "eyelashes", "eyebrows", "makeup", "facepaint", "hat", "mouthColor",
+  ] as const) {
+    const v = q[key];
+    if (v !== undefined) u[key] = v;
+  }
+  if (q.hair === "") {
+    // Bald all the way, unless the address also asks for one of these
+    u.hairline = q.hairline ?? "";
+    u.frontHair = q.frontHair ?? "";
+  } else if (q.hairline && !u.hair) u.hair = PAINTED_HAIR;
+  if (q.bodyMorph !== undefined) u.bodyMorph = q.bodyMorph || null;
+  if (q.headMorph !== undefined) u.headMorph = q.headMorph || null;
+  if (q.tattoos) u.tattoos = q.tattoos;
+  // On a base, `clothing=` without ids has always meant its default attire
+  if (q.clothing && (q.clothing.length || !q.sex)) {
+    const worn = [...u.layers, ...u.meshes, ...u.entranceAttire];
+    const [layers, meshes] = [manifest?.clothingLayers ?? [], manifest?.clothingMeshes ?? []];
+    const entrance = (id: string) => [...layers, ...meshes].some((e) => e.id === id && e.category === "entrance_attire");
+    const picks = (ids: string[]) => ids.map((id): UnifiedPick => ({ id, color: worn.find((p) => p.id === id)?.color ?? null }));
+    const ring = q.clothing.filter((id) => !entrance(id));
+    u.layers = picks(ring.filter((id) => layers.some((e) => e.id === id)));
+    u.meshes = picks(ring.filter((id) => meshes.some((e) => e.id === id)));
+    u.entranceAttire = picks(q.clothing.filter(entrance));
+  }
+  if (q.props) u.entranceProps = q.props.map((id) => ({ id, color: null }));
+  Object.assign(u.sliders, q.sliders);
+  u.previewEntrance = q.entrance;
 }
 
 // ---------------------------------------------------------------------------
@@ -1313,6 +1536,74 @@ function keepClear(
   }
 }
 
+interface GarmentMesh {
+  /** Vertices at one point, such as both sides of a UV seam. */
+  points: number[][];
+  /** Point pairs joined by an edge, and the length of each edge in the file. */
+  edges: number[];
+  lengths: number[];
+}
+
+const garmentMeshes = new WeakMap<Float32Array, GarmentMesh>();
+
+function garmentMesh(p: UnifiedPrimitive): GarmentMesh {
+  let mesh = garmentMeshes.get(p.positions);
+  if (mesh) return mesh;
+  const points = groupByPosition(p.positions);
+  const of = new Uint32Array(p.positions.length / 3);
+  points.forEach((list, i) => list.forEach((v) => (of[v] = i)));
+  mesh = { points, edges: [], lengths: [] };
+  const seen = new Set<number>();
+  for (let t = 0; t < p.indices.length; t += 3) {
+    for (let k = 0; k < 3; k += 1) {
+      const a = of[p.indices[t + k]];
+      const b = of[p.indices[t + ((k + 1) % 3)]];
+      const key = Math.min(a, b) * points.length + Math.max(a, b);
+      if (a === b || seen.has(key)) continue;
+      seen.add(key);
+      mesh.edges.push(a, b);
+      mesh.lengths.push(distance(p.positions, points[a][0], p.positions, points[b][0]));
+    }
+  }
+  garmentMeshes.set(p.positions, mesh);
+  return mesh;
+}
+
+/**
+ * Even out cloth that hangs between two parts of the skin, such as the crotch of loose
+ * trousers: neighbours there may lie on different legs, which sliders move apart. Only edges
+ * that would grow by more than their own length are eased, into the cloth around them.
+ */
+function easeTears(p: UnifiedPrimitive, before: Float32Array, positions: Float32Array): void {
+  const { points, edges, lengths } = garmentMesh(p);
+  const move = Float32Array.from(points.flatMap(([v]) => [0, 1, 2].map((k) => positions[v * 3 + k] - before[v * 3 + k])));
+  const eased = new Uint8Array(points.length);
+  for (let pass = 0; pass < 40; pass += 1) {
+    let torn = false;
+    for (let e = 0; e < lengths.length; e += 1) {
+      const [a, b] = [edges[e * 2], edges[e * 2 + 1]];
+      if (distance(move, a, move, b) > lengths[e]) {
+        torn = true;
+        eased[a] = eased[b] = 1;
+      }
+    }
+    if (!torn) break;
+    const sum = move.slice();
+    const count = new Uint16Array(points.length).fill(1);
+    for (let e = 0; e < edges.length; e += 2) {
+      for (const [a, b] of [[edges[e], edges[e + 1]], [edges[e + 1], edges[e]]]) {
+        if (!eased[a]) continue;
+        for (let k = 0; k < 3; k += 1) sum[a * 3 + k] += move[b * 3 + k];
+        count[a] += 1;
+      }
+    }
+    for (let i = 0; i < points.length; i += 1) if (eased[i]) for (let k = 0; k < 3; k += 1) move[i * 3 + k] = sum[i * 3 + k] / count[i];
+  }
+  points.forEach((list, i) => {
+    if (eased[i]) for (const v of list) for (let k = 0; k < 3; k += 1) positions[v * 3 + k] = before[v * 3 + k] + move[i * 3 + k];
+  });
+}
+
 function placeProp(prop: UnifiedPropAttachment, joints: Readonly<Record<string, Vec3>>): UnifiedPrimitive[] {
   const bone = rigBoneName(prop.bone);
   const joint = bone ? joints[bone] : undefined;
@@ -1506,7 +1797,9 @@ export function assembleUnifiedRig(input: UnifiedAssembleInput): UnifiedAssemble
       let positions = still ? p.positions.slice() : deformBoundMesh(p.positions, binding!, delta);
       if (slid) {
         const spot = triangleBindingFor(p.positions, piece);
-        positions = deformBoundMesh(positions, { neighbours: 3, ...spot }, slide);
+        const before = positions;
+        positions = deformBoundMesh(before, { neighbours: 3, ...spot }, slide);
+        easeTears(p, before, positions);
         keepClear(positions, p.positions, spot, base, now);
         // Long hair also has to stay off the shoulders and the back
         const hangs = (v: number) => p.positions[v * 3 + 1] < shoulders;

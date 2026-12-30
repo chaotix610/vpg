@@ -40,6 +40,7 @@
           :data-bones="stats?.bones"
           :data-collar-gap-mm="stats?.collarGapMm?.toFixed(4)"
           :data-ground-mm="stats?.groundMm?.toFixed(4)"
+          :data-wrestler="isKit(state.body.src) ? undefined : state.body.src"
           :data-entrance="state.unified ? state.unified.previewEntrance : undefined"
           aria-label="3D Wrestler preview. Drag to orbit, scroll to zoom."
         />
@@ -617,6 +618,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from "vue";
+import { hasLegacyQuery } from "@/app/viewerHash";
 import { playMenuCue } from "@/audio/menuAudio";
 import {
   isInteractivePointerTarget,
@@ -653,13 +655,18 @@ import {
 } from "@/content/creator2Catalog";
 import {
   PAINTED_HAIR,
+  applyUnifiedQuery,
   clampSlider,
   femaleBaseMorph,
+  findRosterEntry,
   newUnifiedBase,
   parseUnifiedQuery,
   switchUnifiedSex,
+  unifiedStateFromPreset,
   type UnifiedManifest,
   type UnifiedPick,
+  type UnifiedQuery,
+  type UnifiedRosterPreset,
   type UnifiedSex,
   type UnifiedSliderKey,
 } from "@/content/creator2Unified";
@@ -1035,7 +1042,11 @@ const controllerHints = computed<ControllerHintItem[]>(() => {
 const billingText = computed(() => {
   const cat = catalog.value;
   if (!cat) return "";
-  if (state.unified) return `UNIFIED BASE (${state.unified.sex.toUpperCase()})`;
+  if (state.unified) {
+    const wrestler = rosterById(cat, state.body.src);
+    if (wrestler) return `${wrestler.name.toUpperCase()} (${wrestler.year}) · UNIFIED`;
+    return `UNIFIED BASE (${state.unified.sex.toUpperCase()})`;
+  }
   const bodyLabel = isKit(state.body.src)
     ? `CUSTOM (${state.body.src === "10" ? "2010" : "2009"} KIT)`
     : isMascot(state.body.src)
@@ -1070,6 +1081,11 @@ const UNIFIED_BASES: ReadonlyArray<{ sex: UnifiedSex; name: string }> = [
   { sex: "female", name: "Unified Base (Female)" },
 ];
 
+/** `?legacy=1` keeps every roster wrestler on their original SvR model. */
+const legacyRoster = hasLegacyQuery();
+/** Ids of the roster wrestlers that open as a unified preset. */
+const unifiedPresetIds = computed(() => new Set(legacyRoster ? [] : unifiedManifest.value?.rosterPresets?.map((p) => p.id)));
+
 const rosterMenuItems = computed<RosterMenuItem[]>(() => {
   const q = rosterSearch.value.trim().toLowerCase();
   const out: RosterMenuItem[] = [
@@ -1099,6 +1115,7 @@ const rosterMenuItems = computed<RosterMenuItem[]>(() => {
       key: `roster:${w.key}`,
       kind: "roster",
       label: w.name.toUpperCase(),
+      ...(unifiedPresetIds.value.has(w.primary.id) ? { badge: "UNIFIED", badgeTone: "new" as const } : {}),
       slot: slot++,
       wrestlerId: w.primary.id,
       roster: w,
@@ -1133,6 +1150,8 @@ function snapshotState(): Creator2State {
 }
 
 function applyStateObject(src: Creator2State): void {
+  loadingWrestler = null;
+  queriedRow = null;
   const copy = clonePlain(src);
   state.name = copy.name;
   state.body = copy.body;
@@ -1192,21 +1211,47 @@ function setView(v: Creator2ViewId): void {
 
 let previewTimer = 0;
 
-function loadRosterWrestlerState(w: DeduplicatedRosterWrestler): void {
+/** The wrestler whose preset is being fetched. Showing anything else in the meantime calls it off. */
+let loadingWrestler: DeduplicatedRosterWrestler | null = null;
+/** Key of the roster row the address opened, while it is on screen: selecting the row must not reset it. */
+let queriedRow: string | null = null;
+
+/** Set up a roster wrestler, as a unified preset where one is installed. False if something else was shown first. */
+async function loadRosterWrestlerState(w: DeduplicatedRosterWrestler): Promise<boolean> {
+  const { id } = w.primary;
   activeSavedIndex.value = -1;
-  applyStateObject({
+  // Unified wrestlers keep these too, to show where the unified assets are not installed
+  const original: Creator2State = {
     ...newState(),
     name: w.name,
-    body: { src: w.primary.id, layers: {} },
-    head: { src: w.primary.id, hair: "orig", special: "", layers: {} },
-  });
+    body: { src: id, layers: {} },
+    head: { src: id, hair: "orig", special: "", layers: {} },
+  };
+  const manifest = unifiedManifest.value;
+  if (!manifest || !unifiedPresetIds.value.has(id)) {
+    applyStateObject(original);
+    return true;
+  }
+  loadingWrestler = w;
+  loadingParts.value = true;
+  let preset: UnifiedRosterPreset | null = null;
+  let problem = "";
+  try {
+    preset = await dataStore.unified.loadRosterPreset(id);
+  } catch (err) {
+    problem = err instanceof Error ? err.message : String(err);
+  }
+  if (disposed || loadingWrestler !== w) return false;
+  if (problem) flash(problem.toUpperCase(), true);
+  applyStateObject(preset ? { ...original, ...unifiedStateFromPreset(preset, manifest) } : original);
+  return true;
 }
 
-/** The wrestler on screen was set up by the address, so selecting its row must not reset it. */
-let keepQueriedBase = false;
+async function showRosterWrestler(w: DeduplicatedRosterWrestler): Promise<void> {
+  if (await loadRosterWrestlerState(w)) await rebuild(true);
+}
 
 function loadUnifiedBase(sex: UnifiedSex): void {
-  if (keepQueriedBase && state.unified?.sex === sex) return;
   activeSavedIndex.value = -1;
   const name = UNIFIED_BASES.find((b) => b.sex === sex)!.name;
   const u = newUnifiedBase(sex, unifiedManifest.value);
@@ -1222,15 +1267,14 @@ function hoverRoster(idx: number, fromMouse = true): void {
   window.clearTimeout(previewTimer);
   previewTimer = window.setTimeout(() => {
     if (disposed || screen.value !== "roster") return;
-    if (item.kind !== "unified") keepQueriedBase = false;
+    if (item.key === queriedRow) return;
     if (item.kind === "unified" && item.sex) {
       loadUnifiedBase(item.sex);
       void rebuild(true);
     } else if (item.kind === "roster" && item.roster) {
-      if (state.body.src !== item.roster.primary.id || state.head.src !== item.roster.primary.id) {
-        loadRosterWrestlerState(item.roster);
-        void rebuild(true);
-      }
+      const { id } = item.roster.primary;
+      const shown = !loadingWrestler && activeSavedIndex.value < 0 && state.body.src === id && state.head.src === id;
+      if (!shown) void showRosterWrestler(item.roster);
     } else if (item.kind === "saved" && item.savedIndex != null) {
       const entry = savedList.value[item.savedIndex];
       if (entry && catalog.value) {
@@ -1251,7 +1295,9 @@ function activateRoster(idx: number): void {
   if (!item) return;
   rosterFocusBack.value = false;
   rosterCursor.value = idx;
-  if (item.kind === "create") {
+  if (item.key === queriedRow) {
+    queriedRow = null;
+  } else if (item.kind === "create") {
     activeSavedIndex.value = -1;
     applyStateObject(newState());
     void rebuild(true);
@@ -1269,10 +1315,8 @@ function activateRoster(idx: number): void {
       }
     }
   } else if (item.kind === "roster" && item.roster) {
-    loadRosterWrestlerState(item.roster);
-    void rebuild(true);
+    void showRosterWrestler(item.roster);
   }
-  keepQueriedBase = false;
   playMenuCue("confirm");
   optionsCursor.value = 0;
   optionsFocusBack.value = false;
@@ -2297,9 +2341,14 @@ function unifiedParts(kind: UnifiedPartKind, categoryId: string): Creator2PartIt
   };
   const filed = kind === "unified-clothing-layer" || kind === "unified-clothing-mesh";
   const installed = new Set(lists[kind].map((e) => e.id));
+  // An entrance may come with a hat or a coat filed elsewhere, which has to be there to take off
+  const worn = new Set(categoryId === "entrance_attire" ? state.unified?.entranceAttire.map((p) => p.id) : []);
   return partsCatalog.value.items.filter(
     (item) =>
-      item.kind === kind && (!filed || item.category === categoryId) && !item.hidden && installed.has(item.optionId ?? ""),
+      item.kind === kind &&
+      (!filed || item.category === categoryId || worn.has(item.optionId ?? "")) &&
+      !item.hidden &&
+      installed.has(item.optionId ?? ""),
   );
 }
 
@@ -3592,45 +3641,40 @@ function tickCamera(now: number): void {
 
 // ------------------------------------------------------------------ lifecycle
 
-/** Open on what the address asks for, e.g. `?unified=female&hair=sample_short_hair&view=clay&cam=face`. */
-function applyUnifiedQuery(q: NonNullable<ReturnType<typeof parseUnifiedQuery>>): void {
-  loadUnifiedBase(q.sex);
-  keepQueriedBase = true;
-  const u = state.unified!;
-  const m = unifiedManifest.value;
-  u.bodyMorph = q.bodyMorph ?? null;
-  u.headMorph = q.headMorph ?? null;
-  u.face = q.face ?? "";
-  u.facialHair = q.facialHair ?? "";
-  u.hairline = q.hairline ?? "";
-  u.hair = q.hair ?? (q.hairline ? PAINTED_HAIR : "");
-  u.tattoos = q.tattoos;
-  if (q.clothing.length) {
-    u.layers = q.clothing.filter((id) => m?.clothingLayers.some((e) => e.id === id)).map((id) => ({ id, color: null }));
-    u.meshes = q.clothing.filter((id) => m?.clothingMeshes.some((e) => e.id === id)).map((id) => ({ id, color: null }));
-    const entrance = new Set(
-      [...(m?.clothingLayers ?? []), ...(m?.clothingMeshes ?? [])].filter((e) => e.category === "entrance_attire").map((e) => e.id),
-    );
-    u.entranceAttire = [...u.layers, ...u.meshes].filter((p) => entrance.has(p.id));
-    u.layers = u.layers.filter((p) => !entrance.has(p.id));
-    u.meshes = u.meshes.filter((p) => !entrance.has(p.id));
-  }
-  Object.assign(u.sliders, q.sliders);
-  u.previewEntrance = q.entrance;
-  u.entranceProps = q.props.map((id) => ({ id, color: null }));
-  u.frontHair = q.frontHair ?? "";
-  u.eyeType = q.eyeType ?? "";
-  u.eyelashes = q.eyelashes ?? "";
-  u.eyebrows = q.eyebrows ?? u.eyebrows;
-  u.makeup = q.makeup ?? "";
-  u.facepaint = q.facepaint ?? "";
-  u.hat = q.hat ?? "";
-  u.mouthColor = q.mouthColor ?? null;
-  state.skin = q.skin ?? null;
-  state.eyeColor = q.eyes ?? null;
-  if (q.hairColor) state.hairColor = q.hairColor;
+/** Open on what the address asks for, e.g. `?preset=2010_Jeff&hair=` or `?unified=female&view=clay&cam=face`. */
+async function openQuery(q: UnifiedQuery, fallback: DeduplicatedRosterWrestler | undefined): Promise<void> {
   view.value = VIEWS.find((v) => v.id === q.view)?.id ?? "tex";
   camMode.value = q.cam ?? "body";
+  const manifest = unifiedManifest.value;
+  let isRow: (item: RosterMenuItem) => boolean;
+  let found = true;
+  if (q.sex) {
+    loadUnifiedBase(q.sex);
+    isRow = (item) => item.sex === q.sex;
+  } else {
+    const wanted = q.preset ?? q.roster ?? "";
+    const names = (id: string) => catalog.value!.roster.filter((r) => r.id === id).map((r) => r.name);
+    const presets = manifest?.rosterPresets?.filter((p) => unifiedPresetIds.value.has(p.id)) ?? [];
+    const preset = findRosterEntry(presets, wanted, (p) => [p.label, ...names(p.id)]);
+    if (q.preset && !preset && !legacyRoster) flash(`NO UNIFIED PRESET FOR ${wanted.toUpperCase()}`, true);
+    const newest = deduplicatedRoster.value.map((w) => w.primary);
+    const entry = findRosterEntry([...newest, ...catalog.value!.roster], preset?.id ?? wanted, (r) => [r.name]);
+    if (!entry) flash(`${wanted.toUpperCase()} IS NOT ON THE ROSTER`, true);
+    const wrestler = entry ? { key: entry.name.trim().toLowerCase(), name: entry.name, primary: entry } : fallback;
+    if (!wrestler || !(await loadRosterWrestlerState(wrestler))) return;
+    isRow = (item) => item.wrestlerId === wrestler.primary.id;
+    found = Boolean(entry);
+  }
+  if (state.unified && found) {
+    applyUnifiedQuery(state.unified, q, manifest);
+    state.skin = q.skin ?? state.skin;
+    state.eyeColor = q.eyes ?? state.eyeColor;
+    state.hairColor = q.hairColor ?? state.hairColor;
+  }
+  const row = rosterMenuItems.value.findIndex(isRow);
+  if (row < 0) return;
+  rosterCursor.value = row;
+  queriedRow = rosterMenuItems.value[row].key;
 }
 
 let stopGamepad: (() => void) | null = null;
@@ -3685,13 +3729,11 @@ onMounted(async () => {
       dedup.find((w) => w.name.toLowerCase() === "john cena") ??
       dedup[0];
     const query = parseUnifiedQuery(location.search);
-    if (query && !unifiedManifest.value && !dataStore.unified.problem) flash("UNIFIED BASE MESHES ARE NOT INSTALLED", true);
-    if (query && unifiedManifest.value) {
-      applyUnifiedQuery(query);
-      const itemIdx = rosterMenuItems.value.findIndex((i) => i.sex === query.sex);
-      if (itemIdx >= 0) rosterCursor.value = itemIdx;
+    if (query && !query.roster && !legacyRoster && !unifiedManifest.value && !dataStore.unified.problem) flash("UNIFIED BASE MESHES ARE NOT INSTALLED", true);
+    if (query && (unifiedManifest.value || !query.sex)) {
+      await openQuery(query, initial);
     } else if (initial) {
-      loadRosterWrestlerState(initial);
+      await loadRosterWrestlerState(initial);
       const itemIdx = rosterMenuItems.value.findIndex((i) => i.wrestlerId === initial.primary.id);
       if (itemIdx >= 0) rosterCursor.value = itemIdx;
     }
