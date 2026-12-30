@@ -1146,9 +1146,10 @@ function loadUnifiedBase(sex: UnifiedSex): void {
   activeSavedIndex.value = -1;
   const name = UNIFIED_BASES.find((b) => b.sex === sex)!.name;
   const u = newUnifiedState(sex);
-  // Equip classic short black trunks by default on the Male unified base (removable/dyeable in Ring Attire)
-  if (sex === "male" && unifiedManifest.value?.clothingLayers.some((e) => e.id === "trunks_black_classic")) {
-    u.layers = [{ id: "trunks_black_classic", color: null }];
+  // Equip classic base ring attire by default on the unified bases (removable/dyeable in Ring Attire)
+  const defaultLayerId = sex === "male" ? "trunks_black_classic" : "female_base_attire";
+  if (unifiedManifest.value?.clothingLayers.some((e) => e.id === defaultLayerId)) {
+    u.layers = [{ id: defaultLayerId, color: null }];
   }
   applyStateObject({ ...newState(), name, unified: u });
 }

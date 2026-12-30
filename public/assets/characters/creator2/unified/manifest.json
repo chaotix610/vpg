@@ -127,6 +127,13 @@
       "category": "ring_attire",
       "file": "clothing_layers/trunks_black_classic.png",
       "dyeable": true
+    },
+    {
+      "id": "female_base_attire",
+      "label": "Classic Athletic Two-Piece",
+      "category": "ring_attire",
+      "file": "clothing_layers/female_base_attire.png",
+      "dyeable": true
     }
   ],
   "clothingMeshes": [],
