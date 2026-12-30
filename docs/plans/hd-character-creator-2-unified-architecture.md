@@ -1,7 +1,7 @@
 # HD Character Creator 2 — Unified Base Mesh, Pure-Slider Metrics & Modular Parts Plan
 
-> **Status:** Phase 0 & Phase 1 complete (`f93e7dde`); Phase 1.5 pure-slider & 17-category architecture locked; ready to execute Phase 1.5 → Phase 2 (4-wrestler pilot)  
-> **Unified Base Mesh:** Quaternius-derived watertight anatomy (`base_body.glb` 9,682 tris + `base_head.glb` 3,852 tris with separate 3D eyes & teeth = 13,534 tris total, 71-bone Male / 73-bone Female VPG Rig 2.0, 5 individually skinned fingers/hand, `0.0000 mm` welded neck collar)
+> **Status:** Phase 0, Phase 1 (`f93e7dde`), Phase 1.5 (75-slider pure metrics engine & 17-category UI), and Phase 2 (4-wrestler pilot baseline) complete; back-of-head/neck textures polished (`647ee307`) and Undertaker exact head morph prototype verified (`3b275c40`). **Next up: Phase 2.5 — Step 1 (`base_head.glb` topology upgrade, Option A) → 10-character head & body exact-fit slider calibration.**  
+> **Unified Base Mesh:** Quaternius-derived watertight anatomy (`base_body.glb` 9,682 tris + `base_head.glb` currently 2,884 skin tris / 3,852 total with separate 3D eyes & teeth, upgrading in Phase 2.5 Step 1 to ~4,000 face tris with clean open eye/mouth loops; 71-bone Male / 73-bone Female VPG Rig 2.0, 5 individually skinned fingers/hand, `0.0000 mm` welded neck collar)
 
 ---
 
@@ -118,24 +118,59 @@ All numeric sliders use **`-100` to `+100`** with **`0` in the middle** on Base 
 ### Phase 1 — Unified Base Meshes & Skins *(Complete — `f93e7dde`)*
 - Built `base_body.glb`, `base_head.glb`, Male & Female morphs (`0` flipped tris, `0.0000 mm` collar gap), SvR 2010 Male body/head skins + short plain black Triple H trunks, `VPG-FEMALE-01` Female body/head skins + `superhero-female.glb` 2-piece default attire.
 
-### Phase 1.5 — 68-Slider Pure Metrics Basis, Auto-Fitter & 17-Category UI (**Checkpoint 1.5 — User Sign-Off**)
-1. Author all 68 body/head/face slider basis deltas in Blender (`-100 .. +100`, `0` centered on Male & Female), verify `0` flipped triangles & `0.0000 mm` collar lock at every `-100` / `+100` extreme.
-2. Build `scripts/blender/fit_wrestler_sliders.py` (automated GLB → 68-slider optimizer + side-by-side renderer).
-3. Author eyebrow-free base head skins + default `Natural` eyebrow layer, `Soft` / `Ripped` muscle-definition maps, starter eye/lash/brow/makeup/lip-mask assets.
-4. Upgrade runtime engine (`creator2Morph.ts`, `creator2Unified.ts`, `creator2UnifiedTexture.ts`, `manifest.json`) and refactor `HdCharacterCreator2.vue` into the full 17-category hierarchical menu with centered `-100 .. 0 .. +100` sliders, auto-framing cameras, and Ring vs. Entrance preview toggle.
-5. **STOP at Checkpoint 1.5:** User tests the 17-category menu and 68 live sliders on Male & Female bases on `main`.
+### Phase 1.5 — 75-Slider Pure Metrics Basis, Auto-Fitter & 17-Category UI *(Baseline Complete)*
+1. Authored all 75 body/head/face slider basis deltas in Blender (`-100 .. +100`, `0` centered on Male & Female), verified `0` flipped triangles & `0.0000 mm` collar lock at extremes.
+2. Built `scripts/blender/fit_wrestler_sliders.py` (automated GLB → slider optimizer).
+3. Authored eyebrow-free base head skins + default `Natural` eyebrow layer, `Soft` / `Ripped` muscle-definition maps, starter eye/lash/brow/makeup/lip-mask assets, and polished Male/Female back-of-head & neck textures (`647ee307`).
+4. Upgraded runtime engine (`creator2Morph.ts`, `creator2Unified.ts`, `creator2UnifiedTexture.ts`, `manifest.json`) and refactored `HdCharacterCreator2.vue` into the full 17-category hierarchical menu with centered `-100 .. 0 .. +100` sliders, auto-framing cameras, and Ring vs. Entrance preview toggle.
 
-### Phase 2 — 4-Wrestler Pilot Recreated via Pure Sliders (**Checkpoint 2 — User Sign-Off**)
-Prove the full pure-slider + modular-parts pipeline on 4 deliberately diverse stress-test wrestlers:
-1. **Jeff Hardy** (2010 + harvested 2009/2008 clothing): Lean athletic slider fit, baggy cargo pants (3D), boots (3D), arm sleeves/wristbands, long 3D hair, clean hairless face, separated arm/back tattoos.
-2. **Undertaker** (2010 + harvested 2009/2008 clothing): Tall heavy slider fit, sculpted pure-slider head, clean hairless face, separated goatee/mustache, separated arm/neck tattoos, long 3D hair + bald check, 2010/2009/2008 singlets/tights/boots/gloves/pads + entrance coat/hat.
-3. **Hornswoggle** (2010): Extreme short stature (`Height ≈ -95`) & head-to-body slider stress test, complete round bald head, separated 3D hair, separated leprechaun hat (`Hats/Caps`), individual clothing items.
-4. **Eve** (2010): Female 73-bone rig + `Breasts` & feminine slider fit, complete round bald skull, clean hairless face with zero painted bangs, separated 3D hair, makeup/lashes/brows, individual clothing items.
+### Phase 2 — 4-Wrestler Pilot Baseline *(Baseline Complete)*
+Proved the unified pipeline end-to-end on 4 diverse pilot wrestlers (`2010_Jeff`, `2010_Taker`, `2010_Hornswoggle`, `2010_Eve`) with `0.0000 mm` collar gap, `0.0000 mm` ground offset, modular swaps, and harvested 2008/2009 garments.
 
-- **STOP at Checkpoint 2:** Side-by-side inspection (Original 2010 GLB vs. Pure-Slider Unified Recreation), bald/clean-shaven/tattoo toggles, cross-wrestler clothing swaps, and live slider editing on all 4 pilot wrestlers.
+Visual Clay/Wireframe inspection against `Undertaker-highpoly.glb` revealed a concrete polygon-density bottleneck in `base_head.glb` that prevents Shrinkwrap and current head/face sliders from matching SvR high-poly facial anatomy closely enough:
+- Current `base_head.glb` total: `1,458` welded verts / `2,884` tris (`1,573` raw UV-split verts). Removing the neck (`242` verts / `406` tris) leaves `1,264` verts / `2,478` tris — of which `392` tris are the top/back cranium and **`208` tris** are hidden closed interior cavities (`70` eye sockets + `138` mouth cavity).
+- **Apples-to-apples visible face shell:** `base_head.glb` has **`1,050` verts / `1,882` tris** (`2.45 tris/cm²`) vs. `Undertaker-highpoly.glb` **`2,055` verts / `3,952` tris** (`3.45 tris/cm²`, **2.10×** tris) and `jeff-hardy-highpoly.glb` **`2,990` verts / `4,288` tris**.
+- **Where the density gap lives:** Eyes/Eyelids (**4.01×**: `232` vs `930` tris), Mouth/Lips (**2.97×**: `256` vs `760` tris), Brow/Forehead (**2.63×**: `226` vs `595` tris), Nose/Nostrils (`1.53×`: `468` vs `714` tris), Cheeks/Jaw/Chin (`1.56×`: `508` vs `794` tris).
 
-### Phase 3 — Scale-Out to Remaining 58 Wrestlers
-- Batch-run `fit_wrestler_sliders.py`, face/tattoo/clothing extraction, and modular part harvesting across the remaining 58 unique characters (newest version only) + harvested 2008/2009 clothing items.
+---
+
+### Phase 2.5 — High-Density Topology Upgrade & 10-Character Slider Calibration (**Next Session — Active Plan**)
+
+Before scaling out to the full roster, upgrade base topology where needed and calibrate the facial and body sliders against **10 exact 1:1 Clay/Wireframe ground-truth character fits**.
+
+#### Step 1 — Upgrade `base_head.glb` Topology *(Start Here Next Session — Option A Locked)*
+1. **Clean open loops (remove hidden interior cavities):** Delete the 208 hidden interior eye-socket (`70`) and closed-mouth (`138`) tris, forming clean open eyelid and mouth edge loops like SvR high-poly heads (with `UnifiedEyes` and `UnifiedTeeth` seated cleanly behind them).
+2. **Match ~4,000-tri SvR face density where it matters:** Selectively add edge loops / subdivide around **eyes/eyelids (~900 tris)**, **mouth/lips (~750 tris)**, **brow/forehead (~600 tris)**, and **nose/nostrils**, while preserving the complete round bald cranium.
+3. **Preserve existing 512×512 UV layout:** Keep the existing head UV coordinates intact across subdivision/loop cuts so all existing face skins, brows, lashes, makeup, facial hair, hairlines, lip masks, and neck tattoos work without rebaking.
+4. **Neck handling — Option A (Locked):** Keep the runtime neck column and `0.0000 mm` welded `neckCollar` seam on `base_head.glb` unchanged (preserving existing head UVs and neck tattoos such as `undertaker_neck.png` and `jeff_hardy_neck.png`). Detach the neck *strictly inside Blender* during Shrinkwrap/sculpting so facial fitting operates on the isolated head mesh, then smoothly re-weld to the collar ring on export.
+5. **Female base transfer & mesh gate:** Transfer `morphs/head/female_base.json` onto the upgraded topology and verify `0` flipped tris, `0` non-manifold edges (outside the intentional open eye/mouth/collar loops), and `0.0000 mm` collar weld.
+
+#### Step 2 — 10-Character Exact Head/Face Fits & Proportion Locking (3 + 7 Tiered Workflow)
+Build exact 1:1 Clay & Wireframe ground-truth head fits (plus head-to-body proportion locks) across **10 geometrically diverse characters (7 Male + 3 Female)** using `scripts/blender/sculpt_exact_head_blender.py`, exporting each character's exact vertex-delta dataset from the upgraded `base_head.glb`:
+- **First 3 Anchors (high-touch — harden the Blender pipeline across extremes):**
+  1. **Undertaker** (`Undertaker-highpoly.glb` — in repo): Exact Clay & Wireframe face/head match + lock head-to-body proportions against `Undertaker-highpoly.glb`.
+  2. **Jeff Hardy** (`jeff-hardy-highpoly.glb` — in repo): Exact Clay & Wireframe face/head match + lock head-to-body proportions against `jeff-hardy-highpoly.glb`.
+  3. **3rd Extreme Contrast Anchor** (first Female or extreme shape such as Hornswoggle / Big Show / Great Khali): Stress-test landmark detection, open eye/mouth loops, Shrinkwrap, and untangling across radically different skull proportions.
+- **Remaining 7 Calibration Characters (semi-automated batch + targeted tweaks):**
+  - Run the tuned Blender pipeline across the remaining 7 high-poly targets, inspect Clay/Wireframe side-by-sides, and hand-tweak only unusual features.
+  - **Target 10-character geometric spread:**
+    - *Males (7):* (1) Undertaker (tall/long/heavy brow), (2) Jeff Hardy (lean/narrower midface), (3) Short/wide extreme (e.g. Hornswoggle), (4) Super-heavyweight/round (e.g. Big Show / Mark Henry / Umaga), (5) Extreme brow/jaw/height (e.g. Great Khali / Triple H), (6) Older/weathered/gaunt (e.g. Vince McMahon / Ric Flair / Shawn Michaels), (7) Broader nose/fuller lips (e.g. MVP / Shelton Benjamin / R-Truth / Batista).
+    - *Females (3):* (8) Standard/glamorous female (e.g. Eve Torres / Kelly Kelly), (9) Athletic/stronger-jawed female (e.g. Beth Phoenix / Victoria), (10) Distinct eye/cheek/nose female (e.g. Mickie James / Melina / Gail Kim).
+- **Per-character quality bar:** Exact Clay & Wireframe silhouette match, `0` flipped tris, `0.0000 mm` collar weld, and verified head-to-body proportion match against the reference GLB.
+
+#### Step 3 — Facial & Head Slider Calibration (`47` Sliders: `7` Head + `40` Face)
+1. Author/refine clean, symmetric, anatomically isolated semantic slider basis vectors on the upgraded `base_head.glb` topology.
+2. Calibrate slider region masks, displacement directions, and `-100 .. +100` travel ranges against the 10 exact head vertex-delta datasets using a **train/holdout split (7–8 training characters, 2–3 held-out test characters)** by minimizing 3D Clay residuals (`ΔV_exact − ΔV_sliders`).
+3. Verify in Clay view that pure sliders reconstruct both the training characters and the 2–3 unseen held-out characters accurately (retiring temporary per-wrestler `headMorph` prototypes like `undertaker_exact` once pure sliders match).
+
+#### Step 4 — Repeat Pipeline for Bodies (`base_body.glb` & `28` Body Sliders)
+1. Run the same zone-by-zone polygon-density audit on `base_body.glb` vs. the high-poly reference bodies (upgrade topology if any anatomical region is under-resolved, preserving body UVs and `0.0000 mm` collar weld).
+2. Generate exact 1:1 Clay/Wireframe body fits across the **same 10 calibration characters**.
+3. Calibrate all 28 body sliders (Height, Neck, Chest/Breasts, Shoulders, Abdomen, Waist, Arms, Hands, Legs, Feet) with train/holdout validation until pure sliders reproduce all 10 full-body silhouettes cleanly.
+4. **STOP at Checkpoint 2.5:** User verifies pure-slider Clay & Textured parity across the 10 calibration characters (heads + bodies + head-to-body proportions) before full-roster scale-out.
+
+### Phase 3 — Scale-Out to Remaining Wrestlers
+- Batch-run the calibrated `fit_wrestler_sliders.py`, face/tattoo/clothing extraction, and modular part harvesting across the remaining unique characters (newest version only) + harvested 2008/2009 clothing items.
 - Full verification (`npm run validate:data`, `npm run typecheck`, `npm test`, Vite bundle check with `copyPublicDir: false`, Playwright visual verification).
 
 ---
