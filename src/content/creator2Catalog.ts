@@ -54,7 +54,14 @@ export type UnifiedPartKind =
   | "unified-tattoo"
   | "unified-clothing-layer"
   | "unified-clothing-mesh"
-  | "unified-hair-mesh";
+  | "unified-hair-mesh"
+  | "unified-front-hair"
+  | "unified-eye-type"
+  | "unified-eyelashes"
+  | "unified-eyebrows"
+  | "unified-makeup"
+  | "unified-facepaint"
+  | "unified-entrance-prop";
 
 export interface Creator2PartItem {
   id: string;
@@ -259,12 +266,19 @@ export function unifiedPartItems(manifest: UnifiedManifest): Creator2PartItem[] 
   add("unified-body-morph", manifest.bodyMorphs, "body", "meshRef");
   add("unified-head-morph", manifest.headMorphs, "head", "meshRef");
   add("unified-face", manifest.faces, "face", "textureRef");
+  add("unified-eye-type", manifest.eyeTypes ?? [], "face", "textureRef");
+  add("unified-eyelashes", manifest.eyelashes ?? [], "face", "textureRef");
+  add("unified-eyebrows", manifest.eyebrows ?? [], "face", "textureRef");
+  add("unified-makeup", manifest.makeup ?? [], "face", "textureRef");
+  add("unified-facepaint", manifest.facepaint ?? [], "masks_etc", "textureRef");
   add("unified-hair-mesh", manifest.hairMeshes, "hair", "meshRef");
+  add("unified-front-hair", manifest.frontHairMeshes ?? [], "hair", "meshRef");
   add("unified-hairline", manifest.hairlines, "hair", "textureRef");
   add("unified-facial-hair", manifest.facialHair, "facial_hair", "textureRef");
   add("unified-tattoo", manifest.tattoos, "tattoo", "textureRef");
   add("unified-clothing-layer", manifest.clothingLayers, own, "textureRef");
   add("unified-clothing-mesh", manifest.clothingMeshes, own, "meshRef");
+  add("unified-entrance-prop", manifest.entranceProps ?? [], "weapons_props", "meshRef");
   return items;
 }
 

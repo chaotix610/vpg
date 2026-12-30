@@ -361,6 +361,13 @@ const KIND_LABELS: Record<string, string> = {
   "unified-clothing-layer": "Unified Skin-Tight Clothing",
   "unified-clothing-mesh": "Unified 3D Garment",
   "unified-hair-mesh": "Unified Hair Mesh",
+  "unified-front-hair": "Unified Front Hair",
+  "unified-eye-type": "Unified Eyes",
+  "unified-eyelashes": "Unified Eyelashes",
+  "unified-eyebrows": "Unified Eyebrows",
+  "unified-makeup": "Unified Makeup",
+  "unified-facepaint": "Unified Face Paint",
+  "unified-entrance-prop": "Unified Entrance Prop",
 };
 
 const dataStore = new Creator2DataStore();
@@ -617,7 +624,16 @@ function buildPreviewStateFor(item: Creator2PartItem): { state: Creator2State; f
     else if (item.kind === "unified-tattoo") u.tattoos = [id];
     else if (item.kind === "unified-clothing-layer") u.layers = worn;
     else if (item.kind === "unified-clothing-mesh") u.meshes = worn;
-    else if (item.kind === "unified-hairline") {
+    else if (item.kind === "unified-front-hair") u.frontHair = id;
+    else if (item.kind === "unified-eye-type") u.eyeType = id;
+    else if (item.kind === "unified-eyelashes") u.eyelashes = id;
+    else if (item.kind === "unified-eyebrows") u.eyebrows = id;
+    else if (item.kind === "unified-makeup") u.makeup = id;
+    else if (item.kind === "unified-facepaint") u.facepaint = id;
+    else if (item.kind === "unified-entrance-prop") {
+      u.entranceProps = worn;
+      u.previewEntrance = true;
+    } else if (item.kind === "unified-hairline") {
       u.hairline = id;
       u.hair = PAINTED_HAIR;
     }

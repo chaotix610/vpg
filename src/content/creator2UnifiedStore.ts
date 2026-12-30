@@ -8,9 +8,12 @@ import {
   parseUnifiedGlb,
   parseUnifiedManifest,
   parseUnifiedMorph,
+  parseSliderManifest,
+  readSliderBasis,
   type UnifiedManifest,
   type UnifiedMorphDelta,
   type UnifiedParsedPiece,
+  type UnifiedSliderBasis,
 } from "./creator2Unified";
 
 export interface PixelImage {
@@ -31,6 +34,25 @@ async function decodeImage(bytes: Uint8Array, mimeType: string): Promise<PixelIm
   return { w: canvas.width, h: canvas.height, data: g.getImageData(0, 0, canvas.width, canvas.height).data };
 }
 
+async function readGlbImage(glb: ParsedGlbChunks, textureIndex: number): Promise<PixelImage | null> {
+  const texture = glb.j.textures?.[textureIndex];
+  const image = texture ? glb.j.images?.[texture.source] : undefined;
+  if (image?.bufferView == null) return null;
+  const view = glb.j.bufferViews[image.bufferView];
+  const at = view.byteOffset ?? 0;
+  return decodeImage(glb.b.slice(at, at + view.byteLength), image.mimeType ?? "image/png");
+}
+
+/** Normal map of a GLB material and its strength, if it has one. */
+export async function readGlbNormalMap(
+  glb: ParsedGlbChunks,
+  materialIndex: number,
+): Promise<{ image: PixelImage; strength: number } | null> {
+  const map = glb.j.materials?.[materialIndex]?.normalTexture as { index: number; scale?: number } | undefined;
+  const image = map ? await readGlbImage(glb, map.index) : null;
+  return image && { image, strength: map?.scale ?? 1 };
+}
+
 const GLTF_WRAP: Record<number, string> = { 33071: "C", 33648: "M" };
 
 /** Base colour picture of a GLB material: its texture, or a small tile of its plain colour. */
@@ -41,12 +63,9 @@ export async function readGlbBaseColor(
   const j: GltfDocument = glb.j;
   const pbr = j.materials?.[materialIndex]?.pbrMetallicRoughness;
   const texture = pbr?.baseColorTexture ? j.textures?.[pbr.baseColorTexture.index] : undefined;
-  const image = texture ? j.images?.[texture.source] : undefined;
-  if (texture && image?.bufferView != null) {
-    const view = j.bufferViews[image.bufferView];
-    const at = view.byteOffset ?? 0;
+  const pixels = pbr?.baseColorTexture ? await readGlbImage(glb, pbr.baseColorTexture.index) : null;
+  if (texture && pixels) {
     const sampler = j.samplers?.[texture.sampler] as { wrapS?: number; wrapT?: number } | undefined;
-    const pixels = await decodeImage(glb.b.slice(at, at + view.byteLength), image.mimeType ?? "image/png");
     return { ...pixels, wrap: [sampler?.wrapS, sampler?.wrapT].map((w) => GLTF_WRAP[w ?? 0] ?? "R").join("") };
   }
   const [r, g, b, a] = pbr?.baseColorFactor ?? [1, 1, 1, 1];
@@ -102,15 +121,25 @@ export class Creator2UnifiedStore {
     return bytes;
   }
 
+  private async json(file: string): Promise<unknown> {
+    const text = new TextDecoder().decode(await this.bytes(file, []));
+    if (!text.trimStart().startsWith("{")) throw new Error(`Unified asset ${file} is missing`);
+    return JSON.parse(text);
+  }
+
   piece(file: string, kind: "base" | "part"): Promise<UnifiedParsedPiece> {
     return this.once(`${kind}:${file}`, async () => parseUnifiedGlb(await this.bytes(file, [0x67, 0x6c, 0x54, 0x46]), kind));
   }
 
   morph(file: string): Promise<UnifiedMorphDelta> {
-    return this.once(`morph:${file}`, async () => {
-      const text = new TextDecoder().decode(await this.bytes(file, []));
-      if (!text.trimStart().startsWith("{")) throw new Error(`Unified asset ${file} is missing`);
-      return parseUnifiedMorph(JSON.parse(text));
+    return this.once(`morph:${file}`, async () => parseUnifiedMorph(await this.json(file)));
+  }
+
+  /** A slider descriptor together with its .bin file. */
+  sliderBasis(file: string): Promise<UnifiedSliderBasis> {
+    return this.once(`sliders:${file}`, async () => {
+      const manifest = parseSliderManifest(await this.json(file));
+      return readSliderBasis(manifest, await this.bytes(manifest.binFile, []));
     });
   }
 

@@ -1,5 +1,11 @@
 import { VPG2_TEMPLATE, type Vec3 } from "@/content/creator2Rig";
-import type { UnifiedManifest } from "@/content/creator2Unified";
+import {
+  UNIFIED_SLIDER_KEYS,
+  type SliderBasisChannel,
+  type UnifiedManifest,
+  type UnifiedSliderBasisManifest,
+  type UnifiedSliderKey,
+} from "@/content/creator2Unified";
 
 export interface FixturePrim {
   /** Node, mesh and material name. */
@@ -185,3 +191,142 @@ export function unifiedFixture() {
   };
   return { body, head, manifest };
 }
+
+type Field = (x: number, y: number, z: number) => Vec3;
+
+export interface FixtureSlider extends Omit<SliderBasisChannel, "posOffset" | "negOffset" | "femalePosOffset" | "femaleNegOffset"> {
+  pos: Field;
+  neg?: Field;
+  femalePos?: Field;
+  femaleNeg?: Field;
+}
+
+/** Write a slider descriptor and its .bin file as the Blender export does, from displacement fields. */
+export function writeSliderBasis(
+  target: "body" | "head",
+  positions: ArrayLike<number>,
+  sliders: Partial<Record<UnifiedSliderKey, FixtureSlider>>,
+  scale = target === "body" ? 0.00005 : 0.00001,
+): { json: UnifiedSliderBasisManifest; bin: Uint8Array } {
+  const values: number[] = [];
+  const add = (field: Field): number => {
+    const at = values.length * 2;
+    for (let i = 0; i < positions.length; i += 3) {
+      values.push(...field(positions[i], positions[i + 1], positions[i + 2]).map((d) => Math.round(d / scale)));
+    }
+    return at;
+  };
+  const channels: Record<string, SliderBasisChannel> = {};
+  for (const [key, { pos, neg, femalePos, femaleNeg, ...rest }] of Object.entries(sliders)) {
+    channels[key] = {
+      posOffset: add(pos),
+      ...(neg ? { negOffset: add(neg) } : {}),
+      ...(femalePos ? { femalePosOffset: add(femalePos) } : {}),
+      ...(femaleNeg ? { femaleNegOffset: add(femaleNeg) } : {}),
+      ...rest,
+    };
+  }
+  const bin = new Uint8Array(values.length * 2);
+  const view = new DataView(bin.buffer);
+  values.forEach((v, i) => {
+    if (Math.abs(v) > 32767) throw new Error(`${v} does not fit an Int16; use a larger scale`);
+    view.setInt16(i * 2, v, true);
+  });
+  const json = {
+    version: 1,
+    target,
+    vertexCount: positions.length / 3,
+    scale,
+    binFile: `morphs/sliders/${target}_sliders.bin`,
+    sliders: channels,
+  };
+  return { json, bin };
+}
+
+const lift = (from: number, to: number, by: number) => (y: number) => by * Math.min(1, Math.max(0, (y - from) / (to - from)));
+
+/** Plausible sliders for a body about 1.5 m to the neck; also fits the shipped base mesh. */
+export function bodySliderFixture(positions: ArrayLike<number>, collarY = 1.5) {
+  const grow = (from: number, by: number): FixtureSlider => {
+    const up = lift(0, from, by);
+    return {
+      pos: (_x, y) => [0, up(y), 0],
+      bonePos: Object.fromEntries(
+        VPG2_TEMPLATE.filter((b) => b.head[1] > 0.01).map((b) => [b.name, [0, up(b.head[1]), 0] as Vec3]),
+      ),
+    };
+  };
+  const neck = lift(collarY - 0.1, collarY, 1);
+  const chest = (y: number) => Math.max(0, 1 - Math.abs(y - 1.3) / 0.15);
+  return writeSliderBasis("body", positions, {
+    height: { ...grow(collarY, 0.22), neg: (_x, y) => [0, -0.35 * (y / collarY), 0] },
+    // Lengthens downwards, so the feet leave the floor until they are put back on it
+    legsHeight: { pos: (_x, y) => [0, y < 0.9 ? -0.12 * (1 - y / 0.9) : 0, 0] },
+    feetHeight: { pos: (_x, y) => [0, y < 0.1 ? -0.02 : 0, 0] },
+    abdomenHeight: grow(1.1, 0.06),
+    neckHeight: { pos: (_x, y) => [0, 0.04 * neck(y), 0] },
+    neckWidth: { pos: (x, y) => [x * 0.35 * neck(y), 0, 0] },
+    neckDepth: { pos: (_x, y, z) => [0, 0, z * 0.35 * neck(y) + 0.01 * neck(y)] },
+    waistWidth: { pos: (x, y) => [x * Math.max(0, 1 - Math.abs(y - 1) / 0.3) * 0.4, 0, 0] },
+    chestDepth: {
+      pos: (_x, y) => [0, 0, 0.03 * chest(y)],
+      femalePos: (_x, y) => [0, 0, 0.06 * chest(y)],
+      femaleBonePos: { breast_l: [0, 0, 0.05], breast_r: [0, 0, 0.05] },
+    },
+  });
+}
+
+export function headSliderFixture(positions: ArrayLike<number>) {
+  const still: Field = () => [0, 0, 0];
+  const eye = (over: Partial<NonNullable<SliderBasisChannel["eyePos"]>>) => ({
+    left: [0, 0, 0] as Vec3,
+    right: [0, 0, 0] as Vec3,
+    scale: [0, 0, 0] as Vec3,
+    rotZ: 0,
+    ...over,
+  });
+  return writeSliderBasis("head", positions, {
+    headHeight: { pos: (_x, y) => [0, lift(1.6, 1.75, 0.03)(y), 0] },
+    eyeSize: { pos: still, eyePos: eye({ scale: [0.4, 0.4, 0.4] }), eyeNeg: eye({ scale: [-0.3, -0.3, -0.3] }) },
+    eyeXAxis: { pos: still, eyePos: eye({ left: [0.01, 0, 0], right: [-0.01, 0, 0] }) },
+    eyeYAxis: { pos: still, eyePos: eye({ left: [0, 0.01, 0], right: [0, 0.01, 0] }) },
+    eyeAngle: { pos: still, eyePos: eye({ rotZ: 0.2 }) },
+    mouthHeight: { pos: still, teethPos: [0, 0.008, 0] },
+    jawHeight: { pos: still, teethPos: [0, 0.004, 0], teethNeg: [0, -0.012, 0] },
+  });
+}
+
+/** One entry in each Phase 1.5 list, on top of `unifiedFixture().manifest`. */
+export function expandedManifest(manifest: UnifiedManifest): UnifiedManifest {
+  const entry = (id: string, file: string) => ({ id, label: id, file });
+  return {
+    ...manifest,
+    textures: {
+      ...manifest.textures,
+      bodySkinFemale: "textures/female.png",
+      bodySkinSoft: "textures/soft.png",
+      bodySkinRipped: "textures/ripped.png",
+      bodySkinFemaleSoft: "textures/female_soft.png",
+      bodySkinFemaleRipped: "textures/female_ripped.png",
+      lipMask: "textures/lip_mask.png",
+    },
+    sliders: { body: "morphs/sliders/body_sliders.json", head: "morphs/sliders/head_sliders.json" },
+    clothingLayers: [
+      ...manifest.clothingLayers,
+      { ...entry("trunks_black_classic", "clothing/trunks.png"), category: "ring_attire" },
+      { ...entry("female_base_attire", "clothing/two_piece.png"), category: "ring_attire" },
+      { ...entry("robe_paint", "clothing/robe.png"), category: "entrance_attire" },
+    ],
+    eyeTypes: [entry("cat", "eyes/cat.png")],
+    eyelashes: [entry("long", "lashes/long.png")],
+    eyebrows: [entry("brows_natural", "brows/natural.png")],
+    makeup: [{ ...entry("smoky", "makeup/smoky.png"), dyeable: false }],
+    facepaint: [{ ...entry("warrior", "facepaint/warrior.png"), dyeable: true }],
+    frontHairMeshes: [entry("bangs", "hair/bangs.glb")],
+    entranceProps: [{ ...entry("belt", "props/belt.glb"), bone: "pelvis", offset: [0, 0.1, 0], rotation: [0, 0, 0], scale: 1 }],
+    rosterPresets: [entry("jeff", "roster_presets/jeff.json")],
+  };
+}
+
+export const allSliders = (value: number): Record<UnifiedSliderKey, number> =>
+  Object.fromEntries(UNIFIED_SLIDER_KEYS.map((k) => [k, value])) as Record<UnifiedSliderKey, number>;
