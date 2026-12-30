@@ -1,122 +1,156 @@
-# HD Character Creator 2 — Unified Base Mesh & Modular Parts Plan
+# HD Character Creator 2 — Unified Base Mesh, Pure-Slider Metrics & Modular Parts Plan
 
-> **Status:** Draft for user approval (no code or asset changes started yet)  
-> **Target Quality Bar:** SvR 2010 roster GLB fidelity (~1,500–2,500 tris, clean anatomical silhouettes, crisp proportions, zero body holes, zero deformed heads, zero missing scalp/crown)
+> **Status:** Phase 0 & Phase 1 complete (`f93e7dde`); Phase 1.5 pure-slider & 17-category architecture locked; ready to execute Phase 1.5 → Phase 2 (4-wrestler pilot)  
+> **Unified Base Mesh:** Quaternius-derived watertight anatomy (`base_body.glb` 9,682 tris + `base_head.glb` 3,852 tris with separate 3D eyes & teeth = 13,534 tris total, 71-bone Male / 73-bone Female VPG Rig 2.0, 5 individually skinned fingers/hand, `0.0000 mm` welded neck collar)
 
 ---
 
 ## 1. Core Product Goals
 
-1. **Original-GLB Visual Quality:** Every assembled wrestler (e.g., Jeff Hardy, Undertaker, Hornswoggle, Eve) must look solid, cleanly proportioned, and recognizable — matching the visual standard of the original SvR 2010 GLB models, with **zero** holes in bodies, **zero** lumpy/deformed heads, and **zero** missing tops/backs of heads.
-2. **Strictly ONE Roster Entry Per Character (Newest Only):**
+1. **Original-GLB Visual Quality:** Every assembled wrestler (e.g., Jeff Hardy, Undertaker, Hornswoggle, Eve) must look solid, cleanly proportioned, and recognizable — with **zero** holes in bodies, **zero** shoulder/armpit tears, **zero** lumpy/deformed heads, and **zero** missing tops/backs of heads.
+2. **Pure-Slider CAW Parity (`-100` to `+100`, `0` Centered):**
+   - Both **Unified Base (Male)** and **Unified Base (Female)** sit at **`0`** on every adjustable slider metric.
+   - All existing roster characters are recreated purely using the **68 slider metrics** (fit automatically against their original GLBs and tuned until exact) plus their baked hairless face textures and modular parts — so every roster superstar is 100% inspectable, editable, and reproducible by the player in Creator 2 with no hidden per-wrestler residual sculpts.
+3. **Strictly ONE Roster Entry Per Character (Newest Only):**
    - Each character appears **once** (their newest version only — e.g., one Undertaker, one Jeff Hardy, one John Cena, one Triple H).
-   - Remove the `"2 ATTIRES" / "3 ATTIRES"` multi-version switcher completely from both the roster list and character options screen.
-   - Older versions (2008 / 2009) are **never** kept as alternate character bodies or skin textures. Only their **individual clothing items** (pants, shirts, singlets, trunks, tights, boots, pads, wristbands, gloves) are harvested as standalone clothing items usable by *any* wrestler.
-3. **True Mix-and-Match Modular Architecture:**
-   - **Any face / head shape / hairstyle / bald head** works seamlessly on **any body build** with a **0.0 mm welded neck seam** and complete round skull.
-   - **Zero hair or facial hair on face/head textures:** Head hair, bangs, sideburns, buzzcuts, and facial hair (beards, goatees, mustaches, stubble) are completely removed from every face/head texture and separated into their own standalone layers/items.
-   - **Tattoos separated into Tattoo layers:** Wrestler tattoos (e.g., Undertaker's arm sleeves & neck tattoo, Jeff Hardy's arm/back tattoos) are extracted into standalone transparent PNG layers on the Unified Body UV — removable/swappable in the **Tattoo** category while every character's base body skin stays clean and skin-tone-changeable.
+   - No `"2 ATTIRES" / "3 ATTIRES"` multi-version switcher and no whole-body `roster-outfit` overlays.
+   - Older versions (2008 / 2009) are **never** kept as alternate bodies or skin textures. Only their **individual clothing items** are harvested as standalone modular items usable by *any* wrestler.
+4. **True Mix-and-Match Modular Architecture:**
+   - **Any face / head shape / hairstyle / bald head** works seamlessly on **any body build** with a **0.0000 mm welded neck seam** and complete round skull.
+   - **Zero hair or facial hair on face/head textures:** Head hair, bangs, sideburns, buzzcuts, and facial hair are stripped from every face texture and separated into standalone layers/meshes.
+   - **Tattoos separated into Tattoo layers:** Wrestler tattoos are standalone transparent PNG layers on the Unified Body UV while underlying skin stays clean and skin-tone-changeable.
    - **Clothing split cleanly into Texture Layers vs 3D Meshes (Zero Triangle-Culling Hacks):**
-     - *Skin-tight garments* (singlets, trunks, tights, t-shirts/tanks, arm sleeves, wrist tape, knee/elbow pads) -> transparent **body-UV texture layers** (mathematically impossible to clip or create holes on any body shape).
-     - *Bulky / sculpted 3D garments* (baggy cargo pants, jorts, boots, gloves, jackets, belts, hats, necklaces, 3D hair) -> standalone **clothing-only 3D meshes** (zero skin meshes, zero skin textures) fitted cleanly to the unified base mesh so they deform in lockstep with any body/head morph and the VPG Rig 2.0 idle animation.
+     - *Skin-tight garments* (trunks, tights, singlets, athletic tops/bras, shirts/tanks, arm sleeves, wrist tape, pads) → transparent **body-UV texture layers**.
+     - *Bulky / sculpted 3D garments & props* (cargo pants, jorts, boots, gloves, jackets, hats, masks, hair, entrance attire, entrance props) → standalone **clothing-only 3D meshes** (zero skin meshes/textures) that conform automatically to all body/head sliders and VPG Rig 2.0 animations.
 
 ---
 
-## 2. Technical Architecture
+## 2. Editor Organization & Metrics Specification (17 Categories, 68 Pure Sliders)
 
-### 2.1 Step 0 — Clean Baseline Reset
-- Revert commit `cc4a81a0` (removing the forced `10_mm_H` low-poly head override, the body-hole triangle culler, the conehead crown hacks, and the automated Python raycast face textures).
-- Keep all verified good work from `a0c37254` and earlier:
-  - 71-bone Male / 73-bone Female VPG Rig 2.0 with 5-finger hands
-  - Idle animation playback
-  - VirtualController D-Pad, A, B, L/R, Z, C-button, and gamepad bindings
-  - Original Character Creator layout & 17 Appearance categories
-  - Combined Body-only Skin Colour + independent Eye Colour
-  - `Creator Parts 2` settings page (`data/creator2/parts-catalog.json`)
-- Remove the multi-year `"2 ATTIRES" / "3 ATTIRES"` switcher and `roster-outfit` whole-body overlays from the UI & catalog.
+All numeric sliders use **`-100` to `+100`** with **`0` in the middle** on Base Male and Base Female.
 
-### 2.2 Unified Base Body & Bald Head (Built in Blender)
-- **Source & Fidelity:** Authored in Blender from real SvR 2010 roster mesh proportions and polygon density (~1,500–2,500 tris), cleaned up to be 100% symmetrical, smooth, and watertight:
-  - **Unified Base Body** (`public/assets/characters/creator2/unified/base_body.glb`):
-    - Watertight anatomical body mesh with 5 individually skinned fingers per hand (VPG Rig 2.0).
-    - Clean, non-overlapping **512×512 body UV map** (front torso, back torso, arms, legs, feet) shared across every male and female build.
-    - Clean **Female Base Morph** sculpted from SvR 2010 female roster GLBs (`2010_Eve`, `2010_KellyKelly`, `2010_Stephanie`) sharing the **exact same vertex topology & UV map**, paired with the 73-bone female rig (`breast_l` / `breast_r`).
-  - **Unified Base Bald Head** (`public/assets/characters/creator2/unified/base_head.glb`):
-    - Complete, smooth, round, watertight **bald** skull (front face, eyelids, nose, lips, ears, forehead, crown, back of head, nape, neck).
-    - **Exact shared neck collar ring** matching `base_body.glb` vertex-for-vertex (**0.0 mm seam gap** on every head/body combination without runtime collar hacks).
-    - **Separate 3D Eyeball (`eyes`) and Teeth (`teeth`) submeshes** inside modeled sockets so Skin Colour never tints sclera/irises/teeth and Eye Colour cleanly tints irises only.
-    - Clean, generous, symmetrical **512×512 head UV map** with predictable regions for face, forehead, bald scalp, ears, and neck.
+### Complete Category & Metric Tree
 
-### 2.3 Blender-Fitted Per-Wrestler Morph Targets (Zero Runtime Distortion Hacks)
-- For each wrestler, we load their original newest GLB in Blender alongside the Unified Base Body & Head:
-  - **Head Shape Morph (`morphs/head/<id>.bin` / JSON delta):** Shrinkwrap + landmark-locked sculpt fitting `base_head` cleanly to the wrestler's real 3D face/jaw/brow/nose/cranium proportions (while keeping the neck collar ring locked to 0.0 mm and preserving a smooth round cranium).
-  - **Body Shape Morph (`morphs/body/<id>.bin` / JSON delta):** Fit `base_body` cleanly to the wrestler's real 3D stature, shoulder/chest/waist/hip/limb proportions, and height scale (so Hornswoggle has his authentic stature and proportions, Undertaker has his tall broad frame, Jeff Hardy has his lean athletic frame, Eve has her feminine build).
-- At runtime, applying or blending any body build or head shape is pure deterministic morph interpolation (`basePos + delta * amount`) — zero vertex spikes, zero coneheads, zero holes.
-
-### 2.4 Clean Face Textures + Separated Facial Hair, Hairlines & Tattoos
-- **Face Baking (Blender Cycles / Selected-to-Active):** Bake each wrestler's original GLB face texture cleanly onto the fitted `base_head` 512×512 UV map (crisp likeness, zero raycast polygon tears).
-- **Hair & Facial-Hair Removal (`faces/<id>.png`):** Remove **all** head hair, bangs, sideburns, buzzcuts, beards, goatees, and mustaches from the baked face texture (using Nano Banana / `image-generator` cleanup + seamless skin matching), leaving a 100% clean, hairless, facial-hair-free face/head texture with natural skin grain across the entire bald skull.
-- **Separated Facial Hair (`facial_hair/<id>.png`):** Extract the removed beard/goatee/mustache/sideburns into a standalone transparent 512×512 PNG in Unified Head UV space (selectable under **Facial Hair**, toggleable to `NONE`, tintable with Facial Hair Colour, usable on any character).
-- **Separated Hairline / Buzzcut (`hairlines/<id>.png`):** Only when a character has a painted buzzcut or shaved hairline, extract it as a standalone transparent PNG that is **never** shown when Bald.
-- **Separated Tattoos (`tattoos/<id>_<region>.png`):** Bake each wrestler's original torso/arm/neck/leg tattoos cleanly onto the Unified Body 512×512 UV and extract them as standalone transparent PNGs (selectable/removable in the **Tattoo** category; default equipped on that wrestler's preset while keeping their underlying base skin 100% clean and tintable).
-
-### 2.5 Individual Clothing Items (2010 + Harvested 2009 / 2008 Garments)
-- **Skin-Tight Garments (Body-UV Texture Layers):**
-  - Baked cleanly in Blender from original 2010/2009/2008 clothing regions onto the Unified Body 512×512 UV as transparent clothing-only PNGs (ZERO skin pixels):
-    - Singlets, tights, trunks, shirts/tank tops, arm sleeves, wrist tape/wristbands, elbow pads, knee pads.
-  - Registered as named items in their proper Appearance categories (`ring_attire`, `upper_body`, `wristband`, `elbow_pad`, `knee_pad`, `gloves`) and editable in **Creator Parts 2**.
-- **3D Sculpted Garments (Standalone Clothing-Only Meshes):**
-  - Extracted cleanly in Blender from original 2010/2009/2008 GLBs (deleting all skin primitives/faces — zero skin meshes, zero skin textures):
-    - Baggy pants (e.g., Jeff Hardy's cargo pants), jorts, boots, gloves, jackets, belts, hats (e.g., Hornswoggle's hat), necklaces/accessories, and 3D hairstyles.
-  - Fitted cleanly to `base_body` / `base_head` in Blender with VPG Rig 2.0 weights AND nearest-surface morph-delta binding transferred from the unified base mesh, so every 3D garment moves cleanly with any body build, head shape, and idle animation — **zero body triangle culling and zero holes**.
+1. **Body** (`28` sliders)
+   1. **Height** — Slider (`-100` ≈ 4'4" / Hornswoggle scale, `0` = base male/female, `+100` ≈ 7'2" / Great Khali scale)
+   2. **Shape**
+      1. **Muscle Definition** — Slider (texture/normal blend: `-100` soft/smooth ↔ `0` athletic base ↔ `+100` shredded/ripped)
+      2. **Neck** — Height, Width, Depth (3 sliders; synced identically across body & head collar for `0.0000 mm` seam)
+      3. **Chest** *(labeled **Breasts** on Female base)* — Height, Width, Depth (3 sliders; drives pectoral volume on Male and breast volume + `breast_l`/`breast_r` joints on Female)
+      4. **Shoulders** — Height, Width, Depth (3 sliders)
+      5. **Abdomen** — Height, Width, Depth (3 sliders; wide range so `+100` covers Big Show / Mark Henry heavyweight bellies)
+      6. **Waist** — Width, Depth (2 sliders)
+      7. **Arms** — Height, Width, Depth (3 sliders)
+      8. **Hands** — Height, Width, Depth (3 sliders)
+      9. **Legs** — Height, Width, Depth (3 sliders)
+      10. **Feet** — Height, Width, Depth (3 sliders; keeps soles strictly grounded at `Z = 0`)
+2. **Head** (`7` sliders)
+   1. **Head Shape** — Height, Width, Depth (3 sliders)
+   2. **Forehead Shape** — Size, Height, Width, Depth (4 sliders)
+3. **Hair**
+   1. **Hairstyle** (3D hair mesh options)
+   2. **Front Hairstyle** (separate 3D bangs/fringe meshes or hairline overlays)
+   3. **Color** (Color Picker)
+4. **Face** (`33` sliders + options & color pickers)
+   1. **Face Shape** — Size, Height, Width, Depth (4 sliders)
+   2. **Eyes**
+      1. **Type** (Select from options — iris/sclera styles)
+      2. **Color** (Color Picker — iris-only tint)
+      3. **Eyelashes** — Type (options) + Color (Color Picker)
+      4. **Eyebrows** — Type (options) + Color (Color Picker) *(base head skins will be eyebrow-free with a default removable/dyeable `Natural` brow layer)*
+      5. **Makeup** (Select from options — eye shadow, liner, blush overlays)
+      *(Optional candidate during Phase 1.5 if pilot likeness needs it: Eyes Shape — Size, Height, Width, Y-Axis, X-Axis, Depth, Angle.)*
+   3. **Nose -> Shape** — Size, Height, Width, Length, Nostril Height, Nostril Width, Depth, Angle (8 sliders)
+   4. **Cheeks -> Shape** — Size, X-Axis, Y-Axis, Depth (4 sliders)
+   5. **Mouth**
+      1. **Shape** — Height, Thickness, Width, Depth, Upper Lip, Lower Lip, Angle (7 sliders)
+      2. **Color** (Color Picker — independent lip-mask tint)
+   6. **Jaw -> Shape** — Height, Width, Depth, Outline, Upper Line, Thickness (6 sliders)
+   7. **Ears** — Size, Angle 1, Angle 2, Angle 3 (4 sliders)
+5. **Facial Hair** — Select from options (+ color)
+6. **Masks/Facepaint** — Select from options (2D facepaint layers + 3D mask meshes)
+7. **Hats/Caps** — Select from options (head-bone attached 3D meshes)
+8. **Lower Body Attire** — Skin-tight layers (trunks, tights) & 3D meshes (pants, shorts, skirts)
+9. **Upper Body Attire** — Skin-tight layers (singlets, bras, tops) & 3D meshes (shirts, jackets, vests)
+10. **Tattoo** — Select from options (multi-region transparent body/neck layers)
+11. **Gloves** — Select from options
+12. **Wrist Band** — Select from options
+13. **Elbow Pad** — Select from options
+14. **Knee Pad** — Select from options
+15. **Feet** — Select from options (boots, shoes, kickpads)
+16. **Entrance Attire** — Select from options (coats, robes, hoodies; toggled with Ring vs. Entrance preview)
+17. **Entrance Props** — Select from options (belts, guitars, bats, chairs, staffs; bone-attached rigid meshes)
 
 ---
 
-## 3. Phased Rollout & Approval Checkpoints
+## 3. Technical Architecture
 
-### Phase 0 — Baseline Reset
-- Revert `cc4a81a0`.
-- Remove `"2 ATTIRES" / "3 ATTIRES"` multi-version UI & whole-body alternate-attire logic.
+### 3.1 Unified Base Body & Bald Head (Phase 1 — Completed)
+- **Unified Base Body** (`public/assets/characters/creator2/unified/base_body.glb`): Watertight 9,682-tri body skinned to 71-bone VPG Rig 2.0 (5-finger hands, 5-toe feet), 512×512 non-overlapping UV map, SvR 2010 Triple H–styled upright 3D-projected male skin (`base_body_skin.png`), default plain black classic short trunks (`trunks_black_classic.png`).
+- **Unified Base Female** (`morphs/body/female_base.json`, `morphs/head/female_base.json`): Exact same topology with `0` flipped triangles, region-separated normal-aligned fit from `superhero-female.glb`, 73-bone female rig (`breast_l`/`breast_r`), `VPG-FEMALE-01`–styled smooth skin (`base_body_skin_female.png`, `base_head_skin_female.png`), and default dark charcoal 2-piece athletic outfit (`female_base_attire.png`).
+- **Unified Base Bald Head** (`public/assets/characters/creator2/unified/base_head.glb`): Watertight round bald skull (`1,573` skin verts) + separate 3D `UnifiedEyes` & `UnifiedTeeth`, exact 30-vertex `0.0000 mm` welded neck collar, SvR 2010–styled bald male face texture (`base_head_skin.png`).
 
-### Phase 1 — Unified Base Meshes (**Checkpoint 1 — User Visual Sign-Off**)
-- Build `base_body.glb` (Male + Female morph, VPG Rig 2.0, 5-finger hands, 512×512 UV) and `base_head.glb` (round watertight bald head, separate eyes & teeth, 0.0 mm welded neck collar, 512×512 UV) in Blender.
-- **STOP for User Approval:** Present Textured + Clay screenshots (front, side, back, face close-up, male + female builds, bald + sample hair) before building any wrestler assets.
+### 3.2 Pure-Slider Morph Basis & Skeleton Sync (Phase 1.5)
+- **Body Basis (`morphs/sliders/body_sliders.json` + bone segment scaling):**
+  - Height/length sliders move both mesh vertices and VPG Rig 2.0 bone head positions along bone axes, re-grounding feet strictly to `Z = 0` and carrying the head collar offset cleanly so `data-collar-gap-mm` remains `0.0000`.
+  - Width/depth sliders use smooth anatomically isolated basis deltas (`base + femaleDelta + sum((slider_i / 100) * basis_i)`), with `Chest` swapping cleanly to `Breasts` on Female.
+  - `Muscle Definition` blends body diffuse shading & normal-map strength (`soft` ↔ `base` ↔ `ripped`) in `creator2UnifiedTexture.ts`.
+- **Head/Face Basis (`morphs/sliders/head_sliders.json`):**
+  - 40 clean, symmetric, anatomically isolated vertex-delta basis vectors authored directly on `UnifiedHead`'s 1,573 skin vertices in Blender (plus eye/teeth follow offsets and zero collar drift), evaluating in < 1 ms at runtime.
+- **Garment & Hair Auto-Conform:** All attached 3D hair, hats, masks, clothing meshes, and entrance attire deform through the exact same active body/head slider displacement field and bone layout so every garment fits every body/head extreme without clipping.
 
-### Phase 2 — 4-Wrestler Pilot (**Checkpoint 2 — User Visual Sign-Off**)
-Prove the entire end-to-end pipeline on 4 deliberately diverse stress-test wrestlers:
-1. **Jeff Hardy** (2010 + harvested 2009/2008 clothing): Lean male build, baggy cargo pants (3D), boots (3D), arm sleeves/wristbands, long 3D hair, clean hairless face, separated arm/back tattoos.
-2. **Undertaker** (2010 + harvested 2009/2008 clothing): Tall heavy male build, sculpted head shape, clean hairless face, separated goatee/mustache texture, separated arm/neck tattoos, long 3D hair + bald check, 2010/2009/2008 singlets & tights (body-UV layers) + boots/gloves/elbow pads (3D/layers) — **zero** 2008/2009 skin.
-3. **Hornswoggle** (2010): Extreme stature & head-to-body ratio test, complete round bald head, separated 3D hair, separated leprechaun hat (Hat/Headgear category), individual clothing items.
-4. **Eve** (2010): Female body (73-bone rig with breast bones), feminine head shape with complete round bald skull (fixing her original back-of-head gap), clean hairless face with zero painted bangs, separated 3D hair, individual clothing items.
+### 3.3 Automated "GLB → Pure Sliders" Fitter (`scripts/blender/fit_wrestler_sliders.py`)
+- Takes any existing roster wrestler GLB (e.g., Jeff Hardy, Undertaker, Hornswoggle, Eve, Triple H), aligns it to VPG Rig 2.0, and runs bounded least-squares / coordinate optimization over all 68 slider basis vectors (`[-100 .. +100]`) to minimize 3D surface error on both body and head.
+- Outputs a compact JSON preset (`roster_presets/<id>.json`) containing `sex`, all 68 slider values, colors (`skin`, `eyes`, `hair`, `mouth`, `brows`, `lashes`, `facialHair`), and equipped modular part IDs — plus side-by-side Original GLB vs. Recreated Pure-Slider renders for verification.
 
-- **STOP for User Approval:** Visually inspect all 4 pilot wrestlers inside HD Character Creator 2 (default looks side-by-side with original GLBs, bald, clean-shaven, tattoo toggle, cross-wrestler clothing swaps including harvested 2008/2009 garments, cross-gender head/body checks, Textured + Clay views).
+### 3.4 Clean Face Textures, Overlays & Modular Parts (Phase 1.5 → Phase 2)
+- **Head Texture Stack (`creator2UnifiedTexture.ts`):** Base skin (eyebrow-free) → Baked wrestler face skin (`faces/<id>.png`) → Lip color mask (`mouthColor`) → Eyebrows (`type` + `color`) → Eyelashes (`type` + `color`) → Makeup → Facepaint → Hairline / Front Hairline → Facial Hair.
+- **Body Texture Stack (`creator2UnifiedTexture.ts`):** Base skin (modulated by `Muscle Definition` + `skinColor`) → Tattoos (multi-region) → Skin-tight clothing layers (Lower, Upper, Gloves, Wrist Band, Elbow Pad, Knee Pad, Feet).
+- **3D Meshes & Props (`manifest.json`):** Skinned meshes for Hair, Front Hairstyle, 3D Facial Hair, 3D Masks, Hats/Caps, Lower/Upper 3D Attire, Boots/Gloves/Pads, Entrance Attire, plus rigid bone-attached Entrance Props.
+
+---
+
+## 4. Phased Rollout & Approval Checkpoints
+
+### Phase 0 — Baseline Reset *(Complete)*
+- Reverted `cc4a81a0`, removed `"2 ATTIRES" / "3 ATTIRES"` switcher and `roster-outfit` overlays.
+
+### Phase 1 — Unified Base Meshes & Skins *(Complete — `f93e7dde`)*
+- Built `base_body.glb`, `base_head.glb`, Male & Female morphs (`0` flipped tris, `0.0000 mm` collar gap), SvR 2010 Male body/head skins + short plain black Triple H trunks, `VPG-FEMALE-01` Female body/head skins + `superhero-female.glb` 2-piece default attire.
+
+### Phase 1.5 — 68-Slider Pure Metrics Basis, Auto-Fitter & 17-Category UI (**Checkpoint 1.5 — User Sign-Off**)
+1. Author all 68 body/head/face slider basis deltas in Blender (`-100 .. +100`, `0` centered on Male & Female), verify `0` flipped triangles & `0.0000 mm` collar lock at every `-100` / `+100` extreme.
+2. Build `scripts/blender/fit_wrestler_sliders.py` (automated GLB → 68-slider optimizer + side-by-side renderer).
+3. Author eyebrow-free base head skins + default `Natural` eyebrow layer, `Soft` / `Ripped` muscle-definition maps, starter eye/lash/brow/makeup/lip-mask assets.
+4. Upgrade runtime engine (`creator2Morph.ts`, `creator2Unified.ts`, `creator2UnifiedTexture.ts`, `manifest.json`) and refactor `HdCharacterCreator2.vue` into the full 17-category hierarchical menu with centered `-100 .. 0 .. +100` sliders, auto-framing cameras, and Ring vs. Entrance preview toggle.
+5. **STOP at Checkpoint 1.5:** User tests the 17-category menu and 68 live sliders on Male & Female bases on `main`.
+
+### Phase 2 — 4-Wrestler Pilot Recreated via Pure Sliders (**Checkpoint 2 — User Sign-Off**)
+Prove the full pure-slider + modular-parts pipeline on 4 deliberately diverse stress-test wrestlers:
+1. **Jeff Hardy** (2010 + harvested 2009/2008 clothing): Lean athletic slider fit, baggy cargo pants (3D), boots (3D), arm sleeves/wristbands, long 3D hair, clean hairless face, separated arm/back tattoos.
+2. **Undertaker** (2010 + harvested 2009/2008 clothing): Tall heavy slider fit, sculpted pure-slider head, clean hairless face, separated goatee/mustache, separated arm/neck tattoos, long 3D hair + bald check, 2010/2009/2008 singlets/tights/boots/gloves/pads + entrance coat/hat.
+3. **Hornswoggle** (2010): Extreme short stature (`Height ≈ -95`) & head-to-body slider stress test, complete round bald head, separated 3D hair, separated leprechaun hat (`Hats/Caps`), individual clothing items.
+4. **Eve** (2010): Female 73-bone rig + `Breasts` & feminine slider fit, complete round bald skull, clean hairless face with zero painted bangs, separated 3D hair, makeup/lashes/brows, individual clothing items.
+
+- **STOP at Checkpoint 2:** Side-by-side inspection (Original 2010 GLB vs. Pure-Slider Unified Recreation), bald/clean-shaven/tattoo toggles, cross-wrestler clothing swaps, and live slider editing on all 4 pilot wrestlers.
 
 ### Phase 3 — Scale-Out to Remaining 58 Wrestlers
-- Only after Checkpoint 2 is approved, scale the proven Blender + texture-cleanup + manifest pipeline across the remaining 58 unique characters (newest version only) and harvest unique 2008/2009 clothing items into standalone parts.
-- Update `data/creator2/parts-catalog.json` so every item is cleanly named and organizable in **Creator Parts 2**.
-- Full verification (`npm run typecheck`, `npm run validate:data`, `npm test`, Vite bundle check with `copyPublicDir: false`, Playwright visual verification).
+- Batch-run `fit_wrestler_sliders.py`, face/tattoo/clothing extraction, and modular part harvesting across the remaining 58 unique characters (newest version only) + harvested 2008/2009 clothing items.
+- Full verification (`npm run validate:data`, `npm run typecheck`, `npm test`, Vite bundle check with `copyPublicDir: false`, Playwright visual verification).
 
 ---
 
-## 4. Proposed Multi-Agent Coordination Plan
+## 5. Multi-Agent Coordination Plan (Phase 1.5 → Phase 3)
 
-> **Important constraint:** Blender MCP on port `9876` hosts a **single shared Blender session**, so **only one agent may control Blender at a time** to avoid scene collisions. All non-Blender workstreams run in parallel.
+> **Constraint:** Interactive Blender MCP (`port 9876`) hosts a single Blender GUI session (one owner at a time; never call `read_factory_settings` in live MCP). Headless `/opt/blender/blender -b --factory-startup` scripts run cleanly in parallel without touching the user's open Blender window.
 
-| Role | Agent | Responsibilities | Parallelism |
+| Phase / Workstream | Recommended Agent | Concrete Deliverables | Parallelism |
 | --- | --- | --- | --- |
-| **Coordinator & Primary Blender 3D Pipeline** | **Antigravity / Gemini** (this session) | Owns git reset (`cc4a81a0`), overall coordination, checkpoint sign-offs, and **Blender MCP (`port 9876`)**: building `base_body.glb` & `base_head.glb`, fitting the 4 pilot wrestlers' body/head morphs, baking face/clothing/tattoo textures onto unified UVs, and extracting standalone 3D hair, hats, and bulky 3D clothing meshes. | Serial owner of Blender MCP (`port 9876`) |
-| **Face / Hair / Facial-Hair / Tattoo Texture Cleanup** | **Nano Banana (`image-generator` subagents)** | Runs in parallel per character to cleanly remove head hair, bangs, sideburns, and facial hair from Blender-baked 512×512 face textures while preserving facial likeness and natural skin grain; paired with clean alpha extraction for `facial_hair/`, `hairlines/`, and `tattoos/`. | Parallel (4 at once for pilot; batched during scale-out) |
-| **TypeScript Engine, Stage & UI Refactor** | **Claude** (Orca worker in isolated worktree) | Works in parallel with Phase 1 Blender authoring: removes `"2/3 ATTIRES"` UI & old overlay/culling hacks, implements the clean vertex-delta morph loader (`base + delta * amount`), unified 512×512 body/head/tattoo/facial-hair/clothing texture layer compositor, standalone 3D garment weight/morph-binding loader, and updates `Creator Parts 2` & JSON schemas. Can also take sequential Blender batches in Phase 3 if helpful (never concurrently with Gemini on port 9876). | Parallel with Blender work in Phases 1–2 |
-| **Independent QA, Geometry Audits & Playwright Visual Verification** | **ChatGPT / Codex** (Orca worker — no Blender needed) | Uses **`sculta` (`npx -y sculta-3d`)** and its sibling **`hullyeah`** (pure-Rust/WASM, zero Blender needed) as a strict automated mesh gate on every exported `.glb` (checking `WT=ok`, `NM=0`, `B=0`, `floating_parts`, `cross_intersections`, bilateral symmetry, and generating instant studio-clay diagnostic PNGs), writes & runs unit/rig/schema tests (0.0 mm neck seam, 5-finger bone balance, zero skin meshes/textures in clothing items), runs `typecheck` / `validate:data` / `vitest` / Vite bundle checks, and runs Playwright multi-angle Textured + Clay verification before Checkpoints 1 & 2. | Parallel with implementation; gates Checkpoints 1 & 2 |
-
-### Tool Split: Blender MCP vs. Headless Blender (`/opt/blender/blender`) vs. Sculta / Hullyeah
-
-- **Interactive Blender MCP (`port 9876`, live GUI)** — best for **Phase 1 & Phase 2 creative authoring and visual iteration** (single owner at a time):
-  - Crafting and visually inspecting `base_body.glb` & `base_head.glb` (anatomy, edge loops, 0.0 mm neck seam, eye sockets, 512×512 UV layout, VPG Rig 2.0 weights) with live viewport feedback and `look()` multi-angle checks.
-  - Iterating on the **4 pilot wrestlers** (Jeff Hardy, Undertaker, Hornswoggle, Eve) side-by-side against their original GLBs and debugging any tricky one-off character (e.g., Hornswoggle's hat/hair or masked characters).
-- **Headless Blender (`/opt/blender/blender --background --python scripts/blender/...`)** — best for **repeatable, isolated, parallel batch pipelines (Phase 2 exports & Phase 3 58-wrestler scale-out)**:
-  - Runs from a clean, deterministic state (`--factory-startup` + locked `unified_base.blend`) with zero leftover scene clutter and without touching your open Blender GUI session.
-  - **Usable by ALL agents (Gemini, Claude, AND ChatGPT/Codex)** and **parallelizable across multiple processes** — turning Phase 3 (58 wrestlers' morph fitting, Cycles Selected-to-Active 512×512 texture baking, and 3D garment/hair extraction) from slow serial MCP calls into fast, reproducible, version-controlled scripts under `scripts/blender/`.
-- **Sculta (`npx -y sculta-3d`) & Hullyeah** — best for **instant, zero-Blender automated geometry QA, linting, fast clay inspection, and hard-surface props**:
-  - Audits every exported `.glb` in milliseconds for holes (`B > 0`), non-manifold edges (`NM > 0`), floating scraps, self-intersections, and bilateral symmetry.
-  - Generates instant headless studio-clay PNGs alongside Playwright renders before Checkpoints 1 & 2, and can author clean rigid accessories/props (belts, glasses, weapons/props) if needed later.
+| **1.5A — 68-Slider Morph Basis & GLB Auto-Fitter** | **Antigravity (Coordinator)** + headless `/opt/blender/blender` + **`Sculta`** | Author `body_sliders.json` & `head_sliders.json` on exact `UnifiedBody`/`UnifiedHead` topology, verify 0 flipped tris & `0.0000 mm` collar lock at every extreme, build `scripts/blender/fit_wrestler_sliders.py`. | Parallel with 1.5B & 1.5C |
+| **1.5B — Eyebrow-Free Heads, Muscle Maps & Starter Face Overlays** | **Nano Banana (`image-generator` subagents)** + Antigravity 3D projection | Eyebrow-free male/female base heads, default `Natural` + starter Eyebrow/Eyelash/Eye/Makeup layers, lip color mask, `Soft` & `Ripped` muscle-definition detail maps. | Parallel (4–6 `image-generator` calls at once) |
+| **1.5C — Pure-Slider Engine, Manifest Schema & 17-Category UI** | **Claude (Orca worker)** in isolated worktree | Upgrade `creator2Morph.ts`, `creator2Unified.ts`, `creator2UnifiedTexture.ts`, `creator2Types.ts`, `manifest.json` schema; build full 17-category hierarchical menu in `HdCharacterCreator2.vue` (`-100..0..+100` sliders, auto-framing cameras, Ring vs. Entrance preview, full garment conformation). | Parallel with 1.5A & 1.5B |
+| **1.5D — Independent QA, Slider Stress Tests & Visual Sheets** | **Codex (Orca worker)** + **`Sculta`** + **Playwright** | Unit tests covering all 68 sliders at `-100 / 0 / +100` on Male & Female (`0.0000 mm` collar gap, grounded feet `Z=0`, 0 NaNs/flipped normals, garment fit, GLB export round-trip) + Playwright visual contact sheets across categories and extremes. | Gates Checkpoint 1.5 |
+| **2A — 4-Wrestler Pilot Asset & Slider Fitting** | **Antigravity** + headless Blender + **Nano Banana** (4 parallel subagents) | Run `fit_wrestler_sliders.py` on Jeff Hardy, Undertaker, Hornswoggle, Eve; bake 2010 faces & strip hair/facial hair via 4 parallel Nano Banana subagents; extract standalone hair, hats, clothing meshes, skin-tight layers, tattoos, and entrance attire/props. | Parallel across all 4 wrestlers |
+| **2B — Pilot Presets & Catalog Wiring** | **Claude (Orca worker)** | Wire `roster_presets/<id>.json` loader (loading a roster wrestler populates all 68 sliders + modular parts), update `manifest.json` & `data/creator2/parts-catalog.json`. | Parallel with 2A assets |
+| **2C — Pilot Side-by-Side QA** | **Codex (Orca worker)** + **`Sculta`** + **Playwright** | Automated side-by-side renders (Original 2010 GLB vs. Pure-Slider Unified Recreation), mesh gate (`NM=0`, `0.0000 mm` collar, zero skin in clothing), cross-wrestler clothing swaps, and all 4 repo gates. | Gates Checkpoint 2 |
+| **3 — 58-Wrestler Scale-Out** | **Headless Blender batch scripts** + **Nano Banana batches** + **Claude / Codex** QA | Reproducible batch runs of `fit_wrestler_sliders.py`, Cycles baking, Nano Banana face cleanup, and automated Sculta/Playwright regression sweeps across all 58 wrestlers. | Batched parallel workers |
