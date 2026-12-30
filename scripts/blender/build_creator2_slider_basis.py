@@ -212,21 +212,37 @@ def build_body_sliders():
 
         elif key == "chestHeight":
             if is_female:
-                # Breasts Height: shift breast mounds vertically (+/- 2.8 cm)
-                amt = 0.028 * sign
-                w = bell(y, 1.255, 0.105) * (1.0 - smoothstep(0.11, 0.18, ax)) * smoothstep(-0.01, 0.06, z)
-                d[:, 1] = amt * w
+                # Breasts Height: expands/compacts vertical dome height & fullness around bust apex (+20 ~= VPG-FEMALE-02, +30 ~= VPG-FEMALE-01)
+                r_dome = np.sqrt(((ax - 0.072) / 0.078) ** 2 + ((y - 1.284) / 0.088) ** 2)
+                w_dome = (0.5 * (1.0 + np.cos(math.pi * np.clip(r_dome, 0.0, 1.0)))) * smoothstep(0.010, 0.055, z) * smoothstep(0.004, 0.022, ax)
+                dy = y - 1.284
+                if sign > 0:
+                    # Taller, fuller vertical dome (upper fullness + rounded lower drop + subtle forward volume)
+                    d[:, 1] = (dy * 0.65 - 0.018) * w_dome
+                    d[:, 2] = 0.032 * w_dome
+                else:
+                    # Compact lower-height vertical bust
+                    d[:, 1] = (-dy * 0.35 + 0.010) * w_dome
+                    d[:, 2] = -0.010 * w_dome
             else:
                 amt = 0.048 if sign > 0 else -0.042
                 d[:, 1] = smooth_segment_stretch(y, 1.18, 1.40, amt)
 
         elif key == "chestWidth":
             if is_female:
-                # Breasts Width: widen/narrow each breast mound laterally & slightly fuller outer contour
-                amt = 0.024 if sign > 0 else -0.018
-                w = bell(y, 1.255, 0.095) * bell(ax, 0.075, 0.085) * smoothstep(-0.01, 0.055, z)
-                d[:, 0] = sx * amt * w
-                d[:, 2] = (0.010 if sign > 0 else -0.008) * w
+                # Breasts Width: widens/narrows each rounded breast dome laterally (+20 ~= VPG-FEMALE-02, +30 ~= VPG-FEMALE-01)
+                r_dome = np.sqrt(((ax - 0.072) / 0.082) ** 2 + ((y - 1.284) / 0.084) ** 2)
+                w_dome = (0.5 * (1.0 + np.cos(math.pi * np.clip(r_dome, 0.0, 1.0)))) * smoothstep(0.010, 0.055, z) * smoothstep(0.006, 0.024, ax)
+                dx_b = ax - 0.070
+                if sign > 0:
+                    # Expand outward cleanly + slight inner cleavage fullness (strictly clamped from crossing x=0!)
+                    inward = dx_b < 0
+                    dx_eff = np.where(inward, dx_b * smoothstep(0.012, 0.042, ax) * 0.55, dx_b * 0.85 + 0.024)
+                    d[:, 0] = sx * dx_eff * w_dome
+                    d[:, 2] = 0.028 * w_dome
+                else:
+                    d[:, 0] = -sx * (dx_b * 0.38 + 0.008) * w_dome
+                    d[:, 2] = -0.008 * w_dome
             else:
                 amt = 0.24 if sign > 0 else -0.18
                 w_y = bell(y, 1.30, 0.15)
@@ -237,14 +253,16 @@ def build_body_sliders():
 
         elif key == "chestDepth":
             if is_female:
-                # Breasts Depth / Cup Size: realistic forward & lower rounded volume on Female!
-                amt_f = 0.052 if sign > 0 else -0.030
-                w = bell(y, 1.255, 0.095) * (1.0 - smoothstep(0.12, 0.185, ax)) * smoothstep(-0.005, 0.055, z)
-                # Gentle horizontal twin-mound emphasis (keep sternum valley subtle)
-                mound = 0.45 + 0.55 * bell(ax, 0.068, 0.070)
-                d[:, 2] = amt_f * w * mound
+                # Breasts Depth: twin-hemisphere forward projection (+20 ~= VPG-FEMALE-02, +30 ~= VPG-FEMALE-01, +100 smooth max!)
+                r_dome = np.sqrt(((ax - 0.072) / 0.078) ** 2 + ((y - 1.284) / 0.084) ** 2)
+                w_dome = (0.5 * (1.0 + np.cos(math.pi * np.clip(r_dome, 0.0, 1.0)))) * smoothstep(0.008, 0.052, z) * smoothstep(0.004, 0.024, ax)
+                # Smooth hemisphere dome profile (sqrt-softened for round natural contour rather than pointy cone)
+                dome = np.power(np.clip(w_dome, 0.0, 1.0), 0.82)
                 if sign > 0:
-                    d[:, 1] = -0.010 * w * mound  # natural gravity fullness
+                    d[:, 2] = 0.125 * dome
+                    d[:, 1] = -0.024 * dome  # natural rounded lower curve
+                else:
+                    d[:, 2] = -0.030 * w_dome
             else:
                 amt_f = 0.38 if sign > 0 else -0.22
                 amt_b = 0.22 if sign > 0 else -0.16
