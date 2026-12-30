@@ -3,7 +3,8 @@
   Matches VPG's original & HD Character Creator layout and 17 Appearance
   categories (`data/creator/menus.json`) using `src/ui/configuration-menus/`,
   with one roster entry per wrestler (their newest version), wrestlers built
-  from the unified base meshes when those are installed,
+  from the unified base meshes when those are installed (these have their own
+  17-category menu with 75 sliders, `src/content/creator2Menu.ts`),
   morph-based body & head shaping, unified Body skin tone, dedicated Face eye
   colour, separated clothing meshes/textures, and live `Creator Parts 2`
   catalog integration.
@@ -38,6 +39,8 @@
           :data-unified="stats?.unified ? state.unified?.sex : undefined"
           :data-bones="stats?.bones"
           :data-collar-gap-mm="stats?.collarGapMm?.toFixed(4)"
+          :data-ground-mm="stats?.groundMm?.toFixed(4)"
+          :data-entrance="state.unified ? state.unified.previewEntrance : undefined"
           aria-label="3D Wrestler preview. Drag to orbit, scroll to zoom."
         />
 
@@ -59,6 +62,25 @@
                 @click="setCamMode('face')"
               >
                 FACE
+              </button>
+            </div>
+
+            <div v-if="state.unified" class="c2-btn-group" role="group" aria-label="Attire preview">
+              <button
+                type="button"
+                class="c2-hud-btn"
+                :aria-pressed="!state.unified.previewEntrance"
+                @click="setEntrancePreview(false)"
+              >
+                RING
+              </button>
+              <button
+                type="button"
+                class="c2-hud-btn"
+                :aria-pressed="state.unified.previewEntrance"
+                @click="setEntrancePreview(true)"
+              >
+                ENTRANCE
               </button>
             </div>
 
@@ -168,7 +190,7 @@
       <section v-else-if="screen === 'appearance'" class="layer-appearance" aria-label="Appearance categories">
         <nav class="app-col app-col--left" aria-label="Body and attire categories">
           <ConfigMenuBar
-            v-for="(cat, idx) in APPEARANCE_LEFT_CATEGORIES"
+            v-for="(cat, idx) in leftCategories"
             :key="cat.id"
             variant="category"
             :active="appearanceFocus.zone === 'left' && appearanceFocus.index === idx"
@@ -182,7 +204,7 @@
 
         <nav class="app-col app-col--right" aria-label="Gear and entrance categories">
           <ConfigMenuBar
-            v-for="(cat, idx) in APPEARANCE_RIGHT_CATEGORIES"
+            v-for="(cat, idx) in rightCategories"
             :key="cat.id"
             variant="category"
             :active="appearanceFocus.zone === 'right' && appearanceFocus.index === idx"
@@ -198,66 +220,69 @@
 
       <!-- ========================================================= SCREEN 2B: APPEARANCE DETAIL -->
       <section v-else-if="screen === 'appearanceDetail' && activeCategory" class="layer-left-rail" aria-label="Edit appearance category">
-        <div class="detail-scroll">
+        <div ref="detailScrollEl" class="detail-scroll">
           <div class="menu-stack menu-stack--rail">
-            <ConfigMenuBar
-              v-for="(row, idx) in detailRows"
-              :key="row.key"
-              :as="row.picker || row.action ? 'button' : 'div'"
-              :aria-haspopup="row.picker ? 'dialog' : undefined"
-              variant="value"
-              :active="!detailFocusBack && detailCursor === idx"
-              :data-field-row="row.key"
-              @mouseenter="detailFocusBack = false; detailCursor = idx"
-              @click="activateDetailRow(row)"
-            >
-              <span class="game-bar__k">{{ row.label }}</span>
-              <span class="game-bar__v">
-                <span
-                  v-if="row.swatch !== undefined"
-                  class="mini-swatch"
-                  :class="{ 'mini-swatch--default': !row.swatch }"
-                  :style="{ backgroundColor: row.swatch ?? 'transparent' }"
-                />
-                <button
-                  v-if="row.step"
-                  type="button"
-                  class="arrow-btn"
-                  :aria-label="`Previous ${row.label}`"
-                  @click.stop="row.step(-1)"
-                >&#9664;</button>
-                <span class="val-text">{{ row.display }}</span>
-                <button
-                  v-if="row.step"
-                  type="button"
-                  class="arrow-btn"
-                  :aria-label="`Next ${row.label}`"
-                  @click.stop="row.step(1)"
-                >&#9654;</button>
-              </span>
-            </ConfigMenuBar>
+            <template v-for="(row, idx) in detailRows" :key="row.key">
+              <Creator2SliderRow
+                v-if="row.slider"
+                :slider-key="row.slider"
+                :label="row.label"
+                :value="state.unified?.sliders[row.slider] ?? 0"
+                :active="!detailFocusBack && detailCursor === idx"
+                :data-row-active="!detailFocusBack && detailCursor === idx"
+                @mouseenter="hoverDetail(idx)"
+                @pointerdown="detailFocusBack = false; detailCursor = idx"
+                @change="setSlider(row.slider, $event)"
+                @commit="commitSlider(row.slider)"
+                @reset="resetSliders([row.slider])"
+              />
+              <ConfigMenuBar
+                v-else
+                :data-row-active="!detailFocusBack && detailCursor === idx"
+                :as="row.picker || row.enter || row.action ? 'button' : 'div'"
+                :aria-haspopup="row.picker ? 'dialog' : undefined"
+                variant="value"
+                :active="!detailFocusBack && detailCursor === idx"
+                :data-field-row="row.key"
+                @mouseenter="hoverDetail(idx)"
+                @click="activateDetailRow(row)"
+              >
+                <span class="game-bar__k">{{ row.label }}</span>
+                <span class="game-bar__v">
+                  <span
+                    v-if="row.swatch !== undefined"
+                    class="mini-swatch"
+                    :class="{ 'mini-swatch--default': !row.swatch }"
+                    :style="{ backgroundColor: row.swatch ?? 'transparent' }"
+                  />
+                  <button
+                    v-if="row.step"
+                    type="button"
+                    class="arrow-btn"
+                    :aria-label="`Previous ${row.label}`"
+                    @click.stop="row.step(-1)"
+                  >&#9664;</button>
+                  <span class="val-text">{{ row.display }}</span>
+                  <span v-if="row.enter" aria-hidden="true">&#9654;</span>
+                  <button
+                    v-if="row.step"
+                    type="button"
+                    class="arrow-btn"
+                    :aria-label="`Next ${row.label}`"
+                    @click.stop="row.step(1)"
+                  >&#9654;</button>
+                </span>
+              </ConfigMenuBar>
+            </template>
           </div>
 
           <!-- Inline Body Morph Sliders (BODY category) -->
-          <div v-if="activeCategory.id === 'body'" class="morph-panel" aria-label="Body morph sliders">
+          <div v-if="!state.unified && activeCategory.id === 'body'" class="morph-panel" aria-label="Body morph sliders">
             <div class="morph-panel__head">
               <span>BODY MORPHS</span>
               <button type="button" class="mini-action" @click="resetBodyMorph">RESET</button>
             </div>
-            <div v-if="state.unified?.bodyMorph" class="morph-row">
-              <label for="c2-unified-body-blend">BUILD BLEND</label>
-              <input
-                id="c2-unified-body-blend"
-                type="range"
-                min="0"
-                max="1"
-                step="0.02"
-                :value="state.unified.bodyAmount"
-                @input="onUnifiedBlend('bodyAmount', +($event.target as HTMLInputElement).value)"
-              />
-              <output>{{ Math.round(state.unified.bodyAmount * 100) }}%</output>
-            </div>
-            <div v-if="!state.unified && state.bodyMorph.shapeSrc" class="morph-row">
+            <div v-if="state.bodyMorph.shapeSrc" class="morph-row">
               <label for="c2-body-blend">SHAPE BLEND</label>
               <input
                 id="c2-body-blend"
@@ -298,7 +323,7 @@
               />
               <output>{{ Math.round(state.bulk * 100) }}%</output>
             </div>
-            <div v-for="sl in bodySliders" :key="sl.key" class="morph-row">
+            <div v-for="sl in BODY_MORPH_SLIDERS" :key="sl.key" class="morph-row">
               <label :for="`c2-bm-${sl.key}`">{{ sl.label }}</label>
               <input
                 :id="`c2-bm-${sl.key}`"
@@ -314,25 +339,12 @@
           </div>
 
           <!-- Inline Head Shape Morph Sliders (HEAD category) -->
-          <div v-if="activeCategory.id === 'head'" class="morph-panel" aria-label="Head morph sliders">
+          <div v-if="!state.unified && activeCategory.id === 'head'" class="morph-panel" aria-label="Head morph sliders">
             <div class="morph-panel__head">
               <span>HEAD SHAPE MORPHS</span>
               <button type="button" class="mini-action" @click="resetHeadMorph">RESET</button>
             </div>
-            <div v-if="state.unified?.headMorph" class="morph-row">
-              <label for="c2-unified-head-blend">SHAPE BLEND</label>
-              <input
-                id="c2-unified-head-blend"
-                type="range"
-                min="0"
-                max="1"
-                step="0.02"
-                :value="state.unified.headAmount"
-                @input="onUnifiedBlend('headAmount', +($event.target as HTMLInputElement).value)"
-              />
-              <output>{{ Math.round(state.unified.headAmount * 100) }}%</output>
-            </div>
-            <div v-if="!state.unified && state.headMorph.shapeSrc" class="morph-row">
+            <div v-if="state.headMorph.shapeSrc" class="morph-row">
               <label for="c2-head-blend">SHAPE BLEND</label>
               <input
                 id="c2-head-blend"
@@ -418,12 +430,13 @@
             <span class="game-bar__k">HEIGHT</span>
             <span class="game-bar__v">
               <button type="button" class="arrow-btn" aria-label="Shorter" @click.stop="nudgeProportion('height', -0.02)">&#9664;</button>
-              <span class="val-text">{{ Math.round(state.height * 100) }}%</span>
+              <span class="val-text">{{ state.unified ? state.unified.sliders.height : `${Math.round(state.height * 100)}%` }}</span>
               <button type="button" class="arrow-btn" aria-label="Taller" @click.stop="nudgeProportion('height', 0.02)">&#9654;</button>
             </span>
           </ConfigMenuBar>
 
           <ConfigMenuBar
+            v-if="!state.unified"
             as="div"
             variant="value"
             :active="!profileFocusBack && profileCursor === 2"
@@ -616,9 +629,16 @@ import {
   APPEARANCE_LEFT_CATEGORIES,
   APPEARANCE_RIGHT_CATEGORIES,
   moveAppearanceFocus,
-  type AppearanceCategorySpec,
   type AppearanceFocus,
 } from "@/content/characterMenus";
+import {
+  UNIFIED_LEFT_CATEGORIES,
+  UNIFIED_RIGHT_CATEGORIES,
+  menuLabel,
+  menuSliders,
+  resolveMenuPath,
+  type UnifiedMenuOption,
+} from "@/content/creator2Menu";
 import {
   MASCOT_HEAD_LABELS,
   MASCOT_SUIT_DEFS,
@@ -633,11 +653,15 @@ import {
 } from "@/content/creator2Catalog";
 import {
   PAINTED_HAIR,
-  newUnifiedState,
+  clampSlider,
+  femaleBaseMorph,
+  newUnifiedBase,
   parseUnifiedQuery,
+  switchUnifiedSex,
   type UnifiedManifest,
   type UnifiedPick,
   type UnifiedSex,
+  type UnifiedSliderKey,
 } from "@/content/creator2Unified";
 import { Creator2DataStore } from "@/content/creator2Data";
 import {
@@ -679,6 +703,7 @@ import {
   type Creator2ViewId,
 } from "@/content/creator2Types";
 import { Creator2Stage, type Creator2StageStats } from "@/render/character/Creator2Stage";
+import Creator2SliderRow from "@/ui/Creator2SliderRow.vue";
 import type { ControllerHintItem } from "@/ui/controllerIcons";
 import {
   ConfigBreadcrumbHeader,
@@ -698,9 +723,21 @@ interface DetailRow {
   label: string;
   display: string;
   swatch?: string | null;
-  step?: (delta: -1 | 1) => void;
+  step?: (delta: -1 | 1, held?: boolean) => void;
   picker?: () => void;
   action?: () => void;
+  /** Opens a submenu. */
+  enter?: () => void;
+  /** Drawn as a -100 to +100 slider. */
+  slider?: UnifiedSliderKey;
+}
+
+/** What the APPEARANCE hub needs of a category, in either layout. */
+interface HubCategory {
+  id: string;
+  label: string;
+  camera: string;
+  gapBefore?: boolean;
 }
 
 interface PickerTab {
@@ -845,6 +882,7 @@ function clonePlain<T>(value: T): T {
 const stageCanvas = ref<HTMLCanvasElement | null>(null);
 const rosterSearchInput = ref<HTMLInputElement | null>(null);
 const rosterListEl = ref<HTMLDivElement | null>(null);
+const detailScrollEl = ref<HTMLDivElement | null>(null);
 const pickerGridEl = ref<HTMLDivElement | null>(null);
 const profileNameInput = ref<HTMLInputElement | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -871,7 +909,10 @@ const toastError = ref(false);
 let toastTimer = 0;
 
 const screen = ref<ScreenId>("roster");
-const activeCategory = ref<AppearanceCategorySpec | null>(null);
+const activeCategory = shallowRef<HubCategory | null>(null);
+/** Submenus open inside the category, and the row to go back to in each menu above. */
+const menuPath = ref<string[]>([]);
+const menuCursors: number[] = [];
 const picker = ref<PickerModalState | null>(null);
 const typing = ref(false);
 const exporting = ref(false);
@@ -906,6 +947,17 @@ function flash(msg: string, err = false): void {
 
 // ------------------------------------------------------------------ layout & headers
 
+const leftCategories = computed<readonly HubCategory[]>(() =>
+  state.unified ? UNIFIED_LEFT_CATEGORIES : APPEARANCE_LEFT_CATEGORIES,
+);
+const rightCategories = computed<readonly HubCategory[]>(() =>
+  state.unified ? UNIFIED_RIGHT_CATEGORIES : APPEARANCE_RIGHT_CATEGORIES,
+);
+/** The open category and its open submenus; empty for SvR wrestlers. */
+const openMenus = computed(() =>
+  state.unified && activeCategory.value ? resolveMenuPath(activeCategory.value.id, menuPath.value) : [],
+);
+
 const boothLayout = computed<ConfigBoothLayout>(() => {
   if (screen.value === "roster" || screen.value === "options") return "split-right";
   if (screen.value === "appearance") return "framed-center";
@@ -936,9 +988,11 @@ const secondBreadcrumb = computed(() => {
   }
 });
 
-const thirdBreadcrumb = computed(() =>
-  screen.value === "appearanceDetail" ? activeCategory.value?.label ?? "" : "",
-);
+const thirdBreadcrumb = computed(() => {
+  if (screen.value !== "appearanceDetail") return "";
+  const u = state.unified;
+  return u ? openMenus.value.map((m) => menuLabel(m, u.sex)).join(" / ") : activeCategory.value?.label ?? "";
+});
 
 const isBackFocused = computed(() => {
   if (screen.value === "roster") return rosterFocusBack.value;
@@ -957,6 +1011,16 @@ const controllerHints = computed<ControllerHintItem[]>(() => {
     ];
     if (picker.value.tabs.length > 1) hints.unshift({ icons: ["l", "r"], label: "TABS" });
     return hints;
+  }
+  if (screen.value === "appearanceDetail" && !detailFocusBack.value && detailRows.value[detailCursor.value]?.slider) {
+    return [
+      { icons: ["dPad"], label: "MOVE / ADJUST" },
+      { icons: ["a"], label: "RESET TO 0" },
+      { icons: ["b"], label: "BACK" },
+      { icons: ["z"], label: "CAM" },
+      { icons: ["l", "r"], label: "VIEW" },
+      { icons: ["c"], label: "ORBIT / ZOOM" },
+    ];
   }
   return [
     { icons: ["dPad"], label: "MOVE" },
@@ -1145,12 +1209,7 @@ function loadUnifiedBase(sex: UnifiedSex): void {
   if (keepQueriedBase && state.unified?.sex === sex) return;
   activeSavedIndex.value = -1;
   const name = UNIFIED_BASES.find((b) => b.sex === sex)!.name;
-  const u = newUnifiedState(sex);
-  // Equip classic base ring attire by default on the unified bases (removable/dyeable in Ring Attire)
-  const defaultLayerId = sex === "male" ? "trunks_black_classic" : "female_base_attire";
-  if (unifiedManifest.value?.clothingLayers.some((e) => e.id === defaultLayerId)) {
-    u.layers = [{ id: defaultLayerId, color: null }];
-  }
+  const u = newUnifiedBase(sex, unifiedManifest.value);
   applyStateObject({ ...newState(), name, unified: u });
 }
 
@@ -1237,13 +1296,29 @@ function activateOption(idx: number): void {
   }
 }
 
-function openAppearanceCategory(cat: AppearanceCategorySpec): void {
+function openAppearanceCategory(cat: HubCategory): void {
   activeCategory.value = cat;
+  menuPath.value = [];
+  menuCursors.length = 0;
   detailCursor.value = 0;
   detailFocusBack.value = false;
   screen.value = "appearanceDetail";
-  setCamMode(cat.camera === "head" ? "face" : "body");
+  setCamMode(cat.camera === "head" || cat.camera === "face" ? "face" : "body");
   playMenuCue("confirm");
+}
+
+function openSubmenu(id: string): void {
+  menuCursors.push(detailCursor.value);
+  menuPath.value = [...menuPath.value, id];
+  detailCursor.value = 0;
+  detailFocusBack.value = false;
+  playMenuCue("confirm");
+}
+
+function hoverDetail(idx: number): void {
+  if (ignoreHover.value) return;
+  detailFocusBack.value = false;
+  detailCursor.value = idx;
 }
 
 function handleBackAction(): void {
@@ -1252,7 +1327,11 @@ function handleBackAction(): void {
     return;
   }
   playMenuCue("back");
-  if (screen.value === "appearanceDetail") {
+  if (screen.value === "appearanceDetail" && menuPath.value.length) {
+    menuPath.value = menuPath.value.slice(0, -1);
+    detailCursor.value = menuCursors.pop() ?? 0;
+    detailFocusBack.value = false;
+  } else if (screen.value === "appearanceDetail") {
     screen.value = "appearance";
     setCamMode("body");
   } else if (screen.value === "appearance" || screen.value === "profile") {
@@ -1406,6 +1485,10 @@ function onProportionInput(field: "height" | "bulk", val: number): void {
 }
 
 function nudgeProportion(field: "height" | "bulk", delta: number): void {
+  if (state.unified) {
+    if (field === "height") stepSlider("height", delta * 100);
+    return;
+  }
   const next = Math.round(Math.min(1.2, Math.max(0.8, state[field] + delta)) * 100) / 100;
   onProportionInput(field, next);
   stage.value?.frame();
@@ -2128,20 +2211,69 @@ function colourDisplay(hex: string | null | undefined, names: Record<string, str
 
 // ------------------------------------------------------------------ unified base mesh parts
 
-/** The female build of the unified body is a morph, so its slider is only for the SvR parts. */
-const bodySliders = computed(() =>
-  state.unified ? BODY_MORPH_SLIDERS.filter((sl) => sl.key !== "feminine") : BODY_MORPH_SLIDERS,
-);
+let slideRaf = 0;
+let fitPending = false;
+let paintPending = false;
+let framePending = false;
+/** Sliders that move the head up or down, which the camera then follows. */
+const TALL_SLIDERS = new Set<UnifiedSliderKey>(["height", "neckHeight", "abdomenHeight", "legsHeight", "feetHeight"]);
 
-function onUnifiedBlend(field: "bodyAmount" | "headAmount", val: number): void {
-  if (!state.unified) return;
-  state.unified[field] = val;
-  stage.value?.fitRig(snapshotState());
-  stats.value = stage.value?.getStats() ?? stats.value;
+/** Show slider changes, at most once per frame however fast they come in. */
+function flushSliders(): void {
+  slideRaf = 0;
+  if (disposed || !stage.value) return;
+  const snap = snapshotState();
+  if (fitPending) {
+    stage.value.fitRig(snap);
+    stats.value = stage.value.getStats() ?? stats.value;
+  }
+  if (paintPending) void stage.value.repaintBody(snap);
+  if (framePending) stage.value.frame();
+  fitPending = paintPending = framePending = false;
   persistCurrent();
 }
 
-/** Installed, visible parts of one kind, in the category they were filed under in Creator Parts 2. */
+function setSlider(key: UnifiedSliderKey, value: number): void {
+  if (!state.unified) return;
+  state.unified.sliders[key] = clampSlider(Math.round(value));
+  if (key === "muscleDefinition") paintPending = true;
+  else fitPending = true;
+  slideRaf ||= requestAnimationFrame(flushSliders);
+}
+
+/** The end of a drag, a step or a reset. */
+function commitSlider(key: UnifiedSliderKey): void {
+  if (!TALL_SLIDERS.has(key)) return;
+  framePending = true;
+  slideRaf ||= requestAnimationFrame(flushSliders);
+}
+
+function stepSlider(key: UnifiedSliderKey, delta: number): void {
+  if (!state.unified) return;
+  const before = state.unified.sliders[key];
+  setSlider(key, before + delta);
+  if (state.unified.sliders[key] === before) return;
+  commitSlider(key);
+  playMenuCue("select");
+}
+
+function resetSliders(keys: readonly UnifiedSliderKey[]): void {
+  for (const key of keys) {
+    if (!state.unified?.sliders[key]) continue;
+    setSlider(key, 0);
+    commitSlider(key);
+  }
+  playMenuCue("toggle");
+}
+
+function setEntrancePreview(on: boolean): void {
+  if (!state.unified || state.unified.previewEntrance === on) return;
+  state.unified.previewEntrance = on;
+  playMenuCue("toggle");
+  void rebuild(false);
+}
+
+/** Installed, visible parts of one kind; clothing only in the category it was filed under in Creator Parts 2. */
 function unifiedParts(kind: UnifiedPartKind, categoryId: string): Creator2PartItem[] {
   const m = unifiedManifest.value;
   if (!m || !partsCatalog.value) return [];
@@ -2155,27 +2287,32 @@ function unifiedParts(kind: UnifiedPartKind, categoryId: string): Creator2PartIt
     "unified-clothing-layer": m.clothingLayers,
     "unified-clothing-mesh": m.clothingMeshes,
     "unified-hair-mesh": m.hairMeshes,
+    "unified-front-hair": m.frontHairMeshes ?? [],
+    "unified-eye-type": m.eyeTypes ?? [],
+    "unified-eyelashes": m.eyelashes ?? [],
+    "unified-eyebrows": m.eyebrows ?? [],
+    "unified-makeup": m.makeup ?? [],
+    "unified-facepaint": m.facepaint ?? [],
+    "unified-entrance-prop": m.entranceProps ?? [],
   };
+  const filed = kind === "unified-clothing-layer" || kind === "unified-clothing-mesh";
   const installed = new Set(lists[kind].map((e) => e.id));
   return partsCatalog.value.items.filter(
-    (item) => item.kind === kind && item.category === categoryId && !item.hidden && installed.has(item.optionId ?? ""),
+    (item) =>
+      item.kind === kind && (!filed || item.category === categoryId) && !item.hidden && installed.has(item.optionId ?? ""),
   );
-}
-
-function unifiedLabel(kind: UnifiedPartKind, id: string | null, none: string): string {
-  return id ? partLabel(unifiedPartId(kind, id), id) : none;
 }
 
 function openUnifiedPicker(
   title: string,
-  kind: UnifiedPartKind,
+  kinds: readonly UnifiedPartKind[],
   categoryId: string,
   isOn: (id: string) => boolean,
   noneLabel: string,
   choose: (id: string | null) => void,
 ): void {
   const used = new Set<string>();
-  const parts = unifiedParts(kind, categoryId).map((part): PickerOption => {
+  const parts = kinds.flatMap((kind) => unifiedParts(kind, categoryId)).map((part): PickerOption => {
     const id = part.optionId ?? "";
     const tabId = part.subcategory ?? "";
     used.add(tabId);
@@ -2201,156 +2338,289 @@ function openUnifiedPicker(
   };
 }
 
-/** Rows for painted-on clothing and 3D garments: any number per category, each with its own dye. */
-function unifiedClothingRows(categoryId: string, rows: DetailRow[]): void {
-  const u = state.unified;
-  if (!u) return;
-  for (const [field, kind, label] of [
-    ["layers", "unified-clothing-layer", "SKIN-TIGHT"],
-    ["meshes", "unified-clothing-mesh", "3D GARMENT"],
-  ] as const) {
-    const here = new Set(unifiedParts(kind, categoryId).map((p) => p.optionId));
-    const worn = u[field].filter((p) => here.has(p.id));
-    rows.push({
-      key: `unified_${field}`,
-      label,
-      display: worn.map((p) => unifiedLabel(kind, p.id, "")).join(", ") || "None",
-      picker: () =>
-        openUnifiedPicker(label, kind, categoryId, (id) => worn.some((p) => p.id === id), "NONE", (id) => {
-          if (!id) u[field] = u[field].filter((p) => !here.has(p.id));
-          else if (worn.some((p) => p.id === id)) u[field] = u[field].filter((p) => p.id !== id);
-          else u[field] = [...u[field], { id, color: null }];
-          void rebuild(false);
-        }),
-    });
-    for (const pick of worn) {
-      const entry = (field === "layers" ? unifiedManifest.value?.clothingLayers : unifiedManifest.value?.clothingMeshes)?.find(
-        (e) => e.id === pick.id,
-      );
-      if (entry?.dyeable === false) continue;
-      const title = `${unifiedLabel(kind, pick.id, "").toUpperCase()} COLOUR`;
-      rows.push({
-        key: `unified_${field}_${pick.id}_color`,
-        label: title,
-        display: colourDisplay(pick.color, SWATCH_NAMES),
-        swatch: pick.color,
-        picker: () =>
-          openColourPicker(title, SWATCH_COLOURS, SWATCH_NAMES, pick.color, true, (c) => {
-            u[field] = u[field].map((p): UnifiedPick => (p.id === pick.id ? { ...p, color: c } : p));
-            void rebuild(false);
-          }),
-      });
-    }
-  }
+function dyeRow(key: string, title: string, color: string | null, set: (color: string | null) => void): DetailRow {
+  return {
+    key,
+    label: title,
+    display: colourDisplay(color, SWATCH_NAMES),
+    swatch: color,
+    picker: () =>
+      openColourPicker(title, SWATCH_COLOURS, SWATCH_NAMES, color, true, (c) => {
+        set(c);
+        void rebuild(false);
+      }),
+  };
 }
 
-/** The rows of the SvR layout that also make sense on a unified wrestler. */
-const UNIFIED_SHARED_ROWS = new Set(["skin_color", "eye_color", "hair_color", "ink_over"]);
+type PickField = "layers" | "meshes" | "entranceAttire" | "entranceProps";
 
-function unifiedDetailRows(categoryId: string): DetailRow[] {
+/** A row for any number of parts worn at once, followed by a dye for each of them. */
+function pickRows(field: PickField, label: string, kinds: readonly UnifiedPartKind[], categoryId: string): DetailRow[] {
   const u = state.unified;
-  if (!u) return [];
-  const rows: DetailRow[] = [];
+  const m = unifiedManifest.value;
+  if (!u || !m) return [];
+  const names = new Map(kinds.flatMap((kind) => unifiedParts(kind, categoryId).map((p) => [p.optionId ?? "", p.label] as const)));
+  const worn = u[field].filter((p) => names.has(p.id));
+  const change = (next: UnifiedPick[]) => {
+    u[field] = next;
+    // Put on entrance gear and see it
+    if ((field === "entranceAttire" || field === "entranceProps") && next.length > worn.length) u.previewEntrance = true;
+    void rebuild(false);
+  };
+  const entries = [...m.clothingLayers, ...m.clothingMeshes, ...(m.entranceProps ?? [])];
+  return [
+    {
+      key: `unified_${field}`,
+      label,
+      display: worn.map((p) => names.get(p.id)).join(", ") || "None",
+      picker: () =>
+        openUnifiedPicker(label, kinds, categoryId, (id) => worn.some((p) => p.id === id), "NONE", (id) => {
+          if (!id) change(u[field].filter((p) => !names.has(p.id)));
+          else if (worn.some((p) => p.id === id)) change(u[field].filter((p) => p.id !== id));
+          else change([...u[field], { id, color: null }]);
+        }),
+    },
+    ...worn
+      .filter((pick) => entries.find((e) => e.id === pick.id)?.dyeable !== false)
+      .map((pick) =>
+        dyeRow(`unified_${field}_${pick.id}_color`, `${names.get(pick.id)!.toUpperCase()} COLOUR`, pick.color, (c) => {
+          u[field] = u[field].map((p): UnifiedPick => (p.id === pick.id ? { ...p, color: c } : p));
+        }),
+      ),
+  ];
+}
+
+/** The rows for one entry of the unified menu. */
+function unifiedOptionRows(option: UnifiedMenuOption, categoryId: string): DetailRow[] {
+  const u = state.unified;
+  const m = unifiedManifest.value;
+  if (!u || !m || !catalog.value) return [];
+  const shared = (from: string, key: string) => partDetailRows(from, catalog.value!).filter((row) => row.key === key);
   const single = (
     key: string,
     label: string,
-    kind: UnifiedPartKind,
+    kinds: readonly UnifiedPartKind[],
     id: string | null,
     none: string,
-    set: (id: string | null) => void,
-  ) =>
-    rows.push({
-      key,
-      label,
-      display: unifiedLabel(kind, id, none),
-      picker: () =>
-        openUnifiedPicker(label, kind, categoryId, (x) => x === id, none.toUpperCase(), (next) => {
-          set(next);
-          void rebuild(false);
-        }),
-    });
-  const presets = <T extends { id: string; label: string }>(
-    key: string,
-    label: string,
-    list: readonly T[],
-    current: string,
-    apply: (id: string) => void,
-  ) => {
-    const at = list.findIndex((p) => p.id === current);
-    rows.push({
-      key,
-      label,
-      display: list[at]?.label ?? "Custom",
-      step: (delta) => {
-        apply(list[(Math.max(0, at) + delta + list.length) % list.length].id);
-        playMenuCue("select");
-      },
-    });
-  };
+    set: (id: string) => void,
+  ): DetailRow => ({
+    key,
+    label,
+    display: id ? kinds.map((k) => partsById.value.get(unifiedPartId(k, id))?.label).find(Boolean) ?? id : none,
+    picker: () =>
+      openUnifiedPicker(label, kinds, categoryId, (x) => x === id, none.toUpperCase(), (next) => {
+        set(next ?? "");
+        void rebuild(false);
+      }),
+  });
+  const blend = (field: "bodyAmount" | "headAmount", label: string): DetailRow => ({
+    key: `unified_${field}`,
+    label,
+    display: `${Math.round(u[field] * 100)}%`,
+    step: (delta) => {
+      u[field] = Math.round(Math.min(1, Math.max(0, u[field] + delta * 0.05)) * 100) / 100;
+      fitPending = true;
+      slideRaf ||= requestAnimationFrame(flushSliders);
+      playMenuCue("select");
+    },
+  });
+  /** Overlays that a colour cannot be chosen for say so in the manifest. */
+  const dyeable = (list: ReadonlyArray<{ id: string; dyeable?: boolean }> | undefined, id: string) =>
+    Boolean(id) && list?.find((e) => e.id === id)?.dyeable !== false;
+  /** A colour that falls back to the hair's. */
+  const hairTone = (key: string, label: string, color: string | null, set: (c: string | null) => void): DetailRow => ({
+    key,
+    label,
+    display: color ? colourDisplay(color, HAIR_NAMES) : "As Hair",
+    swatch: color ?? state.hairColor,
+    picker: () =>
+      openColourPicker(label, HAIR_COLOURS, HAIR_NAMES, color, true, (c) => {
+        set(c);
+        void rebuild(false);
+      }),
+  });
 
-  switch (categoryId) {
-    case "body": {
+  switch (option) {
+    case "base": {
       const toggle = () => {
         const defaultName = (sex: UnifiedSex) => UNIFIED_BASES.find((b) => b.sex === sex)!.name;
         const unnamed = state.name === defaultName(u.sex);
-        u.sex = u.sex === "male" ? "female" : "male";
+        switchUnifiedSex(u, m);
         if (unnamed) state.name = defaultName(u.sex);
         playMenuCue("toggle");
         void rebuild(true);
       };
-      rows.push({
-        key: "unified_sex",
-        label: "BASE BODY",
-        display: u.sex === "male" ? "Male" : "Female",
-        step: toggle,
-        action: toggle,
-      });
-      single("unified_build", "BUILD", "unified-body-morph", u.bodyMorph, "Base", (id) => {
-        u.bodyMorph = id;
-        u.bodyAmount = 1;
-      });
-      presets("unified_physique", "PHYSIQUE", BODY_PRESETS.filter((p) => p.values.feminine === 0), state.bodyMorph.preset, applyBodyPreset);
-      break;
+      const display = u.sex === "male" ? "Male" : "Female";
+      return [{ key: "unified_sex", label: "BASE BODY", display, step: toggle, action: toggle }];
     }
-    case "head":
-      single("unified_head", "HEAD SHAPE", "unified-head-morph", u.headMorph, "Base", (id) => {
-        u.headMorph = id;
+    case "build":
+    case "headMorph": {
+      // Only for wrestler shapes installed besides the female base
+      const target = option === "build" ? "body" : "head";
+      const id = target === "body" ? u.bodyMorph : u.headMorph;
+      const base = femaleBaseMorph(m, target);
+      if (!id && !(target === "body" ? m.bodyMorphs : m.headMorphs).some((e) => e !== base)) return [];
+      if (target === "body") {
+        const row = single("unified_build", "BUILD", ["unified-body-morph"], id, "Base", (x) => {
+          u.bodyMorph = x || null;
+          u.bodyAmount = 1;
+        });
+        return id ? [row, blend("bodyAmount", "BUILD BLEND")] : [row];
+      }
+      const row = single("unified_head", "HEAD MODEL", ["unified-head-morph"], id, "Base", (x) => {
+        u.headMorph = x || null;
         u.headAmount = 1;
       });
-      presets("unified_head_preset", "PROPORTIONS", HEAD_PRESETS, state.headMorph.preset, applyHeadPreset);
-      break;
-    case "face":
-      single("unified_face", "FACE", "unified-face", u.face, "Base", (id) => (u.face = id ?? ""));
-      break;
-    case "hair": {
-      single("unified_hair", "HAIR STYLE", "unified-hair-mesh", u.hair === PAINTED_HAIR ? null : u.hair, "Bald", (id) => (u.hair = id ?? ""));
-      // Bald hides a hairline, so choosing one without a hairstyle means wearing it by itself.
-      single("unified_hairline", "HAIRLINE", "unified-hairline", u.hair ? u.hairline : null, "None", (id) => {
-        u.hairline = id ?? "";
-        if (id && !u.hair) u.hair = PAINTED_HAIR;
-        if (!id && u.hair === PAINTED_HAIR) u.hair = "";
-      });
-      break;
+      return id ? [row, blend("headAmount", "HEAD BLEND")] : [row];
     }
-    case "facial_hair":
-      single("unified_facial_hair", "FACIAL HAIR", "unified-facial-hair", u.facialHair, "None", (id) => (u.facialHair = id ?? ""));
-      break;
-    case "tattoo":
-      rows.push({
-        key: "unified_tattoos",
-        label: "TATTOOS",
-        display: u.tattoos.map((id) => unifiedLabel("unified-tattoo", id, "")).join(", ") || "None",
-        picker: () =>
-          openUnifiedPicker("TATTOOS", "unified-tattoo", "tattoo", (id) => u.tattoos.includes(id), "NONE", (id) => {
-            if (!id) u.tattoos = [];
-            else if (u.tattoos.includes(id)) u.tattoos = u.tattoos.filter((t) => t !== id);
-            else u.tattoos = [...u.tattoos, id];
-            void rebuild(false);
-          }),
-      });
-      break;
-    default:
-      unifiedClothingRows(categoryId, rows);
+    case "skinColor":
+      return shared("body", "skin_color");
+    case "hairColor":
+      return shared("hair", "hair_color");
+    case "eyeColor":
+      return shared("face", "eye_color");
+    case "faceSkin":
+      if (!m.faces.length && !u.face) return [];
+      return [single("unified_face", "FACE", ["unified-face"], u.face, "Base", (id) => (u.face = id))];
+    case "hair":
+      return [
+        single("unified_hair", "HAIRSTYLE", ["unified-hair-mesh"], u.hair === PAINTED_HAIR ? "" : u.hair, "Bald", (id) => {
+          // A hairline worn by itself stays on
+          if (!id && u.hairline && u.hair === PAINTED_HAIR) return;
+          u.hair = id;
+        }),
+      ];
+    case "frontHair":
+      // Older saves keep a hairline in `hairline`
+      return [
+        single(
+          "unified_front_hair",
+          "FRONT HAIRSTYLE",
+          ["unified-front-hair", "unified-hairline"],
+          u.frontHair || (u.hair && u.hairline),
+          "None",
+          (id) => {
+            u.frontHair = id;
+            u.hairline = "";
+            if (u.hair === PAINTED_HAIR) u.hair = "";
+          },
+        ),
+      ];
+    case "eyeType":
+      return [single("unified_eye_type", "TYPE", ["unified-eye-type"], u.eyeType, "Base", (id) => (u.eyeType = id))];
+    case "eyelashes":
+      return [single("unified_eyelashes", "TYPE", ["unified-eyelashes"], u.eyelashes, "None", (id) => (u.eyelashes = id))];
+    case "eyelashesColor":
+      if (!dyeable(m.eyelashes, u.eyelashes)) return [];
+      return [dyeRow("unified_eyelashes_color", "COLOUR", u.eyelashesColor, (c) => (u.eyelashesColor = c))];
+    case "eyebrows":
+      return [single("unified_eyebrows", "TYPE", ["unified-eyebrows"], u.eyebrows, "None", (id) => (u.eyebrows = id))];
+    case "eyebrowsColor":
+      if (!dyeable(m.eyebrows, u.eyebrows)) return [];
+      return [hairTone("unified_eyebrows_color", "COLOUR", u.eyebrowsColor, (c) => (u.eyebrowsColor = c))];
+    case "makeup": {
+      const row = single("unified_makeup", "MAKEUP", ["unified-makeup"], u.makeup, "None", (id) => (u.makeup = id));
+      if (!dyeable(m.makeup, u.makeup)) return [row];
+      return [row, dyeRow("unified_makeup_color", "MAKEUP COLOUR", u.makeupColor, (c) => (u.makeupColor = c))];
+    }
+    case "mouthColor":
+      return [dyeRow("unified_mouth_color", "COLOUR", u.mouthColor, (c) => (u.mouthColor = c))];
+    case "facialHair": {
+      const row = single("unified_facial_hair", "FACIAL HAIR", ["unified-facial-hair"], u.facialHair, "None", (id) => (u.facialHair = id));
+      if (!u.facialHair) return [row];
+      return [row, hairTone("unified_facial_hair_color", "COLOUR", u.facialHairColor, (c) => (u.facialHairColor = c))];
+    }
+    case "facepaint": {
+      const row = single("unified_facepaint", "FACEPAINT", ["unified-facepaint"], u.facepaint, "None", (id) => (u.facepaint = id));
+      if (!dyeable(m.facepaint, u.facepaint)) return [row];
+      return [row, dyeRow("unified_facepaint_color", "FACEPAINT COLOUR", u.facepaintColor, (c) => (u.facepaintColor = c))];
+    }
+    case "hat": {
+      const row = single("unified_hat", "HAT / CAP", ["unified-clothing-mesh"], u.hat, "None", (id) => (u.hat = id));
+      if (!dyeable(m.clothingMeshes, u.hat)) return [row];
+      return [row, dyeRow("unified_hat_color", "COLOUR", u.hatColor, (c) => (u.hatColor = c))];
+    }
+    case "clothing":
+      return [
+        ...(categoryId === "masks_etc" && !unifiedParts("unified-clothing-layer", categoryId).length
+          ? []
+          : pickRows("layers", "SKIN-TIGHT", ["unified-clothing-layer"], categoryId)),
+        ...pickRows("meshes", categoryId === "masks_etc" ? "3D MASK" : "3D GARMENT", ["unified-clothing-mesh"], categoryId),
+      ];
+    case "tattoos":
+      return [
+        {
+          key: "unified_tattoos",
+          label: "TATTOOS",
+          display: u.tattoos.map((id) => partLabel(unifiedPartId("unified-tattoo", id), id)).join(", ") || "None",
+          picker: () =>
+            openUnifiedPicker("TATTOOS", ["unified-tattoo"], "tattoo", (id) => u.tattoos.includes(id), "NONE", (id) => {
+              if (!id) u.tattoos = [];
+              else if (u.tattoos.includes(id)) u.tattoos = u.tattoos.filter((t) => t !== id);
+              else u.tattoos = [...u.tattoos, id];
+              void rebuild(false);
+            }),
+        },
+        ...shared("tattoo", "ink_over"),
+      ];
+    case "preview": {
+      const toggle = () => setEntrancePreview(!u.previewEntrance);
+      return [{ key: "unified_preview", label: "PREVIEW", display: u.previewEntrance ? "Entrance" : "Ring", step: toggle, action: toggle }];
+    }
+    case "entranceAttire":
+      return pickRows("entranceAttire", "ENTRANCE ATTIRE", ["unified-clothing-mesh", "unified-clothing-layer"], categoryId);
+    case "entranceProps":
+      return pickRows("entranceProps", "ENTRANCE PROPS", ["unified-entrance-prop"], categoryId);
+  }
+}
+
+/** The rows of the open unified menu, ending in a reset for all sliders in and below it. */
+function unifiedDetailRows(): DetailRow[] {
+  const u = state.unified;
+  const open = openMenus.value.at(-1);
+  if (!u || !open) return [];
+  const categoryId = openMenus.value[0].id;
+  const rows = open.items.flatMap((item): DetailRow[] => {
+    if ("option" in item) return unifiedOptionRows(item.option, categoryId);
+    if ("menu" in item) {
+      const { id } = item.menu;
+      const changed = menuSliders(item.menu).filter((k) => u.sliders[k]).length;
+      return [
+        {
+          key: `menu_${id}`,
+          label: menuLabel(item.menu, u.sex),
+          display: changed ? `${changed} SET` : "",
+          enter: () => openSubmenu(id),
+        },
+      ];
+    }
+    const { key, label } = item.slider;
+    return [
+      {
+        key: `slider_${key}`,
+        label,
+        display: "",
+        slider: key,
+        step: (delta, held) => stepSlider(key, delta * (held ? 4 : 1)),
+        action: () => resetSliders([key]),
+      },
+    ];
+  });
+  const sliders = menuSliders(open);
+  if (sliders.length) {
+    rows.push({
+      key: "reset_group",
+      label: `RESET ${menuLabel(open, u.sex)}`,
+      display: "ALL TO 0",
+      action: () => {
+        // Proportions from saves made before the 75 sliders have no rows of their own any more
+        if (open.id === "body") Object.assign(state, { bodyMorph: defaultBodyMorph(), height: 1, bulk: 1 });
+        if (open.id === "head") state.headMorph = defaultHeadMorph();
+        fitPending = framePending = true;
+        slideRaf ||= requestAnimationFrame(flushSliders);
+        resetSliders(sliders);
+      },
+    });
   }
   return rows;
 }
@@ -2358,11 +2628,12 @@ function unifiedDetailRows(categoryId: string): DetailRow[] {
 const detailRows = computed<DetailRow[]>(() => {
   const cat = activeCategory.value;
   if (!cat || !catalog.value) return [];
-  if (!state.unified) return partDetailRows(cat.id, catalog.value);
-  return [
-    ...unifiedDetailRows(cat.id),
-    ...partDetailRows(cat.id, catalog.value).filter((row) => UNIFIED_SHARED_ROWS.has(row.key)),
-  ];
+  return state.unified ? unifiedDetailRows() : partDetailRows(cat.id, catalog.value);
+});
+
+watch([detailCursor, menuPath, () => detailRows.value.length], () => {
+  detailCursor.value = Math.min(detailCursor.value, Math.max(0, detailRows.value.length - 1));
+  void nextTick(() => detailScrollEl.value?.querySelector('[data-row-active="true"]')?.scrollIntoView({ block: "nearest" }));
 });
 
 /** Rows for wrestlers made of SvR kit and roster parts. */
@@ -2819,7 +3090,9 @@ function partDetailRows(categoryId: string, runtime: Creator2Catalog): DetailRow
 }
 
 function activateDetailRow(row: DetailRow): void {
-  if (row.picker) {
+  if (row.enter) {
+    row.enter();
+  } else if (row.picker) {
     playMenuCue("confirm");
     row.picker();
   } else if (row.action) {
@@ -3137,7 +3410,7 @@ function onVirtualInput(input: VirtualInput, repeat: boolean): void {
     if (input === "a" && !repeat) {
       const f = appearanceFocus.value;
       if (f.zone === "back") return handleBackAction();
-      const list = f.zone === "left" ? APPEARANCE_LEFT_CATEGORIES : APPEARANCE_RIGHT_CATEGORIES;
+      const list = f.zone === "left" ? leftCategories.value : rightCategories.value;
       if (list[f.index]) openAppearanceCategory(list[f.index]);
     }
     return;
@@ -3180,7 +3453,8 @@ function onVirtualInput(input: VirtualInput, repeat: boolean): void {
         return;
       }
       const row = rows[detailCursor.value];
-      if (row?.step) row.step(isRight ? 1 : -1);
+      if (row?.step) row.step(isRight ? 1 : -1, repeat);
+      else if (row?.enter && isRight && !repeat) row.enter();
       else if (isRight) {
         detailFocusBack.value = true;
         playMenuCue("move");
@@ -3205,7 +3479,8 @@ function onVirtualInput(input: VirtualInput, repeat: boolean): void {
       } else if (profileCursor.value === 0) {
         profileFocusBack.value = true;
       } else {
-        profileCursor.value -= 1;
+        // Row 2 is WIDTH, which only SvR wrestlers have
+        profileCursor.value -= state.unified && profileCursor.value === 3 ? 2 : 1;
       }
       playMenuCue("move");
       return;
@@ -3216,7 +3491,7 @@ function onVirtualInput(input: VirtualInput, repeat: boolean): void {
         profileFocusBack.value = false;
         profileCursor.value = 0;
       } else {
-        profileCursor.value = (profileCursor.value + 1) % n;
+        profileCursor.value = (profileCursor.value + (state.unified && profileCursor.value === 1 ? 2 : 1)) % n;
       }
       playMenuCue("move");
       return;
@@ -3268,7 +3543,7 @@ function onKeyDown(e: KeyboardEvent): void {
   if (
     (e.key === "Enter" || e.key === " ") &&
     e.target instanceof Element &&
-    e.target.closest(".c2-stage-controls, .morph-panel, .picker-tabs, .picker-close")
+    e.target.closest(".c2-stage-controls, .morph-panel, .slider-row__reset, .picker-tabs, .picker-close")
   ) {
     return;
   }
@@ -3333,7 +3608,24 @@ function applyUnifiedQuery(q: NonNullable<ReturnType<typeof parseUnifiedQuery>>)
   if (q.clothing.length) {
     u.layers = q.clothing.filter((id) => m?.clothingLayers.some((e) => e.id === id)).map((id) => ({ id, color: null }));
     u.meshes = q.clothing.filter((id) => m?.clothingMeshes.some((e) => e.id === id)).map((id) => ({ id, color: null }));
+    const entrance = new Set(
+      [...(m?.clothingLayers ?? []), ...(m?.clothingMeshes ?? [])].filter((e) => e.category === "entrance_attire").map((e) => e.id),
+    );
+    u.entranceAttire = [...u.layers, ...u.meshes].filter((p) => entrance.has(p.id));
+    u.layers = u.layers.filter((p) => !entrance.has(p.id));
+    u.meshes = u.meshes.filter((p) => !entrance.has(p.id));
   }
+  Object.assign(u.sliders, q.sliders);
+  u.previewEntrance = q.entrance;
+  u.entranceProps = q.props.map((id) => ({ id, color: null }));
+  u.frontHair = q.frontHair ?? "";
+  u.eyeType = q.eyeType ?? "";
+  u.eyelashes = q.eyelashes ?? "";
+  u.eyebrows = q.eyebrows ?? u.eyebrows;
+  u.makeup = q.makeup ?? "";
+  u.facepaint = q.facepaint ?? "";
+  u.hat = q.hat ?? "";
+  u.mouthColor = q.mouthColor ?? null;
   state.skin = q.skin ?? null;
   state.eyeColor = q.eyes ?? null;
   if (q.hairColor) state.hairColor = q.hairColor;
@@ -3426,6 +3718,7 @@ onBeforeUnmount(() => {
   window.removeEventListener("blur", releaseCamera);
   stopGamepad?.();
   cancelAnimationFrame(camRaf);
+  cancelAnimationFrame(slideRaf);
   stage.value?.dispose();
   stage.value = null;
 });

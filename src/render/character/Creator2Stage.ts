@@ -74,14 +74,17 @@ import {
   PAINTED_HAIR,
   assembleUnifiedRig,
   planUnifiedMorphs,
+  skinVertexCount,
   type UnifiedAppliedMorph,
   type UnifiedAssembledRig,
   type UnifiedManifest,
   type UnifiedMorphDelta,
   type UnifiedParsedPiece,
+  type UnifiedPropEntry,
+  type UnifiedSliderBasis,
 } from "@/content/creator2Unified";
-import { readGlbBaseColor, type PixelImage } from "@/content/creator2UnifiedStore";
-import { composeUnifiedLayers, dyeCloth, planUnifiedLayers } from "@/content/creator2UnifiedTexture";
+import { readGlbBaseColor, readGlbNormalMap, type PixelImage } from "@/content/creator2UnifiedStore";
+import { composeUnifiedLayers, dyeCloth, muscleNormalStrength, planUnifiedLayers } from "@/content/creator2UnifiedTexture";
 import { describeAsset, retarget, type LoadedAsset } from "@/render/viewer/retarget";
 
 interface LoadedPiece extends PlannedPiece {
@@ -104,6 +107,10 @@ interface UnifiedDye {
 interface UnifiedPieceInfo {
   source: UnifiedParsedPiece;
   target: "body" | "head";
+  /** Set on entrance props, which are put on a bone instead of following the skin. */
+  prop?: UnifiedPropEntry;
+  /** Strength of the normal map in the file. */
+  normalStrength?: number;
   /** Textures currently shown, by material, as the recipe they were made from. */
   painted: Map<string, string>;
 }
@@ -121,6 +128,8 @@ export interface Creator2StageStats {
   unified: boolean;
   /** Neck seam gap of the unified base meshes after all morphs, in millimetres. */
   collarGapMm: number | null;
+  /** Height of the lowest body vertex of the unified base meshes above the floor, in millimetres. */
+  groundMm: number | null;
 }
 
 const WRAP_MAP: Record<string, number> = {
@@ -190,6 +199,8 @@ export class Creator2Stage {
   private lastState: Creator2State | null = null;
   private unifiedManifest: UnifiedManifest | null = null;
   private readonly unifiedMorphs = new Map<string, UnifiedMorphDelta>();
+  private sliderBasis: { body?: UnifiedSliderBasis | null; head?: UnifiedSliderBasis | null } = {};
+  private repaintTicket = 0;
   private disposed = false;
 
   camMode: Creator2CamMode = "body";
@@ -318,6 +329,7 @@ export class Creator2Stage {
       triangles,
       unified: Boolean(unified),
       collarGapMm: unified ? unified.collarGap * 1000 : null,
+      groundMm: unified ? unified.ground * 1000 : null,
     };
   }
 
@@ -945,6 +957,7 @@ export class Creator2Stage {
       role: PlannedPiece["role"];
       file: string;
       target: "body" | "head";
+      prop?: UnifiedPropEntry;
     }
     const wanted: Wanted[] = [
       { role: "body", file: manifest.baseBody, target: "body", tint: "dye", color: null },
@@ -953,7 +966,17 @@ export class Creator2Stage {
     const hair = manifest.hairMeshes.find((h) => h.id === u.hair);
     if (hair) wanted.push({ role: "hair", file: hair.file, target: "head", tint: "hair", color: state.hairColor });
     else if (u.hair && u.hair !== PAINTED_HAIR) warnings.push(`Unified hair ${u.hair} is not in the manifest`);
-    for (const pick of u.meshes) {
+    const front = manifest.frontHairMeshes?.find((h) => h.id === u.frontHair);
+    if (front) wanted.push({ role: "hair", file: front.file, target: "head", tint: "hair", color: state.hairColor });
+    else if (u.frontHair && !manifest.hairlines.some((h) => h.id === u.frontHair)) {
+      warnings.push(`Unified front hair ${u.frontHair} is not in the manifest`);
+    }
+    const garments = [...u.meshes, ...(u.hat ? [{ id: u.hat, color: u.hatColor }] : [])];
+    if (u.previewEntrance) {
+      // Entrance clothing painted on the skin is part of the body's texture
+      garments.push(...u.entranceAttire.filter((p) => !manifest.clothingLayers.some((e) => e.id === p.id)));
+    }
+    for (const pick of garments) {
       const entry = manifest.clothingMeshes.find((m) => m.id === pick.id);
       if (!entry) {
         warnings.push(`Unified clothing ${pick.id} is not in the manifest`);
@@ -962,11 +985,35 @@ export class Creator2Stage {
       const color = entry.dyeable === false ? null : pick.color;
       wanted.push({ role: "acc", file: entry.file, target: entry.target, tint: "dye", color });
     }
+    for (const pick of u.previewEntrance ? u.entranceProps : []) {
+      const prop = manifest.entranceProps?.find((e) => e.id === pick.id);
+      if (!prop) {
+        warnings.push(`Entrance prop ${pick.id} is not in the manifest`);
+        continue;
+      }
+      const color = prop.dyeable === false ? null : pick.color;
+      wanted.push({ role: "acc", file: prop.file, target: "body", tint: "dye", color, prop });
+    }
 
-    const [sources] = await Promise.all([
+    const basis = async (target: "body" | "head"): Promise<UnifiedSliderBasis | null> => {
+      const file = manifest.sliders?.[target];
+      if (!file) return null;
+      const [loaded, mesh] = await Promise.all([
+        optional(store.sliderBasis(file)),
+        store.piece(target === "body" ? manifest.baseBody : manifest.baseHead, "base"),
+      ]);
+      if (!loaded) return null;
+      const { target: made, vertexCount } = loaded.manifest;
+      if (made === target && vertexCount === skinVertexCount(mesh)) return loaded;
+      warnings.push(`${file} was made for another mesh (${made}, ${vertexCount} vertices)`);
+      return null;
+    };
+    const [sources, bodyBasis, headBasis] = await Promise.all([
       Promise.all(
         wanted.map((w, i) => (i < 2 ? store.piece(w.file, "base") : optional(store.piece(w.file, "part")))),
       ),
+      basis("body"),
+      basis("head"),
       ...(["body", "head"] as const)
         .flatMap((target) => planUnifiedMorphs({ ...u, bodyAmount: 0.5, headAmount: 0.5 }, manifest, target))
         .map(async ({ entry }) => {
@@ -983,8 +1030,10 @@ export class Creator2Stage {
         const source = sources[i];
         if (!source) continue;
         const id = `unified/${w.file}`;
-        const old = this.pieces.find((p) => p.unified && p.id === id && p.role === w.role && !next.includes(p));
-        const piece = old ?? this.makeUnifiedPiece(id, w.role, w.target, source);
+        const old = this.pieces.find(
+          (p) => p.unified && p.id === id && p.role === w.role && p.unified.prop === w.prop && !next.includes(p),
+        );
+        const piece = old ?? this.makeUnifiedPiece(id, w.role, w.target, source, w.prop);
         next.push(piece);
         await this.paintUnifiedPiece(piece, w, state, manifest, warnings, stale);
         if (stale()) {
@@ -1000,7 +1049,11 @@ export class Creator2Stage {
     for (const old of this.pieces) if (!next.includes(old)) old.container.dispose();
     this.pieces = next;
     this.unifiedManifest = manifest;
-    this.fitRig(state);
+    this.sliderBasis = { body: bodyBasis, head: headBasis };
+    // Sliders may have moved on while the parts were loading
+    const latest = this.lastState?.unified ? this.lastState : state;
+    this.fitRig(latest);
+    if (latest !== state) void this.repaintBody(latest);
     this.applyView();
     this.warnings = warnings;
     const gap = this.unifiedRig?.baseCollarGap ?? 0;
@@ -1013,6 +1066,7 @@ export class Creator2Stage {
     role: PlannedPiece["role"],
     target: "body" | "head",
     source: UnifiedParsedPiece,
+    prop?: UnifiedPropEntry,
   ): LoadedPiece {
     const container = new AssetContainer(this.scene);
     const listed = source.glb.j.materials ?? [];
@@ -1064,7 +1118,7 @@ export class Creator2Stage {
         },
         prims: source.prims.map((prim, i) => ({ ...prim, material: i })),
       },
-      unified: { source, target, painted: new Map() },
+      unified: { source, target, prop, painted: new Map() },
     };
   }
 
@@ -1087,19 +1141,20 @@ export class Creator2Stage {
 
       let im: ComposedCreator2Image;
       if (base) {
-        const images: Array<PixelImage | null> = await Promise.all(
-          layers.map((layer) =>
-            store.pixels(layer.file).catch((err: unknown) => {
-              warnings.push(err instanceof Error ? err.message : String(err));
-              return null;
-            }),
-          ),
-        );
+        const load = (file: string): Promise<PixelImage | null> =>
+          store.pixels(file).catch((err: unknown) => {
+            warnings.push(err instanceof Error ? err.message : String(err));
+            return null;
+          });
+        const [images, mixes] = await Promise.all([
+          Promise.all(layers.map((layer) => load(layer.file))),
+          Promise.all(layers.map((layer) => (layer.mix ? load(layer.mix.file) : null))),
+        ]);
         // Without its base picture a surface keeps the look the GLB came with.
         const bottom = images[0] ?? (await readGlbBaseColor(info.source.glb, prim.material));
         const stack = layers.flatMap((layer, k) => {
           const image = k === 0 ? bottom : images[k];
-          return image ? [{ image, layer }] : [];
+          return image ? [{ image, layer, mix: mixes[k] }] : [];
         });
         im = prim.surface === "skin" ? composeUnifiedLayers(stack) : composeUnifiedLayers(stack, bottom.w, bottom.h);
       } else {
@@ -1125,6 +1180,43 @@ export class Creator2Stage {
       this.showImage(mat, im, im.wrap ?? "CC");
       info.painted.set(mat.name, recipe);
     }
+    if (p.role === "body") await this.embossBody(p, state, stale);
+  }
+
+  /** Put the body's own normal map on it, as strong as the Muscle Definition slider asks. */
+  private async embossBody(p: LoadedPiece, state: Creator2State, stale: () => boolean): Promise<void> {
+    const info = p.unified!;
+    const at = info.source.prims.findIndex((prim) => prim.surface === "skin");
+    const mat = p.container.materials[at] as PBRMaterial | undefined;
+    if (!mat) return;
+    if (info.normalStrength === undefined) {
+      const map = await readGlbNormalMap(info.source.glb, info.source.prims[at].material).catch(() => null);
+      if (stale() || info.normalStrength !== undefined) return;
+      info.normalStrength = map?.strength ?? 0;
+      if (map) {
+        const { data, w, h } = map.image;
+        const t = new RawTexture(data, w, h, Engine.TEXTUREFORMAT_RGBA, this.scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+        mat.bumpTexture = t;
+        // glTF normal maps in a right-handed scene
+        mat.invertNormalMapX = false;
+        mat.invertNormalMapY = true;
+        mat.onDisposeObservable.add(() => t.dispose());
+      }
+    }
+    if (mat.bumpTexture) {
+      mat.bumpTexture.level = muscleNormalStrength(state.unified?.sliders.muscleDefinition ?? 0, info.normalStrength);
+    }
+  }
+
+  /** Repaint only the body's skin, for dragging the Muscle Definition slider. */
+  async repaintBody(state: Creator2State): Promise<void> {
+    const body = this.pieces[0];
+    if (!body?.unified || !this.unifiedManifest) return;
+    this.lastState = state;
+    const run = this.buildTicket;
+    const mine = (this.repaintTicket += 1);
+    const stale = () => this.disposed || run !== this.buildTicket || mine !== this.repaintTicket;
+    await this.paintUnifiedPiece(body, { tint: "dye", color: null }, state, this.unifiedManifest, [], stale);
   }
 
   private fitUnifiedRig(state: Creator2State): void {
@@ -1140,11 +1232,15 @@ export class Creator2Stage {
       manifest,
       body: body.source,
       head: head.source,
-      attachments: rest.map(({ source, target }) => ({ src: source, target })),
+      attachments: rest.flatMap(({ source, target, prop }) => (prop ? [] : [{ src: source, target }])),
+      props: rest.flatMap(({ source, prop }) => (prop ? [{ ...prop, src: source }] : [])),
       bodyMorphs: morphs("body"),
       headMorphs: morphs("head"),
       bodySliders: state.bodyMorph,
       headSliders: state.headMorph,
+      sliders: state.unified.sliders,
+      sliderBasis: this.sliderBasis,
+      sex: state.unified.sex,
       height: state.height,
       bulk: state.bulk,
     });

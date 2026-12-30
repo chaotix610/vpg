@@ -35,6 +35,18 @@ import {
   type Vpg2ParsedPiece,
   type Vpg2Primitive,
 } from "./creator2Rig";
+import {
+  clampSlider,
+  defaultSliders,
+  evaluateSliders,
+  isSliderKey,
+  moveEyes,
+  normalizeSliders,
+  type UnifiedSliderBasis,
+  type UnifiedSliders,
+} from "./creator2Sliders";
+
+export * from "./creator2Sliders";
 
 // ---------------------------------------------------------------------------
 // Asset contract
@@ -70,6 +82,24 @@ export interface UnifiedClothingMeshEntry extends UnifiedClothingLayerEntry {
   target: "body" | "head";
 }
 
+/** A transparent picture on the head: brows, lashes, makeup or face paint. */
+export interface UnifiedOverlayEntry extends UnifiedFileEntry {
+  category?: string;
+  dyeable?: boolean;
+}
+
+/** A rigid model whose origin is put on a joint of the assembled rig. */
+export interface UnifiedPropEntry extends UnifiedFileEntry {
+  /** VPG Rig 2.0 bone; upper and lower case are the same. */
+  bone: string;
+  /** From the joint, in metres along the model axes (Y up, Z forward) in the rest pose. */
+  offset?: Vec3;
+  /** Turns about X, then Y, then Z, in radians. */
+  rotation?: Vec3;
+  scale?: number;
+  dyeable?: boolean;
+}
+
 export interface UnifiedManifest {
   version: number;
   baseBody: string;
@@ -79,9 +109,18 @@ export interface UnifiedManifest {
     headSkin: string;
     bodySkinFemale?: string;
     headSkinFemale?: string;
+    /** Whole body skins for the ends of the Muscle Definition slider. */
+    bodySkinSoft?: string;
+    bodySkinRipped?: string;
+    bodySkinFemaleSoft?: string;
+    bodySkinFemaleRipped?: string;
+    /** White (or opaque) where the lips are. */
+    lipMask?: string;
     eyes: string;
     teeth: string;
   };
+  /** Descriptors of the slider bases. Without them the sliders do not move the meshes. */
+  sliders?: { body?: string; head?: string };
   neckCollar: { bodyVertexIndices: number[]; headVertexIndices: number[] };
   femaleRig: { breast_l: Vec3; breast_r: Vec3 };
   bodyMorphs: UnifiedMorphEntry[];
@@ -93,7 +132,37 @@ export interface UnifiedManifest {
   facialHair: UnifiedFileEntry[];
   hairlines: UnifiedFileEntry[];
   tattoos: UnifiedTattooEntry[];
+  // Added in Phase 1.5; absent from older manifests.
+  eyeTypes?: UnifiedFileEntry[];
+  eyelashes?: UnifiedOverlayEntry[];
+  eyebrows?: UnifiedOverlayEntry[];
+  makeup?: UnifiedOverlayEntry[];
+  facepaint?: UnifiedOverlayEntry[];
+  frontHairMeshes?: UnifiedHairEntry[];
+  entranceProps?: UnifiedPropEntry[];
+  rosterPresets?: UnifiedFileEntry[];
 }
+
+const OPTIONAL_TEXTURES = [
+  "bodySkinFemale",
+  "headSkinFemale",
+  "bodySkinSoft",
+  "bodySkinRipped",
+  "bodySkinFemaleSoft",
+  "bodySkinFemaleRipped",
+  "lipMask",
+] as const;
+
+const OPTIONAL_LISTS = [
+  "eyeTypes",
+  "eyelashes",
+  "eyebrows",
+  "makeup",
+  "facepaint",
+  "frontHairMeshes",
+  "entranceProps",
+  "rosterPresets",
+] as const;
 
 export interface UnifiedMorphDelta {
   id: string;
@@ -112,6 +181,12 @@ const isVec3 = (v: unknown): v is Vec3 => Array.isArray(v) && v.length === 3 && 
 /** A path inside the unified folder: relative, with no way out of it. */
 function isAssetPath(v: unknown): v is string {
   return typeof v === "string" && /^[\w-][\w. -]*(\/[\w-][\w. -]*)*$/.test(v);
+}
+
+/** The rig's own spelling of a bone name, or undefined for a bone it does not have. */
+export function rigBoneName(name: string): string | undefined {
+  if (name in VPG2_INDEX) return name;
+  return Object.keys(VPG2_INDEX).find((b) => b.toLowerCase() === name.toLowerCase());
 }
 
 /** Check a downloaded manifest. Throws with the offending field; missing lists count as empty. */
@@ -141,6 +216,18 @@ export function parseUnifiedManifest(raw: unknown): UnifiedManifest {
   const tex = isRecord(raw.textures) ? raw.textures : fail("textures are missing");
   const collar = isRecord(raw.neckCollar) ? raw.neckCollar : fail("neckCollar is missing");
   const female = isRecord(raw.femaleRig) ? raw.femaleRig : fail("femaleRig is missing");
+  const sliders = raw.sliders ?? null;
+  if (sliders !== null && !isRecord(sliders)) return fail("sliders is not an object");
+  const bases = Object.fromEntries(
+    (["body", "head"] as const).flatMap((k) => (sliders?.[k] != null ? [[k, path(sliders[k], `sliders.${k}`)]] : [])),
+  );
+  const listed = Object.fromEntries(OPTIONAL_LISTS.flatMap((k) => (raw[k] != null ? [[k, list(k)]] : [])));
+  for (const prop of (listed.entranceProps ?? []) as unknown as Record<string, unknown>[]) {
+    const what = `entranceProps.${String(prop.id)}`;
+    if (typeof prop.bone !== "string" || !rigBoneName(prop.bone)) return fail(`${what} has an unknown bone`);
+    for (const k of ["offset", "rotation"]) if (prop[k] != null) vec(prop[k], `${what}.${k}`);
+    if (prop.scale != null && !(Number.isFinite(prop.scale) && (prop.scale as number) > 0)) return fail(`${what} has a bad scale`);
+  }
   return {
     version: Number(raw.version) || 1,
     baseBody: path(raw.baseBody, "baseBody"),
@@ -148,11 +235,11 @@ export function parseUnifiedManifest(raw: unknown): UnifiedManifest {
     textures: {
       bodySkin: path(tex.bodySkin, "textures.bodySkin"),
       headSkin: path(tex.headSkin, "textures.headSkin"),
-      ...(tex.bodySkinFemale != null ? { bodySkinFemale: path(tex.bodySkinFemale, "textures.bodySkinFemale") } : {}),
-      ...(tex.headSkinFemale != null ? { headSkinFemale: path(tex.headSkinFemale, "textures.headSkinFemale") } : {}),
+      ...Object.fromEntries(OPTIONAL_TEXTURES.flatMap((k) => (tex[k] != null ? [[k, path(tex[k], `textures.${k}`)]] : []))),
       eyes: path(tex.eyes, "textures.eyes"),
       teeth: path(tex.teeth, "textures.teeth"),
     },
+    ...(sliders ? { sliders: bases } : {}),
     neckCollar: {
       bodyVertexIndices: indices(collar.bodyVertexIndices, "neckCollar.bodyVertexIndices"),
       headVertexIndices: indices(collar.headVertexIndices, "neckCollar.headVertexIndices"),
@@ -170,6 +257,7 @@ export function parseUnifiedManifest(raw: unknown): UnifiedManifest {
     facialHair: list("facialHair"),
     hairlines: list("hairlines"),
     tattoos: list("tattoos", ["region"]),
+    ...listed,
   };
 }
 
@@ -230,6 +318,30 @@ export interface Creator2UnifiedState {
   tattoos: string[];
   layers: UnifiedPick[];
   meshes: UnifiedPick[];
+  /** All 75 sliders, -100 to 100. */
+  sliders: UnifiedSliders;
+  /** A front hair mesh or a painted hairline; "" is none. */
+  frontHair: string;
+  /** "" is the base eye. In the other fields "" is none, and a null colour the picture's own. */
+  eyeType: string;
+  eyelashes: string;
+  eyelashesColor: string | null;
+  /** Without a colour of their own, eyebrows and facial hair take the hair colour. */
+  eyebrows: string;
+  eyebrowsColor: string | null;
+  makeup: string;
+  makeupColor: string | null;
+  mouthColor: string | null;
+  facialHairColor: string | null;
+  facepaint: string;
+  facepaintColor: string | null;
+  /** A clothing mesh. */
+  hat: string;
+  hatColor: string | null;
+  /** Clothing layers or meshes, and props, worn only while `previewEntrance` is on. */
+  entranceAttire: UnifiedPick[];
+  entranceProps: UnifiedPick[];
+  previewEntrance: boolean;
 }
 
 export function newUnifiedState(sex: UnifiedSex = "male"): Creator2UnifiedState {
@@ -246,7 +358,46 @@ export function newUnifiedState(sex: UnifiedSex = "male"): Creator2UnifiedState 
     tattoos: [],
     layers: [],
     meshes: [],
+    sliders: defaultSliders(),
+    frontHair: "",
+    eyeType: "",
+    eyelashes: "",
+    eyelashesColor: null,
+    eyebrows: "",
+    eyebrowsColor: null,
+    makeup: "",
+    makeupColor: null,
+    mouthColor: null,
+    facialHairColor: null,
+    facepaint: "",
+    facepaintColor: null,
+    hat: "",
+    hatColor: null,
+    entranceAttire: [],
+    entranceProps: [],
+    previewEntrance: false,
   };
+}
+
+const DEFAULT_ATTIRE: Readonly<Record<UnifiedSex, string>> = { male: "trunks_black_classic", female: "female_base_attire" };
+const DEFAULT_EYEBROWS = "brows_natural";
+
+/** A base as the creator offers it: wearing its ring attire and eyebrows, where those are installed. */
+export function newUnifiedBase(sex: UnifiedSex, manifest: UnifiedManifest | null): Creator2UnifiedState {
+  const u = newUnifiedState(sex);
+  const attire = DEFAULT_ATTIRE[sex];
+  if (manifest?.clothingLayers.some((e) => e.id === attire)) u.layers = [{ id: attire, color: null }];
+  if (manifest?.eyebrows?.some((e) => e.id === DEFAULT_EYEBROWS)) u.eyebrows = DEFAULT_EYEBROWS;
+  return u;
+}
+
+/** Turn a wrestler into the other base, swapping the default attire if it is still worn. */
+export function switchUnifiedSex(u: Creator2UnifiedState, manifest: UnifiedManifest | null): void {
+  const from = DEFAULT_ATTIRE[u.sex];
+  u.sex = u.sex === "male" ? "female" : "male";
+  const to = DEFAULT_ATTIRE[u.sex];
+  if (!manifest?.clothingLayers.some((e) => e.id === to)) return;
+  u.layers = u.layers.map((p) => (p.id === from ? { ...p, id: to } : p));
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -256,8 +407,10 @@ export function normalizeUnifiedState(raw: unknown): Creator2UnifiedState | null
   if (!isRecord(raw)) return null;
   const text = (v: unknown) => (typeof v === "string" ? v : "");
   const amount = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1);
+  const colour = (v: unknown) => (HEX.test(text(v)) ? text(v) : null);
   const picks = (v: unknown): UnifiedPick[] =>
     (Array.isArray(v) ? v : [])
+      .map((p) => (typeof p === "string" ? { id: p } : p))
       .filter((p) => isRecord(p) && typeof p.id === "string" && p.id)
       .map((p) => ({ id: p.id, color: HEX.test(text(p.color)) ? p.color : null }));
   return {
@@ -273,6 +426,24 @@ export function normalizeUnifiedState(raw: unknown): Creator2UnifiedState | null
     tattoos: (Array.isArray(raw.tattoos) ? raw.tattoos : []).filter((t): t is string => typeof t === "string" && t !== ""),
     layers: picks(raw.layers),
     meshes: picks(raw.meshes),
+    sliders: normalizeSliders(raw.sliders),
+    frontHair: text(raw.frontHair),
+    eyeType: text(raw.eyeType),
+    eyelashes: text(raw.eyelashes),
+    eyelashesColor: colour(raw.eyelashesColor),
+    eyebrows: text(raw.eyebrows),
+    eyebrowsColor: colour(raw.eyebrowsColor),
+    makeup: text(raw.makeup),
+    makeupColor: colour(raw.makeupColor),
+    mouthColor: colour(raw.mouthColor),
+    facialHairColor: colour(raw.facialHairColor),
+    facepaint: text(raw.facepaint),
+    facepaintColor: colour(raw.facepaintColor),
+    hat: text(raw.hat),
+    hatColor: colour(raw.hatColor),
+    entranceAttire: picks(raw.entranceAttire),
+    entranceProps: picks(raw.entranceProps),
+    previewEntrance: raw.previewEntrance === true,
   };
 }
 
@@ -328,9 +499,22 @@ export interface UnifiedQuery {
   skin?: string;
   eyes?: string;
   hairColor?: string;
+  /** Only the sliders named in the address. */
+  sliders: Partial<UnifiedSliders>;
+  entrance: boolean;
+  props: string[];
+  frontHair?: string;
+  eyeType?: string;
+  eyelashes?: string;
+  /** "" takes the default eyebrows off. */
+  eyebrows?: string;
+  makeup?: string;
+  facepaint?: string;
+  hat?: string;
+  mouthColor?: string;
 }
 
-/** Read `?unified=female&hair=…&view=clay&cam=face&skin=86502f` for previews and Playwright. */
+/** Read `?unified=female&hair=…&view=clay&cam=face&skin=86502f&sliders=height:50,chestWidth:40&entrance=1` for previews and Playwright. */
 export function parseUnifiedQuery(search: string): UnifiedQuery | null {
   const q = new URLSearchParams(search);
   const sex = q.get("unified");
@@ -342,6 +526,11 @@ export function parseUnifiedQuery(search: string): UnifiedQuery | null {
   };
   const many = (k: string) => (q.get(k) ?? "").split(",").filter(Boolean);
   const cam = q.get("cam");
+  const sliders: Partial<UnifiedSliders> = {};
+  for (const part of many("sliders")) {
+    const [key, value] = part.split(":");
+    if (isSliderKey(key)) sliders[key] = clampSlider(Number(value));
+  }
   return {
     sex,
     hair: text("hair"),
@@ -357,6 +546,17 @@ export function parseUnifiedQuery(search: string): UnifiedQuery | null {
     skin: colour("skin"),
     eyes: colour("eyes"),
     hairColor: colour("hairColor"),
+    sliders,
+    entrance: q.get("entrance") === "1" || q.get("entrance") === "true",
+    props: many("props"),
+    frontHair: text("frontHair"),
+    eyeType: text("eyeType"),
+    eyelashes: text("eyelashes"),
+    eyebrows: q.get("eyebrows") ?? undefined,
+    makeup: text("makeup"),
+    facepaint: text("facepaint"),
+    hat: text("hat"),
+    mouthColor: colour("mouthColor"),
   };
 }
 
@@ -745,6 +945,14 @@ export interface UnifiedAttachment {
   target: "body" | "head";
 }
 
+export interface UnifiedPropAttachment {
+  src: UnifiedParsedPiece;
+  bone: string;
+  offset?: Vec3;
+  rotation?: Vec3;
+  scale?: number;
+}
+
 export interface UnifiedAssembleInput {
   manifest: Pick<UnifiedManifest, "neckCollar" | "femaleRig">;
   body: UnifiedParsedPiece;
@@ -755,16 +963,24 @@ export interface UnifiedAssembleInput {
   /** Optional fine-tuning sliders, applied on top of the morphs. */
   bodySliders?: Creator2BodyMorph;
   headSliders?: Creator2HeadMorph;
+  /** The 75 pure sliders, applied last. A slider without a basis has no effect. */
+  sliders?: Readonly<Partial<UnifiedSliders>>;
+  sliderBasis?: { body?: UnifiedSliderBasis | null; head?: UnifiedSliderBasis | null };
+  /** Whether sliders use their female side; by default, whether the morphs add up to a female body. */
+  sex?: UnifiedSex;
+  props?: readonly UnifiedPropAttachment[];
   height?: number;
   bulk?: number;
 }
 
-/** `pieces` are the body, the head, then the attachments in the order given. */
+/** `pieces` are the body, the head, the attachments, then the props, each in the order given. */
 export interface UnifiedAssembledRig extends Vpg2AssembledRig {
   female: boolean;
   /** Neck seam gap in metres, in the files and after all morphs. */
   baseCollarGap: number;
   collarGap: number;
+  /** Height of the lowest body vertex in metres. */
+  ground: number;
 }
 
 interface FlatPiece {
@@ -773,7 +989,7 @@ interface FlatPiece {
 }
 
 const flats = new WeakMap<UnifiedParsedPiece, FlatPiece>();
-const bindings = new WeakMap<Float32Array, { base: Float32Array; binding: SurfaceBinding }>();
+const bindings = new WeakMap<Float32Array, WeakMap<Float32Array, SurfaceBinding>>();
 const restNormals = new WeakMap<Float32Array, Float32Array>();
 
 function flatten(piece: UnifiedParsedPiece): FlatPiece {
@@ -794,10 +1010,10 @@ function flatten(piece: UnifiedParsedPiece): FlatPiece {
 }
 
 function bindingFor(garment: Float32Array, base: Float32Array, k?: number): SurfaceBinding {
-  const cached = bindings.get(garment);
-  if (cached && cached.base === base) return cached.binding;
-  const binding = bindMeshToSurface(garment, base, k);
-  bindings.set(garment, { base, binding });
+  let known = bindings.get(garment);
+  if (!known) bindings.set(garment, (known = new WeakMap()));
+  let binding = known.get(base);
+  if (!binding) known.set(base, (binding = bindMeshToSurface(garment, base, k)));
   return binding;
 }
 
@@ -886,9 +1102,13 @@ const COLLAR_FADE = 0.07;
 function carryHead(
   head: Float32Array,
   headBase: Float32Array,
-  bodyDelta: Float32Array,
+  body: Float32Array,
+  bodyBase: Float32Array,
   collar: readonly CollarPoint[],
+  /** Extra movement of the head beyond the average of the ring. */
+  extra: Readonly<Vec3>,
 ): { lift: Vec3; ring: Vec3 } {
+  const bodyDelta = minus(body, bodyBase);
   const points = collar.filter((p) => p.head.length);
   const mean: Vec3 = [0, 0, 0];
   const bodyMean: Vec3 = [0, 0, 0];
@@ -900,6 +1120,7 @@ function carryHead(
       bodyMean[k] += bodyDelta[p.body[0] * 3 + k] / points.length;
     }
   }
+  if (points.length) for (let k = 0; k < 3; k += 1) mean[k] += extra[k];
   const ring = Float32Array.from(points.flatMap(({ head: [h] }) => [...headBase.subarray(h * 3, h * 3 + 3)]));
   const rest = Float32Array.from(points.flatMap((p) => [0, 1, 2].map((k) => missing(p, k) - mean[k])));
   const uneven = rest.some((x) => Math.abs(x) > 1e-7);
@@ -918,8 +1139,14 @@ function carryHead(
     const near = bindMeshToSurface(headBase.subarray(v * 3, v * 3 + 3), ring, 3);
     head.set(deformBoundMesh(head.subarray(v * 3, v * 3 + 3), near, rest.map((x) => x * fade)), v * 3);
   }
-  for (const { body, head: list } of points) {
-    for (const h of list) for (let k = 0; k < 3; k += 1) head[h * 3 + k] = headBase[h * 3 + k] + bodyDelta[body[0] * 3 + k];
+  for (const { body: [b], head: list } of points) {
+    for (const h of list) {
+      for (let k = 0; k < 3; k += 1) {
+        const apart = headBase[h * 3 + k] - bodyBase[b * 3 + k];
+        // Copied rather than added up where the files agree, so rounding cannot open the seam.
+        head[h * 3 + k] = Math.abs(apart) < 1e-6 ? body[b * 3 + k] : body[b * 3 + k] + apart;
+      }
+    }
   }
   return { lift: mean, ring: bodyMean };
 }
@@ -964,6 +1191,167 @@ function borrowWeights(p: Vpg2Primitive, binding: SurfaceBinding, skin: readonly
   }
 }
 
+/** How close to the skin (metres) sliders may bring cloth or hair that was made further away. */
+const CLEARANCE = 0.003;
+
+/** The point of the skin nearest to each garment vertex: three skin vertices and their shares. */
+interface TriangleBinding {
+  indices: Uint32Array;
+  weights: Float32Array;
+}
+
+const triangleBindings = new WeakMap<Float32Array, WeakMap<UnifiedParsedPiece, TriangleBinding>>();
+const trianglesOf = new WeakMap<UnifiedParsedPiece, number[][]>();
+
+/** Triangles around every skin vertex, as flat lists of three vertices each. */
+function skinTriangles(piece: UnifiedParsedPiece): number[][] {
+  let around = trianglesOf.get(piece);
+  if (around) return around;
+  around = Array.from({ length: flatten(piece).skinCount }, () => []);
+  let first = 0;
+  for (const p of piece.prims) {
+    if (p.surface !== "skin") continue;
+    for (let t = 0; t < p.indices.length; t += 3) {
+      const corners = [first + p.indices[t], first + p.indices[t + 1], first + p.indices[t + 2]];
+      for (const v of corners) around[v].push(...corners);
+    }
+    first += p.positions.length / 3;
+  }
+  trianglesOf.set(piece, around);
+  return around;
+}
+
+/** Shares of a triangle's corners in its point nearest to `p` (Ericson, Real-Time Collision Detection). */
+function nearestInTriangle(p: Vec3, a: Vec3, b: Vec3, c: Vec3): Vec3 {
+  const sub = (u: Vec3, v: Vec3): Vec3 => [u[0] - v[0], u[1] - v[1], u[2] - v[2]];
+  const dot = (u: Vec3, v: Vec3) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  const [ab, ac, ap, bp, cp] = [sub(b, a), sub(c, a), sub(p, a), sub(p, b), sub(p, c)];
+  const [d1, d2, d3, d4, d5, d6] = [dot(ab, ap), dot(ac, ap), dot(ab, bp), dot(ac, bp), dot(ab, cp), dot(ac, cp)];
+  if (d1 <= 0 && d2 <= 0) return [1, 0, 0];
+  if (d3 >= 0 && d4 <= d3) return [0, 1, 0];
+  if (d6 >= 0 && d5 <= d6) return [0, 0, 1];
+  const vc = d1 * d4 - d3 * d2;
+  if (vc <= 0 && d1 >= 0 && d3 <= 0) return [1 - d1 / (d1 - d3), d1 / (d1 - d3), 0];
+  const vb = d5 * d2 - d1 * d6;
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) return [1 - d2 / (d2 - d6), 0, d2 / (d2 - d6)];
+  const va = d3 * d6 - d5 * d4;
+  if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) {
+    const w = (d4 - d3) / (d4 - d3 + (d5 - d6));
+    return [0, 1 - w, w];
+  }
+  const sum = va + vb + vc;
+  return sum ? [va / sum, vb / sum, vc / sum] : [1, 0, 0];
+}
+
+function triangleBindingFor(garment: Float32Array, piece: UnifiedParsedPiece): TriangleBinding {
+  let known = triangleBindings.get(garment);
+  if (!known) triangleBindings.set(garment, (known = new WeakMap()));
+  const cached = known.get(piece);
+  if (cached) return cached;
+  const base = skinOf(piece);
+  const around = skinTriangles(piece);
+  const near = bindingFor(garment, base);
+  const at = (from: Float32Array, v: number): Vec3 => [from[v * 3], from[v * 3 + 1], from[v * 3 + 2]];
+  const out = { indices: new Uint32Array(garment.length), weights: new Float32Array(garment.length) };
+  for (let g = 0; g < garment.length / 3; g += 1) {
+    const p = at(garment, g);
+    let far = Infinity;
+    for (let n = g * near.neighbours; n < (g + 1) * near.neighbours; n += 1) {
+      const list = around[near.indices[n]];
+      for (let t = 0; t < list.length; t += 3) {
+        const corners = [at(base, list[t]), at(base, list[t + 1]), at(base, list[t + 2])];
+        const w = nearestInTriangle(p, corners[0], corners[1], corners[2]);
+        let d = 0;
+        for (let k = 0; k < 3; k += 1) d += (p[k] - corners[0][k] * w[0] - corners[1][k] * w[1] - corners[2][k] * w[2]) ** 2;
+        if (d >= far) continue;
+        far = d;
+        out.indices.set([list[t], list[t + 1], list[t + 2]], g * 3);
+        out.weights.set(w, g * 3);
+      }
+    }
+  }
+  known.set(piece, out);
+  return out;
+}
+
+/**
+ * Push garment vertices back out where sliders brought them nearer to the skin than they were
+ * made, or than `CLEARANCE` for those made further away. In place.
+ */
+function keepClear(
+  garment: Float32Array,
+  garmentRest: Float32Array,
+  binding: TriangleBinding,
+  skinRest: Float32Array,
+  skin: Float32Array,
+  among: (v: number) => boolean = () => true,
+): void {
+  const { indices, weights } = binding;
+  const n = [0, 0, 0];
+  /** Height over the bound triangle, whose normal is left in `n`; NaN for a triangle without area. */
+  const over = (g: Float32Array, v: number, s: Float32Array): number => {
+    const [a, b, c] = [indices[v * 3] * 3, indices[v * 3 + 1] * 3, indices[v * 3 + 2] * 3];
+    const [ux, uy, uz] = [s[b] - s[a], s[b + 1] - s[a + 1], s[b + 2] - s[a + 2]];
+    const [wx, wy, wz] = [s[c] - s[a], s[c + 1] - s[a + 1], s[c + 2] - s[a + 2]];
+    n[0] = uy * wz - uz * wy;
+    n[1] = uz * wx - ux * wz;
+    n[2] = ux * wy - uy * wx;
+    const l = Math.hypot(n[0], n[1], n[2]);
+    let d = 0;
+    for (let k = 0; k < 3; k += 1) {
+      n[k] /= l;
+      const foot = s[a + k] * weights[v * 3] + s[b + k] * weights[v * 3 + 1] + s[c + k] * weights[v * 3 + 2];
+      d += (g[v * 3 + k] - foot) * n[k];
+    }
+    return d;
+  };
+  for (let v = 0; v < garment.length / 3; v += 1) {
+    if (!among(v)) continue;
+    const need = Math.min(over(garmentRest, v, skinRest), CLEARANCE);
+    const push = need - over(garment, v, skin);
+    if (push > 0) for (let k = 0; k < 3; k += 1) garment[v * 3 + k] += n[k] * push;
+  }
+}
+
+function placeProp(prop: UnifiedPropAttachment, joints: Readonly<Record<string, Vec3>>): UnifiedPrimitive[] {
+  const bone = rigBoneName(prop.bone);
+  const joint = bone ? joints[bone] : undefined;
+  if (!bone || !joint) throw new Error(`Prop is attached to a missing bone: ${prop.bone}`);
+  const [x, y, z] = prop.rotation ?? [0, 0, 0];
+  const [cx, sx, cy, sy, cz, sz] = [Math.cos(x), Math.sin(x), Math.cos(y), Math.sin(y), Math.cos(z), Math.sin(z)];
+  const offset = prop.offset ?? [0, 0, 0];
+  const k = prop.scale ?? 1;
+  // About X first, then Y, then Z
+  const turn: Mat4 = [
+    cz * cy, sz * cy, -sy, 0,
+    cz * sy * sx - sz * cx, sz * sy * sx + cz * cx, cy * sx, 0,
+    cz * sy * cx + sz * sx, sz * sy * cx - cz * sx, cy * cx, 0,
+    0, 0, 0, 1,
+  ];
+  return prop.src.prims.map((p) => {
+    const nv = p.positions.length / 3;
+    const out = {
+      ...p,
+      positions: new Float32Array(nv * 3),
+      normals: new Float32Array(nv * 3),
+      joints: new Uint8Array(nv * 4),
+      weights: new Float32Array(nv * 4),
+    };
+    for (let v = 0; v < nv; v += 1) {
+      const i = v * 3;
+      const at = transform(turn, p.positions[i], p.positions[i + 1], p.positions[i + 2], 0);
+      out.positions.set(at.map((c, a) => c * k + offset[a] + joint[a]), i);
+      out.normals.set(transform(turn, p.normals[i], p.normals[i + 1], p.normals[i + 2], 0), i);
+      out.joints[v * 4] = VPG2_INDEX[bone];
+      out.weights[v * 4] = 1;
+    }
+    return out;
+  });
+}
+
+/** Skin vertices of a base mesh, which a slider basis has to cover. */
+export const skinVertexCount = (piece: UnifiedParsedPiece): number => flatten(piece).skinCount;
+
 /** Whether the morphs add up to a female body, which needs the 73-bone rig. */
 export function isFemaleBuild(morphs: readonly UnifiedAppliedMorph[]): boolean {
   return morphs.reduce((sum, m) => sum + (m.delta.female ? m.amount : 0), 0) >= 0.5;
@@ -981,6 +1369,21 @@ export function assembleUnifiedRig(input: UnifiedAssembleInput): UnifiedAssemble
   }
   const collar = pairNeckCollar(bodyBase, bodyVertexIndices, headBase, headVertexIndices);
   const female = isFemaleBuild(bodyMorphs);
+
+  // Sliders
+  const slide = (part: "body" | "head", ring?: number[]) => {
+    const basis = input.sliderBasis?.[part];
+    if (!basis || !input.sliders) return null;
+    const count = skinVertexCount(part === "body" ? body : head);
+    if (basis.manifest.vertexCount !== count) {
+      throw new Error(`The ${part} slider basis has ${basis.manifest.vertexCount} vertices; the ${part} skin has ${count}`);
+    }
+    return evaluateSliders(basis, input.sliders, input.sex ? input.sex === "female" : female, ring);
+  };
+  const ringOf = collar.filter((p) => p.head.length).map((p) => p.body[0]);
+  const bodySlide = slide("body", ringOf);
+  const headSlide = slide("head");
+  const slideOf = (name: string): Vec3 => bodySlide?.bones[name] ?? [0, 0, 0];
 
   // Joints, moved by the morphs
   const N: Record<string, Vec3> = {};
@@ -1001,6 +1404,15 @@ export function assembleUnifiedRig(input: UnifiedAssembleInput): UnifiedAssemble
   if (input.headSliders && isHeadMorphActive(input.headSliders)) {
     applyHeadMorph(headPrims, headPrims, N, { ...input.headSliders, shapeSrc: null, shapeAmount: 0 });
   }
+  /** The head before the sliders, like `bodyPlain` below. */
+  const headPlain = headFlat.slice();
+  if (headSlide) {
+    headSlide.deltas.forEach((d, i) => (headFlat[i] += d));
+    for (const p of headPrims) {
+      if (p.surface === "eyes") moveEyes(p.positions, headSlide.eye);
+      else if (p.surface === "teeth") p.positions.forEach((_, i) => (p.positions[i] += headSlide.teeth[i % 3]));
+    }
+  }
 
   // Body
   for (const name of Object.keys(N)) N[name] = plus(N[name], offset(bodyMorphs, name) ?? [0, 0, 0]);
@@ -1011,39 +1423,52 @@ export function assembleUnifiedRig(input: UnifiedAssembleInput): UnifiedAssemble
     const sliders = { ...input.bodySliders, shapeSrc: null, shapeAmount: 0, feminine: 0 };
     if (isBodyMorphActive(sliders)) applyBodyMorph(bodyPrims, N, sliders);
   }
-  const bodyDelta = minus(bodyFlat, bodyBase);
-  const { lift, ring } = carryHead(headFlat, headBase, bodyDelta, collar);
+  /** The body before the sliders: breast weights must not depend on them. */
+  const bodyPlain = bodySlide ? bodyFlat.slice() : bodyFlat;
+  /** Mean movement of the neck ring by the sliders alone. */
+  const ringSlide: Vec3 = [0, 0, 0];
+  if (bodySlide) {
+    bodySlide.deltas.forEach((d, i) => (bodyFlat[i] += d));
+    for (const { body: [first, ...copies] } of collar) {
+      for (const v of copies) bodyFlat.copyWithin(v * 3, first * 3, first * 3 + 3);
+    }
+    for (const v of ringOf) {
+      for (let k = 0; k < 3; k += 1) ringSlide[k] += (bodyFlat[v * 3 + k] - bodyPlain[v * 3 + k]) / ringOf.length;
+    }
+    for (const name of Object.keys(N)) N[name] = plus(N[name], slideOf(name));
+  }
+  const extra = plus(bodySlide?.headShift ?? [0, 0, 0], ringSlide, bodySlide ? -1 : 0);
+  const { lift, ring } = carryHead(headFlat, headBase, bodyFlat, bodyBase, collar, extra);
   // Both files may name these two joints, for the same movement: the skull follows the head
-  // morph first, the neck the body morph.
+  // morph first, the neck the body morph. Sliders come on top, so they are taken out of the
+  // movement of the ring here.
+  const liftPlain = plus(plus(lift, ringSlide, -1), extra, -1);
+  const ringPlain = plus(ring, ringSlide, -1);
   const headOwn = (name: string): Vec3 | null => {
     const d = offset(headMorphs, name);
-    return d && plus(d, lift);
+    return d && plus(d, liftPlain);
   };
-  N.Head = plus(baseHeadJoint, headOwn("Head") ?? offset(bodyMorphs, "Head") ?? ring);
-  N.neck_01 = plus(baseNeckJoint, offset(bodyMorphs, "neck_01") ?? headOwn("neck_01") ?? ring);
+  const settle = (joint: Vec3, name: string, morphed: Vec3): Vec3 =>
+    plus(plus(plus(joint, morphed), slideOf(name)), headSlide?.bones[name] ?? [0, 0, 0]);
+  N.Head = settle(baseHeadJoint, "Head", headOwn("Head") ?? offset(bodyMorphs, "Head") ?? ringPlain);
+  N.neck_01 = settle(baseNeckJoint, "neck_01", offset(bodyMorphs, "neck_01") ?? headOwn("neck_01") ?? ringPlain);
 
-  // Garments follow the skin
-  const bodySkin = skinOf(body);
-  const headSkin = skinOf(head);
-  const headDelta = minus(headFlat, headBase);
-  const moved = (delta: Float32Array) => delta.some((x) => x !== 0);
-  const extras = attachments.map(({ src, target }) => {
-    const base = target === "body" ? bodySkin : headSkin;
-    const delta = target === "body" ? bodyDelta : headDelta;
-    return src.prims.map((p): UnifiedPrimitive => {
-      const still = !moved(delta);
-      const borrow = p.unskinned && target === "body";
-      const binding = still && !borrow ? null : bindingFor(p.positions, base);
-      const out = {
-        ...p,
-        positions: still ? p.positions.slice() : deformBoundMesh(p.positions, binding!, delta),
-        joints: p.joints.slice(),
-        weights: p.weights.slice(),
-      };
-      if (borrow) borrowWeights(out, binding!, bodyPrims.filter((s) => s.surface === "skin"));
-      return out;
-    });
-  });
+  // Feet stay on the floor
+  const lowest = (p: Float32Array): number => {
+    let low = Infinity;
+    for (let i = 1; i < p.length; i += 3) low = Math.min(low, p[i]);
+    return low;
+  };
+  const rise = bodySlide ? -lowest(bodyFlat) : 0;
+  if (bodySlide) {
+    for (const p of [bodyFlat, headFlat]) for (let i = 1; i < p.length; i += 3) p[i] += rise;
+    for (const b of VPG2_TEMPLATE) {
+      // The root and the sockets mark the floor under the wrestler
+      if (b.head.some((x) => Math.abs(x) > 1e-6)) N[b.name] = plus(N[b.name], [0, rise, 0]);
+      const real = /^ik_(hand|foot)_[lr]$/.test(b.name) ? b.name.slice(3) : null;
+      if (real && !bodySlide.bones[b.name]) N[b.name] = plus(N[b.name], slideOf(real));
+    }
+  }
 
   // Normals
   const bodyNormals = new Float32Array(bodyFlat.length);
@@ -1059,6 +1484,41 @@ export function assembleUnifiedRig(input: UnifiedAssembleInput): UnifiedAssemble
   shade(body, bodyPrims, bodyNormals);
   shade(head, headPrims, headNormals);
   weldSharedCollarNormals(bodyNormals, bodyVertexIndices, headNormals, headVertexIndices, collar);
+
+  // Garments follow the skin: through the morphs by the vertices around them, as they always
+  // have, and through the sliders by the very point they lie on.
+  const slid = Boolean(bodySlide || headSlide);
+  if (slid) carryHead(headPlain, headBase, bodyPlain, bodyBase, collar, [0, 0, 0]);
+  const surfaces = {
+    body: { piece: body, now: bodyFlat, delta: minus(slid ? bodyPlain : bodyFlat, bodyBase), slide: minus(bodyFlat, bodyPlain) },
+    head: { piece: head, now: headFlat, delta: minus(slid ? headPlain : headFlat, headBase), slide: minus(headFlat, headPlain) },
+  };
+  let shoulders = -Infinity;
+  for (const v of headVertexIndices) shoulders = Math.max(shoulders, headBase[v * 3 + 1]);
+  const moved = (delta: Float32Array) => delta.some((x) => x !== 0);
+  const extras = attachments.map(({ src, target }) => {
+    const { piece, now, delta, slide } = surfaces[target];
+    const base = skinOf(piece);
+    return src.prims.map((p): UnifiedPrimitive => {
+      const still = !moved(delta);
+      const borrow = p.unskinned && target === "body";
+      const binding = still && !borrow ? null : bindingFor(p.positions, base);
+      let positions = still ? p.positions.slice() : deformBoundMesh(p.positions, binding!, delta);
+      if (slid) {
+        const spot = triangleBindingFor(p.positions, piece);
+        positions = deformBoundMesh(positions, { neighbours: 3, ...spot }, slide);
+        keepClear(positions, p.positions, spot, base, now);
+        // Long hair also has to stay off the shoulders and the back
+        const hangs = (v: number) => p.positions[v * 3 + 1] < shoulders;
+        if (target === "head" && p.positions.some((y, i) => i % 3 === 1 && y < shoulders)) {
+          keepClear(positions, p.positions, triangleBindingFor(p.positions, body), skinOf(body), bodyFlat, hangs);
+        }
+      }
+      const out = { ...p, positions, joints: p.joints.slice(), weights: p.weights.slice() };
+      if (borrow) borrowWeights(out, binding!, bodyPrims.filter((s) => s.surface === "skin"));
+      return out;
+    });
+  });
   extras.forEach((prims, a) => {
     prims.forEach((p, i) => {
       p.normals = followNormals(attachments[a].src.prims[i], p.positions);
@@ -1074,12 +1534,23 @@ export function assembleUnifiedRig(input: UnifiedAssembleInput): UnifiedAssemble
       null,
     );
     const at = lead?.delta.breastHeads ?? manifest.femaleRig;
-    bones = breastBones([...at.breast_l], [...at.breast_r]);
+    const joint = (name: "breast_l" | "breast_r") => plus(plus(at[name], slideOf(name)), [0, rise, 0]);
+    bones = breastBones(joint("breast_l"), joint("breast_r"));
     let top = 0;
-    for (let i = 1; i < headFlat.length; i += 3) top = Math.max(top, headFlat[i]);
+    for (let i = 1; i < headFlat.length; i += 3) top = Math.max(top, headFlat[i] - rise - ringSlide[1]);
+    const plain = bodySlide && minus(bodyPlain, bodyBase);
+    const plainBody = windows(body, bodyPlain);
     const chest = pieces
-      .filter((_, i) => i === 0 || (i > 1 && attachments[i - 2].target === "body"))
-      .flat()
+      .flatMap((prims, i) => {
+        if (i === 1 || (i > 1 && attachments[i - 2].target !== "body")) return [];
+        // Same joints and weights, seen where the vertices were before the sliders
+        return prims.map((p, k): Vpg2Primitive => {
+          if (!plain) return p;
+          if (i === 0) return { ...p, positions: plainBody[k].positions };
+          const rest = attachments[i - 2].src.prims[k].positions;
+          return { ...p, positions: deformBoundMesh(rest, bindingFor(rest, skinOf(body)), plain) };
+        });
+      })
       .filter((p) => !hasBreastWeights(p));
     skinBreasts(chest, [at.breast_l[0], at.breast_l[1], at.breast_l[2] + BREAST_LENGTH], top);
   } else {
@@ -1104,6 +1575,10 @@ export function assembleUnifiedRig(input: UnifiedAssembleInput): UnifiedAssemble
     }
   }
 
+  // Props are rigid, so they only need the finished joints
+  const joints = { ...N, ...Object.fromEntries(bones.map((b) => [b.name, b.head])) };
+  for (const prop of input.props ?? []) pieces.push(placeProp(prop, joints));
+
   return {
     bones: buildSkeleton(N, bones),
     pieces,
@@ -1111,5 +1586,6 @@ export function assembleUnifiedRig(input: UnifiedAssembleInput): UnifiedAssemble
     female,
     baseCollarGap: computeNeckCollarMaxGap(bodyBase, bodyVertexIndices, headBase, headVertexIndices),
     collarGap: computeNeckCollarMaxGap(bodyFlat, bodyVertexIndices, headFlat, headVertexIndices),
+    ground: lowest(bodyFlat),
   };
 }

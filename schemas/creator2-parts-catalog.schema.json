@@ -59,7 +59,14 @@
               "unified-tattoo",
               "unified-clothing-layer",
               "unified-clothing-mesh",
-              "unified-hair-mesh"
+              "unified-hair-mesh",
+              "unified-front-hair",
+              "unified-eye-type",
+              "unified-eyelashes",
+              "unified-eyebrows",
+              "unified-makeup",
+              "unified-facepaint",
+              "unified-entrance-prop"
             ]
           },
           "kit": { "type": "string", "enum": ["10", "09", "r", "preset", "u"] },
