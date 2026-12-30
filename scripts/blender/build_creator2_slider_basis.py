@@ -283,12 +283,12 @@ def build_body_sliders():
 
         elif key == "abdomenDepth":
             # Asymmetric: +100 builds Big Show / Mark Henry heavyweight belly; -100 flattens lean abs!
-            w = bell(y, 1.10, 0.16) * (1.0 - smoothstep(0.17, 0.25, ax))
+            w = bell(y, 1.08, 0.21) * (1.0 - smoothstep(0.17, 0.26, ax))
             zc = -0.020
             dz = z - zc
             if sign > 0:
-                belly = smoothstep(-0.02, 0.06, dz) * (1.0 - smoothstep(0.13, 0.20, ax))
-                d[:, 2] = (dz * 0.42 + 0.075 * belly) * w
+                belly = smoothstep(-0.02, 0.06, dz) * (1.0 - smoothstep(0.13, 0.21, ax))
+                d[:, 2] = (dz * 0.40 + 0.070 * belly) * w
             else:
                 scale_z = np.where(dz >= 0, -0.28, -0.16)
                 d[:, 2] = dz * scale_z * w

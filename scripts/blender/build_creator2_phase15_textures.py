@@ -227,11 +227,11 @@ def build_head_overlays(h_pos, h_nrm, h_cov):
     brow_rgb = np.stack([210 * hair_grain, 205 * hair_grain, 200 * hair_grain], axis=2)
 
     brow_defs = [
-        ("brows_natural", 1.6595 + 0.0045 * np.sin(t_b * math.pi * 0.85), 0.0036 * (1.0 - 0.35 * t_b), 0.82),
-        ("brows_thick",   1.6595 + 0.0032 * np.sin(t_b * math.pi * 0.80), 0.0052 * (1.0 - 0.22 * t_b), 0.90),
-        ("brows_arched",  1.6585 + 0.0078 * np.sin((t_b ** 0.85) * math.pi), 0.0029 * (1.0 - 0.45 * t_b), 0.86),
-        ("brows_thin",    1.6600 + 0.0048 * np.sin(t_b * math.pi * 0.88), 0.0021 * (1.0 - 0.40 * t_b), 0.84),
-        ("brows_fierce",  1.6565 + 0.0095 * t_b - 0.0025 * (t_b ** 2),    0.0042 * (1.0 - 0.30 * t_b), 0.88),
+        ("brows_natural", 1.6565 + 0.0040 * np.sin(t_b * math.pi * 0.85), 0.0033 * (1.0 - 0.35 * t_b), 0.78),
+        ("brows_thick",   1.6565 + 0.0028 * np.sin(t_b * math.pi * 0.80), 0.0048 * (1.0 - 0.22 * t_b), 0.88),
+        ("brows_arched",  1.6558 + 0.0072 * np.sin((t_b ** 0.85) * math.pi), 0.0027 * (1.0 - 0.45 * t_b), 0.84),
+        ("brows_thin",    1.6570 + 0.0042 * np.sin(t_b * math.pi * 0.88), 0.0020 * (1.0 - 0.40 * t_b), 0.80),
+        ("brows_fierce",  1.6538 + 0.0088 * t_b - 0.0022 * (t_b ** 2),    0.0039 * (1.0 - 0.30 * t_b), 0.86),
     ]
     for bid, z_curve, half_h, op in brow_defs:
         a = np.exp(-0.5 * ((z - z_curve) / np.maximum(half_h, 0.001)) ** 2) * end_taper * smoothstep(0.055, 0.072, fwd) * h_cov
