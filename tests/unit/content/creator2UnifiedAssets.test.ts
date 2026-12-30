@@ -1,5 +1,6 @@
 import { readFileSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { decodePngRgba } from "@/content/characterLook";
 import { VPG2_INDEX, VPG2_TEMPLATE } from "@/content/creator2Rig";
 import {
   applyVertexDeltaMorph,
@@ -12,18 +13,25 @@ import {
   HEAD_SLIDER_KEYS,
   newUnifiedBase,
   newUnifiedState,
+  normalizeUnifiedState,
   parseSliderManifest,
   parseUnifiedGlb,
   parseUnifiedManifest,
   parseUnifiedMorph,
+  parseUnifiedRosterPreset,
   planUnifiedMorphs,
   readSliderBasis,
   skinVertexCount,
   UNIFIED_SLIDER_KEYS,
+  unifiedStateFromPreset,
+  type Creator2UnifiedState,
+  type UnifiedAssembledRig,
+  type UnifiedFileEntry,
   type UnifiedSex,
   type UnifiedSliders,
 } from "@/content/creator2Unified";
-import { planUnifiedLayers } from "@/content/creator2UnifiedTexture";
+import type { PixelImage } from "@/content/creator2UnifiedStore";
+import { composeUnifiedLayers, planUnifiedLayers, UNIFIED_CANVAS, type UnifiedPaintState } from "@/content/creator2UnifiedTexture";
 
 const repo = new URL("../../../", import.meta.url);
 const assets = new URL("public/assets/characters/creator2/unified/", repo);
@@ -48,6 +56,96 @@ const loadSliderBasis = (target: "body" | "head") => {
   return readSliderBasis(descriptor, readFileSync(new URL(descriptor.binFile, assets)));
 };
 const sliderBasis = { body: loadSliderBasis("body"), head: loadSliderBasis("head") };
+const manifestFiles = [...new Set([
+  manifest.baseBody, manifest.baseHead, ...Object.values(manifest.textures),
+  ...[
+    manifest.bodyMorphs, manifest.headMorphs, manifest.hairMeshes, manifest.clothingLayers,
+    manifest.clothingMeshes, manifest.faces, manifest.facialHair, manifest.hairlines, manifest.tattoos,
+    manifest.eyeTypes, manifest.eyebrows, manifest.eyelashes, manifest.makeup, manifest.facepaint,
+    manifest.frontHairMeshes, manifest.entranceProps, manifest.rosterPresets,
+  ].flatMap((entries) => (entries ?? []).map(({ file }) => file)),
+  ...(manifest.sliders ? Object.values(manifest.sliders) : []),
+  sliderBasis.body.manifest.binFile, sliderBasis.head.manifest.binFile,
+])];
+
+function listed<T extends UnifiedFileEntry>(entries: readonly T[] | undefined, id: string): T {
+  const entry = entries?.find((candidate) => candidate.id === id);
+  if (!entry) throw new Error(`The shipped manifest does not list ${id}`);
+  return entry;
+}
+
+function loadPreset(id: string) {
+  const entry = listed(manifest.rosterPresets, id);
+  return parseUnifiedRosterPreset(readJson(new URL(entry.file, assets)));
+}
+
+function presetPaint(id: string) {
+  return { ...unifiedStateFromPreset(loadPreset(id), manifest), inkOver: false };
+}
+
+const decodedPngs = new Map<string, Promise<PixelImage>>();
+function loadPng(file: string): Promise<PixelImage> {
+  let job = decodedPngs.get(file);
+  if (!job) {
+    job = decodePngRgba(readFileSync(new URL(file, assets))).then(({ width, height, rgba }) => ({ w: width, h: height, data: rgba }));
+    decodedPngs.set(file, job);
+  }
+  return job;
+}
+
+async function composePlan(plan: ReturnType<typeof planUnifiedLayers>) {
+  return composeUnifiedLayers(await Promise.all(plan.map(async (layer) => ({
+    layer,
+    image: await loadPng(layer.file),
+    mix: layer.mix ? await loadPng(layer.mix.file) : undefined,
+  }))));
+}
+
+function assemblePreset(state: Creator2UnifiedState): UnifiedAssembledRig {
+  const hair = [state.hair, state.frontHair].filter(Boolean).map((id) => ({
+    src: loadGlb(listed([...manifest.hairMeshes, ...(manifest.frontHairMeshes ?? [])], id).file, "part"),
+    target: "head" as const,
+  }));
+  const garments = [...state.meshes.map(({ id }) => id), state.hat].filter(Boolean).map((id) => {
+    const { file, target } = listed(manifest.clothingMeshes, id);
+    return { src: loadGlb(file, "part"), target };
+  });
+  return assembleUnifiedRig({
+    manifest, body, head, sliderBasis,
+    bodyMorphs: loadMorphPlan(planUnifiedMorphs(state, manifest, "body")),
+    headMorphs: loadMorphPlan(planUnifiedMorphs(state, manifest, "head")),
+    sliders: state.sliders,
+    sex: state.sex,
+    attachments: [...hair, ...garments],
+  });
+}
+
+function expectPilotRig(rig: UnifiedAssembledRig, boneCount: number, attachmentCount: number, label: string) {
+  expect(rig.collarGap, label).toBeLessThan(1e-6);
+  expect(Math.abs(rig.ground), label).toBeLessThanOrEqual(0.001);
+  expect(rig.bones, label).toHaveLength(boneCount);
+  expect(rig.pieces, label).toHaveLength(2 + attachmentCount);
+  for (const [i, piece] of rig.pieces.entries()) {
+    expect(piece.length, `${label} piece ${i}`).toBeGreaterThan(0);
+    expect(piece.every(({ positions, normals, weights }) =>
+      positions.length > 0 && normals.length === positions.length && weights.length === positions.length / 3 * 4 &&
+      positions.every(Number.isFinite) && normals.every(Number.isFinite) && weights.every(Number.isFinite),
+    ), `${label} piece ${i}`).toBe(true);
+  }
+}
+
+function expectOpaqueTexture({ w, h, data, alpha }: Awaited<ReturnType<typeof composePlan>>) {
+  expect([w, h, alpha]).toEqual([UNIFIED_CANVAS, UNIFIED_CANVAS, "OPAQUE"]);
+  expect(data).toHaveLength(w * h * 4);
+  expect(data.every((value, i) => i % 4 !== 3 || value === 255)).toBe(true);
+}
+
+const pilots = [
+  { id: "2010_Hornswoggle", sex: "male", bones: 71, attachments: 5 },
+  { id: "2010_Eve", sex: "female", bones: 73, attachments: 2 },
+  { id: "2010_Jeff", sex: "male", bones: 71, attachments: 3 },
+  { id: "2010_Taker", sex: "male", bones: 71, attachments: 2 },
+] as const;
 
 describe("HD Character Creator 2 unified assets", () => {
   it("loads the version 1 manifest and resolves every referenced file", () => {
@@ -61,18 +159,162 @@ describe("HD Character Creator 2 unified assets", () => {
       expect.arrayContaining(["sample_short_hair", "sample_long_hair"]),
     );
 
-    const lists = [
-      manifest.bodyMorphs, manifest.headMorphs, manifest.hairMeshes, manifest.clothingLayers,
-      manifest.clothingMeshes, manifest.faces, manifest.facialHair, manifest.hairlines, manifest.tattoos,
-      manifest.eyeTypes ?? [], manifest.eyebrows ?? [], manifest.eyelashes ?? [], manifest.makeup ?? [],
-      manifest.facepaint ?? [], manifest.frontHairMeshes ?? [], manifest.entranceProps ?? [], manifest.rosterPresets ?? [],
-    ];
-    const files = [
-      manifest.baseBody, manifest.baseHead, ...Object.values(manifest.textures),
-      ...lists.flatMap((entries) => entries.map(({ file }) => file)),
-    ];
-    for (const file of files) {
+    expect(manifest.rosterPresets?.map(({ id }) => id).sort()).toEqual(pilots.map(({ id }) => id).sort());
+    for (const file of manifestFiles) {
       expect(statSync(new URL(file, assets)).isFile(), file).toBe(true);
+    }
+  });
+
+  it("decodes every manifest PNG at its authored resolution", async () => {
+    // Eye and teeth art ships below the 512px body/head compositing resolution.
+    const authoredSizes: Record<string, number> = {
+      [manifest.textures.eyes]: 256,
+      [manifest.textures.teeth]: 128,
+      ...Object.fromEntries((manifest.eyeTypes ?? []).map(({ file }) => [file, 256])),
+    };
+    for (const file of manifestFiles.filter((path) => path.endsWith(".png"))) {
+      const dimension = authoredSizes[file] ?? UNIFIED_CANVAS;
+      const { w, h, data } = await loadPng(file);
+      expect([w, h, data.length], file).toEqual([dimension, dimension, dimension * dimension * 4]);
+    }
+  }, 15_000);
+
+  it("decodes every manifest GLB with complete glTF 2.0 JSON and BIN chunks", () => {
+    for (const file of manifestFiles.filter((path) => path.endsWith(".glb"))) {
+      const bytes = readFileSync(new URL(file, assets));
+      expect(bytes.toString("ascii", 0, 4), file).toBe("glTF");
+      expect(bytes.readUInt32LE(4), file).toBe(2);
+      expect(bytes.readUInt32LE(8), file).toBe(bytes.length);
+      const binHeader = 20 + bytes.readUInt32LE(12);
+      expect(bytes.toString("ascii", 16, 20), file).toBe("JSON");
+      expect(bytes.toString("ascii", binHeader + 4, binHeader + 8), file).toBe("BIN\0");
+      expect(binHeader + 8 + bytes.readUInt32LE(binHeader), file).toBe(bytes.length);
+      const kind = file === manifest.baseBody || file === manifest.baseHead ? "base" : "part";
+      const mesh = parseUnifiedGlb(Uint8Array.from(bytes), kind);
+      expect(mesh.prims.length, file).toBeGreaterThan(0);
+      expect(mesh.prims.every(({ positions, indices }) => positions.length > 0 && indices.length > 0), file).toBe(true);
+    }
+  });
+
+  it.each(pilots)("resolves every $id preset pick and normalizes its 75 sliders", ({ id, sex }) => {
+    const entry = listed(manifest.rosterPresets, id);
+    const preset = loadPreset(id);
+    expect(preset).toMatchObject({ id: entry.id, name: entry.label, sex });
+    const { unified } = unifiedStateFromPreset(preset, manifest);
+    const singlePicks = {
+      face: manifest.faces, hair: manifest.hairMeshes, hairline: manifest.hairlines, facialHair: manifest.facialHair,
+      frontHair: [...(manifest.frontHairMeshes ?? []), ...manifest.hairlines], eyeType: manifest.eyeTypes,
+      eyebrows: manifest.eyebrows, eyelashes: manifest.eyelashes, makeup: manifest.makeup, facepaint: manifest.facepaint,
+      hat: manifest.clothingMeshes.filter(({ category }) => category === "hats_caps"),
+    };
+    for (const field of Object.keys(singlePicks) as (keyof typeof singlePicks)[]) {
+      const pick = preset[field] ?? "";
+      if (pick) listed(singlePicks[field], pick);
+      expect(unified[field], field).toBe(pick);
+    }
+
+    expect(unified.tattoos).toEqual(preset.tattoos ?? []);
+    for (const tattoo of unified.tattoos) listed(manifest.tattoos, tattoo);
+    const stacks = {
+      layers: manifest.clothingLayers, meshes: manifest.clothingMeshes,
+      entranceAttire: [...manifest.clothingLayers, ...manifest.clothingMeshes], entranceProps: manifest.entranceProps,
+    };
+    for (const field of Object.keys(stacks) as (keyof typeof stacks)[]) {
+      expect(unified[field], field).toEqual(preset[field] ?? []);
+      for (const { id: pick } of unified[field]) listed<UnifiedFileEntry>(stacks[field], pick);
+    }
+    expect(normalizeUnifiedState(unified)).toEqual(unified);
+    expect(unified).toMatchObject({ sex, bodyMorph: null, headMorph: null });
+    expect(unified.sliders).toEqual(Object.fromEntries(UNIFIED_SLIDER_KEYS.map((key) => [key, preset.sliders[key] ?? 0])));
+    expect(Object.values(unified.sliders).every((value) => Number.isFinite(value) && Math.abs(value) <= 100)).toBe(true);
+  });
+
+  it("assembles the four pilots with their shipped attachments in anatomical height order", () => {
+    let previousHeight = 0;
+    for (const { id, sex, bones, attachments } of pilots) {
+      const rig = assemblePreset(presetPaint(id).unified);
+      expectPilotRig(rig, bones, attachments, id);
+      expect(rig.female, id).toBe(sex === "female");
+      const headTop = rig.pieces[1][0].positions.reduce((top, value, i) => i % 3 === 1 ? Math.max(top, value) : top, -Infinity);
+      const height = headTop - rig.ground;
+      expect(height, id).toBeGreaterThan(previousHeight);
+      previousHeight = height;
+    }
+  });
+
+  it.each(pilots)("composites the $id body, head, eyes and teeth from shipped PNGs", async ({ id }) => {
+    const state = presetPaint(id);
+    const { unified } = state;
+    const headPlan = planUnifiedLayers("head", "skin", state, manifest);
+    expect(headPlan[0].file).toBe(listed(manifest.faces, unified.face).file);
+    const bodyPlan = planUnifiedLayers("body", "skin", state, manifest);
+    const attire = unified.layers.map(({ id: layer }) => listed(manifest.clothingLayers, layer).file);
+    expect(attire.length).toBeGreaterThan(0);
+    expect(bodyPlan.map(({ file }) => file)).toEqual(expect.arrayContaining(attire));
+    for (const [part, surface] of [["body", "skin"], ["head", "skin"], ["head", "eyes"], ["head", "teeth"]] as const) {
+      expectOpaqueTexture(await composePlan(planUnifiedLayers(part, surface, state, manifest)));
+    }
+    const [dressed, skin] = await Promise.all([
+      composePlan(bodyPlan), composePlan(bodyPlan.filter(({ file }) => !attire.includes(file))),
+    ]);
+    expect(dressed.data.some((value, i) => value !== skin.data[i])).toBe(true);
+  });
+
+  it.each(["2010_Jeff", "2010_Taker"])("hides the %s painted hairstyle when bald", async (id) => {
+    const state = presetPaint(id);
+    const full = planUnifiedLayers("head", "skin", state, manifest);
+    const hairline = listed(manifest.hairlines, state.unified.hairline).file;
+    expect(full.map(({ file }) => file)).toContain(hairline);
+    const bald = planUnifiedLayers("head", "skin", { ...state, unified: { ...state.unified, hair: "" } }, manifest);
+    expect(bald).toEqual(full.filter(({ file }) => file !== hairline));
+    const [withHairline, withoutHairline] = await Promise.all([composePlan(full), composePlan(bald)]);
+    expect(withHairline.data.some((value, i) => value !== withoutHairline.data[i])).toBe(true);
+  });
+
+  it.each([
+    ["2010_Jeff", ["jeff_hardy_neck"], []],
+    ["2010_Taker", ["undertaker_neck"], ["undertaker_arms", "undertaker_chest"]],
+  ] as const)("routes %s neck ink to the head and body ink beneath clothing layers", async (id, neckTattoos, bodyTattoos) => {
+    const state = presetPaint(id);
+    const tattooFiles = (ids: readonly string[]) => ids.map((tattoo) => listed(manifest.tattoos, tattoo).file);
+    const headInk = tattooFiles(neckTattoos);
+    const bodyInk = tattooFiles(bodyTattoos);
+    const allInk = [...headInk, ...bodyInk];
+    const withoutInk: UnifiedPaintState = { ...state, unified: { ...state.unified, tattoos: [] } };
+    for (const [part, ink] of [["head", headInk], ["body", bodyInk]] as const) {
+      const plan = planUnifiedLayers(part, "skin", state, manifest);
+      const files = plan.map(({ file }) => file);
+      expect(files.filter((file) => allInk.includes(file))).toEqual(ink);
+      expect(files.slice(1, 1 + ink.length)).toEqual(ink);
+      for (const { id: layer } of part === "body" ? state.unified.layers : []) {
+        expect(files.indexOf(listed(manifest.clothingLayers, layer).file)).toBeGreaterThan(ink.length);
+      }
+      const [withTattoos, withoutTattoos] = await Promise.all([
+        composePlan(plan), composePlan(planUnifiedLayers(part, "skin", withoutInk, manifest)),
+      ]);
+      expect(withTattoos.data.some((value, i) => value !== withoutTattoos.data[i])).toBe(ink.length > 0);
+    }
+  });
+
+  it.each([
+    { name: "Jeff's 2009 pants and 2008 sleeves on Undertaker", wearer: "2010_Taker", mesh: "jeff_hardy_pants_2009", layer: "jeff_hardy_sleeves_2008", attachments: 2 },
+    { name: "Undertaker's 2009 tights on the male base", layer: "undertaker_tights_2009", attachments: 0 },
+    { name: "Undertaker's 2008 tights on the male base", layer: "undertaker_tights_2008", attachments: 0 },
+    { name: "Eve's dress on the male base", mesh: "eve_dress_2010", attachments: 1 },
+  ])("assembles $name with a closed collar", async ({ name, wearer, mesh, layer, attachments }) => {
+    const state = wearer ? presetPaint(wearer) : { skin: null, eyeColor: null, hairColor: "#4a2f1d", inkOver: false, unified: newUnifiedState() };
+    state.unified.layers = layer ? [{ id: layer, color: null }] : [];
+    state.unified.meshes = mesh ? [{ id: mesh, color: null }] : [];
+    expectPilotRig(assemblePreset(state.unified), 71, attachments, name);
+    if (layer) {
+      const files = planUnifiedLayers("body", "skin", state, manifest);
+      expect(files.map(({ file }) => file)).toContain(listed(manifest.clothingLayers, layer).file);
+      const [withClothing, withoutClothing] = await Promise.all([
+        composePlan(files),
+        composePlan(planUnifiedLayers("body", "skin", { ...state, unified: { ...state.unified, layers: [] } }, manifest)),
+      ]);
+      expectOpaqueTexture(withClothing);
+      expect(withClothing.data.some((value, i) => value !== withoutClothing.data[i])).toBe(true);
     }
   });
 
