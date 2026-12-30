@@ -19,6 +19,7 @@ import "../registerLoaders";
 // Side-effect imports: features the scene uses that the classes above don't pull in themselves.
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import "@babylonjs/core/Animations/animatable";
+import "@babylonjs/core/Culling/ray";
 
 export const CAMERA_HOME = new Vector3(0, 0.9, 0);
 const GROUND_SIZE = 16;
@@ -28,6 +29,10 @@ export interface Viewer {
   scene: Scene;
   camera: ArcRotateCamera;
   shadows: ShadowGenerator;
+  hemi: HemisphericLight;
+  sun: DirectionalLight;
+  clayHemi: HemisphericLight;
+  frontClayLight: DirectionalLight;
   loadContainer(url: string): Promise<AssetContainer>;
   /** Stops rendering and frees the engine, scene and GPU resources. */
   dispose(): void;
@@ -50,7 +55,7 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
   const camera = new ArcRotateCamera("camera", Math.PI / 2, 1.25, 4.4, CAMERA_HOME.clone(), scene);
   camera.attachControl(canvas, true);
   camera.minZ = 0.05;
-  camera.lowerRadiusLimit = 0.8;
+  camera.lowerRadiusLimit = 0.35;
   camera.upperRadiusLimit = 25;
   camera.wheelDeltaPercentage = 0.01;
   camera.pinchDeltaPercentage = 0.01;
@@ -66,6 +71,19 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
   sun.intensity = 1.8;
   sun.shadowMinZ = 1;
   sun.shadowMaxZ = 30;
+
+  // Soft studio lighting used for the flat clay view (follows the camera).
+  const clayHemi = new HemisphericLight("clayHemi", new Vector3(0, 1, 0), scene);
+  clayHemi.intensity = 0.38;
+  clayHemi.groundColor = new Color3(0.7, 0.7, 0.7);
+  clayHemi.specular = Color3.Black();
+  clayHemi.setEnabled(false);
+
+  const frontClayLight = new DirectionalLight("frontClay", Vector3.Forward(), scene);
+  frontClayLight.intensity = 0.75;
+  frontClayLight.diffuse = Color3.White();
+  frontClayLight.specular = Color3.Black();
+  frontClayLight.setEnabled(false);
 
   const shadows = new ShadowGenerator(2048, sun);
   shadows.usePercentageCloserFiltering = true;
@@ -86,6 +104,10 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
     scene,
     camera,
     shadows,
+    hemi,
+    sun,
+    clayHemi,
+    frontClayLight,
     dispose() {
       observer.disconnect();
       window.removeEventListener("resize", resize);

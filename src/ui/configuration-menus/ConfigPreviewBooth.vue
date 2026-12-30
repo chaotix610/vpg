@@ -195,9 +195,23 @@ const hostClasses = computed(() => {
   justify-content: center;
 }
 
+.stage-host--framed-rail .booth-hud--controls {
+  left: 37%;
+  right: 0.6rem;
+  justify-content: center;
+}
+
+.stage-host--fullscreen .booth-hud--controls {
+  left: 1rem;
+  right: 1rem;
+  justify-content: center;
+}
+
 /* Long clip names need the whole width, so they go below the controls. */
 .stage-host--framed-moves .booth-hud--controls ~ .booth-hud--top-left,
-.stage-host--framed-moves-detail .booth-hud--controls ~ .booth-hud--top-left {
+.stage-host--framed-moves-detail .booth-hud--controls ~ .booth-hud--top-left,
+.stage-host--framed-rail .booth-hud--controls ~ .booth-hud--top-left,
+.stage-host--fullscreen .booth-hud--controls ~ .booth-hud--top-left {
   top: 2.8rem;
 }
 

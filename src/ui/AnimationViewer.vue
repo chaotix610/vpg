@@ -15,6 +15,42 @@
     >
       <canvas ref="canvas" class="stage-canvas" />
 
+      <template #hud-controls>
+        <div class="viewer-stage-controls" @mousedown.prevent>
+          <div class="viewer-btn-group" role="group" aria-label="Camera">
+            <button
+              type="button"
+              class="viewer-hud-btn"
+              :aria-pressed="camMode === 'body'"
+              @click="setCamMode('body')"
+            >
+              FULL
+            </button>
+            <button
+              type="button"
+              class="viewer-hud-btn"
+              :aria-pressed="camMode === 'face'"
+              @click="setCamMode('face')"
+            >
+              FACE
+            </button>
+          </div>
+
+          <div class="viewer-btn-group" role="group" aria-label="Shading">
+            <button
+              v-for="v in VIEWS"
+              :key="v.id"
+              type="button"
+              class="viewer-hud-btn"
+              :aria-pressed="viewMode === v.id"
+              @click="setViewMode(v.id)"
+            >
+              {{ v.label }}
+            </button>
+          </div>
+        </div>
+      </template>
+
       <template v-if="vs.clipName" #hud-top-left>
         <span class="booth-pill">{{ vs.clipName }}</span>
       </template>
@@ -169,7 +205,14 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from "vue";
 import { baseName, dirName } from "@/content/animationLibrary";
 import { playMenuCue } from "@/audio/menuAudio";
-import { startAnimationViewer, type AnimationViewerHandle, type ViewerCatalog, type ViewerState } from "@/render/viewer";
+import {
+  startAnimationViewer,
+  type AnimationViewerHandle,
+  type ViewerCamMode,
+  type ViewerCatalog,
+  type ViewerMeshView,
+  type ViewerState,
+} from "@/render/viewer";
 import {
   isMenuDown,
   isMenuUp,
@@ -198,6 +241,13 @@ const JIGGLES = [
   { label: "Light", strength: 0.6 },
   { label: "Normal", strength: 1 },
   { label: "Strong", strength: 1.4 },
+];
+const VIEWS: ReadonlyArray<{ id: ViewerMeshView; label: string }> = [
+  { id: "tex", label: "TEXTURED" },
+  { id: "texlit", label: "LIT" },
+  { id: "wire", label: "WIRE" },
+  { id: "clay", label: "CLAY" },
+  { id: "claylit", label: "CLAY LIT" },
 ];
 /** Rows the picker shows at once. Lists run to thousands of clips, so only a window is drawn. */
 const PICKER_ROWS = 11;
@@ -254,6 +304,8 @@ const speedIndex = ref(SPEEDS.indexOf(1));
 const loop = ref(true);
 const follow = ref(true);
 const jiggleIndex = ref(JIGGLES.findIndex((j) => j.strength === 1));
+const camMode = ref<ViewerCamMode>("body");
+const viewMode = ref<ViewerMeshView>("texlit");
 const picker = ref<{ kind: PickerKind; cursor: number; offset: number } | null>(null);
 
 let handle: AnimationViewerHandle | null = null;
@@ -549,6 +601,19 @@ function scrub(event: Event) {
   handle?.seek(Number((event.target as HTMLInputElement).value));
 }
 
+function setCamMode(mode: ViewerCamMode) {
+  camMode.value = mode;
+  handle?.setCamMode(mode);
+  playMenuCue("toggle");
+}
+
+function setViewMode(mode: ViewerMeshView) {
+  if (viewMode.value === mode) return;
+  viewMode.value = mode;
+  handle?.setViewMode(mode);
+  playMenuCue("toggle");
+}
+
 // ------------------------------------------------------------ search field
 
 function searchInput(): HTMLInputElement | null {
@@ -698,6 +763,8 @@ onMounted(() => {
     loop: loop.value,
     follow: follow.value,
     jiggle: JIGGLES[jiggleIndex.value].strength,
+    camMode: camMode.value,
+    viewMode: viewMode.value,
   });
   void handle.ready.then((cat) => {
     if (!cat) return;
@@ -743,7 +810,42 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* ----------------------------------------------------------- Booth HUD pills */
+/* ----------------------------------------------------------- Booth HUD controls & pills */
+
+.viewer-stage-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.viewer-btn-group {
+  display: inline-flex;
+  border: 1px solid rgba(208, 172, 255, 0.45);
+  background: rgba(12, 8, 30, 0.84);
+}
+
+.viewer-hud-btn {
+  padding: 0.24rem 0.56rem;
+  border: 0;
+  border-right: 1px solid rgba(208, 172, 255, 0.28);
+  background: transparent;
+  color: #d6c5f5;
+  font-family: var(--vpg-font-pixel);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.viewer-hud-btn:last-child {
+  border-right: 0;
+}
+
+.viewer-hud-btn[aria-pressed="true"] {
+  background: var(--vpg-cfg-accent-lime);
+  color: var(--vpg-cfg-text-active);
+}
 
 .booth-pill {
   padding: 0.14rem 0.44rem;

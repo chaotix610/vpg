@@ -274,6 +274,7 @@ export class VpgCharacterRig implements RigTarget {
   private heightScale = 1;
   private visible = true;
   private meshView: MeshView = "texture";
+  private unlit = false;
   private buildTicket = 0;
   private shadows: ShadowGenerator | null;
 
@@ -496,23 +497,26 @@ export class VpgCharacterRig implements RigTarget {
     this.rootNode.position.y = this.groundLift * scale;
   }
 
-  setAppearance(options: { visible?: boolean; view?: MeshView }): void {
+  setAppearance(options: { visible?: boolean; view?: MeshView; unlit?: boolean }): void {
     if (options.visible !== undefined) this.visible = options.visible;
     if (options.view !== undefined) this.meshView = options.view;
+    if (options.unlit !== undefined) this.unlit = options.unlit;
     for (const part of this.parts) this.applyAppearance(part);
   }
 
   private applyAppearance({ mesh, material, texture, cutOut }: (typeof this.parts)[number]): void {
     const textured = this.meshView === "texture";
     const wire = this.meshView === "wireframe";
+    const unlitTex = textured && this.unlit;
     // Eyelashes and painted caps have their shape in their picture.
     mesh.isVisible = this.visible && (textured || !cutOut);
     // The HD parts' vertex colours even out painted skin, so they belong to the texture.
     mesh.useVertexColors = textured;
     material.diffuseTexture = textured ? texture : null;
     material.diffuseColor = textured ? WHITE : wire ? BLACK : CLAY_COLOR;
-    material.emissiveColor = wire ? WIRE_COLOR : BLACK;
-    material.disableLighting = wire;
+    material.emissiveTexture = unlitTex ? texture : null;
+    material.emissiveColor = wire ? WIRE_COLOR : unlitTex ? WHITE : BLACK;
+    material.disableLighting = wire || unlitTex;
     material.wireframe = wire;
   }
 

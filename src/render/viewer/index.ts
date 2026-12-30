@@ -1,5 +1,11 @@
+import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
+import type { Material } from "@babylonjs/core/Materials/material";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import type { BaseTexture } from "@babylonjs/core/Materials/Textures/baseTexture";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { ANIM_DIR, CHAR_DIR, dirName, encodePath, naturalSort, resolveAssets } from "@/content/animationLibrary";
 import { loadBundledWrestler, loadCreatorCatalog, loadCreatorManifest } from "@/content/characterCatalog";
 import { CharacterLookBook, heightScaleFor } from "@/content/characterLook";
@@ -45,12 +51,17 @@ export interface ViewerState {
   fps: number;
 }
 
+export type ViewerCamMode = "body" | "face";
+export type ViewerMeshView = "tex" | "texlit" | "wire" | "clay" | "claylit";
+
 export interface PlaybackOptions {
   speed: number;
   loop: boolean;
   follow: boolean;
   /** Strength of the breast movement: 0 is off, 1 is normal. */
   jiggle: number;
+  camMode?: ViewerCamMode;
+  viewMode?: ViewerMeshView;
 }
 
 export interface AnimationViewerHandle {
@@ -68,6 +79,8 @@ export interface AnimationViewerHandle {
   setLoop(loop: boolean): void;
   setFollow(follow: boolean): void;
   setJiggle(strength: number): void;
+  setCamMode(mode: ViewerCamMode): void;
+  setViewMode(mode: ViewerMeshView): void;
   /** Orbits the camera, in radians. */
   orbit(alpha: number, beta: number): void;
   /** Scales the camera distance; below 1 moves in. */
@@ -90,7 +103,11 @@ export function startAnimationViewer(
   onState: (state: ViewerState) => void,
   options: PlaybackOptions,
 ): AnimationViewerHandle {
-  const playback = { ...options };
+  const playback = {
+    ...options,
+    camMode: options.camMode ?? ("body" as ViewerCamMode),
+    viewMode: options.viewMode ?? ("texlit" as ViewerMeshView),
+  };
   const state = {
     disposed: false,
     assetBase: "",
@@ -120,10 +137,170 @@ export function startAnimationViewer(
   };
 
   const viewer = createViewer(canvas);
-  const { scene, camera, shadows } = viewer;
+  const { scene, camera, shadows, hemi, sun, clayHemi, frontClayLight } = viewer;
   // The pad's bindings drive the camera instead (C buttons); Babylon's own arrow
   // keys would otherwise spin it while the menu cursor moves.
   camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
+
+  // -------------------------------------------------------------- shading & camera framing
+
+  interface OriginalMeshLook {
+    mat: Material | null;
+    useVertexColors: boolean;
+  }
+
+  interface OriginalMatLook {
+    unlit?: boolean;
+    disableLighting?: boolean;
+    emissiveTexture?: BaseTexture | null;
+    emissiveColor?: Color3;
+  }
+
+  const originalMeshLooks = new WeakMap<AbstractMesh, OriginalMeshLook>();
+  const originalMatLooks = new WeakMap<Material, OriginalMatLook>();
+  const clayMats = new WeakMap<Material, StandardMaterial>();
+
+  const wireMat = new StandardMaterial("viewerWire", scene);
+  wireMat.wireframe = true;
+  wireMat.disableLighting = true;
+  wireMat.emissiveColor = new Color3(0.72, 0.92, 1);
+  wireMat.backFaceCulling = false;
+
+  function clayOf(mat: Material | null): StandardMaterial {
+    if (!mat) return wireMat;
+    const existing = clayMats.get(mat);
+    if (existing) return existing;
+    const c = new StandardMaterial("viewerClay", scene);
+    c.diffuseColor = new Color3(0.76, 0.64, 0.56);
+    c.specularColor = new Color3(0.06, 0.06, 0.06);
+    c.specularPower = 24;
+    c.backFaceCulling = mat.backFaceCulling;
+    c.twoSidedLighting = true;
+    c.sideOrientation = mat.sideOrientation;
+    if (mat instanceof PBRMaterial && mat.transparencyMode && mat.albedoTexture) {
+      c.opacityTexture = mat.albedoTexture;
+      c.transparencyMode = 1;
+      c.alphaCutOff = mat.transparencyMode === 1 ? mat.alphaCutOff : 0.25;
+    } else if (mat instanceof StandardMaterial && mat.diffuseTexture && mat.useAlphaFromDiffuseTexture) {
+      c.opacityTexture = mat.diffuseTexture;
+      c.transparencyMode = 1;
+      c.alphaCutOff = 0.25;
+    }
+    clayMats.set(mat, c);
+    mat.onDisposeObservable.add(() => c.dispose());
+    return c;
+  }
+
+  function applyViewMode() {
+    const mode = playback.viewMode;
+    const lit = mode === "texlit";
+    const clay = mode === "clay" || mode === "claylit";
+
+    // Lighting setup matches Creator2Stage while keeping the reference floor grid visible.
+    hemi.setEnabled(mode !== "clay");
+    hemi.intensity = mode === "claylit" ? 0.42 : 0.6;
+    sun.setEnabled(lit || mode === "claylit");
+    sun.intensity = mode === "claylit" ? 0.85 : 1.8;
+    clayHemi.setEnabled(mode === "clay");
+    frontClayLight.setEnabled(mode === "clay");
+
+    if (state.customChar) {
+      state.customChar.rig.setAppearance({
+        view: mode === "wire" ? "wireframe" : clay ? "clay" : "texture",
+        unlit: mode === "tex",
+      });
+    }
+
+    if (state.char) {
+      for (const m of state.char.container.materials) {
+        let orig = originalMatLooks.get(m);
+        if (!orig) {
+          if (m instanceof PBRMaterial) {
+            orig = { unlit: m.unlit };
+          } else if (m instanceof StandardMaterial) {
+            orig = {
+              disableLighting: m.disableLighting,
+              emissiveTexture: m.emissiveTexture,
+              emissiveColor: m.emissiveColor.clone(),
+            };
+          } else {
+            orig = {};
+          }
+          originalMatLooks.set(m, orig);
+        }
+        if (m instanceof PBRMaterial) {
+          m.unlit = mode === "tex" ? true : (orig.unlit ?? false);
+        } else if (m instanceof StandardMaterial) {
+          if (mode === "tex") {
+            m.disableLighting = true;
+            m.emissiveTexture = m.diffuseTexture;
+            m.emissiveColor = m.diffuseTexture ? Color3.White() : m.diffuseColor.clone();
+          } else {
+            m.disableLighting = orig.disableLighting ?? false;
+            m.emissiveTexture = orig.emissiveTexture ?? null;
+            if (orig.emissiveColor) m.emissiveColor.copyFrom(orig.emissiveColor);
+          }
+        }
+      }
+      for (const mesh of state.char.container.meshes) {
+        if (mesh.getTotalVertices() === 0) continue;
+        let orig = originalMeshLooks.get(mesh);
+        if (!orig) {
+          orig = { mat: mesh.material, useVertexColors: mesh.useVertexColors };
+          originalMeshLooks.set(mesh, orig);
+        }
+        mesh.material = clay ? clayOf(orig.mat) : mode === "wire" ? wireMat : orig.mat;
+        mesh.useVertexColors = orig.useVertexColors && (lit || mode === "tex");
+      }
+    }
+  }
+
+  function faceTargetPosition(out: Vector3): boolean {
+    const rig = activeRig();
+    if (!rig) return false;
+    const head = rig.nodes.get("head");
+    if (head) {
+      head.computeWorldMatrix(true);
+      const p = head.getAbsolutePosition();
+      out.set(p.x, p.y + 0.08, p.z);
+      return true;
+    }
+    const neck = rig.nodes.get("neck_01");
+    if (neck) {
+      neck.computeWorldMatrix(true);
+      const p = neck.getAbsolutePosition();
+      out.set(p.x, p.y + 0.18, p.z);
+      return true;
+    }
+    return false;
+  }
+
+  function bodyTargetPosition(out: Vector3): void {
+    const pelvis = activeRig()?.nodes.get("pelvis");
+    if (pelvis) {
+      pelvis.computeWorldMatrix(true);
+      const p = pelvis.getAbsolutePosition();
+      out.set(p.x, CAMERA_HOME.y, p.z);
+      return;
+    }
+    out.copyFrom(CAMERA_HOME);
+  }
+
+  function frameCamera() {
+    if (playback.camMode === "face") {
+      if (!faceTargetPosition(camera.target)) {
+        camera.target.set(CAMERA_HOME.x, CAMERA_HOME.y + 0.65, CAMERA_HOME.z);
+      }
+      camera.beta = 1.45;
+      camera.radius = 0.95;
+    } else {
+      bodyTargetPosition(camera.target);
+      camera.beta = 1.25;
+      camera.radius = 4.4;
+    }
+  }
+
+  applyViewMode();
 
   function emit() {
     if (state.disposed) return;
@@ -218,6 +395,8 @@ export function startAnimationViewer(
       state.clipFrame = null;
       applyClip();
       if (carried) restoreTime(carried);
+      applyViewMode();
+      if (playback.camMode === "face") frameCamera();
       setStatus(describe());
     } catch (err) {
       if (!state.disposed && token === charToken) setStatus(`Couldn't load ${file}: ${errorText(err)}`, true);
@@ -333,17 +512,28 @@ export function startAnimationViewer(
 
   const followTarget = new Vector3();
   scene.onBeforeRenderObservable.add(() => {
+    if (playback.viewMode === "clay") {
+      frontClayLight.direction = camera.getForwardRay().direction;
+    }
     const playing = !!state.group?.isPlaying;
     const paused = !playing && !!state.group?.isStarted;
     // On the clip's clock: slow motion slows the bounce down too and a pause holds it. After the
     // last frame of a clip that does not loop, it swings out.
     state.breasts?.update(paused ? stepped : (viewer.engine.getDeltaTime() / 1000) * playback.speed);
     stepped = 0;
-    const pelvis = activeRig()?.nodes.get("pelvis");
-    if (playback.follow && pelvis && state.group) {
-      const p = pelvis.getAbsolutePosition();
-      followTarget.set(p.x, CAMERA_HOME.y, p.z);
-      Vector3.LerpToRef(camera.target, followTarget, 0.08, camera.target);
+    if (playback.follow && state.group) {
+      if (playback.camMode === "face") {
+        if (faceTargetPosition(followTarget)) {
+          Vector3.LerpToRef(camera.target, followTarget, 0.14, camera.target);
+        }
+      } else {
+        const pelvis = activeRig()?.nodes.get("pelvis");
+        if (pelvis) {
+          const p = pelvis.getAbsolutePosition();
+          followTarget.set(p.x, CAMERA_HOME.y, p.z);
+          Vector3.LerpToRef(camera.target, followTarget, 0.08, camera.target);
+        }
+      }
     }
     if (playing) emit();
   });
@@ -421,11 +611,27 @@ export function startAnimationViewer(
     },
     setFollow(follow) {
       playback.follow = follow;
-      if (!follow) camera.target.copyFrom(CAMERA_HOME);
+      if (!follow) {
+        if (playback.camMode === "face") {
+          if (!faceTargetPosition(camera.target)) {
+            camera.target.set(CAMERA_HOME.x, CAMERA_HOME.y + 0.65, CAMERA_HOME.z);
+          }
+        } else {
+          camera.target.copyFrom(CAMERA_HOME);
+        }
+      }
     },
     setJiggle(strength) {
       playback.jiggle = strength;
       if (state.breasts) state.breasts.strength = strength;
+    },
+    setCamMode(mode) {
+      playback.camMode = mode;
+      frameCamera();
+    },
+    setViewMode(mode) {
+      playback.viewMode = mode;
+      applyViewMode();
     },
     orbit(alpha, beta) {
       camera.alpha += alpha;
