@@ -4,18 +4,20 @@ import { readGlbMeshes } from "@/content/glbReader";
 import { BREAST_BONES, BREAST_PARENT } from "@/content/vpgFemaleRig";
 import { VPG_RIG_TEMPLATE } from "@/content/vpgRigTemplate";
 
-const DIR = "public/assets/characters/models/HD_Characters/";
+const DIR = "public/assets/characters/models/";
 const MALES = [
-  "Chris_Jericho.glb",
-  "Christian.glb",
-  "Edge.glb",
-  "HHH.glb",
-  "JBL.glb",
-  "Jeff_Hardy.glb",
-  "Matt_Hardy.glb",
+  "HD_Characters/Chris_Jericho.glb",
+  "HD_Characters/Christian.glb",
+  "HD_Characters/Edge.glb",
+  "HD_Characters/HHH.glb",
+  "HD_Characters/JBL.glb",
+  "HD_Characters/Jeff_Hardy.glb",
+  "HD_Characters/Matt_Hardy.glb",
   "Undertaker.glb",
+  "Undertaker-highpoly.glb",
+  "jeff-hardy-highpoly.glb",
 ];
-const FEMALE = "Stephanie_McMahon.glb";
+const FEMALE = "HD_Characters/Stephanie_McMahon.glb";
 
 interface Node {
   name: string;

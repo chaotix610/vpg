@@ -43,7 +43,6 @@ import time
 from collections import deque
 from pathlib import Path
 
-import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -433,9 +432,29 @@ def ensure_zero_flipped_tris(
 # Main Option-A Progressive Laplacian Sculpt Pipeline
 # ---------------------------------------------------------------------------
 
-def sculpt_head_in_blender(target_glb: Path, character_id: str, label: str):
+def region_deltas(bh_raw, base_lm, skin_deltas):
+    regions = base_fit.classify_head_regions(bh_raw, base_lm)
+    region_stats = {}
+    for rname, rmask in regions.items():
+        if int(rmask.sum()) == 0:
+            continue
+        d = skin_deltas[rmask] * 1000.0
+        mags = np.linalg.norm(d, axis=1)
+        x_sign = np.where(bh_raw[rmask, 0] >= 0, 1.0, -1.0)
+        dx_out = d[:, 0] * x_sign
+        region_stats[rname] = {
+            "vertexCount": int(rmask.sum()),
+            "meanDeltaMm": [round(float(v), 2) for v in d.mean(axis=0)],
+            "meanWidthExpandMm": round(float(dx_out.mean()), 2),
+            "maxAbsMm": [round(float(v), 2) for v in np.abs(d).max(axis=0)],
+            "rmsMm": round(float(np.sqrt((mags ** 2).mean())), 2),
+            "p95MagMm": round(float(np.percentile(mags, 95)), 2),
+        }
+    return region_stats
+
+
+def sculpt_head_in_blender(target_glb: Path, character_id: str, label: str, *, write=True):
     t0 = time.time()
-    bpy.ops.wm.read_factory_settings(use_empty=True)
 
     manifest = json.loads((UNIFIED / "manifest.json").read_text())
     collar_h_raw = set(manifest["neckCollar"]["headVertexIndices"])
@@ -931,28 +950,12 @@ def sculpt_head_in_blender(target_glb: Path, character_id: str, label: str):
             "Head": [round(float(v), 6) for v in head_bone_delta],
         },
     }
-    morph_out.write_text(json.dumps(morph_doc))
-    print(f"Saved Option-A exact head morph: {morph_out} ({len(all_deltas)} verts)")
+    if write:
+        morph_out.write_text(json.dumps(morph_doc))
+        print(f"Saved Option-A exact head morph: {morph_out} ({len(all_deltas)} verts)")
 
     # Export per-region vertex-delta calibration analysis JSON
-    regions = base_fit.classify_head_regions(bh_raw, base_lm)
-    region_stats = {}
-    for rname, rmask in regions.items():
-        if int(rmask.sum()) == 0:
-            continue
-        d = skin_deltas[rmask] * 1000.0
-        mags = np.linalg.norm(d, axis=1)
-        x_sign = np.where(bh_raw[rmask, 0] >= 0, 1.0, -1.0)
-        dx_out = d[:, 0] * x_sign
-        region_stats[rname] = {
-            "vertexCount": int(rmask.sum()),
-            "meanDeltaMm": [round(float(v), 2) for v in d.mean(axis=0)],
-            "meanWidthExpandMm": round(float(dx_out.mean()), 2),
-            "maxAbsMm": [round(float(v), 2) for v in np.abs(d).max(axis=0)],
-            "rmsMm": round(float(np.sqrt((mags ** 2).mean())), 2),
-            "p95MagMm": round(float(np.percentile(mags, 95)), 2),
-        }
-
+    region_stats = region_deltas(bh_raw, base_lm, skin_deltas)
     lm_report = {}
     for k in sorted(base_lm.keys()):
         if k.endswith("_r"):
@@ -1001,16 +1004,30 @@ def sculpt_head_in_blender(target_glb: Path, character_id: str, label: str):
         },
         "teethDeltaMm": [round(float(v * 1000), 2) for v in (teeth_target_c - bt_c)],
     }
-    analysis_path.write_text(json.dumps(analysis_doc, indent=2))
-    print(f"Saved calibration analysis: {analysis_path}")
+    if write:
+        analysis_path.write_text(json.dumps(analysis_doc, indent=2))
+        print(f"Saved calibration analysis: {analysis_path}")
 
     return {
+        # The full-body solve reuses the detached facial fit in memory. Never
+        # publish an intermediate, stationary collar over a moving one.
+        "surface": bvh_clean,
+        "facial_vertices": np.array(ho_to_full)[front_ho],
+        "neck_vertices": np.array(sorted(neck_verts - neck_seam_full)),
+        "eye_columns": np.array(ho_to_full)[eye_triples_l + eye_triples_r],
+        "eye_targets": np.array([eye_r2_target[v] for v, _, _ in eye_triples_l + eye_triples_r])
+            if eye_r2_target else None,
+        "mouth_columns": np.array(ho_to_full)[mouth_triples],
+        "skin_map": bh_r2w,
+        "landmarks": base_lm,
+        "shift": shift,
         "bh_raw": bh_raw,
         "bh_fitted": bh_fitted,
         "bh_idx": bh_idx,
         "be_raw": be_raw,
         "be_fitted": be_fitted,
         "be_idx": be_idx,
+        "bt_raw": bt_raw,
         "bt_fitted": bt_fitted,
         "bt_idx": bt_idx,
         "th_al": th_al,

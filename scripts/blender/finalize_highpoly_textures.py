@@ -15,6 +15,7 @@ Also writes /tmp/hp_rebake/contact_sheet.png for visual QA.
 
 from __future__ import annotations
 
+import argparse
 from collections import deque
 from pathlib import Path
 
@@ -582,7 +583,12 @@ def make_contact_sheet() -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--faces-only", action="store_true", help="Refresh faces, facial hair and hairlines after ortho projection")
+    args = parser.parse_args()
     build_faces_hairlines_facial_hair()
+    if args.faces_only:
+        return
     build_tattoos()
     build_clothing_layers()
     make_contact_sheet()

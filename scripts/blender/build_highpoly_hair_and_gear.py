@@ -85,9 +85,11 @@ def upscale_images_4x(obj, prefix: str) -> None:
     print(f"  [{prefix}] {res.stdout.strip()}")
 
     for img, _, dst_p in to_upscale:
-        img.filepath = str(dst_p)
-        img.reload()
-        img.pack()
+        # A packed GLB image can reload its original bytes instead of the PNG.
+        upscaled = bpy.data.images.load(str(dst_p), check_existing=False)
+        upscaled.colorspace_settings.name = img.colorspace_settings.name
+        upscaled.pack()
+        img.user_remap(upscaled)
 
 
 def weighted_k4_delta(query_pts: np.ndarray, base_pts: np.ndarray, base_deltas: np.ndarray) -> np.ndarray:
@@ -264,12 +266,22 @@ def build_highpoly_hairs(bh_raw: np.ndarray) -> None:
 
         # Fixed-point inverse warp from morphed head space -> neutral base_head.glb rest space (glTF Y-up)
         v_morphed = np.array([[v.co.x, v.co.z, -v.co.y] for v in hair_obj.data.vertices], dtype=np.float64)
-        v_rest = v_morphed.copy()
+        # Start near the original scalp instead of querying the rest mesh
+        # from above the crown after the full-body height change. Keep each
+        # vertex's best iterate when its four nearest neighbours change.
+        v_rest = v_morphed + np.array(analysis.get("projectionOffsetMeters", (0, 0, 0)))
+        best = v_rest.copy()
+        best_error = np.full(len(best), np.inf)
         for it in range(24):
             d_est = weighted_k4_delta(v_rest, bh_raw, skin_deltas)
             v_next = v_morphed - d_est
+            error = np.linalg.norm(v_next - v_rest, axis=1)
+            better = error < best_error
+            best[better] = v_rest[better]
+            best_error[better] = error[better]
             omega = 0.55 if it < 16 else 0.35
             v_rest = (1.0 - omega) * v_rest + omega * v_next
+        v_rest = best
         # Round-trip verification matching Creator 2 runtime `bindMeshToSurface + deformBoundMesh`
         v_check = v_rest + weighted_k4_delta(v_rest, bh_raw, skin_deltas)
         rt_err_mm = np.linalg.norm(v_check - v_morphed, axis=1) * 1000.0
@@ -404,7 +416,8 @@ def main() -> None:
     base_meshes, _ = base_fit.load_glb_meshes(UNIFIED / "base_head.glb")
     bh_raw, _ = base_meshes["UnifiedHead"]
     build_highpoly_hairs(bh_raw)
-    build_highpoly_gear()
+    if "--hair-only" not in sys.argv:
+        build_highpoly_gear()
     print("\nHIGHPOLY_HAIR_AND_GEAR_DONE")
 
 

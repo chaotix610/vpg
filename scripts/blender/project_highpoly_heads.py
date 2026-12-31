@@ -139,17 +139,25 @@ def render_views() -> None:
     import rebake_highpoly_assets as rebake
 
     base_meshes, _ = base_fit.load_glb_meshes(UNIFIED / "base_head.glb")
-    bh_raw, _ = base_meshes["UnifiedHead"]
+    bh_raw, bh_idx = base_meshes["UnifiedHead"]
+    rebake.bake_head_island_masks(bh_raw, bh_idx)
 
     for slug, glb_path, keep_objs in CHAR_SPECS:
         analysis = json.loads((ANALYSIS_DIR / f"{slug}_head_delta_analysis.json").read_text())
+        # Rigid translation into the face-local frame used by the cameras,
+        # XYZ map and layer masks. Apply it to both meshes, never to the rig.
+        dx, dy, dz = analysis.get("projectionOffsetMeters", (0, 0, 0))
         shift = analysis["alignmentShiftMeters"]
         x_bias = float(analysis.get("targetXBiasMeters", 0.0))
-        rigid_delta = Vector((float(shift[0]) - x_bias, -float(shift[2]), float(shift[1])))
+        rigid_delta = Vector((shift[0] + dx - x_bias, -shift[2] - dz, shift[1] + dy))
 
         # 1. Bake morphed UnifiedHead 3D normal map
         rebake.clear_scene()
         head = rebake.load_morphed_unified_head(slug, bh_raw)
+        head.location += Vector((dx, -dz, dy))
+        bpy.context.view_layer.update()
+        rebake.bake_xyz_map(head, OUT / f"{slug}_hp_xyz_map.png",
+                            (-0.15, 0.15), (-0.15, 0.15), (1.45, 1.80))
         _bake_normal_map(head, OUT / f"{slug}_hp_nrm_map.png")
 
         # 2. Load aligned high-poly skin + neck meshes and render 3 ortho Emission views

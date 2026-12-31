@@ -39,27 +39,7 @@
     }
   ],
   "sliders": {
-    "muscleDefinition": 25,
-    "height": 28,
-    "neckHeight": 14,
-    "neckWidth": 8,
-    "neckDepth": 6,
-    "chestHeight": 6,
-    "chestWidth": -4,
-    "chestDepth": 0,
-    "shouldersHeight": 1,
-    "shouldersWidth": -8,
-    "shouldersDepth": -8,
-    "abdomenHeight": 4,
-    "abdomenWidth": -6,
-    "abdomenDepth": -4,
-    "waistWidth": -6,
-    "waistDepth": -4,
-    "armsHeight": -10,
-    "armsWidth": -2,
-    "armsDepth": -2,
-    "legsHeight": 12,
-    "legsWidth": 10,
-    "legsDepth": 12
-  }
+    "muscleDefinition": 25
+  },
+  "bodyMorph": "jeff_hardy_exact"
 }

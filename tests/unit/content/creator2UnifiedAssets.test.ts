@@ -134,6 +134,23 @@ function expectPilotRig(rig: UnifiedAssembledRig, boneCount: number, attachmentC
   }
 }
 
+/** Signed area on each rest triangle's plane. A zero also catches a collapsed face. */
+function expectOrientation(rest: Float32Array, fitted: Float32Array, indices: Uint16Array, label: string) {
+  const normal = (p: Float32Array, a: number, b: number, c: number) => {
+    const x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2];
+    const u = p[c] - p[a], v = p[c + 1] - p[a + 1], w = p[c + 2] - p[a + 2];
+    return [y * w - z * v, z * u - x * w, x * v - y * u];
+  };
+  const bad = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = 3 * indices[i], b = 3 * indices[i + 1], c = 3 * indices[i + 2];
+    const [x, y, z] = normal(rest, a, b, c);
+    const [u, v, w] = normal(fitted, a, b, c);
+    if (!(x * u + y * v + z * w > 0)) bad.push(i / 3);
+  }
+  expect(bad, label).toEqual([]);
+}
+
 function expectOpaqueTexture({ w, h, data, alpha }: Awaited<ReturnType<typeof composePlan>>) {
   expect([w, h, alpha]).toEqual([UNIFIED_CANVAS, UNIFIED_CANVAS, "OPAQUE"]);
   expect(data).toHaveLength(w * h * 4);
@@ -244,6 +261,53 @@ describe("HD Character Creator 2 unified assets", () => {
       expect(height, id).toBeGreaterThan(previousHeight);
       previousHeight = height;
     }
+  });
+
+  it.each([
+    ["2010_Taker", "undertaker_exact"],
+    ["2010_Jeff", "jeff_hardy_exact"],
+  ])("fits %s with a shared moving collar, fitted joints and no inverted triangles", (id, morph) => {
+    const { unified: state } = presetPaint(id);
+    expect(state).toMatchObject({ bodyMorph: morph, headMorph: morph, bodyAmount: 1, headAmount: 1 });
+    expect(UNIFIED_SLIDER_KEYS.filter(key => state.sliders[key] !== 0)).toEqual(["muscleDefinition"]);
+    const bd = readMorph(listed(manifest.bodyMorphs, morph).file);
+    const hd = readMorph(listed(manifest.headMorphs, morph).file);
+    expect(bd.vertexCount).toBe(skinVertexCount(body));
+    expect(hd.vertexCount).toBe(head.prims.reduce((n, p) => n + p.positions.length / 3, 0));
+    const { bodyVertexIndices: bi, headVertexIndices: hi } = manifest.neckCollar;
+    const raw = (p: Float32Array, delta: ArrayLike<number>) =>
+      applyVertexDeltaMorph(p, Float32Array.from(delta).subarray(0, p.length), 1);
+    // Check the files independently before carryHead can compensate for a mismatched ring.
+    const b = raw(body.prims[0].positions, bd.deltas);
+    const h = raw(head.prims[0].positions, hd.deltas);
+    expect(bi.every(i => bd.deltas[3 * i + 1] > 0.05)).toBe(true);
+    expect(computeNeckCollarMaxGap(b, bi, h, hi)).toBeLessThan(5e-8);
+    const rig = assemblePreset(state);
+    expect(rig.collarGap).toBeLessThan(5e-8);
+    expect(Math.abs(rig.ground)).toBeLessThan(5e-8);
+    for (const [i, part] of [body, head].entries()) {
+      for (const [j, p] of part.prims.entries()) {
+        expectOrientation(p.positions, rig.pieces[i][j].positions, p.indices, `${id} piece ${i} ${p.surface}`);
+      }
+    }
+    for (const name of ["neck_01", "Head"]) expect(hd.boneHeadDeltas?.[name]).toEqual(bd.boneHeadDeltas?.[name]);
+    for (const name of ["spine_03", "neck_01", "Head", "upperarm_l", "hand_r", "calf_l", "foot_r"]) {
+      const delta = bd.boneHeadDeltas?.[name];
+      expect(delta, name).toBeDefined();
+      const fitted = rig.bones[VPG2_INDEX[name]].head;
+      for (let k = 0; k < 3; k++) expect(fitted[k]).toBeCloseTo(body.joints[name][k] + delta![k], 6);
+    }
+  });
+
+  it.each([
+    ["2010_Taker", "2010_Jeff"], ["2010_Jeff", "2010_Taker"],
+  ])("moves the %s collar with the %s head through neck edits", (wearer, donor) => {
+    const state = presetPaint(wearer).unified;
+    state.headMorph = presetPaint(donor).unified.headMorph;
+    Object.assign(state.sliders, { neckHeight: 45, neckWidth: -20, neckDepth: 20 });
+    const rig = assemblePreset(state);
+    expect(rig.collarGap).toBeLessThan(5e-8);
+    expect(Math.abs(rig.ground)).toBeLessThan(5e-8);
   });
 
   it.each(pilots)("composites the $id body, head, eyes and teeth from shipped PNGs", async ({ id }) => {

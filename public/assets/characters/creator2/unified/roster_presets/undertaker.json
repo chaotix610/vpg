@@ -49,27 +49,7 @@
     }
   ],
   "sliders": {
-    "muscleDefinition": 10,
-    "height": 48,
-    "neckHeight": 16,
-    "neckWidth": 30,
-    "neckDepth": 22,
-    "chestHeight": 20,
-    "chestWidth": 40,
-    "chestDepth": 36,
-    "shouldersHeight": 38,
-    "shouldersWidth": 26,
-    "shouldersDepth": 28,
-    "abdomenHeight": -9,
-    "abdomenWidth": 40,
-    "abdomenDepth": 26,
-    "waistWidth": 30,
-    "waistDepth": 14,
-    "armsHeight": -10,
-    "armsWidth": 28,
-    "armsDepth": 26,
-    "legsHeight": 14,
-    "legsWidth": 40,
-    "legsDepth": 34
-  }
+    "muscleDefinition": 10
+  },
+  "bodyMorph": "undertaker_exact"
 }

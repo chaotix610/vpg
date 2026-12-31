@@ -84,6 +84,11 @@ def load_morphed_unified_head(character_id: str, bh_raw: np.ndarray):
     head.select_set(True)
     bpy.context.view_layer.objects.active = head
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    # Otherwise the dependency graph reapplies the imported Basis shape key
+    # during baking and BVH construction, silently undoing the fit.
+    head.shape_key_clear()
+    if head.data.has_custom_normals:
+        bpy.ops.mesh.customdata_custom_splitnormals_clear()
 
     # KDTree in glTF Y-up space to match every Blender vertex (including UV splits) exactly to bh_raw
     kd = KDTree(n_skin)
@@ -103,6 +108,11 @@ def load_morphed_unified_head(character_id: str, bh_raw: np.ndarray):
         v.co.y += float(-dz)
         v.co.z += float(dy)
     head.data.update()
+    bpy.context.view_layer.update()
+    evaluated = head.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    top = max(v.co.z for v in evaluated.data.vertices)
+    if abs(top - (bh_raw + skin_deltas)[:, 1].max()) > 1e-5:
+        raise RuntimeError(f"{character_id}: evaluated head does not match the fitted crown")
     assert max_dist < 1e-4, f"Vertex match error too high for {character_id}: {max_dist:.6f} m"
     print(f"  Loaded morphed UnifiedHead ({character_id}): verts={len(head.data.vertices)} max_match={max_dist*1000:.4f} mm")
     return head
