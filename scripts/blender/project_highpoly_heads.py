@@ -109,7 +109,7 @@ def _bake_normal_map(head_obj, out_path: Path) -> None:
     nt.links.new(comb.outputs["Vector"], em.inputs["Color"])
     nt.links.new(em.outputs["Emission"], out_n.inputs["Surface"])
 
-    img = bpy.data.images.new(out_path.stem, width=512, height=512, alpha=False)
+    img = bpy.data.images.new(out_path.stem, width=512, height=512, alpha=False, float_buffer=True)
     tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image = img
     nt.nodes.active = tex
@@ -124,6 +124,9 @@ def _bake_normal_map(head_obj, out_path: Path) -> None:
     bpy.context.view_layer.objects.active = head_obj
     bpy.ops.object.bake(type="EMIT")
 
+    import rebake_highpoly_assets as rebake
+
+    rebake.save_float_map(img, out_path)
     img.filepath_raw = str(out_path)
     img.file_format = "PNG"
     img.save_render(str(out_path))
@@ -141,6 +144,7 @@ def render_views() -> None:
     base_meshes, _ = base_fit.load_glb_meshes(UNIFIED / "base_head.glb")
     bh_raw, bh_idx = base_meshes["UnifiedHead"]
     rebake.bake_head_island_masks(bh_raw, bh_idx)
+    rebake.bake_lid_mask(bh_raw, bh_idx)
 
     for slug, glb_path, keep_objs in CHAR_SPECS:
         analysis = json.loads((ANALYSIS_DIR / f"{slug}_head_delta_analysis.json").read_text())
@@ -234,22 +238,14 @@ def _bilinear_sample_grid(img: "np.ndarray", u: "np.ndarray", v: "np.ndarray") -
     return c0 * (1.0 - ty) + c1 * ty
 
 
-def _decode_srgb(path: Path) -> "np.ndarray":
-    import numpy as np
-    from PIL import Image
-
-    srgb = np.array(Image.open(path).convert("RGB"), dtype=np.float32) / 255.0
-    return np.where(srgb <= 0.04045, srgb / 12.92, ((srgb + 0.055) / 1.055) ** 2.4)
-
-
 def project_views() -> None:
     import numpy as np
-    from PIL import Image
+    from PIL import Image, ImageFilter
 
     cx, cy, cz = CAM_CENTER
     for slug, _, _ in CHAR_SPECS:
-        xyz_lin = _decode_srgb(OUT / f"{slug}_hp_xyz_map.png")
-        nrm_lin = _decode_srgb(OUT / f"{slug}_hp_nrm_map.png")
+        xyz_lin = np.load(OUT / f"{slug}_hp_xyz_map.npy")
+        nrm_lin = np.load(OUT / f"{slug}_hp_nrm_map.npy")
 
         px = xyz_lin[:, :, 0] * 0.30 - 0.15
         pfwd = xyz_lin[:, :, 1] * 0.30 - 0.15
@@ -283,7 +279,12 @@ def project_views() -> None:
             v_img = (0.5 - dz / ORTHO_SCALE) * (RENDER_SIZE - 1)
             in_frame = (u_img >= 0.0) & (u_img <= RENDER_SIZE - 1) & (v_img >= 0.0) & (v_img <= RENDER_SIZE - 1)
 
-            view_rgba = np.array(Image.open(OUT / f"{slug}_ortho_{view_name}.png").convert("RGBA"), dtype=np.float32)
+            # The 128 px source has a 16-256 colour palette. Remove its contour
+            # bands, which are finer than one source pixel (about 6 px here).
+            view = Image.open(OUT / f"{slug}_ortho_{view_name}.png").convert("RGBA")
+            smooth = view.convert("RGB").filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.GaussianBlur(1.6))
+            smooth.putalpha(view.getchannel("A"))
+            view_rgba = np.array(smooth, dtype=np.float32)
             sampled = _bilinear_sample_grid(view_rgba, u_img, v_img)
             samp_rgb = sampled[:, :, :3]
             samp_a = sampled[:, :, 3] / 255.0

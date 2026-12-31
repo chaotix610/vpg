@@ -128,7 +128,25 @@ def _smoothstep(e0: float, e1: float, x):
     return t * t * (3.0 - 2.0 * t)
 
 
-def paint_eyes() -> None:
+def paint_hooded(rgb, lx, lz_up, ly_front):
+    """Darker variant for deep-set eyes: the same iris art under a heavier lid shadow.
+
+    The scans paint a grey sclera under a heavy lid shadow. Leave the shared
+    Realistic eye alone, because other presets wear it too.
+    """
+    import numpy as np
+
+    front = _smoothstep(-0.05, 0.45, ly_front)
+    lid = 0.60 * _smoothstep(-0.10, 0.34, lz_up) * front
+    corners = 0.38 * _smoothstep(0.34, 0.92, np.abs(lx)) * front
+    shade = (1 - lid) * (1 - corners) * 0.80
+    # Reflections stay on top of the shadow
+    glint = np.clip((rgb.min(axis=2) - 226) / 14, 0, 1) * (np.hypot(lx, lz_up) < 0.24)
+    shade = shade * (1 - glint) + 0.92 * glint
+    return rgb * shade[:, :, None]
+
+
+def paint_eyes(hooded_only: bool = False) -> None:
     import numpy as np
     from PIL import Image, ImageFilter
 
@@ -216,6 +234,26 @@ def paint_eyes() -> None:
     total_glint = np.clip(glint + glint2, 0.0, 1.0)
     rgb = rgb * (1.0 - total_glint[:, :, None]) + np.array([242.0, 242.0, 244.0])[None, None, :] * total_glint[:, :, None]
 
+    # Scale the front view so the iris covers 47% of the eyeball instead of 42%
+    grow = 1.13
+    hooded = np.zeros((256, 256, 4), dtype=np.uint8)
+    # The map from surface position to texture is close to linear near the iris.
+    ys, xs = np.nonzero(front)
+    A = np.c_[lx[ys, xs], lz_up[ys, xs], np.ones(len(xs))]
+    near = np.hypot(A[:, 0], A[:, 1]) < 0.5
+    to_uv = np.linalg.lstsq(A[near], np.c_[xs, ys][near], rcond=None)[0]
+    centre = to_uv[2]
+    vv, uu = np.mgrid[0:256, 0:256].astype(np.float32)
+    keep = 1 + (grow - 1) * (1 - _smoothstep(0.50, 0.85, rho))
+    su = np.clip(np.rint(centre[0] + (uu - centre[0]) / keep), 0, 255).astype(int)
+    sv = np.clip(np.rint(centre[1] + (vv - centre[1]) / keep), 0, 255).astype(int)
+    hooded[:, :, :3] = np.clip(paint_hooded(rgb[sv, su], lx, lz_up, ly_front), 0, 255).astype(np.uint8)
+    hooded[:, :, 3] = 255
+    Image.fromarray(hooded).filter(ImageFilter.GaussianBlur(radius=0.5)).save(UNIFIED / "eyes/eye_hooded.png")
+    print(f"Saved {UNIFIED / 'eyes/eye_hooded.png'}")
+    if hooded_only:
+        return
+
     rgba = np.zeros((256, 256, 4), dtype=np.uint8)
     rgba[:, :, :3] = np.clip(rgb, 0.0, 255.0).astype(np.uint8)
     rgba[:, :, 3] = 255
@@ -250,11 +288,12 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--bake-eye-map", action="store_true")
     ap.add_argument("--paint-eyes", action="store_true")
+    ap.add_argument("--hooded-only", action="store_true", help="With --paint-eyes: write only eyes/eye_hooded.png")
     args = ap.parse_args(argv)
     if args.bake_eye_map:
         bake_eye_map()
     if args.paint_eyes:
-        paint_eyes()
+        paint_eyes(args.hooded_only)
     if not args.bake_eye_map and not args.paint_eyes:
         ap.error("Specify --bake-eye-map and/or --paint-eyes")
 

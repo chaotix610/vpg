@@ -22,6 +22,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+from hairline_shapes import HAIRLINES
+
 REPO = Path(__file__).resolve().parents[2]
 UNIFIED = REPO / "public/assets/characters/creator2/unified"
 IN_DIR = Path("/tmp/hp_rebake")
@@ -37,8 +39,12 @@ def smoothstep(e0, e1, x):
 
 
 def load_xyz(path: Path, x_range, y_range, z_range):
-    srgb = np.array(Image.open(path).convert("RGB"), dtype=np.float32) / 255.0
-    lin = np.where(srgb <= 0.04045, srgb / 12.92, ((srgb + 0.055) / 1.055) ** 2.4)
+    exact = path.with_suffix(".npy")
+    if exact.exists():
+        lin = np.load(exact)
+    else:
+        srgb = np.array(Image.open(path).convert("RGB"), dtype=np.float32) / 255.0
+        lin = np.where(srgb <= 0.04045, srgb / 12.92, ((srgb + 0.055) / 1.055) ** 2.4)
     x = lin[:, :, 0] * (x_range[1] - x_range[0]) + x_range[0]
     fwd = lin[:, :, 1] * (y_range[1] - y_range[0]) + y_range[0]
     z = lin[:, :, 2] * (z_range[1] - z_range[0]) + z_range[0]
@@ -92,6 +98,66 @@ def remove_small_components(binary: np.ndarray, min_px: int = 40) -> np.ndarray:
             for cy, cx in comp:
                 out[cy, cx] = True
     return out
+
+
+def strand_noise(t: np.ndarray, seed: int) -> np.ndarray:
+    """Smooth 1D noise in -1..1. Locks of hair keep one value along their length."""
+    values = np.random.default_rng(seed).uniform(-1, 1, 4096)
+    i = np.floor(t).astype(int)
+    u = t - i
+    u = u * u * (3 - 2 * u)
+    return values[i % 4096] * (1 - u) + values[(i + 1) % 4096] * u
+
+
+def hairline_height(sp, x, f):
+    """Height of the hairline over the forehead, turning into a tapered sideburn at the temples."""
+    ax = np.abs(x)
+    front = np.interp(ax, *HAIRLINES[sp["slug"]]["front"])
+    lo, hi, reach = HAIRLINES[sp["slug"]]["side"]
+    side = lo + (hi - lo) * smoothstep(0.0, reach, f)
+    t = smoothstep(0.050, 0.068, ax)
+    return front * (1 - t) + side * t
+
+
+def hair_strands(x, z, seed):
+    """Lock-shaped offsets for the hairline: radial over the forehead, level at the sides."""
+    angle = np.arctan2(z - 1.650, x)
+    t = np.where(np.abs(x) < 0.066, angle * 34, z * 520 + 700)
+    return 0.62 * strand_noise(t + 900, seed) + 0.38 * strand_noise(t * 2.7 + 1900, seed + 1)
+
+
+def draw_brows(rgb: np.ndarray, x, f, z, zone, seed: int) -> np.ndarray:
+    """Lay hair strokes over the scan's soft brow smudges, where and as dark as the scan has them."""
+    lum = luma(rgb)
+    wide = np.array(Image.fromarray(np.clip(lum, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(16)), dtype=np.float32)
+    x0, x1, z0, z1 = zone
+    ax = np.abs(x)
+    window = smoothstep(x0 - .004, x0 + .004, ax) * (1 - smoothstep(x1 - .008, x1 + .004, ax))
+    # Brow band between the lid and the forehead, rising a little outwards
+    ridge = z0 + (z1 - z0) * np.clip((ax - x0) / (x1 - x0), 0, 1) ** .8
+    window *= np.exp(-((z - ridge) / .0042) ** 2) * (f > .02)
+    weight = window * (.25 + np.clip((wide - lum) / 40, 0, 1))
+    k = 4
+    strokes = Image.new("L", (512 * k, 512 * k), 0)
+    pen = ImageDraw.Draw(strokes)
+    rng = np.random.default_rng(seed)
+    ids = np.flatnonzero(weight > .12)
+    if not len(ids):
+        raise RuntimeError("The brow zone is empty")
+    p = weight.ravel()[ids] / weight.ravel()[ids].sum()
+    for i in rng.choice(ids, 430, p=p):
+        v, u = divmod(int(i), 512)
+        side = 1 if x[v, u] > 0 else -1
+        along = np.clip((abs(x[v, u]) - x0) / (x1 - x0), 0, 1)
+        angle = np.radians(58 - 52 * along + rng.normal(0, 9))
+        length = rng.uniform(5.0, 9.0)
+        du, dv = side * np.cos(angle) * length, -np.sin(angle) * length
+        a = (np.array([u, v]) + rng.uniform(0, 1, 2)) * k
+        b = a + np.array([du, dv * (1 - .35 * along)]) * k
+        bow = (a + b) / 2 + np.array([0, -length * .10 * k])
+        pen.line([tuple(a), tuple(bow), tuple(b)], fill=int(rng.uniform(120, 235)), width=int(rng.integers(2, 4)))
+    ink = np.array(strokes.resize((512, 512), Image.Resampling.LANCZOS), dtype=np.float32) / 255 * .50
+    return rgb * (1 - ink[:, :, None]) + rgb * np.array([.27, .23, .21]) * ink[:, :, None]
 
 
 def luma(rgb: np.ndarray) -> np.ndarray:
@@ -166,10 +232,8 @@ def build_faces_hairlines_facial_hair() -> None:
             "beard_max_alpha": 0.66,
             "beard_shade_lo": 175.0,
             "beard_shade_hi": 235.0,
-            # Organic hairline above brow/forehead & temples + back/sides of skull
-            "hairline_z_fn": lambda x, f, z: np.where(f > 0.030, 1.678 + 0.018 * np.clip(1.0 - np.abs(x) / 0.055, 0.0, 1.0), np.where(f > -0.020, 1.640, 1.575)),
-            "hl_crown_lo": 1.698,
-            "hl_crown_hi": 1.720,
+            "strand_reach": .0085,
+            "brow": (.017, .049, 1.654, 1.665),
             "hl_shade_lo": 140.0,
             "hl_shade_hi": 225.0,
             "hl_root_dark": 1.0,
@@ -188,13 +252,12 @@ def build_faces_hairlines_facial_hair() -> None:
             "beard_max_alpha": 0.52,
             "beard_shade_lo": 185.0,
             "beard_shade_hi": 238.0,
-            # Softer/lower along the temples so no bald pink gap above the ears
-            "hairline_z_fn": lambda x, f, z: np.where(f > 0.030, 1.676 + 0.008 * np.clip(1.0 - np.abs(x) / 0.056, 0.0, 1.0), np.where(f > -0.020, 1.646, 1.574)),
-            "hl_crown_lo": 1.690,
-            "hl_crown_hi": 1.712,
-            # Front/temple roots at 105..145 while back crown locked at 245 so dyePixels() doesn't normalize roots to bright silver!
-            "hl_shade_lo": 105.0,
-            "hl_shade_hi": 145.0,
+            "strand_reach": .0070,
+            "brow": (.017, .058, 1.660, 1.676),
+            # Dark roots under the 3D front hair. dyePixels() scales by the brightest
+            # tenth, so the back of the head stays at 245 and the roots stay dark.
+            "hl_shade_lo": 34.0,
+            "hl_shade_hi": 78.0,
             "hl_root_dark": 1.0,
             "neck_z_cut": 1.522,
         },
@@ -251,27 +314,27 @@ def build_faces_hairlines_facial_hair() -> None:
         face_rgb = raw_sharp * face_w[:, :, None] + base_male * (1.0 - face_w[:, :, None])
 
         # --- Extract Hairline & Replace Scalp with Clean Hairless Skin ---
-        hair_z = sp["hairline_z_fn"](hx, hfwd, hz)
-        hl_zone = (hz > hair_z) | (hfwd < -0.025)
+        strands = hair_strands(hx, hz, 11 if slug == "undertaker" else 23)
+        hair_z = hairline_height(sp, hx, hfwd)
+        edge = hz - hair_z + sp["strand_reach"] * strands
         raw_lum = luma(raw_cal)
         clean_ref_lum = luma(base_male)
-
-        # Darkened hair pixels on scalp relative to clean skin
-        diff_hl = (clean_ref_lum - raw_lum) * (hl_zone & valid_bake).astype(np.float32)
-        crown_cov = smoothstep(sp["hl_crown_lo"], sp["hl_crown_hi"], hz) * (hfwd < 0.060)
-        # Also include back/side scalp transition behind the ear where high-poly hair texture meets skull
-        back_scalp = (1.0 - smoothstep(-0.035, 0.015, hfwd)) * smoothstep(1.572, 1.615, hz) * valid_bake
-        side_scalp = (smoothstep(0.062, 0.080, np.abs(hx)) * (1.0 - smoothstep(0.020, 0.052, hfwd)) * smoothstep(1.612, 1.652, hz))
+        # The analytic line closes the scalp; darker locks of the scan break it up
+        # in a narrow band below, never as patches on the forehead.
+        diff_hl = (clean_ref_lum - raw_lum) * valid_bake.astype(np.float32)
+        back = (1.0 - smoothstep(-0.035, 0.005, hfwd)) * smoothstep(1.572, 1.606, hz)
         hl_alpha = np.maximum.reduce([
-            smoothstep(10.0, 44.0, diff_hl) * smoothstep(hair_z - 0.008, hair_z + 0.016, hz),
-            crown_cov,
-            back_scalp * 0.90,
-            side_scalp * 0.92 if slug == "jeff_hardy" else side_scalp * 0.72,
+            smoothstep(-0.0045, 0.0085, edge),
+            0.8 * smoothstep(14.0, 60.0, diff_hl) * smoothstep(-0.016, 0.0, edge),
+            back * 0.95,
         ])
         # Never put hairline on face below brow line, on lower neck, OR on the ears!
-        ear_excl = blur_mask(((np.abs(hx) > 0.068) & (hz < 1.662) & (hfwd > -0.030)).astype(np.float32), radius=2.0)
+        ax = np.abs(hx)
+        ear = ((ax > 0.068) & (hz < 1.662) & (hfwd > -0.030) & (hfwd < 0.014)) | (
+            (ax > 0.079) & (hz > 1.585) & (hz < 1.666) & (hfwd > -0.060) & (hfwd < 0.014))
+        ear_excl = blur_mask(ear.astype(np.float32), radius=2.0)
         hl_alpha *= smoothstep(1.568, 1.592, hz) * (1.0 - (neck_island1_mask > 0.35).astype(np.float32)) * (1.0 - ear_excl)
-        hl_alpha = blur_mask(hl_alpha, radius=2.8 if slug == "jeff_hardy" else 2.6)
+        hl_alpha = blur_mask(hl_alpha, radius=0.9)
         hl_alpha[hl_alpha < 0.05] = 0.0
         hl_alpha = np.clip(hl_alpha, 0.0, 0.96)
 
@@ -283,9 +346,6 @@ def build_faces_hairlines_facial_hair() -> None:
             is_back_crown = hfwd < -0.040
             back_blend = blur_mask(is_back_crown.astype(np.float32), radius=4.0)
             hl_shade = hl_shade * (1.0 - back_blend) + 245.0 * back_blend
-            # Softer root alpha across forehead/temples (0.68..0.85) blending into bright silver crown
-            root_fade = smoothstep(hair_z - 0.010, hair_z + 0.022, hz)
-            hl_alpha = np.where(is_back_crown, hl_alpha, np.clip(hl_alpha * (0.68 + 0.17 * root_fade), 0.0, 0.85))
         hl_rgba = np.zeros((512, 512, 4), dtype=np.uint8)
         hl_rgba[:, :, 0] = np.clip(hl_shade, 0, 255).astype(np.uint8)
         hl_rgba[:, :, 1] = np.clip(hl_shade, 0, 255).astype(np.uint8)
@@ -296,7 +356,7 @@ def build_faces_hairlines_facial_hair() -> None:
         print(f"  Saved {hl_out.relative_to(UNIFIED)} (opaque px={(hl_rgba[:,:,3] > 20).sum()})")
 
         # Replace scalp area on base face with clean hairless base_head_skin (smooth feather so bald head looks spotless!)
-        scalp_clean_w = np.clip(smoothstep(hair_z - 0.008, hair_z + 0.016, hz) * (1.0 - smoothstep(0.058, 0.088, hfwd)), 0.0, 1.0)
+        scalp_clean_w = smoothstep(hair_z - 0.012, hair_z + 0.004, hz)
         scalp_clean_w = np.maximum(scalp_clean_w, 1.0 - smoothstep(-0.020, 0.015, hfwd))
         scalp_clean_w = blur_mask(np.maximum(scalp_clean_w, hl_alpha * 0.95), radius=2.2) * (1.0 - ear_excl)
         face_rgb = face_rgb * (1.0 - scalp_clean_w[:, :, None]) + base_male * scalp_clean_w[:, :, None]
@@ -345,6 +405,8 @@ def build_faces_hairlines_facial_hair() -> None:
         replace_w = blur_mask((b_alpha > 0.06).astype(np.float32), radius=2.2) * (1.0 - lip_excl_soft) * beard_zone.astype(np.float32)
         face_rgb = face_rgb * (1.0 - replace_w[:, :, None]) + np.clip(local_skin_ref, 0.0, 255.0) * replace_w[:, :, None]
 
+        face_rgb = draw_brows(face_rgb, hx, hfwd, hz, sp["brow"], 5 if slug == "undertaker" else 8)
+
         # Subtle 12% skin-pore micro-detail from base_head_skin strictly on skin pixels (protect eyes/brows/lips!)
         is_skin_px = is_warm_skin(face_rgb) & (face_w > 0.2) & (~lip_excl)
         face_rgb = np.where(is_skin_px[:, :, None], np.clip(face_rgb + 0.12 * base_hp, 0.0, 255.0), face_rgb)
@@ -352,6 +414,11 @@ def build_faces_hairlines_facial_hair() -> None:
         # Darken inward lip-tuck UV island (Island 4) by 0.50x so ZERO bright lip edge shows between sealed lips!
         tuck_w = np.clip(island4_mask, 0.0, 1.0)
         face_rgb = face_rgb * (1.0 - 0.50 * tuck_w[:, :, None])
+
+        # Lash line and shaded socket wall, which make the lids read as thick
+        # and hooded over the eyeball without a dark ring on the cheek
+        lids = blur_mask(np.load(IN_DIR / "head_lid_mask.npy")[:, :, 0], radius=0.8)[:, :, None]
+        face_rgb = face_rgb * (1.0 - lids * np.array([0.70, 0.76, 0.78]))
 
         # Ensure Island 1 (neck) & back-of-head match base_head_skin cleanly
         neck_clean_w = blur_mask((neck_island1_mask > 0.45).astype(np.float32), radius=2.0)
@@ -453,6 +520,8 @@ def clean_cloth_layer(
     dark_only_lum: float | None = None,
     fill_solid_rgb=None,
     min_cc_px: int = 40,
+    tuck: np.ndarray | None = None,
+    fill_holes: bool = False,
 ) -> None:
     im = np.array(Image.open(raw_path).convert("RGBA"), dtype=np.float32)
     rgb = im[:, :, :3]
@@ -474,6 +543,12 @@ def clean_cloth_layer(
         # Still clean stray logo specks before compositing onto solid spandex
         a = remove_small_components(a, min_px=min_cc_px)
 
+    # Close pinholes the skin test left inside the cloth (armholes are far larger)
+    if fill_holes:
+        holes = ~a & ~remove_small_components(~a, min_px=260)
+        rgb[holes] = np.median(rgb[a], axis=0)
+        a = a | holes
+
     if fill_solid_rgb is not None:
         out_rgb = np.zeros_like(rgb)
         out_rgb[:, :, 0] = fill_solid_rgb[0]
@@ -484,6 +559,11 @@ def clean_cloth_layer(
         a_f = zone_mask.astype(np.float32)
     else:
         a_f = a.astype(np.float32)
+
+    if tuck is not None:
+        rows = np.median(rgb[a], axis=0)
+        rgb = np.where((tuck & ~a)[:, :, None], rows, rgb)
+        a_f = np.maximum(a_f, tuck.astype(np.float32))
 
     # Smooth 0.8px antialiased alpha edge
     a_f = blur_mask(a_f, radius=0.8)
@@ -505,12 +585,12 @@ def build_clothing_layers() -> None:
     arms_full_zone = (np.abs(bx) > 0.20) & (np.abs(bx) < 0.78) & (bz > 1.25)
     wrist_zone = (np.abs(bx) > 0.56) & (np.abs(bx) < 0.78) & (bz > 1.25)
     hands_zone = (np.abs(bx) > 0.68) & (bz > 1.25)
-    tights_solid_zone = (np.abs(bx) < 0.26) & (bz > 0.33) & (bz < 1.055)
+    tights_solid_zone = (np.abs(bx) < 0.26) & (bz > 0.20) & (bz < 1.055)
 
     clean_cloth_layer(
         IN_DIR / "undertaker_singlet_raw.png",
         UNIFIED / "clothing_layers/undertaker_singlet_2010.png",
-        torso_zone, strip_skin=True, dark_only_lum=68.0, min_cc_px=400,
+        torso_zone, strip_skin=True, dark_only_lum=68.0, min_cc_px=400, fill_holes=True,
     )
     clean_cloth_layer(
         IN_DIR / "undertaker_tights_raw.png",
@@ -536,6 +616,8 @@ def build_clothing_layers() -> None:
         IN_DIR / "jeff_hardy_tank_raw.png",
         UNIFIED / "clothing_layers/jeff_hardy_tank_2010.png",
         torso_zone, strip_skin=True, dark_only_lum=95.0, min_cc_px=400,
+        # Tucked in: the scan's tank ends under the belt, this body's ended above it
+        tuck=(np.abs(bx) < 0.24) & (bz > 0.93) & (bz < 1.16),
     )
     clean_cloth_layer(
         IN_DIR / "jeff_hardy_sleeves_raw.png",
@@ -584,8 +666,12 @@ def make_contact_sheet() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--layers-only", action="store_true", help="Refresh the clothing layers only")
     parser.add_argument("--faces-only", action="store_true", help="Refresh faces, facial hair and hairlines after ortho projection")
     args = parser.parse_args()
+    if args.layers_only:
+        build_clothing_layers()
+        return
     build_faces_hairlines_facial_hair()
     if args.faces_only:
         return

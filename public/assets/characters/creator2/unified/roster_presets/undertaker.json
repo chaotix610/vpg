@@ -10,7 +10,7 @@
   "face": "undertaker",
   "hair": "undertaker_hair",
   "hairline": "undertaker_hairline",
-  "eyeType": "eye_realistic",
+  "eyeType": "eye_hooded",
   "eyebrows": "",
   "eyebrowsColor": "#281e1a",
   "facialHair": "undertaker_goatee",
@@ -28,28 +28,34 @@
     {
       "id": "undertaker_tights_2010",
       "color": null
-    },
-    {
-      "id": "undertaker_elbow_pads",
-      "color": null
-    },
-    {
-      "id": "undertaker_wrist_tape",
-      "color": null
-    },
-    {
-      "id": "undertaker_gloves_2010",
-      "color": null
     }
   ],
   "meshes": [
     {
       "id": "undertaker_boots_2010",
       "color": null
+    },
+    {
+      "id": "undertaker_gloves_3d",
+      "color": null
+    },
+    {
+      "id": "undertaker_elbow_pad_3d",
+      "color": null
     }
   ],
   "sliders": {
     "muscleDefinition": 10
   },
-  "bodyMorph": "undertaker_exact"
+  "bodyMorph": "undertaker_exact",
+  "entranceAttire": [
+    {
+      "id": "undertaker_hat",
+      "color": null
+    },
+    {
+      "id": "undertaker_trench_coat",
+      "color": null
+    }
+  ]
 }

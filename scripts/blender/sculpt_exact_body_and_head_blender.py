@@ -27,6 +27,13 @@ ANCHORS = {
 }
 
 
+# Art direction on top of the scans, in metres. Their lid rims float 2-8 mm in
+# front of the eyeball, and their hooded look is painted on. HOOD lowers the
+# middle of the upper lid margin; SEAT is the lid thickness left over the eye.
+HOOD = {"undertaker": 0.0017, "jeff_hardy": 0.0021}
+SEAT = 0.0009
+
+
 def section_center(meshes, axis, value):
     """Bounding centre of the actual plane/triangle intersections, independent of sampling density."""
     sections = []
@@ -184,6 +191,71 @@ def align_ears(base, seed, face, reference):
         seed[face] += ear[:, None] * offset
 
 
+def seat_eyes(slug, rim, eyes):
+    """Fit each eyeball behind its lid rim, then hood the lids over it.
+
+    Returns goals for the rim, middle and inner socket rings (N, 3, 3) and the
+    moved eyeball vertices. Both sides use the same mirrored transform.
+    """
+    left = eyes[:, 0] > 0
+    ball = eyes[left]
+    c0 = (ball.max(0) + ball.min(0)) / 2
+    r0 = np.linalg.norm(ball - c0, axis=1).max()
+    side = np.where(rim[:, 0] > 0, 1., -1.)
+    p = rim * np.stack([side, np.ones(len(rim)), np.ones(len(rim))], axis=1)
+    # Bounded search over the eye's x, z and size. Penalize an eyeball in
+    # front of the lid far more than one a little too deep behind it.
+    best = None
+    for dx in np.linspace(-.0008, .0004, 7):
+        for dz in np.linspace(-.001, .0045, 12):
+            for scale in np.linspace(1., 1.09, 4):
+                c = c0 + [dx, 0, dz]
+                gap = np.linalg.norm(p - c, axis=1) - r0 * scale - SEAT
+                cost = np.mean(np.where(gap < 0, 9 * gap ** 2, gap ** 2)) + .02 * (dx ** 2 + dz ** 2)
+                if best is None or cost < best[0]:
+                    best = cost, c, scale
+    _, c, scale = best
+    r = r0 * scale
+    lo, hi = p[:, 0].min(), p[:, 0].max()
+    u = np.clip((p[:, 0] - lo) / (hi - lo), 0, 1)
+    middle = np.median(p[:, 1])
+    corner = np.sin(np.pi * u) ** .7
+    upper = smoothstep(middle, middle + .0022, p[:, 1])
+    goal = p.copy()
+    goal[:, 1] -= HOOD[slug] * corner * upper
+    # Bring the margin down onto the cornea. The corners keep their place.
+    rho2 = np.sum((goal[:, :2] - c[:2]) ** 2, axis=1)
+    front = c[2] + np.sqrt(np.maximum((r + SEAT) ** 2 - rho2, 0))
+    blend = corner * (.45 + .30 * upper)
+    goal[:, 2] += np.where(rho2 < (.93 * r) ** 2, blend * (front - goal[:, 2]), 0)
+    # The inner ring ends just under the eye's surface: no gap at any angle.
+    offset = goal[:, :2] - c[:2]
+    rho = np.linalg.norm(offset, axis=1)
+    lateral = np.minimum(rho + .0012, .955 * r)
+    inner = np.empty_like(goal)
+    inner[:, :2] = c[:2] + offset * (lateral / np.maximum(rho, 1e-6))[:, None]
+    inner[:, 2] = c[2] + np.sqrt((r - .0004) ** 2 - lateral ** 2)
+    inner[:, 2] = np.minimum(inner[:, 2], goal[:, 2] - .0006)
+    rings = np.stack([goal, .5 * (goal + inner), inner], axis=1)
+    rings[:, :, 0] *= side[:, None]
+    moved = eyes.copy()
+    for which, sign in ((left, 1.), (~left, -1.)):
+        mirror = np.array([sign, 1., 1.])
+        moved[which] = (eyes[which] - c0 * mirror) * scale + c * mirror
+    print(f"{slug}: eye moved {np.round((c - c0) * 1000, 2)} mm, scale {scale:.3f}")
+    return rings, moved, c - c0, scale
+
+
+def ring_hops(adj, seeds, limit):
+    hops = np.full(len(adj), limit + 1)
+    hops[seeds] = 0
+    edge = list(seeds)
+    for step in range(1, limit + 1):
+        edge = {n for v in edge for n in adj[v] if hops[n] > step}
+        hops[list(edge)] = step
+    return hops
+
+
 def solve_joint(slug, result, body, rest, joints, groups, ground):
     bp, bt = body
     hp, ht = result["bh_raw"], result["bh_idx"]
@@ -249,9 +321,11 @@ def solve_joint(slug, result, body, rest, joints, groups, ground):
     # leaving room for the separate garment and preserving the inner legs.
     garment = (1 - smoothstep(0.77, 1.07, y)) if slug == "jeff_hardy" else np.zeros(len(base))
     eyes = result["eye_targets"] + offset
-    # Anchor the entire socket wall to the visible aperture. The old solver
-    # sometimes moved the lid back towards its TPS seed to repair a flip.
-    eye_goal = seed[columns] + (eyes - seed[columns[:, 0]])[:, None, :]
+    eye_goal, eyeballs, eye_shift, eye_scale = seat_eyes(slug, eyes, result["be_fitted"] + offset)
+    # The scan's lid folds are too narrow for closest-point queries, which
+    # crumpled the skin between rim and brow. Let the surface in gradually.
+    lid_hops = ring_hops(adj, columns.ravel(), 6)
+    lid_trust = np.interp(lid_hops, [0, 1, 2, 4], [0, .04, .35, 1])
     mobility = np.ones(len(base))
     mobility[columns[:, 0]] = 0.1
     mobility[mouth[:, 0]] = 0.2
@@ -282,7 +356,7 @@ def solve_joint(slug, result, body, rest, joints, groups, ground):
                     w[v] *= 1 - 0.97 * garment[v]
                     delta -= normal * 0.014 * garment[v]
                 else:
-                    w[v] *= 1 - cap_mask[v]
+                    w[v] *= (1 - cap_mask[v]) * lid_trust[v]
                 target[v] = pos[v] + delta
         w[cap] += weight * cap_weight
         target[cap] += (seed[cap] - target[cap]) * cap_weight[:, None]
@@ -292,6 +366,16 @@ def solve_joint(slug, result, body, rest, joints, groups, ground):
         disp[:, 1] *= smoothstep(0.01, 0.12, y)
         pos = fit.symmetrize_positions(seed + disp, mirror)
         pos = relax_flips(base, pos, tris, normals, mirror, mobility)
+    # Carry the clean lid shape of the base mesh between the seated rim and
+    # the fitted brow, cheek and nose, by smoothing displacement, not XYZ.
+    pins = np.interp(lid_hops, [0, 1, 2, 3, 4, 5, 6], [0, .04, .25, 2.5, 20, 200, 1000])
+    motion = pos - base
+    motion[columns] = eye_goal - base[columns]
+    pins[columns] = 1000
+    motion = solve(1., pins, motion * pins[:, None], x0=motion)
+    pos = fit.symmetrize_positions(base + motion, mirror)
+    normals = fit.compute_vertex_normals(pos, tris)
+    pos = relax_flips(base, pos, tris, normals, mirror, mobility)
     print(f"{slug}: {len(base)} welded points, {len(collar)} shared collar points")
     skin = body_ids[garment[body_ids] == 0]
     loose = body_ids[garment[body_ids] > 0]
@@ -303,12 +387,31 @@ def solve_joint(slug, result, body, rest, joints, groups, ground):
     quality = {
         "bodyAndNeckSurface": metrics(body_distances),
         "frontFace": metrics(distances),
-        "eyelids": metrics(np.linalg.norm(pos[columns[:, 0]] - eyes, axis=1)),
+        "eyelids": metrics(np.linalg.norm(pos[columns[:, 0]] - eye_goal[:, 0], axis=1)),
+        "eyelidsFromScan": metrics(np.linalg.norm(pos[columns[:, 0]] - eyes, axis=1)),
+        "eyeSeat": eye_seat(pos, columns, eyeballs),
     }
     if len(loose):
         trousers = make_tree(groups["hips"], ground)
         quality["looseTrouserDistance"] = metrics([trousers.find_nearest(pos[i])[3] for i in loose])
-    return pos[ib], pos[ih], offset, quality
+    eye = {"balls": eyeballs, "shift": eye_shift, "scale": eye_scale}
+    return pos[ib], pos[ih], offset, quality, eye
+
+
+def eye_seat(pos, columns, eyeballs):
+    """Clearance of the lid margin over the eyeball, and of the socket's inner ring under it."""
+    out = {}
+    for ring, name in ((0, "lidOverEyeMm"), (2, "socketUnderEyeMm")):
+        gaps = []
+        for sign in (1, -1):
+            ball = eyeballs[eyeballs[:, 0] * sign > 0]
+            c = (ball.max(0) + ball.min(0)) / 2
+            r = np.linalg.norm(ball - c, axis=1).max()
+            p = pos[columns[:, ring]]
+            gaps.append((np.linalg.norm(p[p[:, 0] * sign > 0] - c, axis=1) - r) * 1000)
+        gaps = np.concatenate(gaps)
+        out[name] = [round(float(gaps.min()), 3), round(float(gaps.max()), 3)]
+    return out
 
 
 def metrics(distances):
@@ -338,9 +441,9 @@ def fit_anchor(slug, label, filename):
     groups = reference_groups(meshes)
     joints = fitted_joints(rest, bones, groups, ground)
     r = head.sculpt_head_in_blender(path, slug, label, write=False)
-    b, h, offset, quality = solve_joint(slug, r, (bp, bt), rest, joints, groups, ground)
+    b, h, offset, quality, eye_fit = solve_joint(slug, r, (bp, bt), rest, joints, groups, ground)
     hp, ht = r["bh_raw"], r["bh_idx"]
-    eyes = r["be_fitted"] + offset
+    eyes = eye_fit["balls"]
     teeth = r["bt_fitted"] + offset
     joint_delta = {k: np.round(p - rest[k], 8).tolist() for k, p in joints.items()}
     body_doc = export_morph(slug, "body", bp, b, joint_delta)
@@ -379,7 +482,10 @@ def fit_anchor(slug, label, filename):
         for key in ("targetMm", "deltaMm"):
             landmark[key] = translate(landmark[key])
     eye = analysis["eyeTransform"]
-    eye["leftCenterDeltaMm"] = translate(eye["leftCenterDeltaMm"])
+    eye["leftCenterDeltaMm"] = np.round(translate(eye["leftCenterDeltaMm"]) + eye_fit["shift"] * 1000, 2).tolist()
+    eye["scale"] = round(eye["scale"] * float(eye_fit["scale"]), 4)
+    eye["seatShiftMm"] = np.round(eye_fit["shift"] * 1000, 2).tolist()
+    eye["upperLidHoodMm"] = HOOD[slug] * 1000
     analysis["teethDeltaMm"] = translate(analysis["teethDeltaMm"])
     analysis["regionVertexStatsMm"] = head.region_deltas(hp, r["landmarks"], h - hp)
     chin = h[(abs(hp[:, 0]) < .020) & (hp[:, 2] > .04), 1].min()

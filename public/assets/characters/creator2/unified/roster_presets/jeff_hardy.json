@@ -10,7 +10,7 @@
   "face": "jeff_hardy",
   "hair": "jeff_hardy_hair",
   "hairline": "jeff_hardy_hairline",
-  "eyeType": "eye_realistic",
+  "eyeType": "eye_hooded",
   "eyebrows": "",
   "eyebrowsColor": "#261f1c",
   "facialHair": "jeff_hardy_goatee",
@@ -36,10 +36,19 @@
     {
       "id": "jeff_hardy_boots_2010",
       "color": null
+    },
+    {
+      "id": "jeff_hardy_necklace",
+      "color": null
+    },
+    {
+      "id": "jeff_hardy_earrings",
+      "color": null
     }
   ],
   "sliders": {
     "muscleDefinition": 25
   },
-  "bodyMorph": "jeff_hardy_exact"
+  "bodyMorph": "jeff_hardy_exact",
+  "frontHair": "jeff_hardy_front_hair"
 }

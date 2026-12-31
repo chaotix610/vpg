@@ -261,6 +261,18 @@ def build_highpoly_hairs(bh_raw: np.ndarray) -> None:
             if signed < 0.0025:
                 v.co += norm * min(0.0025 - signed, 0.012)
                 pushed_m += 1
+        if slug == "undertaker":
+            # The scan's front lip stands off the scalp like a cap; comb it down to the roots
+            co = np.array([v.co[:] for v in hair_obj.data.vertices])
+            top = co[:, 2].max()
+            crown = co[:, 2] > top - 0.075
+            for i in np.flatnonzero(crown):
+                loc, norm, _, _ = bvh_m.find_nearest(co[i])
+                lift = (Vector(co[i]) - loc).dot(norm)
+                edge = co[crown & (np.abs(co[:, 0] - co[i, 0]) < 0.018), 1].min()
+                keep = base_fit.smoothstep(0.004, 0.055, co[i, 1] - edge)
+                if lift > 0.0015:
+                    hair_obj.data.vertices[i].co = Vector(co[i]) - norm * (lift - 0.0015) * float(1 - keep)
         hair_obj.data.update()
         print(f"  [{slug}_hair] pushed {pushed_m} scalp-contacting verts outside morphed head")
 
@@ -340,21 +352,33 @@ def build_highpoly_hairs(bh_raw: np.ndarray) -> None:
         )
 
 
+def build_undertaker_boots() -> None:
+    """Scan boots, enclosed around the FITTED feet. Fitting them in the rest pose let the
+    toes and calves through, because the body morph moves both after the fact."""
+    import build_highpoly_accessories as fitted
+
+    w = fitted.Wrestler("undertaker")
+    rebake.clear_scene()
+    boots = rebake.import_named_meshes_joined(
+        fitted.MODELS / fitted.GLB["undertaker"],
+        ("Undertaker_body_boot_c.001", "Undertaker_body_Material1.001"), "undertaker_boots_2010")
+    boots.data.calc_loop_triangles()
+    raw = np.array([(v.co.x, v.co.z, -v.co.y) for v in boots.data.vertices]) + w.ground
+    tris = np.array([t.vertices for t in boots.data.loop_triangles])
+    points, faces, back = base_fit.weld_vertices(raw, tris)
+    rest = w.to_rest(fitted.fit_boots(w, points, faces), "body", "undertaker_boots_2010")[back]
+    for v, (x, y, z) in zip(boots.data.vertices, rest):
+        v.co = (x, -z, y)
+    boots.data.update()
+    upscale_images_4x(boots, "undertaker_boots_2010")
+    export_clean_glb(boots, UNIFIED / "clothing_meshes/undertaker_boots_2010.glb")
+
+
 def build_highpoly_gear() -> None:
     print("\n================ 2. EXTRACTING HIGH-POLY 3D GEAR ================")
-    undertaker_glb = REPO / "public/assets/characters/models/Undertaker-highpoly.glb"
     jeff_glb = REPO / "public/assets/characters/models/jeff-hardy-highpoly.glb"
 
     specs = [
-        (
-            "undertaker_boots_2010.glb",
-            undertaker_glb,
-            "Undertaker_body_",
-            ("Undertaker_body_boot_c.001", "Undertaker_body_Material1.001"),
-            True,
-            (1.08, 1.09),
-            0.016,
-        ),
         (
             "jeff_hardy_pants_2010.glb",
             jeff_glb,
@@ -383,21 +407,6 @@ def build_highpoly_gear() -> None:
         gear_obj, src_lm = rebake.import_body_and_filter_objects(glb_path, body_prefix, keep_objs)
         pilot.align_body_piecewise(gear_obj, src_lm, dst_lm, extra_xy_scale=xy_sc, is_footwear=is_foot)
         pushed = pilot.push_outside_skin(gear_obj, dst_body, min_clearance=clr, max_push=0.055)
-        if out_name == "undertaker_boots_2010.glb":
-            deps = bpy.context.evaluated_depsgraph_get()
-            bvh = BVHTree.FromObject(dst_body, deps)
-            foot_pushed = 0
-            for v in gear_obj.data.vertices:
-                if v.co.z < 0.10:
-                    loc, norm, _, _ = bvh.find_nearest(v.co)
-                    if loc is not None:
-                        target_clr = 0.022 if v.co.z < 0.06 else 0.018
-                        signed = (v.co - loc).dot(norm)
-                        if signed < target_clr:
-                            v.co += norm * min(target_clr - signed, 0.035)
-                            foot_pushed += 1
-            gear_obj.data.update()
-            pushed += foot_pushed
         bpy.data.objects.remove(dst_body, do_unlink=True)
         print(f"  [{out_name}] pushed {pushed} verts for clearance")
 
@@ -413,11 +422,15 @@ def build_highpoly_gear() -> None:
 
 
 def main() -> None:
+    if "--boots-only" in sys.argv:
+        build_undertaker_boots()
+        return
     base_meshes, _ = base_fit.load_glb_meshes(UNIFIED / "base_head.glb")
     bh_raw, _ = base_meshes["UnifiedHead"]
     build_highpoly_hairs(bh_raw)
     if "--hair-only" not in sys.argv:
         build_highpoly_gear()
+        build_undertaker_boots()
     print("\nHIGHPOLY_HAIR_AND_GEAR_DONE")
 
 

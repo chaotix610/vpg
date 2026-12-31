@@ -106,7 +106,11 @@ function assemblePreset(state: Creator2UnifiedState): UnifiedAssembledRig {
     src: loadGlb(listed([...manifest.hairMeshes, ...(manifest.frontHairMeshes ?? [])], id).file, "part"),
     target: "head" as const,
   }));
-  const garments = [...state.meshes.map(({ id }) => id), state.hat].filter(Boolean).map((id) => {
+  // As in Creator2Stage.ts, entrance attire is worn only in the entrance preview
+  const entrance = state.previewEntrance
+    ? state.entranceAttire.filter(({ id }) => !manifest.clothingLayers.some((layer) => layer.id === id))
+    : [];
+  const garments = [...[...state.meshes, ...entrance].map(({ id }) => id), state.hat].filter(Boolean).map((id) => {
     const { file, target } = listed(manifest.clothingMeshes, id);
     return { src: loadGlb(file, "part"), target };
   });
@@ -160,8 +164,8 @@ function expectOpaqueTexture({ w, h, data, alpha }: Awaited<ReturnType<typeof co
 const pilots = [
   { id: "2010_Hornswoggle", sex: "male", bones: 71, attachments: 5 },
   { id: "2010_Eve", sex: "female", bones: 73, attachments: 2 },
-  { id: "2010_Jeff", sex: "male", bones: 71, attachments: 3 },
-  { id: "2010_Taker", sex: "male", bones: 71, attachments: 2 },
+  { id: "2010_Jeff", sex: "male", bones: 71, attachments: 6 },
+  { id: "2010_Taker", sex: "male", bones: 71, attachments: 4 },
 ] as const;
 
 describe("HD Character Creator 2 unified assets", () => {
@@ -261,6 +265,68 @@ describe("HD Character Creator 2 unified assets", () => {
       expect(height, id).toBeGreaterThan(previousHeight);
       previousHeight = height;
     }
+  });
+
+  it("fits the removable high-poly gear to its wearer, and to someone else", () => {
+    const gear = {
+      "2010_Taker": ["undertaker_gloves_3d", "undertaker_elbow_pad_3d"],
+      "2010_Jeff": ["jeff_hardy_necklace", "jeff_hardy_earrings"],
+    };
+    // Distance from each gear vertex to the closest skin vertex, whose spacing is up to 25 mm
+    const reach = (rig: UnifiedAssembledRig, piece: number) => {
+      const skin = rig.pieces.slice(0, 2).flat().map(({ positions }) => positions);
+      const p = rig.pieces[piece].flatMap(({ positions }) => Array.from(positions));
+      let worst = 0;
+      for (let i = 0; i < p.length; i += 3 * 7) {
+        let best = Infinity;
+        for (const q of skin) {
+          for (let k = 0; k < q.length; k += 3) {
+            best = Math.min(best, (p[i] - q[k]) ** 2 + (p[i + 1] - q[k + 1]) ** 2 + (p[i + 2] - q[k + 2]) ** 2);
+          }
+        }
+        worst = Math.max(worst, Math.sqrt(best));
+      }
+      return worst;
+    };
+    for (const [id, ids] of Object.entries(gear)) {
+      const own = presetPaint(id).unified;
+      const other = presetPaint(id === "2010_Jeff" ? "2010_Taker" : "2010_Jeff").unified;
+      expect(own.meshes.map((pick) => pick.id)).toEqual(expect.arrayContaining(ids));
+      for (const wearer of [own, other]) {
+        const meshes = ids.map((mesh) => ({ id: mesh, color: null }));
+        const rig = assemblePreset({ ...wearer, hair: "", frontHair: "", hat: "", meshes });
+        expect(rig.pieces).toHaveLength(4);
+        for (const [k, mesh] of ids.entries()) {
+          expect(reach(rig, 2 + k), `${mesh} on ${wearer === own ? "its owner" : "the other pilot"}`).toBeLessThan(0.03);
+        }
+        expect(rig.collarGap).toBeLessThan(5e-8);
+        expect(assemblePreset({ ...wearer, hair: "", frontHair: "", hat: "", meshes: [] }).pieces).toHaveLength(2);
+      }
+    }
+    // The 3D gloves and pad replace the paint instead of covering it
+    const paint = presetPaint("2010_Taker").unified.layers.map(({ id }) => id);
+    expect(paint).not.toContain("undertaker_gloves_2010");
+    expect(paint).not.toContain("undertaker_elbow_pads");
+  });
+
+  it("wears Undertaker's hat and trench coat in the entrance only", () => {
+    const { unified } = presetPaint("2010_Taker");
+    expect(unified.entranceAttire.map(({ id }) => id)).toEqual(["undertaker_hat", "undertaker_trench_coat"]);
+    expect(unified.previewEntrance).toBe(false);
+    const ring = assemblePreset(unified);
+    const entrance = assemblePreset({ ...unified, previewEntrance: true });
+    expect(entrance.pieces).toHaveLength(ring.pieces.length + 2);
+    expect(entrance.collarGap).toBeLessThan(5e-8);
+    const [hat, coat] = entrance.pieces.slice(-2).map(([{ positions }]) => {
+      const y = Array.from(positions).filter((_, i) => i % 3 === 1);
+      return { low: Math.min(...y), high: Math.max(...y) };
+    });
+    const crown = Array.from(entrance.pieces[1][0].positions).filter((_, i) => i % 3 === 1).reduce((a, b) => Math.max(a, b));
+    expect(hat.high).toBeGreaterThan(crown);
+    expect(hat.low).toBeGreaterThan(crown - 0.16);
+    expect(coat.low).toBeGreaterThan(0.1);
+    expect(coat.low).toBeLessThan(0.35);
+    expect(coat.high).toBeGreaterThan(1.45);
   });
 
   it.each([

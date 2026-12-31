@@ -65,6 +65,14 @@ def save_bake_image(img, out_path: Path, color_mode: str = "RGBA") -> None:
     print(f"  BAKED {out_path.name}")
 
 
+def save_float_map(img, out_path: Path) -> None:
+    """Keep positions and normals at full precision: 8 bits quantize a face to 1 mm stairs."""
+    w, h = img.size
+    data = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(data)
+    np.save(out_path.with_suffix(".npy"), data.reshape(h, w, 4)[::-1, :, :3])
+
+
 def load_morphed_unified_head(character_id: str, bh_raw: np.ndarray):
     """Load UnifiedHead from base_head.glb and displace vertices by {character_id}_exact.json deltas."""
     morph_path = UNIFIED / f"morphs/head/{character_id}_exact.json"
@@ -243,7 +251,7 @@ def bake_xyz_map(obj, out_path: Path, x_range, fwd_range, z_range, size: int = 5
     nt.links.new(comb.outputs["Vector"], em.inputs["Color"])
     nt.links.new(em.outputs["Emission"], out_n.inputs["Surface"])
 
-    img = bpy.data.images.new(out_path.stem, width=size, height=size, alpha=False)
+    img = bpy.data.images.new(out_path.stem, width=size, height=size, alpha=False, float_buffer=True)
     tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image = img
     nt.nodes.active = tex
@@ -258,7 +266,67 @@ def bake_xyz_map(obj, out_path: Path, x_range, fwd_range, z_range, size: int = 5
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.bake(type="EMIT")
+    save_float_map(img, out_path)
     save_bake_image(img, out_path, color_mode="RGB")
+
+
+def bake_lid_mask(bh_raw: np.ndarray, bh_idx: np.ndarray) -> None:
+    """Paint guide for the lash line: 1 on the socket wall, fading out just past the lid rim."""
+    pts, tris, raw_map = base_fit.weld_vertices(bh_raw, bh_idx, tol=5)
+    adj = sculpt.build_adj(len(pts), tris)
+    value = np.zeros(len(pts))
+    loops = [lp for lp in base_fit.find_boundary_loops(pts, tris) if len(lp) == 32]
+    if len(loops) != 2:
+        raise RuntimeError(f"Expected two eye sockets, found {len(loops)}")
+    for loop in loops:
+        hops = {int(v): 0 for v in loop}
+        edge = list(hops)
+        for step in range(1, 4):
+            edge = {n for v in edge for n in adj[v] if n not in hops}
+            hops.update(dict.fromkeys(edge, step))
+        rim = [v for v, hop in hops.items() if hop == 2]
+        low, high = pts[rim, 1].min(), pts[rim, 1].max()
+        for v, hop in hops.items():
+            upper = np.clip((pts[v, 1] - low) / (high - low), 0, 1)
+            value[v] = (1.0, 1.0, 0.85, 0.12)[hop] * (0.45 + 0.55 * upper ** 0.7)
+
+    clear_scene()
+    setup_cycles(samples=4)
+    head = pilot.load_unified_mesh("base_head.glb", "UnifiedHead")
+    tree = KDTree(len(bh_raw))
+    for i, point in enumerate(bh_raw):
+        tree.insert(point, i)
+    tree.balance()
+    attr = head.data.color_attributes.new(name="LidMask", type="FLOAT_COLOR", domain="POINT")
+    for i, v in enumerate(head.data.vertices):
+        m = float(value[raw_map[tree.find((v.co.x, v.co.z, -v.co.y))[1]]])
+        attr.data[i].color = (m, m, m, 1.0)
+    mat = bpy.data.materials.new("LidMask")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    attr_n = nt.nodes.new("ShaderNodeAttribute")
+    attr_n.attribute_name = "LidMask"
+    em = nt.nodes.new("ShaderNodeEmission")
+    out_n = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(attr_n.outputs["Color"], em.inputs["Color"])
+    nt.links.new(em.outputs["Emission"], out_n.inputs["Surface"])
+    img = bpy.data.images.new("head_lid_mask", width=512, height=512, alpha=False, float_buffer=True)
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    nt.nodes.active = tex
+    head.data.materials.clear()
+    head.data.materials.append(mat)
+    bake = bpy.context.scene.render.bake
+    bake.use_selected_to_active = False
+    bake.margin = 2
+    bake.use_clear = True
+    bpy.ops.object.select_all(action="DESELECT")
+    head.select_set(True)
+    bpy.context.view_layer.objects.active = head
+    bpy.ops.object.bake(type="EMIT")
+    save_float_map(img, OUT / "head_lid_mask.png")
+    print("  BAKED head_lid_mask.npy")
 
 
 def bake_head_island_masks(bh_raw: np.ndarray, bh_idx: np.ndarray) -> None:
@@ -360,9 +428,13 @@ def bake_head_textures(bh_raw: np.ndarray) -> None:
         rigid_delta = Vector((float(shift[0]) - x_bias, -float(shift[2]), float(shift[1])))
         print(f"\n--- {slug}: rigid_delta_blender={tuple(round(c, 5) for c in rigid_delta)} ---")
 
-        # 2a. Morphed head XYZ map
+        # 2a. Texture masks use the same face-local coordinates as the ortho
+        # projection. The selected-to-active bakes below stay in the rest frame.
         clear_scene()
         head = load_morphed_unified_head(slug, bh_raw)
+        dx, dy, dz = analysis.get("projectionOffsetMeters", (0, 0, 0))
+        head.location += Vector((dx, -dz, dy))
+        bpy.context.view_layer.update()
         bake_xyz_map(head, OUT / f"{slug}_hp_xyz_map.png", (-0.15, 0.15), (-0.15, 0.15), (1.45, 1.80))
 
         # 2b. High-poly Face + Neck Cycles bake
@@ -487,10 +559,12 @@ def bake_body_textures() -> None:
 
 
 def main() -> None:
-    base_meshes, _ = base_fit.load_glb_meshes(UNIFIED / "base_head.glb")
-    bh_raw, bh_idx = base_meshes["UnifiedHead"]
-    bake_head_island_masks(bh_raw, bh_idx)
-    bake_head_textures(bh_raw)
+    if "--body-only" not in sys.argv:
+        base_meshes, _ = base_fit.load_glb_meshes(UNIFIED / "base_head.glb")
+        bh_raw, bh_idx = base_meshes["UnifiedHead"]
+        bake_head_island_masks(bh_raw, bh_idx)
+        bake_lid_mask(bh_raw, bh_idx)
+        bake_head_textures(bh_raw)
     bake_body_textures()
     print("\nHIGHPOLY_CYCLES_REBAKE_DONE")
 

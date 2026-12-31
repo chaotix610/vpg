@@ -345,6 +345,54 @@
       "target": "body",
       "file": "clothing_meshes/eve_dress_2010.glb",
       "dyeable": true
+    },
+    {
+      "id": "jeff_hardy_necklace",
+      "label": "Jeff Hardy Pendant Necklace",
+      "category": "upper_body",
+      "target": "body",
+      "file": "clothing_meshes/jeff_hardy_necklace.glb",
+      "dyeable": true
+    },
+    {
+      "id": "jeff_hardy_earrings",
+      "label": "Jeff Hardy Hoop Earrings",
+      "category": "masks_etc",
+      "target": "head",
+      "file": "clothing_meshes/jeff_hardy_earrings.glb",
+      "dyeable": true
+    },
+    {
+      "id": "undertaker_gloves_3d",
+      "label": "Undertaker Fingerless Gloves (3D)",
+      "category": "gloves",
+      "target": "body",
+      "file": "clothing_meshes/undertaker_gloves_3d.glb",
+      "dyeable": true
+    },
+    {
+      "id": "undertaker_elbow_pad_3d",
+      "label": "Undertaker Elbow Pad (3D)",
+      "category": "elbow_pad",
+      "target": "body",
+      "file": "clothing_meshes/undertaker_elbow_pad_3d.glb",
+      "dyeable": true
+    },
+    {
+      "id": "undertaker_hat",
+      "label": "Undertaker Wide-Brim Hat",
+      "category": "entrance_attire",
+      "target": "head",
+      "file": "clothing_meshes/undertaker_hat.glb",
+      "dyeable": true
+    },
+    {
+      "id": "undertaker_trench_coat",
+      "label": "Undertaker Leather Trench Coat",
+      "category": "entrance_attire",
+      "target": "body",
+      "file": "clothing_meshes/undertaker_trench_coat.glb",
+      "dyeable": true
     }
   ],
   "faces": [
@@ -374,6 +422,11 @@
       "id": "eye_realistic",
       "label": "Realistic",
       "file": "eyes/eye_realistic.png"
+    },
+    {
+      "id": "eye_hooded",
+      "label": "Realistic, Hooded",
+      "file": "eyes/eye_hooded.png"
     },
     {
       "id": "eye_intense",
@@ -527,7 +580,14 @@
       "dyeable": false
     }
   ],
-  "frontHairMeshes": [],
+  "frontHairMeshes": [
+    {
+      "id": "jeff_hardy_front_hair",
+      "label": "Jeff Hardy Swept-Back Front",
+      "file": "hair/jeff_hardy_front_hair.glb",
+      "category": "hair"
+    }
+  ],
   "hairlines": [
     {
       "id": "jeff_hardy_hairline",
