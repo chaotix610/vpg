@@ -1,21 +1,34 @@
 #!/usr/bin/env python3
 """
-Blender Modifier + Sculpt-Brush Head Conformer for HD Character Creator 2.
+Option-A High-Density Progressive Laplacian Head Conformer for HD Character Creator 2.
 
-Uses real Blender 5.0 mesh tools (`bmesh`, Vertex Groups, `SHRINKWRAP` Target-Normal
-Project, `CORRECTIVE_SMOOTH`, and targeted 3D falloff sculpt brushes) to conform and
-sculpt `UnifiedHead` (1,573 skin + 420 eye + 104 teeth vertices) onto a high-poly
-target head GLB (e.g. `Undertaker-highpoly.glb`) so that Clay, Clay Lit, and Wireframe
-views match the target sculpt as closely as `UnifiedHead`'s topology allows, with:
-  - Strictly 0 flipped triangles
-  - 0.0000 mm UV-seam split across all 110 UV-split vertex pairs
-  - 0.0000 mm locked neck collar against `base_body.glb`
+Upgraded for the Phase 2.5 Step 1 `base_head.glb` topology:
+  - 3,843 post-export skin verts (3,656 welded), 7,174 tris across 5 UV islands:
+      Island 0 (5,600 tris): front face
+      Island 1 (  492 tris): neck column (detached strictly inside Blender during sculpting!)
+      Islands 2 & 3 (445 tris each): back cranium + ears
+      Island 4 (  192 tris): inward lip-tuck quads (2 rings: r2 <-> mid <-> r1)
+  - 420 eye verts + 104 teeth verts -> 4,367 total head morph vertices
+  - Clean open boundary loops: [30 collar, 32 eye_r1_l, 32 eye_r1_r, 48 mouth_r1]
+
+Supports BOTH open-mouth spherical-eye targets (e.g. `Undertaker-highpoly.glb`) AND
+closed-mouth flat-eye-card targets (e.g. `jeff-hardy-highpoly.glb`) with:
+  - SPD 3D biharmonic TPS (`phi(r) = -r`, 0 TPS flips)
+  - Automatic visible eyelid/mouth rim extraction stripping deep socket tunnels
+  - Topological mouth_r2 upper/lower branch split (no corner M-pinch)
+  - Ordered 1-to-1 ring pairing across eye and mouth tuck walls
+  - Fast pure-NumPy Jacobi-preconditioned sparse CG `(D - A)` Laplacian conforming
+  - Strictly 0 flipped triangles (relaxed toward smooth 0-flip `V_tps`)
+  - 0.0000 mm UV-seam split and 0.00000 mm bilateral X-symmetry
+  - 0.000000 mm locked neck collar against `base_body.glb`
+  - True Option-A neck detach + Laplacian neck re-weld
   - Watertight smooth round bald cranium
-  - Exact per-vertex delta export (2,097 verts) + anatomical region calibration JSON.
+  - Full head-to-body proportion measurements saved alongside exact vertex-delta analysis JSON.
 
 Run via headless Blender:
   /opt/blender/blender -b --factory-startup --python scripts/blender/sculpt_exact_head_blender.py -- \
       --character undertaker \
+      --label "Undertaker (Exact High-Poly Fit)" \
       --target public/assets/characters/models/Undertaker-highpoly.glb \
       --render-dir /tmp/taker_sculpt
 """
@@ -26,9 +39,10 @@ import argparse
 import json
 import math
 import sys
+import time
+from collections import deque
 from pathlib import Path
 
-import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector
@@ -42,128 +56,7 @@ import fit_exact_head_morph as base_fit
 
 
 # ---------------------------------------------------------------------------
-# Coordinate conversion helpers: glTF (Y-up, +Z front) <-> Blender (Z-up, -Y front)
-# ---------------------------------------------------------------------------
-
-def gltf_to_bl(p: np.ndarray) -> np.ndarray:
-    out = np.empty_like(p)
-    out[..., 0] = p[..., 0]
-    out[..., 1] = -p[..., 2]
-    out[..., 2] = p[..., 1]
-    return out
-
-
-def bl_to_gltf(p: np.ndarray) -> np.ndarray:
-    out = np.empty_like(p)
-    out[..., 0] = p[..., 0]
-    out[..., 1] = p[..., 2]
-    out[..., 2] = -p[..., 1]
-    return out
-
-
-def make_blender_mesh(name: str, pos_gltf: np.ndarray, idx: np.ndarray) -> bpy.types.Object:
-    m = bpy.data.meshes.new(name)
-    pts = gltf_to_bl(pos_gltf)
-    m.from_pydata([tuple(v) for v in pts], [], [tuple(int(i) for i in f) for f in idx])
-    m.update()
-    for p in m.polygons:
-        p.use_smooth = True
-    o = bpy.data.objects.new(name, m)
-    bpy.context.scene.collection.objects.link(o)
-    return o
-
-
-def read_obj_gltf_verts(obj: bpy.types.Object) -> np.ndarray:
-    deps = bpy.context.evaluated_depsgraph_get()
-    ev = obj.evaluated_get(deps)
-    me = ev.to_mesh()
-    n = len(me.vertices)
-    buf = np.empty(n * 3, dtype=np.float64)
-    me.vertices.foreach_get("co", buf)
-    ev.to_mesh_clear()
-    return bl_to_gltf(buf.reshape(n, 3))
-
-
-def write_obj_gltf_verts(obj: bpy.types.Object, pos_gltf: np.ndarray):
-    pts = gltf_to_bl(pos_gltf).reshape(-1)
-    obj.data.vertices.foreach_set("co", pts)
-    obj.data.update()
-
-
-def set_vgroup(obj: bpy.types.Object, name: str, weights: np.ndarray):
-    vg = obj.vertex_groups.get(name) or obj.vertex_groups.new(name=name)
-    for i, w in enumerate(weights):
-        fw = float(w)
-        if fw > 1e-5:
-            vg.add([i], min(1.0, fw), "REPLACE")
-    return vg
-
-
-# ---------------------------------------------------------------------------
-# Watertight Target Shell Builder (closes eyelid & mouth holes cleanly in bmesh)
-# ---------------------------------------------------------------------------
-
-def build_target_sculpt_shell(th_al: np.ndarray, th_widx: np.ndarray, tgt_loops: dict, tgt_lm: dict) -> bpy.types.Object:
-    """
-    Create a clean, symmetrized target mesh in Blender with recessed caps across the
-    eyelid & mouth holes so Blender's Shrinkwrap (TARGET_NORMAL_PROJECT) glides cleanly
-    over eyelids and closed lips without ever falling into an open hole.
-    """
-    loops = base_fit.find_boundary_loops(th_al, th_widx)
-    top_cut = set()
-    for lp in loops:
-        if len(lp) >= 42:
-            top_cut.update(int(v) for v in lp)
-    # Exclude only 1 outer ring of jagged open scalp cut
-    top_cut_ring = set(top_cut)
-    for a, b, c in th_widx:
-        if int(a) in top_cut or int(b) in top_cut or int(c) in top_cut:
-            top_cut_ring.update((int(a), int(b), int(c)))
-
-    clean_tris = [
-        (int(a), int(b), int(c))
-        for a, b, c in th_widx
-        if not (int(a) in top_cut_ring and int(b) in top_cut_ring and int(c) in top_cut_ring)
-    ]
-
-    obj = make_blender_mesh("TargetShell", th_al, np.array(clean_tris, dtype=np.int32))
-    bm = bmesh.new()
-    bm.from_mesh(obj.data)
-    bm.verts.ensure_lookup_table()
-    bm.edges.ensure_lookup_table()
-
-    # Cap the mouth opening & both eyelid openings with slightly recessed center fans
-    # so Shrinkwrap stays flush on the closed mouth slit and across the eyelids.
-    for key, z_recess in [("mouth_loop", -0.0004), ("eye_loop_l", -0.0012), ("eye_loop_r", -0.0012)]:
-        lp = tgt_loops.get(key)
-        if lp is None or len(lp) < 3:
-            continue
-        bm.verts.ensure_lookup_table()
-        bm.edges.ensure_lookup_table()
-        lp_set = set(int(v) for v in lp)
-        # Collect boundary edges whose both endpoints belong to this loop
-        bedges = [e for e in bm.edges if e.is_boundary and e.verts[0].index in lp_set and e.verts[1].index in lp_set]
-        if not bedges:
-            continue
-        center_bl = sum((bm.verts[i].co for i in lp_set), Vector()) / len(lp_set)
-        # In Blender coords, front is -Y, so recessing inward (-Z in glTF) is +Y in Blender!
-        center_bl.y -= z_recess
-        cvert = bm.verts.new(center_bl)
-        for e in bedges:
-            try:
-                bm.faces.new((e.verts[0], e.verts[1], cvert))
-            except ValueError:
-                pass
-
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm.to_mesh(obj.data)
-    bm.free()
-    obj.data.update()
-    return obj
-
-
-# ---------------------------------------------------------------------------
-# Programmatic Blender Sculpt Brushes (3D Falloff Grab / Flatten / Crease / Smooth)
+# Numeric & Graph Helpers
 # ---------------------------------------------------------------------------
 
 def smoothstep(e0: float, e1: float, x: np.ndarray) -> np.ndarray:
@@ -171,161 +64,377 @@ def smoothstep(e0: float, e1: float, x: np.ndarray) -> np.ndarray:
     return t * t * (3.0 - 2.0 * t)
 
 
-def cubic_falloff(dist: np.ndarray, radius: float) -> np.ndarray:
-    u = np.clip(1.0 - dist / max(radius, 1e-6), 0.0, 1.0)
-    return u * u * (3.0 - 2.0 * u)
+def build_adj(n: int, tris: np.ndarray) -> list[list[int]]:
+    sets = [set() for _ in range(n)]
+    for a, b, c in tris:
+        ia, ib, ic = int(a), int(b), int(c)
+        sets[ia].update((ib, ic))
+        sets[ib].update((ia, ic))
+        sets[ic].update((ia, ib))
+    return [sorted(s) for s in sets]
 
 
-def brush_flatten_plane(
-    V: np.ndarray,
-    center: np.ndarray,
-    plane_normal: np.ndarray,
-    radius_xyz: tuple[float, float, float],
-    strength: float,
-    mask: np.ndarray | None = None,
-) -> np.ndarray:
-    """Blender Flatten brush: pulls vertices within an ellipsoidal stroke onto a plane."""
-    n = plane_normal / max(np.linalg.norm(plane_normal), 1e-12)
-    rel = V - center[None, :]
-    d_ell = np.sqrt(
-        (rel[:, 0] / radius_xyz[0]) ** 2
-        + (rel[:, 1] / radius_xyz[1]) ** 2
-        + (rel[:, 2] / radius_xyz[2]) ** 2
-    )
-    w = cubic_falloff(d_ell, 1.0) * strength
-    if mask is not None:
-        w *= mask
-    signed = rel @ n
-    return V - (w * signed)[:, None] * n[None, :]
+def make_lap_solver(n: int, adj: list[list[int]]):
+    """Build a fast Jacobi-preconditioned CG solver for `(alpha * (D - A) + diag(W) + 1e-6) X = rhs`."""
+    deg = np.array([len(nbs) for nbs in adj], dtype=np.float64)
+    er = np.array([i for i, nbs in enumerate(adj) for _ in nbs], dtype=np.int32)
+    ec = np.array([j for nbs in adj for j in nbs], dtype=np.int32)
+
+    def solve(
+        alpha: float,
+        W: np.ndarray,
+        rhs: np.ndarray,
+        x0: np.ndarray | None = None,
+        tol: float = 1e-7,
+        maxiter: int = 500,
+    ) -> np.ndarray:
+        diag = alpha * deg + W + 1e-6
+        inv_d = 1.0 / diag
+        X = (rhs * inv_d[:, None]) if x0 is None else x0.copy()
+
+        def matvec(V: np.ndarray) -> np.ndarray:
+            out = deg[:, None] * V
+            np.add.at(out, er, -V[ec])
+            return alpha * out + (W + 1e-6)[:, None] * V
+
+        R = rhs - matvec(X)
+        Z = R * inv_d[:, None]
+        P = Z.copy()
+        rz = np.sum(R * Z, axis=0)
+        b_norm = np.maximum(np.linalg.norm(rhs, axis=0), 1e-12)
+        for _ in range(maxiter):
+            AP = matvec(P)
+            pAp = np.maximum(np.sum(P * AP, axis=0), 1e-30)
+            a = rz / pAp
+            X += P * a[None, :]
+            R -= AP * a[None, :]
+            if float(np.max(np.linalg.norm(R, axis=0) / b_norm)) < tol:
+                return X
+            Z = R * inv_d[:, None]
+            rz_new = np.sum(R * Z, axis=0)
+            P = Z + P * (rz_new / np.maximum(rz, 1e-30))[None, :]
+            rz = rz_new
+        return X
+
+    return solve
 
 
-def brush_crease_curve(
-    V: np.ndarray,
-    curve_pts: np.ndarray,
-    radius: float,
-    depth_vec: np.ndarray,
-    pinch: float,
-    mask: np.ndarray | None = None,
-) -> np.ndarray:
-    """Blender Crease brush along a 3D polyline: pinches & indents a crisp anatomical line."""
-    # Closest point on polyline vertices
-    dmat = np.linalg.norm(V[:, None, :] - curve_pts[None, :, :], axis=-1)
-    best = np.argmin(dmat, axis=1)
-    dist = dmat[np.arange(len(V)), best]
-    nearest = curve_pts[best]
-    w = cubic_falloff(dist, radius)
-    if mask is not None:
-        w *= mask
-    out = V.copy()
-    # Pinch toward curve in Y (vertical crease sharpening) + push along depth_vec
-    out[:, 1] += w * pinch * (nearest[:, 1] - V[:, 1])
-    out += w[:, None] * depth_vec[None, :]
+def order_loop(verts: list[int], adj: list[list[int]]) -> list[int]:
+    """Walk a degree-2 closed vertex loop in sequential topological order."""
+    s = set(verts)
+    ladj = {v: [nb for nb in adj[v] if nb in s] for v in verts}
+    cur = min(verts)
+    prev = -1
+    out: list[int] = []
+    while len(out) < len(verts):
+        out.append(cur)
+        nxts = [nb for nb in ladj[cur] if nb != prev]
+        if not nxts:
+            break
+        prev = cur
+        cur = nxts[0]
     return out
 
 
-def brush_grab_ellipsoid(
-    V: np.ndarray,
-    center: np.ndarray,
-    radius_xyz: tuple[float, float, float],
-    delta: np.ndarray,
-    mask: np.ndarray | None = None,
-) -> np.ndarray:
-    """Blender Grab brush with smooth ellipsoidal falloff."""
-    rel = V - center[None, :]
-    d_ell = np.sqrt(
-        (rel[:, 0] / radius_xyz[0]) ** 2
-        + (rel[:, 1] / radius_xyz[1]) ** 2
-        + (rel[:, 2] / radius_xyz[2]) ** 2
-    )
-    w = cubic_falloff(d_ell, 1.0)
-    if mask is not None:
-        w *= mask
-    return V + w[:, None] * delta[None, :]
+def align_ring(ref_ord: list[int], ring_ord: list[int], pos: np.ndarray) -> list[int]:
+    """Cyclically align and orient `ring_ord` to `ref_ord` minimizing total Euclidean distance."""
+    best_cost = float("inf")
+    best = ring_ord
+    for rev in (False, True):
+        cand = ring_ord[::-1] if rev else ring_ord
+        for shift in range(len(cand)):
+            rot = cand[shift:] + cand[:shift]
+            cost = sum(float(np.linalg.norm(pos[a] - pos[b])) for a, b in zip(ref_ord, rot))
+            if cost < best_cost:
+                best_cost = cost
+                best = rot
+    return best
 
 
-def local_laplacian_smooth(V: np.ndarray, adj: list[list[int]], weights: np.ndarray, iters: int = 4) -> np.ndarray:
-    out = V.copy()
-    active = np.nonzero(weights > 1e-4)[0]
-    for _ in range(iters):
-        nxt = out.copy()
-        for i in active:
-            nb = adj[i]
-            if not nb:
-                continue
-            avg = out[nb].mean(axis=0)
-            nxt[i] = out[i] * (1.0 - weights[i]) + avg * weights[i]
-        out = nxt
-    return out
+# ---------------------------------------------------------------------------
+# Topological Segmentation of Upgraded `base_head.glb` (Option A)
+# ---------------------------------------------------------------------------
 
+def identify_raw_uv_islands(num_tris: int, raw_idx: np.ndarray) -> np.ndarray:
+    """Walk face-connected components on un-welded glTF triangles (UV seams split them cleanly)."""
+    edge_to_tris: dict[tuple[int, int], list[int]] = {}
+    for ti, (a, b, c) in enumerate(raw_idx):
+        ia, ib, ic = int(a), int(b), int(c)
+        for u, v in ((ia, ib), (ib, ic), (ic, ia)):
+            k = (min(u, v), max(u, v))
+            edge_to_tris.setdefault(k, []).append(ti)
+
+    tri_adj: list[set[int]] = [set() for _ in range(num_tris)]
+    for tlist in edge_to_tris.values():
+        if len(tlist) >= 2:
+            for t0 in tlist:
+                for t1 in tlist:
+                    if t0 != t1:
+                        tri_adj[t0].add(t1)
+
+    vis = np.zeros(num_tris, dtype=bool)
+    comps = []
+    for ti in range(num_tris):
+        if vis[ti]:
+            continue
+        comp = []
+        q = deque([ti])
+        vis[ti] = True
+        while q:
+            cur = q.popleft()
+            comp.append(cur)
+            for nb in tri_adj[cur]:
+                if not vis[nb]:
+                    vis[nb] = True
+                    q.append(nb)
+        comps.append(comp)
+    comps.sort(key=len, reverse=True)
+    sizes = [len(c) for c in comps]
+    if sizes != [5600, 492, 445, 445, 192]:
+        raise RuntimeError(f"Unexpected upgraded base_head.glb UV island sizes: {sizes}")
+    face_island = np.full(num_tris, -1, dtype=np.int32)
+    for iid, comp in enumerate(comps):
+        for ti in comp:
+            face_island[ti] = iid
+    return face_island
+
+
+def extract_eye_wall_rings(
+    r1_loop: np.ndarray,
+    ho_w: np.ndarray,
+    adj_ho: list[list[int]],
+    full_to_ho: dict[int, int],
+    ho_to_full: list[int],
+    i0_set: set[int],
+):
+    """
+    Trace eye_r1 (32 boundary verts) -> eye_mid (32 mid-wall verts) -> eye_r2 (32 visible eyelid rim verts)
+    and return exact ordered 1-to-1 (r2_ho, mid_ho, r1_ho) column triples.
+    """
+    r1_ho = [full_to_ho[int(v)] for v in r1_loop]
+    r1_set = set(r1_ho)
+
+    mid_set = {
+        nb for v in r1_ho for nb in adj_ho[v] if nb not in r1_set and ho_to_full[nb] in i0_set
+    }
+    r2_set = {
+        nb
+        for mv in mid_set
+        for nb in adj_ho[mv]
+        if nb not in r1_set and nb not in mid_set and ho_to_full[nb] in i0_set
+    }
+
+    r2_ord = order_loop(sorted(r2_set), adj_ho)
+    mid_ord = align_ring(r2_ord, order_loop(sorted(mid_set), adj_ho), ho_w)
+    r1_ord = align_ring(mid_ord, order_loop(sorted(r1_set), adj_ho), ho_w)
+    return r1_ord, mid_ord, r2_ord, list(zip(r2_ord, mid_ord, r1_ord))
+
+
+def extract_mouth_rings(
+    r1_loop: np.ndarray,
+    ho_w: np.ndarray,
+    face_island: np.ndarray,
+    bh_widx: np.ndarray,
+    full_to_ho: dict[int, int],
+    adj_ho: list[list[int]],
+):
+    """
+    Extract exact ordered mouth lip-tuck rings across Island 4 (192 tris, 2 quad rings) AND
+    topologically split `mouth_r2` into upper and lower lip branches using outer Island-0 neighbor Y.
+    """
+    i0_verts = {int(v) for t, isl in enumerate(face_island) if isl == 0 for v in bh_widx[t]}
+    i4_verts = {int(v) for t, isl in enumerate(face_island) if isl == 4 for v in bh_widx[t]}
+    r1_full = {int(v) for v in r1_loop}
+    r2_full = i0_verts & i4_verts
+    mid_full = i4_verts - r1_full - r2_full
+
+    r1_ho = {full_to_ho[v] for v in r1_full}
+    r2_ho = {full_to_ho[v] for v in r2_full}
+    mid_ho = {full_to_ho[v] for v in mid_full}
+
+    r2_ord = order_loop(sorted(r2_ho), adj_ho)
+    mid_ord = align_ring(r2_ord, order_loop(sorted(mid_ho), adj_ho), ho_w)
+    r1_ord = align_ring(mid_ord, order_loop(sorted(r1_ho), adj_ho), ho_w)
+
+    # Walk the two paths along mouth_r2 between left (+X) and right (-X) corners
+    r2_adj = {v: [nb for nb in adj_ho[v] if nb in r2_ho] for v in r2_ho}
+    m_in_set = r1_ho | mid_ho
+    v_left = max(r2_ho, key=lambda v: float(ho_w[v, 0]))
+    v_right = min(r2_ho, key=lambda v: float(ho_w[v, 0]))
+    branches = []
+    for first_nb in r2_adj[v_left]:
+        path = [v_left, first_nb]
+        while path[-1] != v_right and len(path) < len(r2_ho) + 2:
+            nxts = [nb for nb in r2_adj[path[-1]] if nb != path[-2]]
+            if not nxts:
+                break
+            path.append(nxts[0])
+        outer_ys = [
+            float(ho_w[nb, 1])
+            for v in path[1:-1]
+            for nb in adj_ho[v]
+            if nb not in r2_ho and nb not in m_in_set
+        ]
+        branches.append((float(np.mean(outer_ys)), set(path)))
+    branches.sort(key=lambda item: item[0])
+    mouth_r2_lower = branches[0][1]
+    mouth_r2_upper = branches[1][1]
+
+    return r1_ord, mid_ord, r2_ord, list(zip(r2_ord, mid_ord, r1_ord)), mouth_r2_upper, mouth_r2_lower
+
+
+# ---------------------------------------------------------------------------
+# Target Aperture Rim Finder & Watertight BVH Shell Builder
+# ---------------------------------------------------------------------------
+
+def find_visible_rim(
+    tw: np.ndarray,
+    twi: np.ndarray,
+    loop_v: np.ndarray,
+    nrm_z_thresh: float,
+    eye_front_z: float | None = None,
+) -> tuple[np.ndarray, set[int], int]:
+    """Walk outward from an open target socket loop until hitting the visible aperture rim."""
+    tadj = build_adj(len(tw), twi)
+    tnrm = base_fit.compute_vertex_normals(tw, twi)
+    seen = {int(v) for v in loop_v}
+    cur = set(seen)
+    tunnel: set[int] = set()
+    for hop in range(6):
+        ring_list = sorted(cur)
+        if float(tnrm[ring_list, 2].mean()) >= nrm_z_thresh or (
+            eye_front_z is not None and float(tw[ring_list, 2].mean()) >= eye_front_z - 0.005
+        ):
+            return np.array(ring_list, dtype=np.int32), tunnel, hop
+        nxt = {nb for v in cur for nb in tadj[v] if nb not in seen}
+        if not nxt:
+            break
+        tunnel |= cur
+        seen |= nxt
+        cur = nxt
+    return np.array(sorted(cur), dtype=np.int32), tunnel, 6
+
+
+def build_target_bvh_shells(
+    th_al: np.ndarray,
+    th_widx: np.ndarray,
+    tgt_extra: dict,
+    brow_y: float,
+    rim_l: np.ndarray | None,
+    rim_r: np.ndarray | None,
+    m_rim: np.ndarray | None,
+    tunnel_excl: set[int],
+):
+    """
+    Build:
+      - `bvh_clean`: interior target triangles excluding open top scalp cut and socket tunnels (for error eval)
+      - `bvh_shell`: `bvh_clean` plus recessed center-fan caps across visible eye/mouth rims (for conforming)
+    """
+    loops = base_fit.find_boundary_loops(th_al, th_widx)
+    eye_l = tgt_extra.get("eye_loop_l")
+    eye_r = tgt_extra.get("eye_loop_r")
+    mouth_lp = tgt_extra.get("mouth_loop")
+    top_cut = {
+        int(v)
+        for lp in loops
+        if lp is not eye_l and lp is not eye_r and lp is not mouth_lp
+        for v in lp
+        if th_al[int(v), 1] > brow_y + 0.035
+    }
+    excl_t = top_cut | tunnel_excl
+    shell_tris = [
+        (int(a), int(b), int(c))
+        for a, b, c in th_widx
+        if int(a) not in excl_t and int(b) not in excl_t and int(c) not in excl_t
+    ]
+    pts_shell = list(th_al)
+    tris_shell = list(shell_tris)
+    for lp_arr, z_rec in [(rim_l, -0.0012), (rim_r, -0.0012), (m_rim, -0.0004)]:
+        if lp_arr is None or len(lp_arr) < 3:
+            continue
+        lp_pts = th_al[lp_arr]
+        c2 = lp_pts[:, :2].mean(axis=0)
+        sx = max(float(np.abs(lp_pts[:, 0] - c2[0]).max()), 1e-4)
+        sy = max(float(np.abs(lp_pts[:, 1] - c2[1]).max()), 1e-4)
+        ord_v = [
+            int(lp_arr[k])
+            for k in np.argsort(np.arctan2((lp_pts[:, 1] - c2[1]) / sy, (lp_pts[:, 0] - c2[0]) / sx))
+        ]
+        ci = len(pts_shell)
+        pts_shell.append(lp_pts.mean(axis=0) + np.array([0.0, 0.0, z_rec]))
+        for k in range(len(ord_v)):
+            tris_shell.append((ord_v[k], ord_v[(k + 1) % len(ord_v)], ci))
+
+    bvh_shell = BVHTree.FromPolygons([Vector(v) for v in pts_shell], tris_shell)
+    bvh_clean = BVHTree.FromPolygons([Vector(v) for v in th_al], shell_tris)
+    clean_vidx = sorted({v for tri in shell_tris for v in tri})
+    return bvh_shell, bvh_clean, th_al[clean_vidx]
+
+
+# ---------------------------------------------------------------------------
+# Crease-Safe Zero-Flipped-Triangle Relaxation Toward Smooth Reference
+# ---------------------------------------------------------------------------
 
 def ensure_zero_flipped_tris(
-    V: np.ndarray,
-    bh_w: np.ndarray,
-    bh_widx: np.ndarray,
-    mirror_map: np.ndarray,
-    collar_h_w: set[int],
-    adj: list[list[int]],
+    base_pos: np.ndarray,
+    ref_pos: np.ndarray,
+    moved_pos: np.ndarray,
+    tris: np.ndarray,
+    collar_mask: np.ndarray,
+    mirror_map: np.ndarray | None = None,
+    label: str = "mesh",
 ) -> np.ndarray:
     """
-    Guarantee strictly 0 flipped triangles using minimal localized relaxation in
-    displacement space (plus a tiny safe local barycentric step only on any remaining
-    stubborn degenerate inner-cavity triangles), never disturbing the outer face silhouette.
+    Guarantee strictly 0 flipped triangles relative to `base_pos` by relaxing only incident vertices
+    toward the guaranteed 0-flip smooth reference `ref_pos`:
+      - Steps 0..39: neighbor-averaged displacement blend `* 0.94`
+      - Step 40+: reset to initial position and apply direct local `* 0.85` damping toward `ref_pos`.
     """
-    out = V.copy()
-    n_flip, dots = base_fit.count_flipped_tris(bh_w, out, bh_widx)
+    out = moved_pos.copy()
+    n_flip, dots = base_fit.count_flipped_tris(base_pos, out, tris)
     if n_flip == 0:
         return out
 
-    # Step 1: Gentle neighbor dV averaging strictly on incident verts of flipped tris
-    for step in range(140):
-        n_flip, dots = base_fit.count_flipped_tris(bh_w, out, bh_widx)
+    adj = build_adj(len(base_pos), tris)
+    init_moved = out.copy()
+    print(f"  Relaxing {n_flip} flipped triangles on {label}...")
+    for step in range(200):
+        n_flip, dots = base_fit.count_flipped_tris(base_pos, out, tris)
         if n_flip == 0:
+            print(f"  -> {label}: 0 flipped triangles after {step} step(s)")
             return out
-        bad_tris = np.nonzero(dots < 0.02)[0]
-        bad_verts = set(int(v) for t in bad_tris for v in bh_widx[t]) - collar_h_w
-        dV = out - bh_w
-        dV_new = dV.copy()
-        for v in bad_verts:
-            nb = adj[v]
-            if not nb:
-                continue
-            if step < 45:
-                dV_new[v] = 0.55 * dV[v] + 0.45 * dV[nb].mean(axis=0)
-            else:
-                # Blend tiny step toward neighbor dV and base_head (0 flips guaranteed at dV=0)
-                dV_new[v] = (0.50 * dV[v] + 0.42 * dV[nb].mean(axis=0)) * 0.94
-        out = base_fit.symmetrize_positions(bh_w + dV_new, mirror_map)
-        for ci in collar_h_w:
-            out[ci] = bh_w[ci]
-
-    # Step 2: If 1-2 micro-triangles remain stuck at an inner crease, bisect ONLY their verts toward bh_w
-    for _ in range(80):
-        n_flip, dots = base_fit.count_flipped_tris(bh_w, out, bh_widx)
-        if n_flip == 0:
-            return out
+        if step == 40:
+            out = init_moved.copy()
+            n_flip, dots = base_fit.count_flipped_tris(base_pos, out, tris)
         bad_tris = np.nonzero(dots < 0.0)[0]
-        bad_verts = set(int(v) for t in bad_tris for v in bh_widx[t]) - collar_h_w
-        ring = set(bad_verts)
-        for v in bad_verts:
-            ring.update(adj[v])
-        ring -= collar_h_w
-        dV = out - bh_w
+        bad_verts = {int(v) for t in bad_tris for v in tris[t] if not collar_mask[int(v)]}
+        dV = out - ref_pos
         dV_new = dV.copy()
-        for v in ring:
-            nb = adj[v]
-            dV_new[v] = (0.45 * dV[v] + 0.45 * dV[nb].mean(axis=0)) * 0.88
-        out = base_fit.symmetrize_positions(bh_w + dV_new, mirror_map)
-        for ci in collar_h_w:
-            out[ci] = bh_w[ci]
+        if step < 40:
+            for v in bad_verts:
+                nb = adj[v]
+                if nb:
+                    dV_new[v] = (0.45 * dV[v] + 0.55 * dV[nb].mean(axis=0)) * 0.94
+        else:
+            for v in bad_verts:
+                dV_new[v] = dV[v] * 0.85
+        out = ref_pos + dV_new
+        if mirror_map is not None:
+            out = base_fit.symmetrize_positions(out, mirror_map)
+        out[collar_mask] = base_pos[collar_mask]
 
+    n_flip, _ = base_fit.count_flipped_tris(base_pos, out, tris)
+    if n_flip != 0:
+        raise RuntimeError(f"{label}: {n_flip} flipped triangles remained after relaxation!")
     return out
 
 
 # ---------------------------------------------------------------------------
-# Main Blender Modifier + Sculpt Pipeline
+# Main Option-A Progressive Laplacian Sculpt Pipeline
 # ---------------------------------------------------------------------------
 
 def sculpt_head_in_blender(target_glb: Path, character_id: str, label: str):
+    t0 = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
     manifest = json.loads((UNIFIED / "manifest.json").read_text())
@@ -335,88 +444,221 @@ def sculpt_head_in_blender(target_glb: Path, character_id: str, label: str):
     bh_raw, bh_idx = base_meshes["UnifiedHead"]
     be_raw, be_idx = base_meshes["UnifiedEyes"]
     bt_raw, bt_idx = base_meshes["UnifiedTeeth"]
+    n_skin = len(bh_raw)
 
-    tgt_meshes, _ = base_fit.load_glb_meshes(target_glb)
-
-    def pick_mesh(substrs: tuple[str, ...]):
-        for s in substrs:
-            for k, v in tgt_meshes.items():
-                if "BACKUP" in k or "hair" in k.lower():
-                    continue
-                if s.lower() in k.lower():
-                    return v
-        raise KeyError(f"Could not find mesh matching {substrs} in {list(tgt_meshes.keys())}")
-
-    th_raw, th_idx = pick_mesh(("head_face", "face"))
-    te_raw, te_idx = pick_mesh(("Material4", "eyes", "eye"))
-    tt_raw, tt_idx = pick_mesh(("Material5", "teeth", "mouth"))
-
-    bh_w, bh_widx, bh_r2w = base_fit.weld_vertices(bh_raw, bh_idx)
-    th_w, th_widx, _ = base_fit.weld_vertices(th_raw, th_idx)
+    # 1. Exact UV-island segmentation on upgraded base_head.glb BEFORE welding
+    face_island = identify_raw_uv_islands(len(bh_idx), bh_idx)
+    # Use tol=5 (0.01 mm) matching Blender's remove_doubles(dist=1e-5) so tight mouth corners never collapse!
+    bh_w, bh_widx, bh_r2w = base_fit.weld_vertices(bh_raw, bh_idx, tol=5)
     collar_h_w = {int(bh_r2w[i]) for i in collar_h_raw}
-    mirror_map = base_fit.build_mirror_map(bh_w)
+    mirror_map_full = base_fit.build_mirror_map(bh_w)
+    is_collar_full = np.array([i in collar_h_w for i in range(len(bh_w))], dtype=bool)
+    collar_y_max = float(bh_w[list(collar_h_w), 1].max())
 
-    adj_sets = [set() for _ in range(len(bh_w))]
-    for a, b, c in bh_widx:
-        a, b, c = int(a), int(b), int(c)
-        adj_sets[a].update((b, c))
-        adj_sets[b].update((a, c))
-        adj_sets[c].update((a, b))
-    adj = [sorted(s) for s in adj_sets]
+    i0_verts = {int(v) for t, isl in enumerate(face_island) if isl == 0 for v in bh_widx[t]}
+    neck_verts = {int(v) for t, isl in enumerate(face_island) if isl == 1 for v in bh_widx[t]}
+    head_verts = {int(v) for t, isl in enumerate(face_island) if isl in (0, 2, 3, 4) for v in bh_widx[t]}
+    neck_seam_full = neck_verts & head_verts
 
-    # Step 1: Extract facial landmarks & align Undertaker-highpoly to base_head frame (no scaling!)
-    base_lm, _ = base_fit.extract_landmarks(bh_w, bh_widx, be_raw, bt_raw, is_target=False)
+    # Compact Head-Only mesh (Option A: detach Island 1 neck completely during conforming!)
+    ho_to_full = sorted(head_verts)
+    full_to_ho = {fv: hi for hi, fv in enumerate(ho_to_full)}
+    ho_w = bh_w[ho_to_full].copy()
+    ho_tris_full = bh_widx[np.isin(face_island, [0, 2, 3, 4])]
+    ho_widx = np.vectorize(full_to_ho.get)(ho_tris_full).astype(np.int32)
+    ho_mirror_map = base_fit.build_mirror_map(ho_w)
+    ho_adj = build_adj(len(ho_w), ho_widx)
+    solve_ho = make_lap_solver(len(ho_w), ho_adj)
+
+    # Compact Neck-Only mesh for Option-A Laplacian re-weld
+    nk_to_full = sorted(neck_verts)
+    full_to_nk = {fv: ni for ni, fv in enumerate(nk_to_full)}
+    nk_w = bh_w[nk_to_full].copy()
+    nk_widx = np.vectorize(full_to_nk.get)(bh_widx[face_island == 1]).astype(np.int32)
+    solve_nk = make_lap_solver(len(nk_w), build_adj(len(nk_w), nk_widx))
+
+    print(
+        f"Option-A base_head split: skin_raw={n_skin} welded={len(bh_w)} "
+        f"head_only=(v={len(ho_w)}, t={len(ho_widx)}) neck_seam={len(neck_seam_full)} collar={len(collar_h_w)}"
+    )
+
+    # Extract exact open loops on welded base_head.glb: [30 collar, 32 eyeL, 32 eyeR, 48 mouth]
+    base_loops = base_fit.find_boundary_loops(bh_w, bh_widx)
+    base_loop_sizes = sorted(len(lp) for lp in base_loops)
+    assert base_loop_sizes == [30, 32, 32, 48], f"Unexpected base_head boundary loops: {base_loop_sizes}"
+
+    eye_r1_l_raw = next(lp for lp in base_loops if len(lp) == 32 and float(bh_w[lp, 0].mean()) > 0.0)
+    eye_r1_r_raw = next(lp for lp in base_loops if len(lp) == 32 and float(bh_w[lp, 0].mean()) < 0.0)
+    mouth_r1_raw = next(lp for lp in base_loops if len(lp) == 48)
+
+    eye_r1_l, eye_mid_l, eye_r2_l, eye_triples_l = extract_eye_wall_rings(
+        eye_r1_l_raw, ho_w, ho_adj, full_to_ho, ho_to_full, i0_verts
+    )
+    eye_r1_r, eye_mid_r, eye_r2_r, eye_triples_r = extract_eye_wall_rings(
+        eye_r1_r_raw, ho_w, ho_adj, full_to_ho, ho_to_full, i0_verts
+    )
+    mouth_r1, mouth_mid, mouth_r2, mouth_triples, mouth_r2_upper, mouth_r2_lower = extract_mouth_rings(
+        mouth_r1_raw, ho_w, face_island, bh_widx, full_to_ho, ho_adj
+    )
+    print(
+        f"Base open-loop rings: eyeL=(r1:{len(eye_r1_l)}, mid:{len(eye_mid_l)}, r2:{len(eye_r2_l)}) "
+        f"eyeR=(r1:{len(eye_r1_r)}, mid:{len(eye_mid_r)}, r2:{len(eye_r2_r)}) "
+        f"mouth=(r1:{len(mouth_r1)}, mid:{len(mouth_mid)}, r2:{len(mouth_r2)}, upper:{len(mouth_r2_upper)}, lower:{len(mouth_r2_lower)})"
+    )
+
+    # Extract base landmarks on HEAD-ONLY mesh so chin_bot isn't polluted by the neck
+    base_lm, _ = base_fit.extract_landmarks(ho_w, ho_widx, be_raw, bt_raw, is_target=False)
+    ep_b = ho_w[eye_r2_l]
+    base_lm["eye_in_l"] = ep_b[np.argmin(ep_b[:, 0])].copy()
+    base_lm["eye_out_l"] = ep_b[np.argmax(ep_b[:, 0])].copy()
+    base_lm["eye_top_l"] = ep_b[np.argmax(ep_b[:, 1])].copy()
+    base_lm["eye_bot_l"] = ep_b[np.argmin(ep_b[:, 1])].copy()
+    for k in ("eye_in_l", "eye_out_l", "eye_top_l", "eye_bot_l"):
+        r = base_lm[k].copy()
+        r[0] *= -1.0
+        base_lm[k[:-2] + "_r"] = r
+
+    # 2. Load target GLB cleanly, auto-center X, and measure ground-truth proportions
+    tgt_meshes, _ = base_fit.load_glb_meshes(target_glb)
+    face_k, eye_k, teeth_k = base_fit.pick_target_meshes(tgt_meshes)
+    th_raw, th_idx = tgt_meshes[face_k]
+    te_raw, te_idx = tgt_meshes[eye_k]
+    tt_raw, tt_idx = tgt_meshes[teeth_k]
+    print(f"Picked target meshes: face={face_k}, eyes={eye_k}, teeth={teeth_k}")
+
+    th_w, th_widx, _ = base_fit.weld_vertices(th_raw, th_idx)
+    tgt_lm_pre, tgt_extra_pre = base_fit.extract_landmarks(th_w, th_widx, te_raw, tt_raw, is_target=True)
+    target_props = base_fit.measure_target_proportions(tgt_meshes, face_k, tgt_lm_pre, tgt_extra_pre)
+
+    # Auto-center off-center target X (e.g. Jeff Hardy's -0.8 mm)
+    if tgt_extra_pre["eye_loop_l"] is not None and tgt_extra_pre["eye_loop_r"] is not None:
+        x_bias = 0.5 * (
+            float(th_w[tgt_extra_pre["eye_loop_l"], 0].mean())
+            + float(th_w[tgt_extra_pre["eye_loop_r"], 0].mean())
+        )
+    else:
+        x_bias = 0.0
+    th_w = th_w - np.array([x_bias, 0.0, 0.0])
+    te_raw = te_raw - np.array([x_bias, 0.0, 0.0])
+    tt_raw = tt_raw - np.array([x_bias, 0.0, 0.0])
+
     tgt_lm_raw, tgt_extra = base_fit.extract_landmarks(th_w, th_widx, te_raw, tt_raw, is_target=True)
+    has_open_mouth = tgt_extra["mouth_loop"] is not None
 
+    # Find true visible eyelid/mouth rims by walking out of deep target socket tunnels
+    rim_l, tun_l, hop_el = (None, set(), -1)
+    rim_r, tun_r, hop_er = (None, set(), -1)
+    if tgt_extra["eye_loop_l"] is not None and tgt_extra["eye_loop_r"] is not None:
+        eye_front_z = float(te_raw[:, 2].max())
+        rim_l, tun_l, hop_el = find_visible_rim(th_w, th_widx, tgt_extra["eye_loop_l"], 0.35, eye_front_z=eye_front_z)
+        rim_r, tun_r, hop_er = find_visible_rim(th_w, th_widx, tgt_extra["eye_loop_r"], 0.35, eye_front_z=eye_front_z)
+        ep_t = th_w[rim_l]
+        tgt_lm_raw["eye_in_l"] = ep_t[np.argmin(ep_t[:, 0])].copy()
+        tgt_lm_raw["eye_out_l"] = ep_t[np.argmax(ep_t[:, 0])].copy()
+        tgt_lm_raw["eye_top_l"] = ep_t[np.argmax(ep_t[:, 1])].copy()
+        tgt_lm_raw["eye_bot_l"] = ep_t[np.argmin(ep_t[:, 1])].copy()
+        for k in ("eye_in_l", "eye_out_l", "eye_top_l", "eye_bot_l"):
+            r = tgt_lm_raw[k].copy()
+            r[0] *= -1.0
+            tgt_lm_raw[k[:-2] + "_r"] = r
+
+    m_rim, m_tun, hop_m = (None, set(), -1)
+    if has_open_mouth:
+        m_rim, m_tun, hop_m = find_visible_rim(th_w, th_widx, tgt_extra["mouth_loop"], 0.20)
+        mp_t = th_w[m_rim]
+        tgt_lm_raw["mouth_center"] = np.array([0.0, float(mp_t[:, 1].mean()), float(mp_t[:, 2].max())])
+        mc_x = 0.5 * (abs(float(mp_t[:, 0].max())) + abs(float(mp_t[:, 0].min())))
+        mc_pts = mp_t[np.abs(mp_t[:, 0]) > mc_x * 0.85]
+        tgt_lm_raw["mouth_corner_l"] = np.array([mc_x, float(mc_pts[:, 1].mean()), float(mc_pts[:, 2].mean())])
+        tgt_lm_raw["mouth_corner_r"] = tgt_lm_raw["mouth_corner_l"] * np.array([-1.0, 1.0, 1.0])
+
+    print(
+        f"Target x_bias={x_bias*1000:+.2f}mm | mouth={'OPEN(hop '+str(hop_m)+', rim '+str(len(m_rim))+')' if has_open_mouth else 'CLOSED'} "
+        f"| eye_rim_hops=(L:{hop_el}, R:{hop_er})"
+    )
+    print(f"Target proportions: {target_props}")
+
+    # Modest 1:1 rigid alignment (preserves true head scale without overshooting collar height!)
     base_anchor = 0.65 * (base_lm["eye_center_l"] * np.array([0, 1, 1])) + 0.35 * base_lm["mouth_center"]
     tgt_anchor = 0.65 * (tgt_lm_raw["eye_center_l"] * np.array([0, 1, 1])) + 0.35 * tgt_lm_raw["mouth_center"]
-    shift = base_anchor - tgt_anchor + np.array([0.0, 0.005, 0.0])
+    shift = base_anchor - tgt_anchor + np.array([0.0, 0.008, 0.0])
     shift[0] = 0.0
+    chin_tip_after = float(tgt_lm_raw["chin_tip"][1] + shift[1])
+    if chin_tip_after < float(base_lm["chin_tip"][1]) + 0.002:
+        shift[1] += min(0.015, float(base_lm["chin_tip"][1]) + 0.002 - chin_tip_after)
 
     th_al = th_w + shift
     te_al = te_raw + shift
     tt_al = tt_raw + shift
     tgt_lm = {k: v + shift for k, v in tgt_lm_raw.items()}
+    brow_y = float(tgt_lm["glabella"][1])
+    print(f"1:1 Rigid alignment shift (m): {np.round(shift, 4).tolist()}")
 
-    # Build watertight Target Shell in Blender (caps mouth & eye holes cleanly!)
-    tgt_shell = build_target_sculpt_shell(th_al, th_widx, tgt_extra, tgt_lm)
+    # For closed-mouth targets, strip internal mouth-pocket vertices and trace the outer lip-slit curve
+    closed_mouth_pocket: set[int] = set()
+    slit_x = np.array([], dtype=np.float64)
+    slit_y = np.array([], dtype=np.float64)
+    slit_z = np.array([], dtype=np.float64)
+    if not has_open_mouth:
+        tnrm_al = base_fit.compute_vertex_normals(th_al, th_widx)
+        ty_al = float(tt_al[:, 1].mean())
+        tz_min_al = float(tt_al[:, 2].min()) - 0.010
+        in_mouth_box = (
+            (np.abs(th_al[:, 0]) < 0.036)
+            & (np.abs(th_al[:, 1] - ty_al) < 0.016)
+            & (th_al[:, 2] > tz_min_al)
+        )
+        pocket = np.zeros(len(th_al), dtype=bool)
+        for vi in np.nonzero(in_mouth_box)[0]:
+            xi = float(th_al[vi, 0])
+            col = th_al[in_mouth_box & (np.abs(th_al[:, 0] - xi) < 0.005)]
+            if len(col) and float(th_al[vi, 2]) < float(col[:, 2].max()) - 0.012 and float(tnrm_al[vi, 2]) < 0.05:
+                pocket[vi] = True
+        closed_mouth_pocket = {int(v) for v in np.nonzero(pocket)[0]}
+        outer_m = in_mouth_box & (~pocket)
+        mc_x = abs(float(tgt_lm["mouth_corner_l"][0]))
+        sx_list, sy_list, sz_list = [], [], []
+        for xc in np.linspace(0.0, mc_x, 9):
+            band = th_al[outer_m & (np.abs(np.abs(th_al[:, 0]) - xc) < 0.004) & (np.abs(th_al[:, 1] - ty_al) < 0.012)]
+            if len(band) == 0:
+                continue
+            crease_band = band[np.abs(band[:, 1] - ty_al) < 0.006]
+            pt = crease_band[np.argmin(crease_band[:, 2])] if len(crease_band) else band[np.argmin(np.abs(band[:, 1] - ty_al))]
+            sx_list.append(float(xc))
+            sy_list.append(float(pt[1]))
+            sz_list.append(float(pt[2]))
+        if sx_list:
+            slit_x = np.array(sx_list, dtype=np.float64)
+            sy_arr = np.array(sy_list, dtype=np.float64)
+            sz_arr = np.array(sz_list, dtype=np.float64)
+            sy_arr = np.clip(sy_arr, sy_arr[0] - 0.0018, sy_arr[0] + 0.0010)
+            if len(sy_arr) >= 3:
+                sy_sm = sy_arr.copy()
+                sz_sm = sz_arr.copy()
+                sy_sm[1:-1] = 0.25 * sy_arr[:-2] + 0.5 * sy_arr[1:-1] + 0.25 * sy_arr[2:]
+                sz_sm[1:-1] = 0.25 * sz_arr[:-2] + 0.5 * sz_arr[1:-1] + 0.25 * sz_arr[2:]
+                slit_y, slit_z = sy_sm, sz_sm
+            else:
+                slit_y, slit_z = sy_arr, sz_arr
+        print(f"Closed-mouth pocket stripped: {len(closed_mouth_pocket)} verts | lip-slit samples: {len(slit_x)}")
 
-    # Also build raw target BVH for exact accuracy reporting
-    loops = base_fit.find_boundary_loops(th_al, th_widx)
-    top_cut = set()
-    for lp in loops:
-        if len(lp) >= 42:
-            top_cut.update(int(v) for v in lp)
-    top_cut_ring = set(top_cut)
-    for _ in range(2):
-        nxt = set(top_cut_ring)
-        for a, b, c in th_widx:
-            if int(a) in top_cut_ring or int(b) in top_cut_ring or int(c) in top_cut_ring:
-                nxt.update((int(a), int(b), int(c)))
-        top_cut_ring = nxt
-    tgt_tris_clean = [
-        (int(a), int(b), int(c))
-        for a, b, c in th_widx
-        if int(a) not in top_cut_ring and int(b) not in top_cut_ring and int(c) not in top_cut_ring
+    # Build clean BVH shells (excluding top scalp cut, deep socket tunnels, and closed mouth pocket)
+    bvh_shell, bvh_clean, th_clean = build_target_bvh_shells(
+        th_al, th_widx, tgt_extra, brow_y, rim_l, rim_r, m_rim, tun_l | tun_r | m_tun | closed_mouth_pocket
+    )
+    tgt_z_min = float(th_clean[:, 2].min())
+    tgt_y_min = float(th_clean[:, 1].min())
+    tgt_skull_top = max(float(th_al[:, 1].max()), float(tgt_lm["forehead_mid"][1]) + 0.048)
+
+    # 3a. Smooth zero-flip SPD TPS coarse warp on detached Head-Only mesh
+    lm_keys = [
+        k for k in base_lm.keys() if not k.startswith(("eye_cornea", "jaw_corner", "midjaw", "chin_bot", "ear_"))
     ]
-    bvh_face = BVHTree.FromPolygons([Vector(p) for p in th_al], tgt_tris_clean)
-    clean_vidx = sorted({v for tri in tgt_tris_clean for v in tri})
-    th_clean = th_al[clean_vidx]
-    tgt_z_min = th_clean[:, 2].min()
-    tgt_y_min = th_clean[:, 1].min()
-
-    # Step 2: Landmark TPS Coarse Alignment (lands eyes on eyes, nose on nose, lips on lips, jaw on jaw!)
-    lm_keys = [k for k in base_lm.keys() if not k.startswith("eye_cornea")]
     src_pts = [base_lm[k] for k in lm_keys]
     dst_pts = [tgt_lm[k] for k in lm_keys]
 
-    collar_list = sorted(collar_h_w)
-    for ci in collar_list[::3]:
-        src_pts.append(bh_w[ci])
-        dst_pts.append(bh_w[ci])
-
-    head_w_scale = tgt_lm["temple_l"][0] / max(base_lm["temple_l"][0], 1e-4)
-    head_h_shift = (tgt_lm["forehead_mid"][1] - base_lm["forehead_mid"][1]) + 0.004
+    head_w_scale = float(tgt_lm["temple_l"][0] / max(base_lm["temple_l"][0], 1e-4))
+    head_h_shift = float(tgt_skull_top - ho_w[:, 1].max())
     for p_back in [
         np.array([0.0, 1.742, -0.020]),
         np.array([0.0, 1.715, -0.075]),
@@ -425,304 +667,238 @@ def sculpt_head_in_blender(target_glb: Path, character_id: str, label: str):
         np.array([-0.072, 1.685, -0.045]),
     ]:
         src_pts.append(p_back)
-        dst_pts.append(np.array([p_back[0] * head_w_scale, p_back[1] + head_h_shift, p_back[2]]))
-
-    V = base_fit.tps_rbf_warp(np.array(src_pts), np.array(dst_pts), bh_w, reg=1.2e-3)
-    V = base_fit.symmetrize_positions(V, mirror_map)
-
-    # Identify delicate anatomical masks in base space
-    base_nrm = base_fit.compute_vertex_normals(bh_w, bh_widx)
-    eye_l_c = base_lm["eye_center_l"]
-    eye_r_c = base_lm["eye_center_r"]
-    d_eye_l = np.linalg.norm(bh_w - eye_l_c, axis=1)
-    d_eye_r = np.linalg.norm(bh_w - eye_r_c, axis=1)
-    inner_socket = ((d_eye_l < 0.0175) | (d_eye_r < 0.0175)) & (bh_w[:, 2] < eye_l_c[2] + 0.0045)
-    eyelid_rim = (
-        ((d_eye_l < 0.0195) | (d_eye_r < 0.0195))
-        & (~inner_socket)
-        & (bh_w[:, 2] >= eye_l_c[2] + 0.0045)
-        & (np.abs(bh_w[:, 1] - eye_l_c[1]) < 0.0095)
-        & (base_nrm[:, 2] < 0.72)
-    )
-
-    # Protect the entire inner mouth cavity & inner lip fold from Shrinkwrap so the closed lips NEVER tear open!
-    my_b = base_lm["mouth_center"][1]
-    inner_mouth = (
-        (np.abs(bh_w[:, 0]) < 0.032)
-        & (bh_w[:, 1] > my_b - 0.016)
-        & (bh_w[:, 1] < my_b + 0.016)
-        & (bh_w[:, 2] < 0.088)
-    )
-    outer_lips = (
-        (np.abs(bh_w[:, 0]) < 0.030)
-        & (np.abs(bh_w[:, 1] - my_b) < 0.011)
-        & (bh_w[:, 2] >= 0.075)
-    )
-    lip_slit_rim = (
-        (np.abs(bh_w[:, 0]) < 0.025)
-        & (np.abs(bh_w[:, 1] - my_b) < 0.0028)
-        & (bh_w[:, 2] >= 0.078)
-        & (~inner_mouth)
-    )
-
-    collar_y_max = bh_w[list(collar_h_w), 1].max()
-    is_collar = np.array([i in collar_h_w for i in range(len(bh_w))], dtype=bool)
-    is_ear = (np.abs(bh_w[:, 0]) > 0.071) & (bh_w[:, 1] > 1.585) & (bh_w[:, 1] < 1.662)
-
-    # Create UnifiedHead object in Blender at TPS-prealigned positions
-    head_obj = make_blender_mesh("UnifiedHead_Sculpt", V, bh_widx)
-
-    # Step 3: Build smooth Vertex Groups for Blender's Shrinkwrap + Corrective Smooth stack!
-    brow_y = tgt_lm["glabella"][1]
-    w_front = smoothstep(tgt_z_min + 0.026, tgt_z_min + 0.062, V[:, 2])
-    scalp_feather_y = brow_y + 0.056 - np.clip((0.065 - V[:, 2]) * 0.42, 0.0, 0.048)
-    w_top = 1.0 - smoothstep(scalp_feather_y - 0.032, scalp_feather_y, V[:, 1])
-    # Keep FULL 1.0 shrinkwrap on front jawline & chin (z > 0.015); only feather down on the neck behind jaw!
-    w_bot_neck = smoothstep(collar_y_max + 0.012, collar_y_max + 0.042, V[:, 1])
-    w_front_jaw = smoothstep(0.005, 0.035, V[:, 2]) * smoothstep(collar_y_max + 0.003, collar_y_max + 0.012, V[:, 1])
-    w_bot = np.maximum(w_bot_neck, w_front_jaw)
-    w_neck_back = 1.0 - (1.0 - smoothstep(-0.018, 0.024, V[:, 2])) * (
-        1.0 - smoothstep(collar_y_max + 0.018, collar_y_max + 0.062, V[:, 1])
-    )
-    vg_shrink_w = w_front * w_top * w_bot * w_neck_back
-    # Exclude inner eye sockets, inner mouth + delicate lip fold (rigidly placed in Step 4/5c!), collar, and ears
-    vg_shrink_w[inner_socket | inner_mouth | outer_lips | is_collar | is_ear] = 0.0
-    vg_shrink_w[eyelid_rim] = 0.0
-    # Damp shrinkwrap slightly inside tiny nostril dimples (under nose tip) so nostrils never pinch
-    nostril_dimple = (
-        (np.abs(bh_w[:, 0]) > 0.004)
-        & (np.abs(bh_w[:, 0]) < 0.014)
-        & (bh_w[:, 1] > 1.584)
-        & (bh_w[:, 1] < 1.594)
-        & (bh_w[:, 2] > 0.088)
-        & (base_nrm[:, 1] < -0.55)
-    )
-    vg_shrink_w[nostril_dimple] *= 0.25
-
-    # Smooth-only mask for free skull & neck fairing (excludes collar & core face features)
-    vg_smooth_w = np.clip(1.0 - vg_shrink_w * 0.85, 0.0, 1.0)
-    vg_smooth_w[is_collar] = 0.0
-    vg_smooth_w[eyelid_rim | lip_slit_rim] = 0.0
-
-    set_vgroup(head_obj, "vg_shrink", vg_shrink_w)
-    set_vgroup(head_obj, "vg_smooth", vg_smooth_w)
-
-    # --- Blender Modifier Pass A: Shrinkwrap (TARGET_NORMAL_PROJECT) + Corrective Smooth ---
-    sw1 = head_obj.modifiers.new("Shrinkwrap_NormalProj", "SHRINKWRAP")
-    sw1.target = tgt_shell
-    sw1.wrap_method = "TARGET_PROJECT"
-    sw1.wrap_mode = "ON_SURFACE"
-    sw1.vertex_group = "vg_shrink"
-
-    cs1 = head_obj.modifiers.new("CorrectiveSmooth_1", "CORRECTIVE_SMOOTH")
-    cs1.factor = 0.55
-    cs1.iterations = 6
-    cs1.smooth_type = "LENGTH_WEIGHTED"
-    cs1.use_only_smooth = True
-    cs1.vertex_group = "vg_smooth"
-
-    # --- Blender Modifier Pass B: Fine Nearest-Surface Lock + Light Corrective Smooth ---
-    sw2 = head_obj.modifiers.new("Shrinkwrap_Fine", "SHRINKWRAP")
-    sw2.target = tgt_shell
-    sw2.wrap_method = "NEAREST_SURFACEPOINT"
-    sw2.wrap_mode = "ON_SURFACE"
-    sw2.vertex_group = "vg_shrink"
-
-    cs2 = head_obj.modifiers.new("CorrectiveSmooth_2", "CORRECTIVE_SMOOTH")
-    cs2.factor = 0.35
-    cs2.iterations = 4
-    cs2.smooth_type = "LENGTH_WEIGHTED"
-    cs2.use_only_smooth = True
-    cs2.vertex_group = "vg_smooth"
-
-    # Evaluate Blender's full modifier stack!
-    V = read_obj_gltf_verts(head_obj)
-    V = base_fit.symmetrize_positions(V, mirror_map)
-    for ci in collar_h_w:
-        V[ci] = bh_w[ci]
-
-    # Step 4: Biharmonic Free-Region Fairing + Rigid Closed-Mouth Anchor!
-    # Moves base_head's clean watertight closed mouth rigidly onto Undertaker's exact mouth_center
-    # (scaled to Undertaker's exact 47.6mm width + gentle stern downturn + flat vermilion profile)
-    # so the upper & lower lips NEVER stretch apart between subnasale and chin!
-    L = base_fit.build_laplacian(len(bh_w), bh_widx)
-    LtL = L.T @ L
-    P_fair = V.copy()
-    W_fair = vg_shrink_w * 12.0
-    W_fair[is_collar] = 2000.0
-
-    tgt_mouth_pts = th_al[tgt_extra["mouth_loop"]] if tgt_extra["mouth_loop"] is not None else None
-    if tgt_mouth_pts is not None:
-        mc_b = base_lm["mouth_center"]
-        mc_t = tgt_lm["mouth_center"]
-        t_m_xmax = max(np.abs(tgt_mouth_pts[:, 0]).max(), 1e-4)
-        b_m_xmax = max(abs(base_lm["mouth_corner_l"][0]), 1e-4)
-        width_ratio = float(np.clip(t_m_xmax / b_m_xmax, 0.88, 1.20))
-
-        # Align rigid closed mouth to target's actual OUTER lip front Z (not recessed inner slit!)
-        outer_lip_band_t = th_al[(np.abs(th_al[:, 0]) < 0.008) & (np.abs(th_al[:, 1] - mc_t[1]) < 0.010)]
-        outer_lip_band_b = bh_w[(np.abs(bh_w[:, 0]) < 0.008) & (np.abs(bh_w[:, 1] - mc_b[1]) < 0.010)]
-        lip_front_z_t = float(outer_lip_band_t[:, 2].max()) if len(outer_lip_band_t) else float(mc_t[2] + 0.008)
-        lip_front_z_b = float(outer_lip_band_b[:, 2].max()) if len(outer_lip_band_b) else float(mc_b[2])
-
-        mouth_block = outer_lips | inner_mouth | lip_slit_rim
-        for i in np.nonzero(mouth_block)[0]:
-            rel = bh_w[i] - np.array([mc_b[0], mc_b[1], lip_front_z_b])
-            # Preserve exact closed lip seal, match Undertaker's width, flatten puffed vermilion cleanly
-            nx = rel[0] * width_ratio
-            frac_x = min(1.0, (abs(nx) / t_m_xmax) ** 2)
-            ny = rel[1] * 0.72 - 0.0028 * frac_x
-            nz = rel[2] * 0.72 - 0.0015 * frac_x
-            P_fair[i] = np.array([mc_t[0] + nx, mc_t[1] + ny, lip_front_z_t + nz], dtype=np.float64)
-            W_fair[i] = 16.0 if lip_slit_rim[i] else (10.0 if outer_lips[i] else 8.0)
-
-    A = 0.45 * LtL
-    A[np.diag_indices_from(A)] += W_fair + 1e-6
-    rhs = W_fair[:, None] * (P_fair - bh_w)
-    dV_fair = np.linalg.solve(A, rhs)
-    V = base_fit.symmetrize_positions(bh_w + dV_fair, mirror_map)
-    for ci in collar_h_w:
-        V[ci] = bh_w[ci]
-
-    # Step 5: Targeted Blender Artist Sculpt Brushes!
-    # ------------------------------------------------------------------
-    free_mask = (~is_collar & ~inner_socket & ~inner_mouth).astype(np.float64)
-
-    # (5a) Exact Eyelid Aperture Sculpt: shape UnifiedHead's eyelid rim cleanly onto Undertaker's
-    #      narrow rectangular-almond eyelid loop (flat horizontal upper lid, crisp lower lid!)
-    tgt_eyel_pts = th_al[tgt_extra["eye_loop_l"]] if tgt_extra["eye_loop_l"] is not None else None
-    tgt_eyer_pts = th_al[tgt_extra["eye_loop_r"]] if tgt_extra["eye_loop_r"] is not None else None
-    if tgt_eyel_pts is not None and tgt_eyer_pts is not None:
-        b_l_pts = bh_w[eyelid_rim & (bh_w[:, 0] >= 0)]
-        b_l_c = b_l_pts[:, :2].mean(axis=0)
-        b_l_sx = max(np.abs(b_l_pts[:, 0] - b_l_c[0]).max(), 1e-4)
-        b_l_sy = max(np.abs(b_l_pts[:, 1] - b_l_c[1]).max(), 1e-4)
-        t_l_c = tgt_eyel_pts[:, :2].mean(axis=0)
-        t_r_c = tgt_eyer_pts[:, :2].mean(axis=0)
-
-        # Solve a gentle localized biharmonic pull ONLY for eyelid rim -> target eyelid loop
-        W_eye = np.full(len(V), 3.0, dtype=np.float64)
-        W_eye[is_collar] = 2000.0
-        P_eye = V.copy()
-        for i in np.nonzero(eyelid_rim)[0]:
-            if bh_w[i, 0] >= 0:
-                th = math.atan2((bh_w[i, 1] - b_l_c[1]) / b_l_sy, (bh_w[i, 0] - b_l_c[0]) / b_l_sx)
-                P_eye[i] = base_fit.sample_angular_loop(tgt_eyel_pts, t_l_c, th)
-            else:
-                th = math.atan2((bh_w[i, 1] - b_l_c[1]) / b_l_sy, (bh_w[i, 0] + b_l_c[0]) / b_l_sx)
-                P_eye[i] = base_fit.sample_angular_loop(tgt_eyer_pts, t_r_c, th)
-            W_eye[i] = 14.0
-        # Let immediate 1-ring around eyelid rim deform freely to follow smoothly
-        for i in np.nonzero(eyelid_rim)[0]:
-            for nb in adj[i]:
-                if not eyelid_rim[nb] and not is_collar[nb]:
-                    W_eye[nb] = 0.45
-        A_e = 0.35 * LtL
-        A_e[np.diag_indices_from(A_e)] += W_eye + 1e-6
-        V = base_fit.symmetrize_positions(bh_w + np.linalg.solve(A_e, W_eye[:, None] * (P_eye - bh_w)), mirror_map)
-
-    # (5b) Brow Shelf Sculpt Brush: crisp, flat horizontal supraorbital ridge right above both eyes!
-    ey_t = tgt_lm["eye_center_l"][1]
-    glab = tgt_lm["glabella"]
-    brow_curve = np.array(
-        [
-            [x_c, ey_t + 0.0095 - 0.0008 * abs(x_c / 0.05), glab[2] - 0.004 - 0.014 * (x_c / 0.05) ** 2]
-            for x_c in np.linspace(-0.050, 0.050, 21)
-        ],
-        dtype=np.float64,
-    )
-    brow_mask = free_mask * (1.0 - eyelid_rim.astype(np.float64)) * smoothstep(ey_t + 0.004, ey_t + 0.009, V[:, 1])
-    # Crisp horizontal crease directly under the overhanging brow shelf
-    V = brush_crease_curve(V, brow_curve, radius=0.0090, depth_vec=np.array([0.0, -0.0020, -0.0025]), pinch=0.18, mask=brow_mask)
-    # Forward & slightly downward Grab across the horizontal brow ridge bar (glabella -> outer brow)
-    V = brush_grab_ellipsoid(
-        V,
-        center=np.array([0.0, ey_t + 0.0165, glab[2] - 0.002]),
-        radius_xyz=(0.054, 0.011, 0.018),
-        delta=np.array([0.0, -0.0022, 0.0032]),
-        mask=brow_mask,
-    )
-    # Flatten the underside of the brow bar slightly to give that crisp straight horizontal shelf!
-    V = brush_flatten_plane(
-        V,
-        center=np.array([0.0, ey_t + 0.011, glab[2] - 0.005]),
-        plane_normal=np.array([0.0, -0.82, 0.57]),
-        radius_xyz=(0.048, 0.008, 0.014),
-        strength=0.35,
-        mask=brow_mask,
-    )
-
-    # (5c) Light Perioral Blend (smooths the seam between rigid closed mouth and Shrinkwrapped cheeks/chin)
-    if tgt_mouth_pts is not None:
-        mc = tgt_lm["mouth_center"]
-        m_xmax = max(np.abs(tgt_mouth_pts[:, 0]).max(), 1e-4)
-        # Only smooth the ring OUTSIDE the lip vermilion (zero disturbance to the sealed lip crease!)
-        perioral_ring = (
-            free_mask
-            * (~outer_lips).astype(np.float64)
-            * (~lip_slit_rim).astype(np.float64)
-            * (1.0 - smoothstep(m_xmax + 0.004, m_xmax + 0.018, np.abs(V[:, 0])))
-            * (1.0 - smoothstep(0.010, 0.022, np.abs(V[:, 1] - mc[1])))
-            * smoothstep(mc[2] - 0.024, mc[2] - 0.008, V[:, 2])
+        dst_pts.append(
+            np.array(
+                [
+                    p_back[0] * head_w_scale,
+                    p_back[1] + head_h_shift * 1.0,
+                    p_back[2] * max(0.95, min(1.12, head_w_scale)),
+                ]
+            )
         )
-        V = local_laplacian_smooth(V, adj, perioral_ring * 0.42, iters=3)
 
-    # (5d) Smooth Jaw-to-Neck Transition Brush (eliminates any hourglass neck pinch right below ears/jaw!)
-    neck_fair = (
-        smoothstep(collar_y_max + 0.003, collar_y_max + 0.018, bh_w[:, 1])
-        * (1.0 - smoothstep(1.545, 1.578, bh_w[:, 1]))
-        * (1.0 - smoothstep(0.018, 0.052, bh_w[:, 2]))
-        * (~is_collar).astype(np.float64)
+    V_tps = base_fit.symmetrize_positions(
+        base_fit.tps_rbf_warp(np.array(src_pts), np.array(dst_pts), ho_w, reg=5e-3),
+        ho_mirror_map,
     )
-    V = local_laplacian_smooth(V, adj, neck_fair * 0.50, iters=5)
+    fl_tps0, _ = base_fit.count_flipped_tris(ho_w, V_tps, ho_widx)
+    if fl_tps0 > 0:
+        V_tps = ensure_zero_flipped_tris(
+            ho_w, ho_w, V_tps, ho_widx, np.zeros(len(ho_w), dtype=bool), ho_mirror_map, label=f"{character_id}_tps"
+        )
 
-    # Final exact symmetry + collar lock
-    V = base_fit.symmetrize_positions(V, mirror_map)
-    for ci in collar_h_w:
-        V[ci] = bh_w[ci]
+    # Topological feature masks & smooth surface weight map
+    eye_wall_mask = np.zeros(len(ho_w), dtype=bool)
+    eye_r2_mask = np.zeros(len(ho_w), dtype=bool)
+    for lst in (eye_r1_l, eye_mid_l, eye_r1_r, eye_mid_r):
+        eye_wall_mask[lst] = True
+    for lst in (eye_r2_l, eye_r2_r):
+        eye_r2_mask[lst] = True
 
-    # Step 6: Guarantee strictly 0 flipped triangles!
-    V = ensure_zero_flipped_tris(V, bh_w, bh_widx, mirror_map, collar_h_w, adj)
-    n_flip_final, _ = base_fit.count_flipped_tris(bh_w, V, bh_widx)
+    mouth_in_mask = np.zeros(len(ho_w), dtype=bool)
+    mouth_r2_mask = np.zeros(len(ho_w), dtype=bool)
+    mouth_in_mask[mouth_r1 + mouth_mid] = True
+    mouth_r2_mask[mouth_r2] = True
 
-    # Measure front-face surface accuracy against Undertaker-highpoly.glb
-    front_eval_mask = (
-        (V[:, 2] > tgt_z_min + 0.055)
-        & (V[:, 1] > tgt_y_min + 0.020)
-        & (V[:, 1] < brow_y + 0.032)
-        & (~inner_socket)
-        & (~inner_mouth)
-        & (~is_ear)
-        & (np.abs(bh_w[:, 0]) < 0.070)
+    is_ear = (np.abs(ho_w[:, 0]) > 0.072) & (ho_w[:, 1] > 1.582) & (ho_w[:, 1] < 1.665) & (ho_w[:, 2] < 0.025)
+    eye_r3 = {nb for v in (eye_r2_l + eye_r2_r) for nb in ho_adj[v] if not eye_wall_mask[nb] and not eye_r2_mask[nb]}
+    mouth_r3 = {nb for v in mouth_r2 for nb in ho_adj[v] if not mouth_in_mask[nb] and not mouth_r2_mask[nb]}
+
+    # Pre-compute exact angular eyelid & topological mouth rim targets
+    eye_r2_target: dict[int, np.ndarray] = {}
+    if rim_l is not None and rim_r is not None:
+        tgt_el = th_al[rim_l]
+        tgt_er = th_al[rim_r]
+        bl_pts = ho_w[eye_r2_l]
+        bl_c = bl_pts[:, :2].mean(axis=0)
+        bl_sx = max(float(np.abs(bl_pts[:, 0] - bl_c[0]).max()), 1e-4)
+        bl_sy = max(float(np.abs(bl_pts[:, 1] - bl_c[1]).max()), 1e-4)
+        tl_c = tgt_el[:, :2].mean(axis=0)
+        tr_c = tgt_er[:, :2].mean(axis=0)
+        for rv in eye_r2_l:
+            th = math.atan2((ho_w[rv, 1] - bl_c[1]) / bl_sy, (ho_w[rv, 0] - bl_c[0]) / bl_sx)
+            eye_r2_target[rv] = base_fit.sample_angular_loop(tgt_el, tl_c, th)
+        for rv in eye_r2_r:
+            th = math.atan2((ho_w[rv, 1] - bl_c[1]) / bl_sy, (ho_w[rv, 0] + bl_c[0]) / bl_sx)
+            eye_r2_target[rv] = base_fit.sample_angular_loop(tgt_er, tr_c, th)
+
+    mouth_r2_target: dict[int, np.ndarray] = {}
+    if has_open_mouth and m_rim is not None:
+        tgt_mp = th_al[m_rim]
+        b_m_xmax = max(float(np.abs(ho_w[mouth_r2, 0]).max()), 1e-4)
+        for rv in mouth_r2:
+            xn = float(np.clip(ho_w[rv, 0] / b_m_xmax, -1.0, 1.0))
+            pt_u = base_fit.sample_mouth_branch(tgt_mp, True, xn)
+            pt_l = base_fit.sample_mouth_branch(tgt_mp, False, xn)
+            mid_p = 0.5 * (pt_u + pt_l)
+            is_u = rv in mouth_r2_upper and rv not in mouth_r2_lower
+            is_l = rv in mouth_r2_lower and rv not in mouth_r2_upper
+            dy = 0.0
+            mouth_r2_target[rv] = np.array([mid_p[0], mid_p[1] + dy, mid_p[2] + 0.0004], dtype=np.float64)
+    elif len(slit_x) > 0:
+        mc_x = abs(float(tgt_lm["mouth_corner_l"][0]))
+        b_m_xmax = max(float(np.abs(ho_w[mouth_r2, 0]).max()), 1e-4)
+        for rv in mouth_r2:
+            xn = float(np.clip(ho_w[rv, 0] / b_m_xmax, -1.0, 1.0))
+            qx = abs(xn) * mc_x
+            my = float(np.interp(qx, slit_x, slit_y))
+            mz = float(np.interp(qx, slit_x, slit_z))
+            is_u = rv in mouth_r2_upper and rv not in mouth_r2_lower
+            is_l = rv in mouth_r2_lower and rv not in mouth_r2_upper
+            dy = 0.0
+            mouth_r2_target[rv] = np.array([math.copysign(qx, xn), my + dy, mz + 0.0003], dtype=np.float64)
+
+    use_mouth_pin = bool(mouth_r2_target)
+    w_front = smoothstep(tgt_z_min + 0.022, tgt_z_min + 0.055, V_tps[:, 2])
+    scalp_y = brow_y + 0.056 - np.clip((0.065 - V_tps[:, 2]) * 0.42, 0.0, 0.048)
+    w_top = 1.0 - smoothstep(scalp_y - 0.028, scalp_y, V_tps[:, 1])
+    w_bot = smoothstep(tgt_y_min + 0.006, tgt_y_min + 0.024, V_tps[:, 1])
+    w_subjaw = 1.0 - (
+        1.0 - smoothstep(float(tgt_lm["chin_tip"][2]) - 0.070, float(tgt_lm["chin_tip"][2]) - 0.030, V_tps[:, 2])
+    ) * (1.0 - smoothstep(float(tgt_lm["chin_tip"][1]) - 0.005, float(tgt_lm["chin_tip"][1]) + 0.035, V_tps[:, 1]))
+    surf_mask = w_front * w_top * w_bot * w_subjaw
+    excl = eye_wall_mask | eye_r2_mask | mouth_in_mask | is_ear
+    if use_mouth_pin:
+        excl |= mouth_r2_mask
+    surf_mask[excl] = 0.0
+    surf_mask[list(eye_r3)] *= 0.25
+    if use_mouth_pin:
+        surf_mask[list(mouth_r3)] *= 0.45
+    cranium_free = (V_tps[:, 1] > brow_y + 0.042) | (V_tps[:, 2] < tgt_z_min + 0.032) | is_ear
+
+    # 3b. 4-Stage Progressive Sparse-CG Graph-Laplacian `(D - A)` Conforming (delta from V_tps)
+    V_cur = V_tps.copy()
+    fl_hist = [base_fit.count_flipped_tris(ho_w, V_cur, ho_widx)[0]]
+    active_ids = np.nonzero(surf_mask > 0.02)[0]
+    free_cr = cranium_free & (surf_mask < 0.05)
+
+    for alpha, w_s, max_d in [(6.0, 1.5, 0.030), (2.5, 5.0, 0.022), (1.0, 14.0, 0.015), (0.4, 30.0, 0.010)]:
+        P_t = V_cur.copy()
+        W_t = np.zeros(len(ho_w), dtype=np.float64)
+        for i in active_ids:
+            loc, _, _, dist = bvh_shell.find_nearest(Vector(V_cur[i]))
+            if loc is None or dist > max_d:
+                continue
+            P_t[i] = np.array([loc.x, loc.y, loc.z], dtype=np.float64)
+            W_t[i] = surf_mask[i] * w_s
+
+        P_t[free_cr] = V_tps[free_cr]
+        W_t[free_cr] = 1.0
+
+        for rv, pt in eye_r2_target.items():
+            P_t[rv] = pt
+            W_t[rv] = 80.0
+        for triples in (eye_triples_l, eye_triples_r):
+            for r2v, mv, r1v in triples:
+                P_t[mv] = P_t[r2v] + (V_tps[mv] - V_tps[r2v])
+                P_t[r1v] = P_t[r2v] + (V_tps[r1v] - V_tps[r2v])
+                W_t[mv] = 80.0
+                W_t[r1v] = 80.0
+
+        if use_mouth_pin:
+            for rv, pt in mouth_r2_target.items():
+                P_t[rv] = pt
+                W_t[rv] = 28.0
+        else:
+            for rv in mouth_r2:
+                loc, _, _, dist = bvh_shell.find_nearest(Vector(V_cur[rv]))
+                if loc is not None and dist <= max_d:
+                    P_t[rv] = np.array([loc.x, loc.y, loc.z], dtype=np.float64)
+                    W_t[rv] = 14.0
+        for r2v, mv, r1v in mouth_triples:
+            P_t[mv] = P_t[r2v] + (V_tps[mv] - V_tps[r2v])
+            P_t[r1v] = P_t[r2v] + (V_tps[r1v] - V_tps[r2v])
+            W_t[mv] = 28.0
+            W_t[r1v] = 28.0
+
+        delta = solve_ho(alpha, W_t, W_t[:, None] * (P_t - V_tps), x0=(V_cur - V_tps))
+        V_cur = base_fit.symmetrize_positions(V_tps + delta, ho_mirror_map)
+        fl_hist.append(base_fit.count_flipped_tris(ho_w, V_cur, ho_widx)[0])
+
+    print(f"Progressive Laplacian flip history (TPS -> stage 4): {fl_hist}")
+    V_cur = ensure_zero_flipped_tris(
+        ho_w, V_tps, V_cur, ho_widx, np.zeros(len(ho_w), dtype=bool), ho_mirror_map, label=f"{character_id}_head"
     )
+
+    # 4. Option A — Laplacian Neck Re-Weld (Island 1) + Guaranteed-Smooth Reference
+    def reweld_neck(head_pos: np.ndarray) -> np.ndarray:
+        P_nk = nk_w.copy()
+        W_nk = np.zeros(len(nk_w), dtype=np.float64)
+        for ni, fv in enumerate(nk_to_full):
+            if fv in collar_h_w:
+                P_nk[ni] = bh_w[fv]
+                W_nk[ni] = 2000.0
+            elif fv in neck_seam_full:
+                P_nk[ni] = head_pos[full_to_ho[fv]]
+                W_nk[ni] = 2000.0
+        V_nk = nk_w + solve_nk(2.0, W_nk, W_nk[:, None] * (P_nk - nk_w))
+        out = bh_w.copy()
+        for ni, fv in enumerate(nk_to_full):
+            out[fv] = V_nk[ni]
+        for hi, fv in enumerate(ho_to_full):
+            out[fv] = head_pos[hi]
+        out = base_fit.symmetrize_positions(out, mirror_map_full)
+        out[is_collar_full] = bh_w[is_collar_full]
+        return out
+
+    V_ref_full = reweld_neck(V_tps)
+    V_full = reweld_neck(V_cur)
+    V_full = ensure_zero_flipped_tris(
+        bh_w, V_ref_full, V_full, bh_widx, is_collar_full, mirror_map_full, label=character_id
+    )
+    n_flip_welded, _ = base_fit.count_flipped_tris(bh_w, V_full, bh_widx)
+
+    # Evaluate front-face surface accuracy over active conformed front face against bvh_clean
+    front_ho = np.nonzero(surf_mask > 0.5)[0]
     errs = []
-    for i in np.nonzero(front_eval_mask)[0]:
-        loc, _, _, dist = bvh_face.find_nearest(Vector(V[i]))
+    for hi in front_ho:
+        loc, _, _, dist = bvh_clean.find_nearest(Vector(V_full[ho_to_full[int(hi)]]))
         if loc is not None:
             errs.append(dist * 1000.0)
     errs = np.array(errs)
     print(
-        f"\n[BLENDER SCULPT QUALITY] flipped_tris={n_flip_final} | front_face verts={len(errs)} | "
-        f"mean={errs.mean():.2f}mm median={np.median(errs):.2f}mm p95={np.percentile(errs,95):.2f}mm max={errs.max():.2f}mm"
+        f"\n[OPTION-A SCULPT QUALITY: {character_id}] {time.time()-t0:.2f}s | flipped_tris={n_flip_welded} | "
+        f"front_face verts={len(errs)} | mean={errs.mean():.3f}mm median={np.median(errs):.3f}mm "
+        f"p95={np.percentile(errs,95):.3f}mm max={errs.max():.3f}mm"
     )
 
-    # Unweld to exact 1,573 skin vertex order (0.0000 mm UV-seam split!)
-    bh_fitted = V[bh_r2w]
-    skin_deltas = bh_fitted - bh_raw
+    # Unweld to exact 3,843 post-export skin vertex order (0.0000 mm UV-seam split!)
+    bh_fitted = V_full[bh_r2w]
+    collar_raw_mask = np.array([i in collar_h_raw for i in range(n_skin)], dtype=bool)
+    bh_fitted[collar_raw_mask] = bh_raw[collar_raw_mask]
 
-    # Exact Eyes placement: align FRONT CORNEA cleanly inside the sculpted eyelids so eyes are visible like GLB!
+    # Post-export glTF triangle flipped-tri check (relax any rare diagonal flip toward V_ref_full!)
+    bh_fitted = ensure_zero_flipped_tris(
+        bh_raw, V_ref_full[bh_r2w], bh_fitted, bh_idx, collar_raw_mask, mirror_map=None, label=f"{character_id}_post"
+    )
+    skin_deltas = bh_fitted - bh_raw
+    skin_deltas[collar_raw_mask] = 0.0
+    n_flip_final, _ = base_fit.count_flipped_tris(bh_raw, bh_raw + skin_deltas, bh_idx)
+    assert n_flip_final == 0
+
+    # 5. Exact Eyes placement matched to base_head.glb eyeball-to-eyelid seating
     b_el = be_raw[be_raw[:, 0] > 0]
     b_er = be_raw[be_raw[:, 0] < 0]
     b_eye_l_c = b_el.mean(axis=0)
     b_eye_r_c = b_er.mean(axis=0)
-    b_eye_r = 0.5 * (b_el[:, 2].max() - b_el[:, 2].min())
-    eye_scale = float(np.clip(tgt_extra["eye_r"] / max(b_eye_r, 1e-4), 0.88, 1.05))
+    b_eye_w = float(b_el[:, 0].max() - b_el[:, 0].min())
+    b_eye_r = 0.5 * float(b_el[:, 2].max() - b_el[:, 2].min())
+
+    eye_r2_l_full = [ho_to_full[v] for v in eye_r2_l]
+    eye_r2_r_full = [ho_to_full[v] for v in eye_r2_r]
+    sc_el = V_full[eye_r2_l_full]
+    sc_er = V_full[eye_r2_r_full]
+    tgt_eye_w = float(2.0 * tgt_extra["eye_r"])
+    eye_scale = float(np.clip(tgt_eye_w / max(b_eye_w, 1e-4), 0.85, 1.15))
     scaled_r = b_eye_r * eye_scale
 
-    t_cornea_l = tgt_lm["eye_cornea_l"]
-    # Seat cornea cleanly flush behind the eyelid margin (-0.4 mm) so eyeball curves clearly in Clay Lit!
-    t_eye_center_l = np.array([t_cornea_l[0], t_cornea_l[1], t_cornea_l[2] - scaled_r - 0.0004])
-    t_eye_center_r = np.array([-t_cornea_l[0], t_cornea_l[1], t_cornea_l[2] - scaled_r - 0.0004])
+    ey_l_cx = 0.5 * (abs(float(sc_el[:, 0].mean())) + abs(float(sc_er[:, 0].mean())))
+    ey_l_cy = 0.5 * (float(sc_el[:, 1].mean()) + float(sc_er[:, 1].mean()))
+    ey_r2_z_mean = 0.5 * (float(sc_el[:, 2].mean()) + float(sc_er[:, 2].mean()))
+    ey_r2_z_max = 0.5 * (float(sc_el[:, 2].max()) + float(sc_er[:, 2].max()))
+    ey_front_z = min(ey_r2_z_mean + 0.0023, ey_r2_z_max - 0.0010)
+    t_eye_center_l = np.array([ey_l_cx, ey_l_cy, ey_front_z - scaled_r])
+    t_eye_center_r = np.array([-ey_l_cx, ey_l_cy, ey_front_z - scaled_r])
 
     be_fitted = be_raw.copy()
     l_mask = be_raw[:, 0] > 0
@@ -730,16 +906,19 @@ def sculpt_head_in_blender(target_glb: Path, character_id: str, label: str):
     be_fitted[~l_mask] = (be_raw[~l_mask] - b_eye_r_c) * eye_scale + t_eye_center_r
     eye_deltas = be_fitted - be_raw
 
-    # Exact Teeth placement: cleanly tucked well behind the sealed mouth
+    # Exact Teeth placement: 30 mm behind sculpted mouth_r2 front Z
+    mouth_r2_full = [ho_to_full[v] for v in mouth_r2]
+    sc_mouth_c = V_full[mouth_r2_full].mean(axis=0)
+    sc_mouth_front_z = float(V_full[mouth_r2_full, 2].max())
     bt_c = bt_raw.mean(axis=0)
-    teeth_target_c = np.array([0.0, tgt_lm["mouth_center"][1], tgt_lm["mouth_center"][2] - 0.034])
+    teeth_target_c = np.array([0.0, float(sc_mouth_c[1]), sc_mouth_front_z - 0.030])
     bt_fitted = bt_raw + (teeth_target_c - bt_c)
     teeth_deltas = bt_fitted - bt_raw
 
     all_deltas = np.vstack([skin_deltas, eye_deltas, teeth_deltas])
-    head_bone_delta = np.array([0.0, (tgt_lm["eye_center_l"][1] - base_lm["eye_center_l"][1]) * 0.5, 0.0])
+    head_bone_delta = np.array([0.0, (ey_l_cy - float(base_lm["eye_center_l"][1])) * 0.5, 0.0])
 
-    # Export exact runtime head morph JSON (2,097 vertices)
+    # Export exact runtime head morph JSON (4,367 vertices)
     morph_out = UNIFIED / f"morphs/head/{character_id}_exact.json"
     morph_doc = {
         "id": f"{character_id}_exact",
@@ -753,12 +932,14 @@ def sculpt_head_in_blender(target_glb: Path, character_id: str, label: str):
         },
     }
     morph_out.write_text(json.dumps(morph_doc))
-    print(f"Saved Blender-sculpted runtime morph: {morph_out} ({len(all_deltas)} verts)")
+    print(f"Saved Option-A exact head morph: {morph_out} ({len(all_deltas)} verts)")
 
     # Export per-region vertex-delta calibration analysis JSON
     regions = base_fit.classify_head_regions(bh_raw, base_lm)
     region_stats = {}
     for rname, rmask in regions.items():
+        if int(rmask.sum()) == 0:
+            continue
         d = skin_deltas[rmask] * 1000.0
         mags = np.linalg.norm(d, axis=1)
         x_sign = np.where(bh_raw[rmask, 0] >= 0, 1.0, -1.0)
@@ -783,17 +964,22 @@ def sculpt_head_in_blender(target_glb: Path, character_id: str, label: str):
             "deltaMm": [round(float(v), 2) for v in d],
         }
 
+    fitted_chin_bot = float(bh_fitted[(np.abs(bh_fitted[:, 0]) < 0.020) & (bh_fitted[:, 2] > 0.04), 1].min())
+    fitted_crown = float(bh_fitted[:, 1].max())
     analysis_dir = REPO / "scripts/blender/exact_head_fits"
     analysis_dir.mkdir(parents=True, exist_ok=True)
     analysis_path = analysis_dir / f"{character_id}_head_delta_analysis.json"
     analysis_doc = {
         "character": character_id,
         "label": label,
-        "method": "blender_shrinkwrap_corrective_smooth_and_sculpt_brushes",
+        "method": "option_a_neck_detach_spd_tps_progressive_sparse_cg_laplacian_and_reweld",
         "targetGlb": str(target_glb.relative_to(REPO)),
+        "targetMouthType": "open" if has_open_mouth else "closed",
         "baseGlb": "public/assets/characters/creator2/unified/base_head.glb",
+        "baseSkinVertices": n_skin,
         "morphFile": f"public/assets/characters/creator2/unified/morphs/head/{character_id}_exact.json",
         "alignmentShiftMeters": [round(float(v), 6) for v in shift],
+        "targetXBiasMeters": round(float(x_bias), 6),
         "fitQuality": {
             "flippedTriangles": n_flip_final,
             "frontFaceVerticesEvaluated": int(len(errs)),
@@ -801,6 +987,11 @@ def sculpt_head_in_blender(target_glb: Path, character_id: str, label: str):
             "medianSurfaceErrorMm": round(float(np.median(errs)), 3),
             "p95SurfaceErrorMm": round(float(np.percentile(errs, 95)), 3),
             "maxSurfaceErrorMm": round(float(errs.max()), 3),
+        },
+        "headToBodyProportions": {
+            "target": target_props,
+            "fittedHeadHeightMm": round((fitted_crown - fitted_chin_bot) * 1000.0, 1),
+            "fittedNeckGapAboveCollarMm": round((fitted_chin_bot - collar_y_max) * 1000.0, 1),
         },
         "landmarkDeltasMm": lm_report,
         "regionVertexStatsMm": region_stats,
@@ -836,7 +1027,7 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     ap = argparse.ArgumentParser()
     ap.add_argument("--character", default="undertaker")
-    ap.add_argument("--label", default="Undertaker (Blender Sculpt Exact Fit)")
+    ap.add_argument("--label", default="Undertaker (Exact High-Poly Fit)")
     ap.add_argument("--target", default="public/assets/characters/models/Undertaker-highpoly.glb")
     ap.add_argument("--render-dir", default="")
     args = ap.parse_args(argv)

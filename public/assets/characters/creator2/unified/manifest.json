@@ -118,6 +118,11 @@
       "id": "undertaker_exact",
       "label": "Undertaker (Exact High-Poly Fit)",
       "file": "morphs/head/undertaker_exact.json"
+    },
+    {
+      "id": "jeff_hardy_exact",
+      "label": "Jeff Hardy (Exact High-Poly Fit)",
+      "file": "morphs/head/jeff_hardy_exact.json"
     }
   ],
   "hairMeshes": [
