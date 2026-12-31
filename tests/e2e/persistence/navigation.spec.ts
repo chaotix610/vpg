@@ -173,13 +173,14 @@ test("animation viewer offers the jiggle setting only for characters on the fema
   await expect(jiggle).toHaveCount(0);
 
   await character.click();
-  await page.getByRole("option", { name: "superhero-female" }).click();
+  // The root and quarternius/base-characters copies of each superhero are identical.
+  await page.getByRole("option", { name: "superhero-female", exact: true }).first().click();
   await expect(jiggle).toContainText("Normal");
   await jiggle.click();
   await expect(jiggle).toContainText("Strong");
 
   await character.click();
-  await page.getByRole("option", { name: "superhero-male" }).click();
+  await page.getByRole("option", { name: "superhero-male", exact: true }).first().click();
   await expect(character).toContainText("superhero-male");
   await expect(jiggle).toHaveCount(0);
 });

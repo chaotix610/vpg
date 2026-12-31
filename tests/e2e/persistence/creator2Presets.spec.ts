@@ -27,6 +27,31 @@ async function open(page: Page, search: string) {
 test.describe("Creator 2 roster presets", () => {
   test.setTimeout(120_000);
 
+  for (const [id, morph] of [["2010_Jeff", "jeff_hardy_exact"], ["2010_Taker", "undertaker_exact"]]) {
+    test(`keeps the shipped ${id} grounded and welded in both attires`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("console", (message) => {
+        if (message.type() === "error") errors.push(message.text());
+      });
+      await open(page, `?preset=${id}`);
+      const canvas = stage(page);
+      await expect(canvas).toHaveAttribute("data-unified", "male");
+      await expect(canvas).toHaveAttribute("data-wrestler", id);
+      expect((await saved(page)).unified).toMatchObject({ headMorph: morph, bodyMorph: morph });
+      const preview = page.getByRole("group", { name: "Attire preview" });
+      for (const attire of ["RING", "ENTRANCE", "RING"]) {
+        await preview.getByRole("button", { name: attire, exact: true }).click();
+        await expect(canvas).toHaveAttribute("data-entrance", String(attire === "ENTRANCE"));
+        await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 30_000 });
+        await expect(canvas).toHaveAttribute("data-bones", "71");
+        await expect(canvas).toHaveAttribute("data-collar-gap-mm", "0.0000");
+        await expect(canvas).toHaveAttribute("data-ground-mm", "0.0000");
+      }
+      expect(errors).toEqual([]);
+    });
+  }
+
   test("open from the address, take overrides, and fill the appearance menu", async ({ page }) => {
     await installPreset(page);
     await open(page, "?preset=jeff_hardy&facialHair=&sliders=height:-90");
