@@ -1,6 +1,7 @@
 # HD Character Creator 2 — Unified Base Mesh, Pure-Slider Metrics & Modular Parts Plan
 
-> **Status:** Phase 0, Phase 1 (`f93e7dde`), Phase 1.5 (75-slider pure metrics engine & 17-category UI), Phase 2 (4-wrestler pilot baseline), back-of-head/neck texture polish (`647ee307`), Undertaker exact head morph prototype (`3b275c40`), and **Phase 2.5 — Step 1 (`base_head.glb` high-density topology upgrade, Option A)** complete. **Next up: Phase 2.5 — Step 2 (10-character exact head/face fits & proportion locking) → 47-slider & 28-slider calibration.**  
+> **Status** — Phase 2.5, Step 2 Part A is complete for Undertaker and Jeff Hardy. Step 2 Part B adds the other eight reference characters. The 47 head and 28 body controls will be calibrated after those fits are available.
+>
 > **Unified Base Mesh:** Quaternius-derived watertight anatomy (`base_body.glb` 9,682 tris + `base_head.glb` 3,843 post-export skin verts / 3,656 welded, 7,174 total skin tris / 5,600 Island 0 face tris + separate 3D `UnifiedEyes` 420 verts & `UnifiedTeeth` 104 verts, open loops `[30, 32, 32, 48]`, `0` inverted normals; 71-bone Male / 73-bone Female VPG Rig 2.0, 5 individually skinned fingers/hand, `0.0000 mm` welded neck collar)
 
 ---
@@ -10,7 +11,7 @@
 1. **Original-GLB Visual Quality:** Every assembled wrestler (e.g., Jeff Hardy, Undertaker, Hornswoggle, Eve) must look solid, cleanly proportioned, and recognizable — with **zero** holes in bodies, **zero** shoulder/armpit tears, **zero** lumpy/deformed heads, and **zero** missing tops/backs of heads.
 2. **Pure-Slider CAW Parity (`-100` to `+100`, `0` Centered):**
    - Both **Unified Base (Male)** and **Unified Base (Female)** sit at **`0`** on every adjustable slider metric.
-   - All existing roster characters are recreated purely using the **75 slider metrics** (fit automatically against their original GLBs and tuned until exact) plus their baked hairless face textures and modular parts — so every roster superstar is 100% inspectable, editable, and reproducible by the player in Creator 2 with no hidden per-wrestler residual sculpts.
+   - The final roster should be reproducible purely using the **75 slider metrics** (fit automatically against their original GLBs and tuned until exact) plus their baked hairless face textures and modular parts — so every roster superstar is 100% inspectable, editable, and reproducible by the player in Creator 2 with no hidden per-wrestler residual sculpts.
 3. **Strictly ONE Roster Entry Per Character (Newest Only):**
    - Each character appears **once** (their newest version only — e.g., one Undertaker, one Jeff Hardy, one John Cena, one Triple H).
    - No `"2 ATTIRES" / "3 ATTIRES"` multi-version switcher and no whole-body `roster-outfit` overlays.
@@ -99,9 +100,9 @@ All numeric sliders use **`-100` to `+100`** with **`0` in the middle** on Base 
   - 47 clean, symmetric, anatomically isolated vertex-delta basis vectors authored directly on `UnifiedHead`'s `3,843` post-export skin vertices (with smooth midline fades on `w_eye`, `w_chk`, `w_gonial`, and `w_upper_jaw`, eye/teeth follow offsets, `0` flipped tris, and zero collar drift), evaluating in < 1 ms at runtime.
 - **Garment & Hair Auto-Conform:** All attached 3D hair, hats, masks, clothing meshes, and entrance attire deform through the exact same active body/head slider displacement field and bone layout so every garment fits every body/head extreme without clipping.
 
-### 3.3 Automated "GLB → Pure Sliders" Fitter (`scripts/blender/fit_wrestler_sliders.py`)
-- Takes any existing roster wrestler GLB (e.g., Jeff Hardy, Undertaker, Hornswoggle, Eve, Triple H), aligns it to VPG Rig 2.0, and runs bounded least-squares / coordinate optimization over all 68 slider basis vectors (`[-100 .. +100]`) to minimize 3D surface error on both body and head.
-- Outputs a compact JSON preset (`roster_presets/<id>.json`) containing `sex`, all 68 slider values, colors (`skin`, `eyes`, `hair`, `mouth`, `brows`, `lashes`, `facialHair`), and equipped modular part IDs — plus side-by-side Original GLB vs. Recreated Pure-Slider renders for verification.
+### 3.3 Planned Automated "GLB → Pure Sliders" Fitter (`scripts/blender/fit_wrestler_sliders.py`)
+- Takes any existing roster wrestler GLB (e.g., Jeff Hardy, Undertaker, Hornswoggle, Eve, Triple H), aligns it to VPG Rig 2.0, and runs bounded least-squares / coordinate optimization over the 74 geometric slider channels (`[-100 .. +100]`) to minimize 3D surface error on both body and head.
+- Outputs a compact JSON preset (`roster_presets/<id>.json`) containing `sex`, all 75 slider values, colors (`skin`, `eyes`, `hair`, `mouth`, `brows`, `lashes`, `facialHair`), and equipped modular part IDs — plus side-by-side Original GLB vs. Recreated Pure-Slider renders for verification.
 
 ### 3.4 Clean Face Textures, Overlays & Modular Parts (Phase 1.5 → Phase 2)
 - **Head Texture Stack (`creator2UnifiedTexture.ts`):** Base skin (eyebrow-free) → Baked wrestler face skin (`faces/<id>.png`) → Lip color mask (`mouthColor`) → Eyebrows (`type` + `color`) → Eyelashes (`type` + `color`) → Makeup → Facepaint → Hairline / Front Hairline → Facial Hair.
@@ -128,13 +129,13 @@ All numeric sliders use **`-100` to `+100`** with **`0` in the middle** on Base 
 Proved the unified pipeline end-to-end on 4 diverse pilot wrestlers (`2010_Jeff`, `2010_Taker`, `2010_Hornswoggle`, `2010_Eve`) with `0.0000 mm` collar gap, `0.0000 mm` ground offset, modular swaps, and harvested 2008/2009 garments.
 
 Visual Clay/Wireframe inspection against `Undertaker-highpoly.glb` revealed a concrete polygon-density bottleneck in `base_head.glb` that prevents Shrinkwrap and current head/face sliders from matching SvR high-poly facial anatomy closely enough:
-- Current `base_head.glb` total: `1,458` welded verts / `2,884` tris (`1,573` raw UV-split verts). Removing the neck (`242` verts / `406` tris) leaves `1,264` verts / `2,478` tris — of which `392` tris are the top/back cranium and **`208` tris** are hidden closed interior cavities (`70` eye sockets + `138` mouth cavity).
+- Before the Phase 2.5 upgrade, `base_head.glb` had `1,458` welded verts / `2,884` tris (`1,573` raw UV-split verts). Removing the neck (`242` verts / `406` tris) leaves `1,264` verts / `2,478` tris — of which `392` tris are the top/back cranium and **`208` tris** are hidden closed interior cavities (`70` eye sockets + `138` mouth cavity).
 - **Apples-to-apples visible face shell:** `base_head.glb` has **`1,050` verts / `1,882` tris** (`2.45 tris/cm²`) vs. `Undertaker-highpoly.glb` **`2,055` verts / `3,952` tris** (`3.45 tris/cm²`, **2.10×** tris) and `jeff-hardy-highpoly.glb` **`2,990` verts / `4,288` tris**.
 - **Where the density gap lives:** Eyes/Eyelids (**4.01×**: `232` vs `930` tris), Mouth/Lips (**2.97×**: `256` vs `760` tris), Brow/Forehead (**2.63×**: `226` vs `595` tris), Nose/Nostrils (`1.53×`: `468` vs `714` tris), Cheeks/Jaw/Chin (`1.56×`: `508` vs `794` tris).
 
 ---
 
-### Phase 2.5 — High-Density Topology Upgrade & 10-Character Slider Calibration (**Active Plan — Step 2 Next**)
+### Phase 2.5 — High-Density Topology Upgrade & 10-Character Slider Calibration (**Step 2 Part B next**)
 
 Before scaling out to the full roster, upgrade base topology where needed and calibrate the facial and body sliders against **10 exact 1:1 Clay/Wireframe ground-truth character fits**.
 
@@ -146,8 +147,8 @@ Upgraded via idempotent headless Blender script `scripts/blender/upgrade_base_he
 4. **Neck handling — Option A (Locked):** Runtime neck column and `31` `neckCollar.headVertexIndices` (`0.000000 mm` Male and JSON-rounded Female collar gap) remain intact. Detach neck *strictly inside Blender* during Shrinkwrap/sculpting in Step 2, then re-weld to the collar ring on export.
 5. **Morph & slider transfer verified:** Transferred `morphs/head/female_base.json` (`3,843` verts, `0` flipped tris), `morphs/head/undertaker_exact.json` (`4,367` verts, `0` flipped tris), and rebuilt all `47` head/face sliders (`morphs/sliders/head_sliders.json/.bin`, `0` flipped tris with smooth midline fades on `w_eye`, `w_chk`, `w_gonial`, `w_upper_jaw`). Visually verified clean in Clay Lit, Wireframe, and Lit views (`male`, `female`, `2010_Taker`, `2010_Jeff`).
 
-#### Step 2 — 10-Character Exact Head/Face Fits & Proportion Locking *(Start Here Next Session — 3 + 7 Tiered Workflow)*
-Build exact 1:1 Clay & Wireframe ground-truth head fits (plus head-to-body proportion locks) across **10 geometrically diverse characters (7 Male + 3 Female)** using `scripts/blender/sculpt_exact_head_blender.py`, exporting each character's exact vertex-delta dataset from the upgraded `base_head.glb`:
+#### Step 2 — 10-Character Exact Head/Face Fits & Proportion Locking *(Part A done — Part B next: 3 + 7 Tiered Workflow)*
+Build exact 1:1 Clay & Wireframe ground-truth head fits (plus head-to-body proportion locks) across **10 geometrically diverse characters (7 Male + 3 Female)** using `scripts/blender/sculpt_exact_body_and_head_blender.py`, exporting each character's exact vertex-delta dataset from the upgraded `base_head.glb`:
 - **First 3 Anchors (high-touch — harden the Blender pipeline across extremes):**
   1. **Undertaker** (`Undertaker-highpoly.glb` — in repo): Exact Clay & Wireframe face/head match + lock head-to-body proportions against `Undertaker-highpoly.glb`.
   2. **Jeff Hardy** (`jeff-hardy-highpoly.glb` — in repo): Exact Clay & Wireframe face/head match + lock head-to-body proportions against `jeff-hardy-highpoly.glb`.
@@ -158,14 +159,48 @@ Build exact 1:1 Clay & Wireframe ground-truth head fits (plus head-to-body propo
     - *Males (7):* (1) Undertaker (tall/long/heavy brow), (2) Jeff Hardy (lean/narrower midface), (3) Short/wide extreme (e.g. Hornswoggle), (4) Super-heavyweight/round (e.g. Big Show / Mark Henry / Umaga), (5) Extreme brow/jaw/height (e.g. Great Khali / Triple H), (6) Older/weathered/gaunt (e.g. Vince McMahon / Ric Flair / Shawn Michaels), (7) Broader nose/fuller lips (e.g. MVP / Shelton Benjamin / R-Truth / Batista).
     - *Females (3):* (8) Standard/glamorous female (e.g. Eve Torres / Kelly Kelly), (9) Athletic/stronger-jawed female (e.g. Beth Phoenix / Victoria), (10) Distinct eye/cheek/nose female (e.g. Mickie James / Melina / Gail Kim).
 - **Per-character quality bar:** Exact Clay & Wireframe silhouette match, `0` flipped tris, `0.0000 mm` collar weld, and verified head-to-body proportion match against the reference GLB.
-- **Step 2 Part A Status (COMPLETE — uncommitted for review):**
-  - Pipeline hardened in `scripts/blender/fit_exact_head_morph.py` and `scripts/blender/sculpt_exact_head_blender.py` (`phi(r) = -r` SPD TPS, regex `Ha` teeth picker, `hop 3` socket-tunnel rim extraction, closed-mouth internal pocket stripping `dz=0.012 / nz=0.05` + clamped lip-slit curve tracing, ordered ring pairing, topological upper/lower `mouth_r2` split, pure-NumPy sparse-CG `(D - A)` progressive Laplacian conforming in `~0.95s`, Option-A neck detach/re-weld).
-  - **Anchor #1 — Undertaker (`2010_Taker`):** `morphs/head/undertaker_exact.json` (`4,367` verts, `0` flipped tris, `dy=0.0` sealed lips, `head_h_shift*1.0`, `mean=0.182 mm`, `median=0.044 mm`, `p95=0.961 mm`, `max=4.171 mm`); body locked to `1.9256 m`, `245.8 mm` head, `7.84` heads tall, `481.0 mm` shoulders (`482.4 mm` ref), `0.322` head/shoulder ratio, `49.7 mm` front neck, `0.0000 mm` collar gap.
-  - **Anchor #2 — Jeff Hardy (`2010_Jeff`):** `morphs/head/jeff_hardy_exact.json` (`4,367` verts, `0` flipped tris, `dy=0.0` sealed lips, `head_h_shift*1.0`, `mean=0.380 mm`, `median=0.320 mm`, `p95=0.938 mm`, `max=2.981 mm`), registered in `manifest.json` with legacy head/face sliders removed; body locked to `1.8805 m` (`1.8808 m` ref), `255.7 mm` head, `7.35` heads tall, `408.6 mm` shoulders, `0.409` head/shoulder ratio, `50.8 mm` front neck, `0.0000 mm` collar gap.
-  - **High-Poly Visual Parity Pass (Undertaker & Jeff Hardy):** Upgraded `eyes/eye_realistic.png` + `textures/base_eyes.png` (`scripts/blender/upgrade_realistic_eyes.py`, 3D-UV-mapped upper-eyelid AO shadow, ratio `0.69`), multi-view `1024×1024` orthographic Emission head projection (`scripts/blender/project_highpoly_heads.py` — zero wrap smudges or socket-tunnel artifacts), clean modular separation (`scripts/blender/finalize_highpoly_textures.py` — textured stubble, ear-excluded hairlines with dark front roots for Jeff, softened `undertaker_arms.png`, closed singlet-to-tights waist), and 4×-upscaled `NM=0` high-poly 3D hair & gear (`scripts/blender/build_highpoly_hair_and_gear.py` — `undertaker_hair.glb` `1,568t` `MASK 0.30`, `jeff_hardy_hair.glb` `736t` `MASK 0.35`, `undertaker_boots_2010.glb` `1,056t`, `jeff_hardy_pants_2010.glb` `3,200t`, `jeff_hardy_boots_2010.glb` `704t`).
-  - Height order preserved: `Hornswoggle (1.2083 m) < Eve (1.8701 m) < Jeff (1.8805 m) < Undertaker (1.9256 m)`.
-  - Verified across 10 headless Blender 3-up renders, 10 live Creator 2 Playwright parity screenshots (`0.0000 mm` collar, `0.0000 mm` ground, 0 console errors), `validate:data`, `typecheck`, `157/157` creator2 unit tests, Playwright preset checks, and Vite bundle check (`copyPublicDir: false`).
-  - **Pending Part B:** Supply/confirm high-poly GLB(s) (or Asset Furnace assets) for **Anchor #3** and **Characters 4–10**.
+
+##### Part A results
+
+The first two pilots use paired body and head morphs while the slider calibration dataset is being assembled. Commit `81719242` introduced the joint solve. The subsequent visual pass lowered the upper lids, seated the eyeballs behind them and refined the brows and hairlines. The numbers below describe those polished fits.
+
+| Preset | Morph ID for both parts | Fitted crown | Head height, fitted / reference | Face mean / p95 | Body and neck mean / p95 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Undertaker · `2010_Taker` | `undertaker_exact` | 1.88735 m | 254.8 / 257.2 mm | 0.141 / 0.757 mm | 0.814 / 1.854 mm |
+| Jeff Hardy · `2010_Jeff` | `jeff_hardy_exact` | 1.87523 m | 264.4 / 275.3 mm | 0.412 / 1.030 mm | 0.561 / 1.478 mm |
+
+- The solver joins 8,483 physical vertices, including 30 shared collar points, before splitting them back into GLB order. The body morph includes joint offsets from the reference rig with torso, neck and arm cross-section corrections. The head includes the matching neck and head offsets, eyes and teeth. The preset keeps Muscle Definition and clears the previous proportion sliders.
+- Both fits have zero flipped triangles in the body and head, a 0.0000 mm collar gap and a 0.0000 mm ground offset. These checks measure mesh integrity. The distance columns measure selected samples against the reference surfaces. Undertaker's largest body deviation is 47.241 mm near the armpit. Jeff's loose trousers receive a weak fit constraint and have a separate mean distance of 20.764 mm.
+- The source meshes omit parts of the scalp and obscure anatomy under clothing. The solver extends a rounded cap beneath the hair, mirrors the bare arm under Undertaker's elbow pad and preserves the base hands and feet beneath gloves and boots. Tight clothing provides a proxy surface for the torso.
+- In `scripts/blender/exact_head_fits/*_head_delta_analysis.json`, `eyelids` measures the distance to the adjusted lid targets (means 0.070 and 0.051 mm). `eyelidsFromScan` measures the distance to the original rims (0.770 and 1.533 mm). The additional hooding increased the face means from 0.106 and 0.352 mm. Keep that distinction when calibrating sliders.
+- The removable gear includes Jeff's front hair, necklace and earrings, plus Undertaker's fingerless gloves, left elbow pad and fitted boots. The hat and coat appear only in entrance preview. The coat follows the rig, with more weight on the shins below the knees. The editor stance was checked from multiple angles. Other poses may need further fitting. Sleeve overlap at the shoulder, glove cut edges and Jeff's earlobe can still show small artifacts in close-up.
+
+##### Rebuilding the first two anchors
+
+Run from the repository root in a separate background Blender process. The scripts share intermediate maps in `/tmp/hp_rebake`. Use the order below to recreate the inputs from the two high-poly GLBs, including the eye map and body bakes on a clean machine. The detached head solver supplies feature correspondences internally. Calling it on its own would replace a matched head with a stationary collar.
+
+```bash
+blender_script() {
+  /opt/blender/blender -b --factory-startup --python-exit-code 1 --python "scripts/blender/$1.py" -- "${@:2}"
+}
+blender_script sculpt_exact_body_and_head_blender
+blender_script project_highpoly_heads --render-views
+python3 scripts/blender/project_highpoly_heads.py --project-views
+python3 scripts/blender/finalize_highpoly_textures.py --faces-only
+blender_script rebake_highpoly_assets --body-only
+python3 scripts/blender/finalize_highpoly_textures.py --layers-only
+blender_script upgrade_realistic_eyes --bake-eye-map
+python3 scripts/blender/upgrade_realistic_eyes.py --paint-eyes --hooded-only
+blender_script build_highpoly_hair_and_gear --hair-only
+blender_script build_highpoly_hair_and_gear --boots-only
+blender_script build_highpoly_accessories
+```
+
+For a quick head iteration, rerun the joint solve, the three projection and face commands, the hair rebuild and the accessories. The orthographic projection uses front and ±55° views of the source, together with floating-point position and normal maps of the evaluated head. Hair and accessories are inverse-warped into neutral mesh space so they can follow the selected morph at runtime.
+
+**Verification.** The final unit and browser suites passed with 592 Vitest tests and 31 Playwright tests, with four and one skipped respectively. Data validation, typechecking and a Vite bundle check with `copyPublicDir: false` passed. The browser suite used three workers and zero retries. The separate Animation Viewer Back to Menu test can log a Babylon.js `bindSamplers` rejection during teardown despite passing. Both Creator 2 presets were also checked in 24 editor captures covering ring, entrance, face, clay and rotated views, with no console or page errors.
+
+**Part B.** Select a contrasting third anchor and seven further high-poly references. Recheck the other pilots' proportions before using them for calibration. The fitted morphs remain temporary targets until the training and holdout checks in Steps 3 and 4 succeed.
 
 #### Step 3 — Facial & Head Slider Calibration (`47` Sliders: `7` Head + `40` Face)
 1. Author/refine clean, symmetric, anatomically isolated semantic slider basis vectors on the upgraded `base_head.glb` topology.
@@ -175,7 +210,7 @@ Build exact 1:1 Clay & Wireframe ground-truth head fits (plus head-to-body propo
 #### Step 4 — Repeat Pipeline for Bodies (`base_body.glb` & `28` Body Sliders)
 1. Run the same zone-by-zone polygon-density audit on `base_body.glb` vs. the high-poly reference bodies (upgrade topology if any anatomical region is under-resolved, preserving body UVs and `0.0000 mm` collar weld).
 2. Generate exact 1:1 Clay/Wireframe body fits across the **same 10 calibration characters**.
-3. Calibrate all 28 body sliders (Height, Neck, Chest/Breasts, Shoulders, Abdomen, Waist, Arms, Hands, Legs, Feet) with train/holdout validation until pure sliders reproduce all 10 full-body silhouettes cleanly.
+3. Calibrate the 27 body geometry sliders with train/holdout validation. Verify the 28th control, Muscle Definition, separately in the lit texture view.
 4. **STOP at Checkpoint 2.5:** User verifies pure-slider Clay & Textured parity across the 10 calibration characters (heads + bodies + head-to-body proportions) before full-roster scale-out.
 
 ### Phase 3 — Scale-Out to Remaining Wrestlers
@@ -193,8 +228,8 @@ Build exact 1:1 Clay & Wireframe ground-truth head fits (plus head-to-body propo
 | **1.5A — 68-Slider Morph Basis & GLB Auto-Fitter** | **Antigravity (Coordinator)** + headless `/opt/blender/blender` + **`Sculta`** | Author `body_sliders.json` & `head_sliders.json` on exact `UnifiedBody`/`UnifiedHead` topology, verify 0 flipped tris & `0.0000 mm` collar lock at every extreme, build `scripts/blender/fit_wrestler_sliders.py`. | Parallel with 1.5B & 1.5C |
 | **1.5B — Eyebrow-Free Heads, Muscle Maps & Starter Face Overlays** | **Nano Banana (`image-generator` subagents)** + Antigravity 3D projection | Eyebrow-free male/female base heads, default `Natural` + starter Eyebrow/Eyelash/Eye/Makeup layers, lip color mask, `Soft` & `Ripped` muscle-definition detail maps. | Parallel (4–6 `image-generator` calls at once) |
 | **1.5C — Pure-Slider Engine, Manifest Schema & 17-Category UI** | **Claude (Orca worker)** in isolated worktree | Upgrade `creator2Morph.ts`, `creator2Unified.ts`, `creator2UnifiedTexture.ts`, `creator2Types.ts`, `manifest.json` schema; build full 17-category hierarchical menu in `HdCharacterCreator2.vue` (`-100..0..+100` sliders, auto-framing cameras, Ring vs. Entrance preview, full garment conformation). | Parallel with 1.5A & 1.5B |
-| **1.5D — Independent QA, Slider Stress Tests & Visual Sheets** | **Codex (Orca worker)** + **`Sculta`** + **Playwright** | Unit tests covering all 68 sliders at `-100 / 0 / +100` on Male & Female (`0.0000 mm` collar gap, grounded feet `Z=0`, 0 NaNs/flipped normals, garment fit, GLB export round-trip) + Playwright visual contact sheets across categories and extremes. | Gates Checkpoint 1.5 |
+| **1.5D — Independent QA, Slider Stress Tests & Visual Sheets** | **Codex (Orca worker)** + **`Sculta`** + **Playwright** | Unit tests covering all 75 sliders at `-100 / 0 / +100` on Male & Female (`0.0000 mm` collar gap, grounded feet `Z=0`, 0 NaNs/flipped normals, garment fit, GLB export round-trip) + Playwright visual contact sheets across categories and extremes. | Gates Checkpoint 1.5 |
 | **2A — 4-Wrestler Pilot Asset & Slider Fitting** | **Antigravity** + headless Blender + **Nano Banana** (4 parallel subagents) | Run `fit_wrestler_sliders.py` on Jeff Hardy, Undertaker, Hornswoggle, Eve; bake 2010 faces & strip hair/facial hair via 4 parallel Nano Banana subagents; extract standalone hair, hats, clothing meshes, skin-tight layers, tattoos, and entrance attire/props. | Parallel across all 4 wrestlers |
-| **2B — Pilot Presets & Catalog Wiring** | **Claude (Orca worker)** | Wire `roster_presets/<id>.json` loader (loading a roster wrestler populates all 68 sliders + modular parts), update `manifest.json` & `data/creator2/parts-catalog.json`. | Parallel with 2A assets |
+| **2B — Pilot Presets & Catalog Wiring** | **Claude (Orca worker)** | Wire `roster_presets/<id>.json` loader (loading a roster wrestler populates all 75 sliders + modular parts), update `manifest.json` & `data/creator2/parts-catalog.json`. | Parallel with 2A assets |
 | **2C — Pilot Side-by-Side QA** | **Codex (Orca worker)** + **`Sculta`** + **Playwright** | Automated side-by-side renders (Original 2010 GLB vs. Pure-Slider Unified Recreation), mesh gate (`NM=0`, `0.0000 mm` collar, zero skin in clothing), cross-wrestler clothing swaps, and all 4 repo gates. | Gates Checkpoint 2 |
 | **3 — 58-Wrestler Scale-Out** | **Headless Blender batch scripts** + **Nano Banana batches** + **Claude / Codex** QA | Reproducible batch runs of `fit_wrestler_sliders.py`, Cycles baking, Nano Banana face cleanup, and automated Sculta/Playwright regression sweeps across all 58 wrestlers. | Batched parallel workers |
