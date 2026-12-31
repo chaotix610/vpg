@@ -6,7 +6,7 @@ Build the 74 geometric pure-slider morph basis files for HD Character Creator 2 
 (Slider #75 is `muscleDefinition`, driven by texture/normal blending in creator2UnifiedTexture.ts.)
 
 All deltas are computed directly in exact post-export glTF Y-up vertex order (5604 body verts,
-1573 head skin verts) as smooth continuous 3D functions of rest coordinates and bone weights,
+dynamic UnifiedHead skin vertex count) as smooth continuous 3D functions of rest coordinates and bone weights,
 guaranteeing:
   - Identical deltas on all UV-split coincident vertices (zero open seams)
   - Exact 0.0000 mm welded neck collar sync across all body & head sliders
@@ -525,7 +525,7 @@ def build_body_sliders():
 def build_head_sliders():
     manifest = json.loads((UNIFIED / "manifest.json").read_text())
     head_meshes, _ = read_glb_data(UNIFIED / "base_head.glb")
-    pos_m = head_meshes["UnifiedHead"]["pos"]  # (1573, 3), glTF Y-up (front is +Z!)
+    pos_m = head_meshes["UnifiedHead"]["pos"]  # (N, 3), glTF Y-up (front is +Z!)
     tris = head_meshes["UnifiedHead"]["tris"]
     ev = head_meshes["UnifiedEyes"]["pos"]
     tv = head_meshes["UnifiedTeeth"]["pos"]
@@ -654,7 +654,7 @@ def build_head_sliders():
             # Smooth local mask around each eye socket (centered at +-EYE_X, EYE_Y, EYE_Z)
             dx_e = ax - EYE_X
             dy_e = y - EYE_Y
-            w_eye = np.exp(-0.5 * ((dx_e / 0.019) ** 2 + (dy_e / 0.013) ** 2)) * smoothstep(0.035, 0.062, z)
+            w_eye = np.exp(-0.5 * ((dx_e / 0.019) ** 2 + (dy_e / 0.013) ** 2)) * smoothstep(0.035, 0.062, z) * smoothstep(0.004, 0.014, ax)
 
             if key == "eyeSize":
                 amt = 0.18 * sign
@@ -745,7 +745,7 @@ def build_head_sliders():
 
         # --- CHEEKS SHAPE (4) ---
         elif key.startswith("cheeks"):
-            w_chk = np.exp(-0.5 * (((ax - 0.052) / 0.022) ** 2 + ((y - 1.600) / 0.024) ** 2)) * smoothstep(0.005, 0.045, z) * collar_safe
+            w_chk = np.exp(-0.5 * (((ax - 0.052) / 0.022) ** 2 + ((y - 1.600) / 0.024) ** 2)) * smoothstep(0.005, 0.045, z) * collar_safe * smoothstep(0.008, 0.024, ax)
 
             if key == "cheeksSize":
                 amt = 0.012 * sign
@@ -805,8 +805,8 @@ def build_head_sliders():
             # All jaw sliders keep collar strictly locked via collar_safe!
             w_chin = np.exp(-0.5 * ((ax / 0.036) ** 2 + ((y - 1.530) / 0.026) ** 2)) * smoothstep(0.020, 0.058, z) * collar_safe
             w_jaw  = bell(y, 1.545, 0.042) * smoothstep(-0.025, 0.025, z) * collar_safe
-            w_gonial = np.exp(-0.5 * (((ax - 0.056) / 0.022) ** 2 + ((y - 1.552) / 0.026) ** 2)) * bell(z, 0.005, 0.040) * collar_safe
-            w_upper_jaw = np.exp(-0.5 * (((ax - 0.054) / 0.022) ** 2 + ((y - 1.578) / 0.022) ** 2)) * smoothstep(-0.01, 0.035, z) * collar_safe
+            w_gonial = np.exp(-0.5 * (((ax - 0.056) / 0.022) ** 2 + ((y - 1.552) / 0.026) ** 2)) * bell(z, 0.005, 0.040) * collar_safe * smoothstep(0.008, 0.024, ax)
+            w_upper_jaw = np.exp(-0.5 * (((ax - 0.054) / 0.022) ** 2 + ((y - 1.578) / 0.022) ** 2)) * smoothstep(-0.01, 0.035, z) * collar_safe * smoothstep(0.008, 0.024, ax)
 
             if key == "jawHeight":
                 # +100 lengthens chin downward, -100 shortens chin upward
@@ -956,8 +956,16 @@ def build_head_sliders():
 
 
 if __name__ == "__main__":
-    print("=== Building 27 Body Geometric Sliders ===")
-    build_body_sliders()
-    print("\n=== Building 47 Head & Face Geometric Sliders ===")
+    import sys
+
+    head_only = "--head-only" in sys.argv[1:]
+    if not head_only:
+        print("=== Building 27 Body Geometric Sliders ===")
+        build_body_sliders()
+        print()
+    print("=== Building 47 Head & Face Geometric Sliders ===")
     build_head_sliders()
-    print("\nALL 74 GEOMETRIC SLIDERS (+1 muscleDefinition = 75 TOTAL) BUILT & VERIFIED!")
+    if head_only:
+        print("\nHEAD SLIDERS (47) BUILT & VERIFIED!")
+    else:
+        print("\nALL 74 GEOMETRIC SLIDERS (+1 muscleDefinition = 75 TOTAL) BUILT & VERIFIED!")

@@ -457,7 +457,7 @@ describe("HD Character Creator 2 unified assets", () => {
 
   it.each([
     { target: "body", piece: body, vertexCount: 5604 },
-    { target: "head", piece: head, vertexCount: 1573 },
+    { target: "head", piece: head, vertexCount: 3843 },
   ] as const)("applies the female $target morph by post-export skin vertex order", ({ target, piece, vertexCount }) => {
     const file = `morphs/${target}/female_base.json`;
     const delta = readMorph(file);

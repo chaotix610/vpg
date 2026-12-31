@@ -54,37 +54,37 @@
       4587
     ],
     "headVertexIndices": [
-      90,
-      91,
-      92,
-      93,
-      94,
-      95,
-      96,
-      97,
-      98,
-      99,
-      100,
-      101,
-      102,
-      103,
-      128,
-      129,
-      134,
-      228,
-      229,
-      230,
-      231,
-      232,
-      233,
-      234,
-      235,
-      236,
-      237,
-      238,
+      109,
+      110,
+      111,
+      112,
+      113,
+      114,
+      115,
+      116,
+      118,
+      119,
+      120,
+      121,
+      122,
+      123,
+      149,
+      150,
+      155,
+      260,
       261,
       262,
-      267
+      263,
+      264,
+      265,
+      266,
+      267,
+      268,
+      269,
+      270,
+      293,
+      294,
+      299
     ]
   },
   "femaleRig": {
@@ -333,64 +333,245 @@
     }
   ],
   "faces": [
-    { "id": "jeff_hardy",  "label": "Jeff Hardy",  "file": "faces/jeff_hardy.png" },
-    { "id": "undertaker",  "label": "Undertaker",  "file": "faces/undertaker.png" },
-    { "id": "hornswoggle", "label": "Hornswoggle", "file": "faces/hornswoggle.png" },
-    { "id": "eve",         "label": "Eve",         "file": "faces/eve.png" }
+    {
+      "id": "jeff_hardy",
+      "label": "Jeff Hardy",
+      "file": "faces/jeff_hardy.png"
+    },
+    {
+      "id": "undertaker",
+      "label": "Undertaker",
+      "file": "faces/undertaker.png"
+    },
+    {
+      "id": "hornswoggle",
+      "label": "Hornswoggle",
+      "file": "faces/hornswoggle.png"
+    },
+    {
+      "id": "eve",
+      "label": "Eve",
+      "file": "faces/eve.png"
+    }
   ],
   "eyeTypes": [
-    { "id": "eye_realistic", "label": "Realistic", "file": "eyes/eye_realistic.png" },
-    { "id": "eye_intense",   "label": "Intense",   "file": "eyes/eye_intense.png" },
-    { "id": "eye_whiteout",  "label": "Whiteout",  "file": "eyes/eye_whiteout.png" },
-    { "id": "eye_cat",       "label": "Cat Slit",  "file": "eyes/eye_cat.png" }
+    {
+      "id": "eye_realistic",
+      "label": "Realistic",
+      "file": "eyes/eye_realistic.png"
+    },
+    {
+      "id": "eye_intense",
+      "label": "Intense",
+      "file": "eyes/eye_intense.png"
+    },
+    {
+      "id": "eye_whiteout",
+      "label": "Whiteout",
+      "file": "eyes/eye_whiteout.png"
+    },
+    {
+      "id": "eye_cat",
+      "label": "Cat Slit",
+      "file": "eyes/eye_cat.png"
+    }
   ],
   "eyebrows": [
-    { "id": "brows_natural", "label": "Natural", "file": "eyebrows/brows_natural.png", "dyeable": true },
-    { "id": "brows_thick",   "label": "Thick",   "file": "eyebrows/brows_thick.png",   "dyeable": true },
-    { "id": "brows_arched",  "label": "Arched",  "file": "eyebrows/brows_arched.png",  "dyeable": true },
-    { "id": "brows_thin",    "label": "Thin",    "file": "eyebrows/brows_thin.png",    "dyeable": true },
-    { "id": "brows_fierce",  "label": "Fierce",  "file": "eyebrows/brows_fierce.png",  "dyeable": true }
+    {
+      "id": "brows_natural",
+      "label": "Natural",
+      "file": "eyebrows/brows_natural.png",
+      "dyeable": true
+    },
+    {
+      "id": "brows_thick",
+      "label": "Thick",
+      "file": "eyebrows/brows_thick.png",
+      "dyeable": true
+    },
+    {
+      "id": "brows_arched",
+      "label": "Arched",
+      "file": "eyebrows/brows_arched.png",
+      "dyeable": true
+    },
+    {
+      "id": "brows_thin",
+      "label": "Thin",
+      "file": "eyebrows/brows_thin.png",
+      "dyeable": true
+    },
+    {
+      "id": "brows_fierce",
+      "label": "Fierce",
+      "file": "eyebrows/brows_fierce.png",
+      "dyeable": true
+    }
   ],
   "eyelashes": [
-    { "id": "lashes_natural",  "label": "Natural",  "file": "eyelashes/lashes_natural.png",  "dyeable": true },
-    { "id": "lashes_full",     "label": "Full",     "file": "eyelashes/lashes_full.png",     "dyeable": true },
-    { "id": "lashes_dramatic", "label": "Dramatic", "file": "eyelashes/lashes_dramatic.png", "dyeable": true }
+    {
+      "id": "lashes_natural",
+      "label": "Natural",
+      "file": "eyelashes/lashes_natural.png",
+      "dyeable": true
+    },
+    {
+      "id": "lashes_full",
+      "label": "Full",
+      "file": "eyelashes/lashes_full.png",
+      "dyeable": true
+    },
+    {
+      "id": "lashes_dramatic",
+      "label": "Dramatic",
+      "file": "eyelashes/lashes_dramatic.png",
+      "dyeable": true
+    }
   ],
   "makeup": [
-    { "id": "makeup_smoky_eyes",   "label": "Smoky Eyes",   "file": "makeup/makeup_smoky_eyes.png",   "dyeable": true },
-    { "id": "makeup_rosy_blush",   "label": "Rosy Blush",   "file": "makeup/makeup_rosy_blush.png",   "dyeable": true },
-    { "id": "makeup_winged_liner", "label": "Winged Liner", "file": "makeup/makeup_winged_liner.png", "dyeable": true },
-    { "id": "makeup_glam",         "label": "Full Glam",    "file": "makeup/makeup_glam.png",         "dyeable": false }
+    {
+      "id": "makeup_smoky_eyes",
+      "label": "Smoky Eyes",
+      "file": "makeup/makeup_smoky_eyes.png",
+      "dyeable": true
+    },
+    {
+      "id": "makeup_rosy_blush",
+      "label": "Rosy Blush",
+      "file": "makeup/makeup_rosy_blush.png",
+      "dyeable": true
+    },
+    {
+      "id": "makeup_winged_liner",
+      "label": "Winged Liner",
+      "file": "makeup/makeup_winged_liner.png",
+      "dyeable": true
+    },
+    {
+      "id": "makeup_glam",
+      "label": "Full Glam",
+      "file": "makeup/makeup_glam.png",
+      "dyeable": false
+    }
   ],
   "facialHair": [
-    { "id": "stubble_light",       "label": "Light Stubble",       "file": "facial_hair/stubble_light.png",       "dyeable": true },
-    { "id": "goatee_classic",      "label": "Classic Goatee",      "file": "facial_hair/goatee_classic.png",      "dyeable": true },
-    { "id": "beard_full",          "label": "Full Beard",          "file": "facial_hair/beard_full.png",          "dyeable": true },
-    { "id": "mustache_handlebar",  "label": "Handlebar Mustache",  "file": "facial_hair/mustache_handlebar.png",  "dyeable": true },
-    { "id": "jeff_hardy_goatee",   "label": "Jeff Hardy Goatee",   "file": "facial_hair/jeff_hardy_goatee.png",   "dyeable": true },
-    { "id": "undertaker_goatee",   "label": "Undertaker Goatee",   "file": "facial_hair/undertaker_goatee.png",   "dyeable": true },
-    { "id": "hornswoggle_beard",   "label": "Hornswoggle Beard",   "file": "facial_hair/hornswoggle_beard.png",   "dyeable": true }
+    {
+      "id": "stubble_light",
+      "label": "Light Stubble",
+      "file": "facial_hair/stubble_light.png",
+      "dyeable": true
+    },
+    {
+      "id": "goatee_classic",
+      "label": "Classic Goatee",
+      "file": "facial_hair/goatee_classic.png",
+      "dyeable": true
+    },
+    {
+      "id": "beard_full",
+      "label": "Full Beard",
+      "file": "facial_hair/beard_full.png",
+      "dyeable": true
+    },
+    {
+      "id": "mustache_handlebar",
+      "label": "Handlebar Mustache",
+      "file": "facial_hair/mustache_handlebar.png",
+      "dyeable": true
+    },
+    {
+      "id": "jeff_hardy_goatee",
+      "label": "Jeff Hardy Goatee",
+      "file": "facial_hair/jeff_hardy_goatee.png",
+      "dyeable": true
+    },
+    {
+      "id": "undertaker_goatee",
+      "label": "Undertaker Goatee",
+      "file": "facial_hair/undertaker_goatee.png",
+      "dyeable": true
+    },
+    {
+      "id": "hornswoggle_beard",
+      "label": "Hornswoggle Beard",
+      "file": "facial_hair/hornswoggle_beard.png",
+      "dyeable": true
+    }
   ],
   "facepaint": [
-    { "id": "warrior_stripes", "label": "Warrior Stripes", "file": "facepaint/warrior_stripes.png", "dyeable": true },
-    { "id": "crow_classic",    "label": "Classic Crow",    "file": "facepaint/crow_classic.png",    "dyeable": false }
+    {
+      "id": "warrior_stripes",
+      "label": "Warrior Stripes",
+      "file": "facepaint/warrior_stripes.png",
+      "dyeable": true
+    },
+    {
+      "id": "crow_classic",
+      "label": "Classic Crow",
+      "file": "facepaint/crow_classic.png",
+      "dyeable": false
+    }
   ],
   "frontHairMeshes": [],
   "hairlines": [
-    { "id": "jeff_hardy_hairline", "label": "Jeff Hardy Hairline", "file": "hairlines/jeff_hardy_hairline.png" },
-    { "id": "undertaker_hairline", "label": "Undertaker Hairline", "file": "hairlines/undertaker_hairline.png" }
+    {
+      "id": "jeff_hardy_hairline",
+      "label": "Jeff Hardy Hairline",
+      "file": "hairlines/jeff_hardy_hairline.png"
+    },
+    {
+      "id": "undertaker_hairline",
+      "label": "Undertaker Hairline",
+      "file": "hairlines/undertaker_hairline.png"
+    }
   ],
   "tattoos": [
-    { "id": "undertaker_arms",  "label": "Undertaker Arm Sleeves",  "region": "arms",  "file": "tattoos/undertaker_arms.png" },
-    { "id": "undertaker_chest", "label": "Undertaker Chest Tattoo", "region": "chest", "file": "tattoos/undertaker_chest.png" },
-    { "id": "undertaker_neck",  "label": "Undertaker Neck Tattoo",  "region": "neck",  "file": "tattoos/undertaker_neck.png" },
-    { "id": "jeff_hardy_neck",  "label": "Jeff Hardy Neck Tattoo",  "region": "neck",  "file": "tattoos/jeff_hardy_neck.png" }
+    {
+      "id": "undertaker_arms",
+      "label": "Undertaker Arm Sleeves",
+      "region": "arms",
+      "file": "tattoos/undertaker_arms.png"
+    },
+    {
+      "id": "undertaker_chest",
+      "label": "Undertaker Chest Tattoo",
+      "region": "chest",
+      "file": "tattoos/undertaker_chest.png"
+    },
+    {
+      "id": "undertaker_neck",
+      "label": "Undertaker Neck Tattoo",
+      "region": "neck",
+      "file": "tattoos/undertaker_neck.png"
+    },
+    {
+      "id": "jeff_hardy_neck",
+      "label": "Jeff Hardy Neck Tattoo",
+      "region": "neck",
+      "file": "tattoos/jeff_hardy_neck.png"
+    }
   ],
   "entranceProps": [],
   "rosterPresets": [
-    { "id": "2010_Jeff",        "label": "Jeff Hardy",  "file": "roster_presets/jeff_hardy.json" },
-    { "id": "2010_Taker",       "label": "Undertaker",  "file": "roster_presets/undertaker.json" },
-    { "id": "2010_Hornswoggle", "label": "Hornswoggle", "file": "roster_presets/hornswoggle.json" },
-    { "id": "2010_Eve",         "label": "Eve",         "file": "roster_presets/eve.json" }
+    {
+      "id": "2010_Jeff",
+      "label": "Jeff Hardy",
+      "file": "roster_presets/jeff_hardy.json"
+    },
+    {
+      "id": "2010_Taker",
+      "label": "Undertaker",
+      "file": "roster_presets/undertaker.json"
+    },
+    {
+      "id": "2010_Hornswoggle",
+      "label": "Hornswoggle",
+      "file": "roster_presets/hornswoggle.json"
+    },
+    {
+      "id": "2010_Eve",
+      "label": "Eve",
+      "file": "roster_presets/eve.json"
+    }
   ]
 }

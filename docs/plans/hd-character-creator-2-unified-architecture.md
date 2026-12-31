@@ -1,7 +1,7 @@
 # HD Character Creator 2 — Unified Base Mesh, Pure-Slider Metrics & Modular Parts Plan
 
-> **Status:** Phase 0, Phase 1 (`f93e7dde`), Phase 1.5 (75-slider pure metrics engine & 17-category UI), and Phase 2 (4-wrestler pilot baseline) complete; back-of-head/neck textures polished (`647ee307`) and Undertaker exact head morph prototype verified (`3b275c40`). **Next up: Phase 2.5 — Step 1 (`base_head.glb` topology upgrade, Option A) → 10-character head & body exact-fit slider calibration.**  
-> **Unified Base Mesh:** Quaternius-derived watertight anatomy (`base_body.glb` 9,682 tris + `base_head.glb` currently 2,884 skin tris / 3,852 total with separate 3D eyes & teeth, upgrading in Phase 2.5 Step 1 to ~4,000 face tris with clean open eye/mouth loops; 71-bone Male / 73-bone Female VPG Rig 2.0, 5 individually skinned fingers/hand, `0.0000 mm` welded neck collar)
+> **Status:** Phase 0, Phase 1 (`f93e7dde`), Phase 1.5 (75-slider pure metrics engine & 17-category UI), Phase 2 (4-wrestler pilot baseline), back-of-head/neck texture polish (`647ee307`), Undertaker exact head morph prototype (`3b275c40`), and **Phase 2.5 — Step 1 (`base_head.glb` high-density topology upgrade, Option A)** complete. **Next up: Phase 2.5 — Step 2 (10-character exact head/face fits & proportion locking) → 47-slider & 28-slider calibration.**  
+> **Unified Base Mesh:** Quaternius-derived watertight anatomy (`base_body.glb` 9,682 tris + `base_head.glb` 3,843 post-export skin verts / 3,656 welded, 7,174 total skin tris / 5,600 Island 0 face tris + separate 3D `UnifiedEyes` 420 verts & `UnifiedTeeth` 104 verts, open loops `[30, 32, 32, 48]`, `0` inverted normals; 71-bone Male / 73-bone Female VPG Rig 2.0, 5 individually skinned fingers/hand, `0.0000 mm` welded neck collar)
 
 ---
 
@@ -88,7 +88,7 @@ All numeric sliders use **`-100` to `+100`** with **`0` in the middle** on Base 
 ### 3.1 Unified Base Body & Bald Head (Phase 1 — Completed)
 - **Unified Base Body** (`public/assets/characters/creator2/unified/base_body.glb`): Watertight 9,682-tri body skinned to 71-bone VPG Rig 2.0 (5-finger hands, 5-toe feet), 512×512 non-overlapping UV map, SvR 2010 Triple H–styled upright 3D-projected male skin (`base_body_skin.png`), default plain black classic short trunks (`trunks_black_classic.png`).
 - **Unified Base Female** (`morphs/body/female_base.json`, `morphs/head/female_base.json`): Exact same topology with `0` flipped triangles, region-separated normal-aligned fit from `superhero-female.glb`, 73-bone female rig (`breast_l`/`breast_r`), `VPG-FEMALE-01`–styled smooth skin (`base_body_skin_female.png`, `base_head_skin_female.png`), and default dark charcoal 2-piece athletic outfit (`female_base_attire.png`).
-- **Unified Base Bald Head** (`public/assets/characters/creator2/unified/base_head.glb`): Watertight round bald skull (`1,573` skin verts) + separate 3D `UnifiedEyes` & `UnifiedTeeth`, exact 30-vertex `0.0000 mm` welded neck collar, SvR 2010–styled bald male face texture (`base_head_skin.png`).
+- **Unified Base Bald Head** (`public/assets/characters/creator2/unified/base_head.glb`): Watertight round bald skull (`3,843` post-export skin verts / `3,656` welded, `7,174` total skin tris / `5,600` Island 0 face tris, `[30, 32, 32, 48]` open loops) + separate 3D `UnifiedEyes` (`420` verts) & `UnifiedTeeth` (`104` verts), exact 30-vertex (`31` post-export index pairs) `0.0000 mm` welded neck collar, SvR 2010–styled bald male face texture (`base_head_skin.png`).
 
 ### 3.2 Pure-Slider Morph Basis & Skeleton Sync (Phase 1.5)
 - **Body Basis (`morphs/sliders/body_sliders.json` + bone segment scaling):**
@@ -96,7 +96,7 @@ All numeric sliders use **`-100` to `+100`** with **`0` in the middle** on Base 
   - Width/depth sliders use smooth anatomically isolated basis deltas (`base + femaleDelta + sum((slider_i / 100) * basis_i)`), with `Chest` swapping cleanly to `Breasts` on Female.
   - `Muscle Definition` blends body diffuse shading & normal-map strength (`soft` ↔ `base` ↔ `ripped`) in `creator2UnifiedTexture.ts`.
 - **Head/Face Basis (`morphs/sliders/head_sliders.json`):**
-  - 40 clean, symmetric, anatomically isolated vertex-delta basis vectors authored directly on `UnifiedHead`'s 1,573 skin vertices in Blender (plus eye/teeth follow offsets and zero collar drift), evaluating in < 1 ms at runtime.
+  - 47 clean, symmetric, anatomically isolated vertex-delta basis vectors authored directly on `UnifiedHead`'s `3,843` post-export skin vertices (with smooth midline fades on `w_eye`, `w_chk`, `w_gonial`, and `w_upper_jaw`, eye/teeth follow offsets, `0` flipped tris, and zero collar drift), evaluating in < 1 ms at runtime.
 - **Garment & Hair Auto-Conform:** All attached 3D hair, hats, masks, clothing meshes, and entrance attire deform through the exact same active body/head slider displacement field and bone layout so every garment fits every body/head extreme without clipping.
 
 ### 3.3 Automated "GLB → Pure Sliders" Fitter (`scripts/blender/fit_wrestler_sliders.py`)
@@ -134,18 +134,19 @@ Visual Clay/Wireframe inspection against `Undertaker-highpoly.glb` revealed a co
 
 ---
 
-### Phase 2.5 — High-Density Topology Upgrade & 10-Character Slider Calibration (**Next Session — Active Plan**)
+### Phase 2.5 — High-Density Topology Upgrade & 10-Character Slider Calibration (**Active Plan — Step 2 Next**)
 
 Before scaling out to the full roster, upgrade base topology where needed and calibrate the facial and body sliders against **10 exact 1:1 Clay/Wireframe ground-truth character fits**.
 
-#### Step 1 — Upgrade `base_head.glb` Topology *(Start Here Next Session — Option A Locked)*
-1. **Clean open loops (remove hidden interior cavities):** Delete the 208 hidden interior eye-socket (`70`) and closed-mouth (`138`) tris, forming clean open eyelid and mouth edge loops like SvR high-poly heads (with `UnifiedEyes` and `UnifiedTeeth` seated cleanly behind them).
-2. **Match ~4,000-tri SvR face density where it matters:** Selectively add edge loops / subdivide around **eyes/eyelids (~900 tris)**, **mouth/lips (~750 tris)**, **brow/forehead (~600 tris)**, and **nose/nostrils**, while preserving the complete round bald cranium.
-3. **Preserve existing 512×512 UV layout:** Keep the existing head UV coordinates intact across subdivision/loop cuts so all existing face skins, brows, lashes, makeup, facial hair, hairlines, lip masks, and neck tattoos work without rebaking.
-4. **Neck handling — Option A (Locked):** Keep the runtime neck column and `0.0000 mm` welded `neckCollar` seam on `base_head.glb` unchanged (preserving existing head UVs and neck tattoos such as `undertaker_neck.png` and `jeff_hardy_neck.png`). Detach the neck *strictly inside Blender* during Shrinkwrap/sculpting so facial fitting operates on the isolated head mesh, then smoothly re-weld to the collar ring on export.
-5. **Female base transfer & mesh gate:** Transfer `morphs/head/female_base.json` onto the upgraded topology and verify `0` flipped tris, `0` non-manifold edges (outside the intentional open eye/mouth/collar loops), and `0.0000 mm` collar weld.
+#### Step 1 — Upgrade `base_head.glb` Topology *(Complete — Option A Locked)*
+Upgraded via idempotent headless Blender script `scripts/blender/upgrade_base_head_topology.py` (with `build_creator2_slider_basis.py --head-only`):
+1. **Clean open loops + preserved lip-tuck:** Deleted the `102` deep hidden cavity tris (`70` deep mouth-cavity `m_r0` + `32` eye-socket back-cap fan `eye_r0`) while keeping the `48`-tri (`24`-quad) inward lip-tuck ring so closed lips stay smooth and completely hide `UnifiedTeeth`. Resulting open loops: `[30, 32, 32, 48]`.
+2. **High-density quad-dominant face (1-level curvature-aware Hermite/Coons subdivision):** Upgraded `UnifiedHead` to **`3,843` post-export skin verts (`3,656` welded), `7,174` total skin tris (`5,600` Island 0 face tris + `192` inner-lip-tuck tris)** — zone tris: `brow_forehead: 546`, `cheeks_jaw_chin: 1,080`, `cranium_back_top: 1,168`, `ears: 170`, `eyes: 1,208`, `mouth: 1,146`, `neck: 304`, `nose: 1,552`. Cleared stale imported custom split normals (`0` inverted vertex normals, `min_dot = 0.1044`) and enforced `0.00000 mm` bilateral X-symmetry.
+3. **Preserved 512×512 UV layout:** All existing face skins, brows, lashes, makeup, facial hair, hairlines, lip masks, and neck tattoos align cleanly with zero rebaking.
+4. **Neck handling — Option A (Locked):** Runtime neck column and `31` `neckCollar.headVertexIndices` (`0.000000 mm` Male and JSON-rounded Female collar gap) remain intact. Detach neck *strictly inside Blender* during Shrinkwrap/sculpting in Step 2, then re-weld to the collar ring on export.
+5. **Morph & slider transfer verified:** Transferred `morphs/head/female_base.json` (`3,843` verts, `0` flipped tris), `morphs/head/undertaker_exact.json` (`4,367` verts, `0` flipped tris), and rebuilt all `47` head/face sliders (`morphs/sliders/head_sliders.json/.bin`, `0` flipped tris with smooth midline fades on `w_eye`, `w_chk`, `w_gonial`, `w_upper_jaw`). Visually verified clean in Clay Lit, Wireframe, and Lit views (`male`, `female`, `2010_Taker`, `2010_Jeff`).
 
-#### Step 2 — 10-Character Exact Head/Face Fits & Proportion Locking (3 + 7 Tiered Workflow)
+#### Step 2 — 10-Character Exact Head/Face Fits & Proportion Locking *(Start Here Next Session — 3 + 7 Tiered Workflow)*
 Build exact 1:1 Clay & Wireframe ground-truth head fits (plus head-to-body proportion locks) across **10 geometrically diverse characters (7 Male + 3 Female)** using `scripts/blender/sculpt_exact_head_blender.py`, exporting each character's exact vertex-delta dataset from the upgraded `base_head.glb`:
 - **First 3 Anchors (high-touch — harden the Blender pipeline across extremes):**
   1. **Undertaker** (`Undertaker-highpoly.glb` — in repo): Exact Clay & Wireframe face/head match + lock head-to-body proportions against `Undertaker-highpoly.glb`.
