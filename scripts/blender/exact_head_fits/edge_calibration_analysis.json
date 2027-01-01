@@ -1,0 +1,50 @@
+{
+  "id": "2010_Edge",
+  "name": "Edge",
+  "sex": "male",
+  "morph": "edge_calibration",
+  "method": "svr_welded_landmarks_bvh_laplacian",
+  "source": {
+    "head": "r/2010_Edge_H.js",
+    "body": "r/2010_Edge_B.js",
+    "faceTriangles": 282,
+    "bodyTriangles": 496,
+    "armSpanMm": 1877.12,
+    "socketLoops": 2,
+    "measuredCrownMm": 1848.77,
+    "chinMm": 1607.0,
+    "eyesMm": 1743.22
+  },
+  "fitQuality": {
+    "eyeSeat": {
+      "lidOverEyeMm": [
+        0.558,
+        3.82
+      ],
+      "socketUnderEyeMm": [
+        -0.4,
+        -0.4
+      ]
+    },
+    "frontFace": {
+      "vertices": 1158,
+      "meanMm": 2.029,
+      "p95Mm": 5.963,
+      "maxMm": 8.949
+    },
+    "bodySurface": {
+      "vertices": 2147,
+      "meanMm": 5.097,
+      "p95Mm": 12.898,
+      "maxMm": 25.967
+    },
+    "collarGapMm": 0.0,
+    "groundMm": 0.0,
+    "bodyFlips": 0,
+    "headFlips": 0,
+    "fittedCrownMm": 1848.67,
+    "fittedChinMm": 1606.03,
+    "fittedHeadHeightMm": 242.64,
+    "fittedArmSpanMm": 1877.12
+  }
+}

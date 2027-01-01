@@ -176,7 +176,7 @@ def build_body_sliders():
         d = np.zeros_like(P, dtype=np.float32)
 
         if key == "height":
-            # -100 ~= 0.72x (Hornswoggle 4'4"), +100 ~= 1.18x (Khali 7'2")
+            # -100 ~= 0.72x, +100 ~= 1.18x (Khali 7'2")
             if sign > 0:
                 d[:, 0] = x * 0.09
                 d[:, 1] = y * 0.18
@@ -372,7 +372,7 @@ def build_body_sliders():
             d[:, 1] = (y - yc) * amt * w
 
         elif key == "legsHeight":
-            # Leg length (ankle 0.10 to hip 0.88): -100 shortens legs strongly (Hornswoggle!), +100 lengthens (Undertaker/Khali!)
+            # Leg length (ankle 0.10 to hip 0.88): -100 shortens legs strongly, +100 lengthens (Undertaker/Khali!)
             amt = 0.135 if sign > 0 else -0.275
             d[:, 1] = smooth_segment_stretch(y, 0.10, 0.88, amt)
 

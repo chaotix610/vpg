@@ -14,7 +14,11 @@ import numpy as np
 
 from build_creator2_slider_basis import UNIFIED, pack_int16, read_glb_data
 
-HOLDOUT = {"2010_Shawn", "2010_KellyKelly"}
+# The original nine solutions are also the benchmark for the published
+# profiles. Preserve that objective and use the robust pass on newer fits.
+PHASE_2_FITS = {"2010_Taker", "2010_Jeff", "2010_Bigshow", "2010_HHH", "2010_Shawn",
+                "2010_Benjamin", "2010_Eve", "2010_Stephanie", "2010_KellyKelly"}
+HOLDOUT = {"2010_Shawn", "2010_KellyKelly", "2010_Edge"}
 PARTS = ("body", "head")
 REPORT = Path(__file__).with_name("slider_calibration.json")
 MANIFEST = UNIFIED / "manifest.json"
@@ -461,7 +465,7 @@ def fit(gram, rhs):
 
 
 class Problem:
-    def __init__(self, model, female):
+    def __init__(self, model, female, residual=None):
         b, h = model.body, model.head
         db, dh, carry = model.transported(female)
         self.n = len(db)
@@ -494,6 +498,14 @@ class Problem:
                 self.w[:self.cut][mask] *= 2.0 if key == "shoulders" else (1.4 if female else 1.)
             upper, lower = h.aperture()
             upper, lower = upper + self.cut, lower + self.cut
+        if residual is not None:
+            # One bounded inverse-distance pass reduces the leverage of
+            # poorly sampled clothing and cut scalp surfaces. Normalize each
+            # part independently to preserve the head/body balance.
+            distances = np.linalg.norm(residual, axis=1)
+            for section in (slice(None, self.cut), slice(self.cut, None)):
+                e = distances[section]
+                self.w[section] *= np.clip(np.median(e) / np.maximum(.01, e), .3, 2.)
         self.w /= self.w.sum()
         centered = self.matrix.copy()
         centered[:, :, 2] -= (self.matrix[:, :, 2] @ self.w)[:, None]
@@ -663,26 +675,36 @@ def sliders(model, solution):
     return {key: round(float(value * 100), 2) for key, value in zip(model.keys, w[::2] - w[1::2])}
 
 
+def solve_registered(model, problem, target, key, female=0):
+    first = problem.solve(target)
+    if not model.refined or key in PHASE_2_FITS:
+        return first
+    return Problem(model, female, residual=first[1]).solve(target)
+
+
 def evaluate(model, rows):
     problems = [Problem(model, f) for f in (0, 1)]
     solutions = {}
     for row in rows:
         target = np.vstack([s.base + morph(s.part, row["morph"])[:len(s.base)] for s in (model.body, model.head)])
-        solutions[row["id"]] = problems[row["sex"] == "female"].solve(target)
+        female = int(row["sex"] == "female")
+        solutions[row["id"]] = solve_registered(model, problems[female], target, row["id"], female)
     return solutions
 
 
-def run(check):
-    manifest = json.loads(MANIFEST.read_text())
-    model = Model(manifest)
-    rows = manifest["calibrationRoster"]
+def load_profile(manifest, name="refinedSliders"):
+    """Load shipped, quantized endpoints so roster changes never reshape saved characters."""
+    model = Model(dict(manifest, sliders=manifest[name]))
+    model.calibrated = True
+    model.refined = name != "calibratedSliders"
+    return model
+
+
+def train(model, rows):
     training = [r for r in rows if r["id"] not in HOLDOUT]
-    assert len(training) == 8 and len(rows) == 10 and len(set(r["id"] for r in rows)) == 10
-    assert len(model.body.keys) == 27 and len(model.head.keys) == 47
-    baseline = evaluate(model, rows)
     model.calibrated = True
     # Stabilize limb lengths and the moving collar first. Finish on the head
-    # with the body basis frozen. Keep both holdouts out of this benchmark.
+    # with the body basis frozen. Keep holdouts out of this benchmark.
     female = np.array([r["sex"] == "female" for r in training])
     cut = len(model.body.base)
     n = len(model.body.change)
@@ -698,7 +720,6 @@ def run(check):
 
     model.body.blend_masks()
     model.head.blend_masks()
-    previous = evaluate(model, rows)
     model.refined = True
     for step in range(4):
         print(f"Local refinement {step+1}/4", flush=True)
@@ -707,6 +728,23 @@ def run(check):
         errors = np.array([result[1] for result in fitted.values()])
         model.body.refine_regions(weights[:, :n], errors[:, :cut], female)
         model.head.refine_regions(weights[:, n:], errors[:, cut:], female)
+
+
+def run(check, retrain=False):
+    manifest = json.loads(MANIFEST.read_text())
+    model = Model(manifest)
+    rows = manifest["calibrationRoster"]
+    assert len(rows) == len({r["id"] for r in rows}) == 10
+    assert len(model.body.keys) == 27 and len(model.head.keys) == 47
+    baseline = evaluate(model, rows)
+    cut, n = len(model.body.base), len(model.body.change)
+    previous = evaluate(load_profile(manifest, "calibratedSliders"), rows)
+    if retrain:
+        train(model, rows)
+    else:
+        # The calibration set now includes Edge as an independent test. Reuse
+        # the published basis and its original rig deltas for all older saves.
+        model = load_profile(manifest)
     solutions = evaluate(model, rows)
     manifest["refinedSliders"] = OUTPUT
     report = {"units": "mm", "holdout": sorted(HOLDOUT), "characters": {}}
@@ -721,8 +759,9 @@ def run(check):
                                      "baselineSliders": sliders(model, baseline[key])}
         print(key, split, *(f"{part} {before[part]['mean']} -> {after[part]['mean']}" for part in PARTS))
     assets = {}
-    for skin in (model.body, model.head):
-        assets.update(encode(model, skin))
+    if retrain:
+        for skin in (model.body, model.head):
+            assets.update(encode(model, skin))
 
     # Score the original split above before using Kelly for production.
     # Keep Eve and Stephanie in this solve to constrain the shared controls.
@@ -731,10 +770,14 @@ def run(check):
     report["productionHoldout"] = sorted(HOLDOUT - {r["id"] for r in women})
     weights = np.array([solutions[r["id"]][0][:n] for r in women])
     errors = np.array([solutions[r["id"]][1][:cut] for r in women])
-    model.body.fit_proportions(weights, errors)
+    if retrain:
+        model.body.fit_proportions(weights, errors)
+    else:
+        model = load_profile(manifest, "proportionSliders")
     output = dict(OUTPUT, body="morphs/sliders/body_proportions.json")
     manifest["proportionSliders"] = output
-    assets.update(encode(model, model.body, output))
+    if retrain:
+        assets.update(encode(model, model.body, output))
     problem = Problem(model, 1)
     for row in women:
         key = row["id"]
@@ -768,4 +811,6 @@ def run(check):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Compare without writing")
-    run(parser.parse_args().check)
+    parser.add_argument("--retrain", action="store_true", help="Refit the shared endpoints instead of reusing published profiles")
+    args = parser.parse_args()
+    run(args.check, args.retrain)

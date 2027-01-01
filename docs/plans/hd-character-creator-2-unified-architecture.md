@@ -1,6 +1,6 @@
 # HD Character Creator 2 — Unified Base Mesh, Pure-Slider Metrics & Modular Parts Plan
 
-> **Status** — The editor includes Face Sculpt, Body Sculpt and a ten-character calibration roster. Undertaker and Jeff Hardy have high-poly reference fits. The remaining eight use provisional fits to lower-resolution 2010 roster geometry. The eight-subject benchmark has two holdouts. Kelly Kelly’s subsequent proportions pass uses her target, leaving Shawn as the sole holdout for the current fits. Goldberg joins the dressed roster separately from the ten calibration targets. Checkpoint 2.5 awaits visual review. Keep the reference morphs and dressed presets in place.
+> **Status** — Phase 3 has an eight-wrestler pilot. Creator 2 now offers 12 dressed presets, including standalone Goldberg. The ten neutral calibration targets include two high-poly fits and eight provisional 2010 fits. Edge and Shawn Michaels remain outside production training. Keep the published slider profiles stable for existing saves.
 >
 > **Unified Base Mesh:** Quaternius-derived watertight anatomy (`base_body.glb` 9,682 tris + `base_head.glb` 3,843 post-export skin verts / 3,656 welded, 7,174 total skin tris / 5,600 Island 0 face tris + separate 3D `UnifiedEyes` 420 verts & `UnifiedTeeth` 104 verts, open loops `[30, 32, 32, 48]`, `0` inverted normals; 71-bone Male / 73-bone Female VPG Rig 2.0, 5 individually skinned fingers/hand, `0.0000 mm` welded neck collar)
 
@@ -8,7 +8,7 @@
 
 ## 1. Core Product Goals
 
-1. **Original-GLB Visual Quality:** Every assembled wrestler (e.g., Jeff Hardy, Undertaker, Hornswoggle, Eve) must look solid, cleanly proportioned, and recognizable — with **zero** holes in bodies, **zero** shoulder/armpit tears, **zero** lumpy/deformed heads, and **zero** missing tops/backs of heads.
+1. **Original-GLB Visual Quality:** Every assembled wrestler (e.g., Jeff Hardy, Undertaker, Eve) must look solid, cleanly proportioned, and recognizable — with **zero** holes in bodies, **zero** shoulder/armpit tears, **zero** lumpy/deformed heads, and **zero** missing tops/backs of heads.
 2. **Pure-Slider CAW Parity (`-100` to `+100`, `0` Centered):**
    - Both **Unified Base (Male)** and **Unified Base (Female)** sit at **`0`** on every adjustable slider metric.
    - The final roster should be reproducible purely using the **75 slider metrics** (fit automatically against their original GLBs and tuned until exact) plus their baked hairless face textures and modular parts — so every roster superstar is 100% inspectable, editable, and reproducible by the player in Creator 2 with no hidden per-wrestler residual sculpts.
@@ -33,7 +33,7 @@ All numeric sliders use **`-100` to `+100`** with **`0` in the middle** on Base 
 ### Complete Category & Metric Tree
 
 1. **Body** (`28` sliders)
-   1. **Height** — Slider (`-100` ≈ 4'4" / Hornswoggle scale, `0` = base male/female, `+100` ≈ 7'2" / Great Khali scale)
+   1. **Height** — Slider (`-100` ≈ 4'4", `0` = base male/female, `+100` ≈ 7'2" / Great Khali scale)
    2. **Shape**
       1. **Muscle Definition** — Slider (texture/normal blend: `-100` soft/smooth ↔ `0` athletic base ↔ `+100` shredded/ripped)
       2. **Neck** — Height, Width, Depth (3 sliders; synced identically across body & head collar for `0.0000 mm` seam)
@@ -101,7 +101,7 @@ All numeric sliders use **`-100` to `+100`** with **`0` in the middle** on Base 
 - **Garment & Hair Auto-Conform:** All attached 3D hair, hats, masks, clothing meshes, and entrance attire deform through the exact same active body/head slider displacement field and bone layout so every garment fits every body/head extreme without clipping.
 
 ### 3.3 Planned Automated "GLB → Pure Sliders" Fitter (`scripts/blender/fit_wrestler_sliders.py`)
-- Takes any existing roster wrestler GLB (e.g., Jeff Hardy, Undertaker, Hornswoggle, Eve, Triple H), aligns it to VPG Rig 2.0, and runs bounded least-squares / coordinate optimization over the 74 geometric slider channels (`[-100 .. +100]`) to minimize 3D surface error on both body and head.
+- Takes any existing roster wrestler GLB (e.g., Jeff Hardy, Undertaker, Eve, Triple H), aligns it to VPG Rig 2.0, and runs bounded least-squares / coordinate optimization over the 74 geometric slider channels (`[-100 .. +100]`) to minimize 3D surface error on both body and head.
 - Outputs a compact JSON preset (`roster_presets/<id>.json`) containing `sex`, all 75 slider values, colors (`skin`, `eyes`, `hair`, `mouth`, `brows`, `lashes`, `facialHair`), and equipped modular part IDs — plus side-by-side Original GLB vs. Recreated Pure-Slider renders for verification.
 
 ### 3.4 Clean Face Textures, Overlays & Modular Parts (Phase 1.5 → Phase 2)
@@ -125,8 +125,8 @@ All numeric sliders use **`-100` to `+100`** with **`0` in the middle** on Base 
 3. Authored eyebrow-free base head skins + default `Natural` eyebrow layer, `Soft` / `Ripped` muscle-definition maps, starter eye/lash/brow/makeup/lip-mask assets, and polished Male/Female back-of-head & neck textures (`647ee307`).
 4. Upgraded runtime engine (`creator2Morph.ts`, `creator2Unified.ts`, `creator2UnifiedTexture.ts`, `manifest.json`) and refactored `HdCharacterCreator2.vue` into the full 17-category hierarchical menu with centered `-100 .. 0 .. +100` sliders, auto-framing cameras, and Ring vs. Entrance preview toggle.
 
-### Phase 2 — 4-Wrestler Pilot Baseline *(Baseline Complete)*
-Proved the unified pipeline end-to-end on 4 diverse pilot wrestlers (`2010_Jeff`, `2010_Taker`, `2010_Hornswoggle`, `2010_Eve`) with `0.0000 mm` collar gap, `0.0000 mm` ground offset, modular swaps, and harvested 2008/2009 garments.
+### Phase 2 — Original Pilot Baseline *(Baseline Complete)*
+The three remaining Phase 2 pilots (`2010_Jeff`, `2010_Taker`, `2010_Eve`) exercise the unified pipeline with `0.0000 mm` collar gap, `0.0000 mm` ground offset, modular swaps, and harvested 2008/2009 garments.
 
 Visual Clay/Wireframe inspection against `Undertaker-highpoly.glb` revealed a concrete polygon-density bottleneck in `base_head.glb` that prevents Shrinkwrap and current head/face sliders from matching SvR high-poly facial anatomy closely enough:
 - Before the Phase 2.5 upgrade, `base_head.glb` had `1,458` welded verts / `2,884` tris (`1,573` raw UV-split verts). Removing the neck (`242` verts / `406` tris) leaves `1,264` verts / `2,478` tris — of which `392` tris are the top/back cranium and **`208` tris** are hidden closed interior cavities (`70` eye sockets + `138` mouth cavity).
@@ -152,11 +152,11 @@ Build exact 1:1 Clay & Wireframe ground-truth head fits (plus head-to-body propo
 - **First 3 Anchors (high-touch — harden the Blender pipeline across extremes):**
   1. **Undertaker** (`Undertaker-highpoly.glb` — in repo): Exact Clay & Wireframe face/head match + lock head-to-body proportions against `Undertaker-highpoly.glb`.
   2. **Jeff Hardy** (`jeff-hardy-highpoly.glb` — in repo): Exact Clay & Wireframe face/head match + lock head-to-body proportions against `jeff-hardy-highpoly.glb`.
-  3. **3rd Extreme Contrast Anchor** (first Female or extreme shape such as Hornswoggle / Big Show / Great Khali): Stress-test landmark detection, open eye/mouth loops, Shrinkwrap, and untangling across radically different skull proportions.
+  3. **3rd Extreme Contrast Anchor** (first Female or extreme shape such as Big Show / Great Khali): Stress-test landmark detection, open eye/mouth loops, Shrinkwrap, and untangling across radically different skull proportions.
 - **Remaining 7 Calibration Characters (semi-automated batch + targeted tweaks):**
   - Run the tuned Blender pipeline across the remaining 7 high-poly targets, inspect Clay/Wireframe side-by-sides, and hand-tweak only unusual features.
   - **Target 10-character geometric spread:**
-    - *Males (7):* (1) Undertaker (tall/long/heavy brow), (2) Jeff Hardy (lean/narrower midface), (3) Short/wide extreme (e.g. Hornswoggle), (4) Super-heavyweight/round (e.g. Big Show / Mark Henry / Umaga), (5) Extreme brow/jaw/height (e.g. Great Khali / Triple H), (6) Older/weathered/gaunt (e.g. Vince McMahon / Ric Flair / Shawn Michaels), (7) Broader nose/fuller lips (e.g. MVP / Shelton Benjamin / R-Truth / Batista).
+    - *Males (7):* (1) Undertaker (tall/long/heavy brow), (2) Jeff Hardy (lean/narrower midface), (3) Lean frame with pronounced jaw (Edge), (4) Super-heavyweight/round (e.g. Big Show / Mark Henry / Umaga), (5) Extreme brow/jaw/height (e.g. Great Khali / Triple H), (6) Older/weathered/gaunt (e.g. Vince McMahon / Ric Flair / Shawn Michaels), (7) Broader nose/fuller lips (e.g. MVP / Shelton Benjamin / R-Truth / Batista).
     - *Females (3):* (8) Standard/glamorous female (e.g. Eve Torres / Kelly Kelly), (9) Athletic/stronger-jawed female (e.g. Beth Phoenix / Victoria), (10) Distinct eye/cheek/nose female (e.g. Mickie James / Melina / Gail Kim).
 - **Per-character quality bar:** Exact Clay & Wireframe silhouette match, `0` flipped tris, `0.0000 mm` collar weld, and verified head-to-body proportion match against the reference GLB.
 
@@ -202,7 +202,7 @@ For a quick head iteration, rerun the joint solve, the three projection and face
 
 ##### Part B — Reviewing the calibration roster
 
-Open **Select Wrestler → Calibration**. This list shows all ten shapes in the same base attire, without a fitted hairstyle or identity-specific face texture. Choose a row, then Appearance → Face → Face Sculpt to edit it. **All Wrestlers** returns to the ordinary catalog. A calibration fit never replaces the dressed Eve or Hornswoggle pilot. The other six additions also retain their original SvR entries.
+Open **Select Wrestler → Calibration**. This list shows all ten shapes in the same base attire, without a fitted hairstyle or identity-specific face texture. Choose a row, then Appearance → Face → Face Sculpt to edit it. **All Wrestlers** returns to the ordinary catalog. A calibration fit never replaces a dressed preset. Use `&legacy=1` with a roster address to compare the original SvR version.
 
 Use `?calibration=2010_HHH&view=claylit&cam=face` to inspect a fit by ID. Compare it with `?roster=2010_HHH&legacy=1&view=claylit&cam=face`. The URL also accepts a name such as `?calibration=big_show`. A neutral fit starts with paired morphs at full strength and all 75 sliders at zero. `manifest.calibrationRoster` records the ID, label, sex, morph and source type. Older manifests omit this optional list.
 
@@ -210,7 +210,7 @@ The first two entries retain the high-poly references and measurements above. Th
 
 | Target | ID | Source face triangles | Fitted crown (mm) | Mean face distance (mm) | Mean body distance (mm) |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Hornswoggle | `2010_Hornswoggle` | 342 | 1262.5 | 1.920 | 10.826 |
+| Edge | `2010_Edge` | 282 | 1848.7 | 2.029 | 5.097 |
 | Big Show | `2010_Bigshow` | 312 | 1843.8 | 2.173 | 8.747 |
 | Triple H | `2010_HHH` | 294 | 1861.2 | 2.355 | 5.529 |
 | Shawn Michaels | `2010_Shawn` | 321 | 1875.5 | 1.918 | 7.385 |
@@ -227,7 +227,7 @@ OPENBLAS_NUM_THREADS=1 /opt/blender/blender -b --factory-startup --python-exit-c
 
 The script reads the original source units, rest pivots, body sections and facial landmarks. It fits one welded base across both parts, smooths the displacement field, seats the eyeballs inside the lids and checks triangle orientation, collar and floor after Float32 conversion. Each body includes joint deltas. Female fits also move the two breast pivots. The inputs are independent of the slider basis that Steps 3 and 4 will evaluate.
 
-The means above are one-way closest-surface distances for 1,158 frontal and 2,147 body samples per fit. The face mask excludes the eye and lip openings. The body mask excludes hands and feet but can still see clothing or holes. Worst body distances reach about 69 mm. Hornswoggle's jacket and trousers obscure much of the torso and legs. Stephanie's eye height is estimated from the nose because the face lacks paired socket openings. The crown is completed above cut scalp surfaces. Height and span are those of the grounded source models in the project's units, independent of real-world billed heights. See `scripts/blender/exact_head_fits/*_calibration_analysis.json` for sample counts, percentiles, maxima and proportions. Replace provisional references with higher-detail sources as available before claiming the Phase 2.5 accuracy target.
+The means above are one-way closest-surface distances for 1,158 frontal and 2,147 body samples per fit. The face mask excludes the eye and lip openings. The body mask excludes hands and feet but can still see clothing or holes. Worst body distances reach about 69 mm. Stephanie's eye height is estimated from the nose because the face lacks paired socket openings. The crown is completed above cut scalp surfaces. Height and span are those of the grounded source models in the project's units, independent of real-world billed heights. See `scripts/blender/exact_head_fits/*_calibration_analysis.json` for sample counts, percentiles, maxima and proportions. Replace provisional references with higher-detail sources as available before claiming the Phase 2.5 accuracy target.
 
 ##### Face Sculpt
 
@@ -262,15 +262,15 @@ One drag makes one undo step. Reset restores the region's starting values on bot
 
 **What is fitted.** The reference uses its paired head and body morphs. A reconstruction starts from the neutral male or female base, clears both identity morphs, and applies the 47 head/face and 27 geometric body values in `calibrationRoster[].reconstruction.sliders`. The normal female base supplies its geometry and two extra pivots. No character-specific correction mesh or residual is loaded. Muscle Definition starts at zero.
 
-New bases and nine calibration rows use `unified.sliderProfile = "refined"` and `manifest.refinedSliders`. This is a separate pair of descriptors and binaries. The first calibration's `"calibrated"` saves still use `manifest.calibratedSliders`. Unmarked saves and all five dressed presets use `manifest.sliders`. Kelly Kelly’s updated reconstruction uses the proportions profile described in Step 4. Only the requested profile is downloaded.
+New bases and nine calibration rows use `unified.sliderProfile = "refined"` and `manifest.refinedSliders`. This is a separate pair of descriptors and binaries. The first calibration's `"calibrated"` saves still use `manifest.calibratedSliders`. Unmarked saves and the four earlier presets use `manifest.sliders`. The eight Phase 3 presets explicitly select the refined profile. Kelly Kelly’s updated reconstruction uses the proportions profile described in Step 4. Only the requested profile is downloaded.
 
 **Method.** The ten subjects already have vertex correspondence. The solver fits the positive and negative sides of each bounded control jointly across the head and body. It carries the head from the moving collar, accounts for neck reach, and weights the crown, fingertips and collar to preserve proportions. It removes one shared Z translation per comparison to account for the original models' differing depth origins. There is no separate head registration, rotation, rescaling or height adjustment.
 
-Eight subjects train the shared endpoints. The solver alternates signed, bounded least squares for the values with local ridge regression on each control's displacement field. It smooths the corrections on the welded graph, mirrors them, locks the head ring, and tests the quantized endpoints on both bases. The female chest fields train separately. Body changes settle first, then head refinement continues on the fixed body basis. A final local affine fit smooths overlapping masks above the brows and across the torso. Eye position and scale follow the socket and visible lids. Teeth follow the lip opening. Joints follow local changes in their skin. For combined shapes the signed-area constraints adjust slider values before export.
+The published endpoints were trained on eight subjects. Seven of them remain in the current comparison set. Edge is a new independent target and the other nine retain their original fits. The solver alternates signed, bounded least squares for the values with local ridge regression on each control's displacement field. It smooths the corrections on the welded graph, mirrors them, locks the head ring, and tests the quantized endpoints on both bases. The female chest fields train separately. Body changes settle first, then head refinement continues on the fixed body basis. A final local affine fit smooths overlapping masks above the brows and across the torso. Eye position and scale follow the socket and visible lids. Teeth follow the lip opening. Joints follow local changes in their skin. For combined shapes the signed-area constraints adjust slider values before export.
 
 Four additional passes fit local corrections around the eye sockets, lower jaw, shoulder caps, chest and upper arms. The female torso and legs learn separate corrections to preserve waist, hip and leg proportions. The solver weights both visible eyelid rims and adds a penalty for the vertical gap and depth difference between the central upper and lower lids. This separates aperture from socket placement. Each update is mirrored, smoothed, bounded to its region and checked again after quantization. No endpoint moves the head ring independently of the body.
 
-The refined-profile benchmark holds Shawn Michaels and Kelly Kelly out of its basis updates. Once the endpoints are frozen, the solver fits their slider values to their target vertices. This measures how well the shared controls can express unseen shapes. It does not test predicting values without a target. Both held-out references are provisional.
+The current refined-profile benchmark holds out Shawn Michaels, Kelly Kelly and Edge. The solver fits their slider values to their target vertices after freezing the endpoints. This measures how well the shared controls express unseen shapes. All three references are provisional. Edge also uses the second fitting pass described in Phase 3.
 
 **Results in millimetres.** Each pair compares the first calibrated profile with the refined profile. The means cover all 3,843 head skin vertices or all 5,604 body vertices, including UV duplicates. Eyes and teeth are separate primitives. Crown and span are signed slider-minus-reference differences after refinement. The targets here are the paired fits from Step 2. These measurements differ from the source-surface distances in that step.
 
@@ -278,7 +278,7 @@ The refined-profile benchmark holds Shawn Michaels and Kelly Kelly out of its ba
 | --- | --- | ---: | ---: | ---: | ---: |
 | Undertaker | Training | 2.36 → 2.34 | 7.21 → 6.52 | +0.91 | -0.56 |
 | Jeff Hardy | Training | 2.51 → 2.33 | 5.46 → 5.03 | +3.01 | -0.12 |
-| Hornswoggle | Training | 0.98 → 0.92 | 4.39 → 3.67 | -0.72 | +0.29 |
+| Edge | Holdout | 1.38 → 1.37 | 4.89 → 4.69 | +0.12 | +0.00 |
 | Big Show | Training | 2.52 → 2.14 | 5.39 → 4.54 | -0.28 | +0.52 |
 | Triple H | Training | 1.32 → 1.21 | 5.44 → 4.66 | -0.19 | +0.06 |
 | Shawn Michaels | Holdout | 1.39 → 1.33 | 5.08 → 5.00 | -0.73 | -0.91 |
@@ -287,14 +287,14 @@ The refined-profile benchmark holds Shawn Michaels and Kelly Kelly out of its ba
 | Stephanie McMahon | Training | 1.61 → 1.48 | 6.89 → 3.71 | +6.62 | -2.60 |
 | Kelly Kelly | Holdout | 1.60 → 1.45 | 9.56 → 8.60 | -0.86 | +6.61 |
 
-Across all ten, mean head error fell from 1.81 to 1.66 mm and body error from 6.26 to 5.08 mm. The frontal subset improved from 1.16 to 1.05 mm. Holdout means fell from 1.49 to 1.39 mm on heads and 7.32 to 6.80 mm on bodies. Each of the ten improved on both whole-part means. The original Phase 1.5 basis measured 3.99 mm on heads and 15.55 mm on bodies. In the [full report](../../scripts/blender/slider_calibration.json), `baseline` is the original, `previous` is the first calibration and `calibrated` is the refined benchmark result. The report also records registration offsets, percentiles, maxima and saturated controls.
+Across all ten, mean head error fell from 1.85 to 1.70 mm and body error from 6.31 to 5.18 mm. The frontal subset improved from 1.19 to 1.07 mm. Holdout means fell from 1.46 to 1.39 mm on heads and 6.51 to 6.10 mm on bodies. Each subject improved on both whole-part means. The original Phase 1.5 basis measured 3.96 mm on heads and 15.07 mm on bodies. In the [full report](../../scripts/blender/slider_calibration.json), `baseline` is the original, `previous` is the first calibration and `calibrated` is the refined benchmark result.
 
 | Area | Subjects | Previous mean (mm) | Refined mean (mm) |
 | --- | ---: | ---: | ---: |
-| Visible eyelid rims | 10 | 2.09 | 1.39 |
-| Central opening height error | 10 | 0.93 | 0.38 |
-| Jaw | 10 | 1.78 | 1.40 |
-| Shoulders | 10 | 10.16 | 6.63 |
+| Visible eyelid rims | 10 | 2.02 | 1.34 |
+| Central opening height error | 10 | 0.93 | 0.37 |
+| Jaw | 10 | 1.86 | 1.46 |
+| Shoulders | 10 | 10.58 | 7.14 |
 | Female waist | 3 | 11.16 | 4.86 |
 | Female hips | 3 | 9.63 | 4.56 |
 | Female legs | 3 | 11.72 | 5.67 |
@@ -308,7 +308,7 @@ The rim measure covers 32 visible vertices per eye. The opening measure is the a
 
 The audit did not establish a need to change the 9,682-triangle body for this pass. Retaining the topology preserves all ten targets, UVs, attachments and welds. Watch the shoulder, arm and hip silhouettes in close-up. All 27 geometry controls are available in Body Sculpt and use the shared fit above. The 28th control, Muscle Definition, affects skin and normal strength only. Compare `?calibration=2010_Eve&fit=sliders&view=texlit&sliders=muscleDefinition:100` with values 0 and -100. The same check applies to `2010_Taker`.
 
-**Reproduce from the repository root.** Use Blender for the density audit and Python with NumPy for the solver. The solver reads the original Phase 1.5 endpoints each time. The `--check` option verifies the generated files without writing them.
+**Reproduce from the repository root.** Use Blender for the density audit and Python with NumPy for the solver. By default the solver reads all published profiles, re-solves the active targets and updates the manifest and report. Run it after rebuilding the eight source fits. The `--check` option compares those outputs without writing them. Use `--retrain` only to intentionally replace shared refined and proportions endpoints. That changes saved shapes and requires rebuilding the dressed pilots.
 
 ```bash
 /opt/blender/blender -b --factory-startup --python-exit-code 1 -P scripts/blender/audit_creator2_body.py
@@ -337,9 +337,9 @@ Open `?calibration=2010_KellyKelly&fit=sliders&view=texlit` and switch between *
 
 The 95th percentile fell from 18.56 to 11.14 mm. The maximum fell from 33.19 to 19.11 mm. All 74 values and the assembled head vertices are unchanged. A small change in the common Z registration affects the reported head residual.
 
-After the benchmark, `calibrate_creator2_sliders.py` uses all three female references to update the body endpoints together. Six passes distribute residuals within anatomical masks, mirror and smooth them, and fade them out near the collar and soles. The solver tests every changed endpoint and the three combinations after quantization. If a triangle would fold, the solver backs off the correction around that triangle and its mirror. The new `manifest.proportionSliders` pairs `body_proportions.json` with `head_refined.json`.
+During retraining, `calibrate_creator2_sliders.py` uses all three female references to update the body endpoints together. Six passes distribute residuals within anatomical masks, mirror and smooth them, and fade them out near the collar and soles. The solver tests every changed endpoint and the three combinations after quantization. If a triangle would fold, the solver backs off the correction around that triangle and its mirror. The new `manifest.proportionSliders` pairs `body_proportions.json` with `head_refined.json`.
 
-Only Kelly’s reconstruction opts in. The other nine fits and existing saves retain their original geometry. The report’s `proportions` records include diagnostics for Eve and Stephanie. Their overall means improved in the trial, but Eve’s leg mean rose from 2.64 to 4.93 mm. The original `holdout` and `characters.*.split` document the benchmark above. `productionHoldout` and the editor identify only Shawn as held out. Kelly’s new result is a training measurement.
+Only Kelly’s reconstruction opts in. The other nine fits and existing saves retain their original geometry. The report’s `proportions` records include diagnostics for Eve and Stephanie. Their overall means improved in the trial, but Eve’s leg mean rose from 2.64 to 4.93 mm. The original `holdout` and `characters.*.split` document the benchmark above. `productionHoldout` and the editor identify Edge and Shawn as held out. Kelly’s new result is a training measurement.
 
 #### Goldberg — standalone dressed preset
 
@@ -357,11 +357,40 @@ The [fit report](../../scripts/blender/exact_head_fits/goldberg_head_delta_analy
 
 **Verification for Kelly and Goldberg.** The calibration rebuild matched byte for byte and the proportions profile passed 112 separate one-sided and opposite-endpoint checks. Creator 2’s GLB exports reopened in headless Blender with complete vertex weights and embedded textures. Kelly’s export had 73 bones, two meshes and four textures. Goldberg’s had 71 bones, six meshes and eight textures. The boot check measures the lowest point of the fitted soles separately from the body. The full suites passed 645 Vitest tests (four skipped) and 50 Playwright tests (one skipped, no retries). Data validation, typechecking and the temporary Vite bundle check with `copyPublicDir: false` passed.
 
-**Checkpoint 2.5 remains open.** Review the faces, shoulders, torsos and limbs in Clay Lit and Lit. The neutral attire and common skin isolate geometry. Keep the paired references and replace provisional targets when better sources become available. Goldberg is separate from slider training. Phase 3 still awaits visual approval.
+**Checkpoint 2.5.** Keep reviewing the faces, shoulders, torsos and limbs in Clay Lit and Lit. The neutral attire and common skin isolate geometry. Retain the paired references and replace provisional targets when higher-density models become available. Goldberg is separate from training.
 
 ### Phase 3 — Scale-Out to Remaining Wrestlers
-- Adapt the legacy GLB fitter (`fit_wrestler_sliders.py`) to the refined profile before batch fitting the remaining unique characters (newest version only). Extract faces, tattoos and clothing, then harvest modular parts including the 2008/2009 clothing items.
-- Full verification (`npm run validate:data`, `npm run typecheck`, `npm test`, Vite bundle check with `copyPublicDir: false`, Playwright visual verification).
+
+#### Pilot batch
+
+The first eight conversions use the newest paired source GLBs already in `creator2/r/`. The 2010 roster supplies seven. JBL’s latest available pair is from 2009. Select a wrestler in **All Wrestlers** or open `?preset=2010_HHH&view=texlit`. Compare with `?roster=2010_HHH&legacy=1&view=texlit`. Eleven of 61 SvR wrestlers now have unified presets. Goldberg is a separate twelfth preset.
+
+| Wrestler | Preset ID | Main ring gear |
+| --- | --- | --- |
+| Triple H | `2010_HHH` | Trunks, tape, knee pads, elbow pads and boots |
+| Shawn Michaels | `2010_Shawn` | Pants, tape and boots |
+| Big Show | `2010_Bigshow` | One-shoulder singlet, knee pads, elbow pads and boots |
+| Chris Jericho | `2010_Jericho` | Trunks, wristbands, knee pads and boots |
+| Christian | `2010_Christian` | Tights, wristbands, elbow pads and boots |
+| Edge | `2010_Edge` | Tights, wristbands, elbow pads and boots |
+| Matt Hardy | `2010_Matt` | Pants, tape, elbow pads and boots |
+| JBL | `2009_JBL` | Trunks, knee pads and boots |
+
+The builder reuses the four overlapping calibration targets and registers the other four in memory. Each preset stores 74 geometric sliders plus Muscle Definition and explicitly selects the refined basis. Neither identity morph is loaded. The nine older calibration rows keep their original solve. New fits run an extra bounded inverse-distance pass to limit the influence of gaps in the scalp and clothing. The [fit report](../../scripts/blender/phase3_pilot_fits.json) measures the difference between each slider reconstruction and its registered target in millimetres. The low-resolution sources use game-model proportions, including Big Show’s height. These measurements cannot establish high-poly likeness.
+
+The builder transfers the original art by triangle UV coordinates. It separates the face, hairline, facial hair, tattoo and clothing layers, binds the source hair to the fitted scalp and clips boots and pads from the shared body. Hair and gear can be removed or swapped. Check the hair roots and bends in the pads on new poses. This batch covers ring attire. Entrance outfits and alternate-year gear remain separate work.
+
+Run from the repository root after the calibration solve. Append `-- --only 2010_HHH,2009_JBL` to rebuild a subset.
+
+```bash
+OPENBLAS_NUM_THREADS=1 /opt/blender/blender -b --factory-startup --python-exit-code 1 -P scripts/blender/build_creator2_phase3.py
+npx vitest run tests/unit/content/creator2UnifiedAssets.test.ts tests/unit/content/creator2UnifiedPresets.test.ts
+npm run test:e2e -- tests/e2e/persistence/creator2Presets.spec.ts
+```
+
+Jeff Hardy’s removable front hair follows the fitted skull more closely at the temples and crown. The crown rises about 6.0 mm above the scalp, compared with 20.9 mm previously and 5.5 mm on the high-poly reference. The original long hair and the head fit are unchanged. To rebuild only that layer, run `/opt/blender/blender -b --factory-startup --python-exit-code 1 -P scripts/blender/build_highpoly_accessories.py -- --only front_hair`.
+
+Review the eight conversions before expanding to the remaining 50 SvR wrestlers. For each batch run data validation, typechecking, Vitest, the Vite bundle check with `copyPublicDir: false` and Playwright.
 
 ---
 
@@ -375,7 +404,7 @@ The [fit report](../../scripts/blender/exact_head_fits/goldberg_head_delta_analy
 | **1.5B — Eyebrow-Free Heads, Muscle Maps & Starter Face Overlays** | **Nano Banana (`image-generator` subagents)** + Antigravity 3D projection | Eyebrow-free male/female base heads, default `Natural` + starter Eyebrow/Eyelash/Eye/Makeup layers, lip color mask, `Soft` & `Ripped` muscle-definition detail maps. | Parallel (4–6 `image-generator` calls at once) |
 | **1.5C — Pure-Slider Engine, Manifest Schema & 17-Category UI** | **Claude (Orca worker)** in isolated worktree | Upgrade `creator2Morph.ts`, `creator2Unified.ts`, `creator2UnifiedTexture.ts`, `creator2Types.ts`, `manifest.json` schema; build full 17-category hierarchical menu in `HdCharacterCreator2.vue` (`-100..0..+100` sliders, auto-framing cameras, Ring vs. Entrance preview, full garment conformation). | Parallel with 1.5A & 1.5B |
 | **1.5D — Independent QA, Slider Stress Tests & Visual Sheets** | **Codex (Orca worker)** + **`Sculta`** + **Playwright** | Unit tests covering all 75 sliders at `-100 / 0 / +100` on Male & Female (`0.0000 mm` collar gap, grounded feet `Z=0`, 0 NaNs/flipped normals, garment fit, GLB export round-trip) + Playwright visual contact sheets across categories and extremes. | Gates Checkpoint 1.5 |
-| **2A — 4-Wrestler Pilot Asset & Slider Fitting** | **Antigravity** + headless Blender + **Nano Banana** (4 parallel subagents) | Run `fit_wrestler_sliders.py` on Jeff Hardy, Undertaker, Hornswoggle, Eve; bake 2010 faces & strip hair/facial hair via 4 parallel Nano Banana subagents; extract standalone hair, hats, clothing meshes, skin-tight layers, tattoos, and entrance attire/props. | Parallel across all 4 wrestlers |
+| **2A — Original pilot assets** | Headless Blender | Fit the original pilot shapes and extract modular hair, clothing, ink and entrance gear. | Per wrestler |
 | **2B — Pilot Presets & Catalog Wiring** | **Claude (Orca worker)** | Wire `roster_presets/<id>.json` loader (loading a roster wrestler populates all 75 sliders + modular parts), update `manifest.json` & `data/creator2/parts-catalog.json`. | Parallel with 2A assets |
 | **2C — Pilot Side-by-Side QA** | **Codex (Orca worker)** + **`Sculta`** + **Playwright** | Automated side-by-side renders (Original 2010 GLB vs. Pure-Slider Unified Recreation), mesh gate (`NM=0`, `0.0000 mm` collar, zero skin in clothing), cross-wrestler clothing swaps, and all 4 repo gates. | Gates Checkpoint 2 |
-| **3 — 58-Wrestler Scale-Out** | **Headless Blender batch scripts** + **Nano Banana batches** + **Claude / Codex** QA | Reproducible batch runs of `fit_wrestler_sliders.py`, Cycles baking, Nano Banana face cleanup, and automated Sculta/Playwright regression sweeps across all 58 wrestlers. | Batched parallel workers |
+| **3 — Roster expansion** | Headless Blender and Playwright | Extend `build_creator2_phase3.py` with source selections and garment masks for each batch. Verify both the geometry and the dressed renders. | 8 in pilot, 50 remaining |

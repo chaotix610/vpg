@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
 Phase 2 Step C (Blender part):
-1. Fix hornswoggle_hat.glb buckle so sculta reports NM=0, B=0, WT=OK.
 2. Re-bake jeff_hardy_neck_tattoo with wider cage so Jeff's neck root tattoo is captured cleanly.
 3. Orthographically project the 4 Nano Banana bald clean-shaven front portraits onto UnifiedHead's
    512x512 UV (preserving 100% landmark alignment, outputting front projection + front-facing weight map).
@@ -24,7 +23,6 @@ SRC = Path("/tmp/pilot_src")
 NANO_FACES = {
     "jeff_hardy": BRAIN / "jeff_hardy_front_bald_clean_1798606774862.jpg",
     "undertaker": BRAIN / "undertaker_front_clean_bald_1798606775493.jpg",
-    "hornswoggle": BRAIN / "hornswoggle_front_bald_clean_v2_1798606725692.jpg",
     "eve": BRAIN / "eve_front_edited_1798606676562.jpg",
 }
 
@@ -225,102 +223,6 @@ def project_nano_faces():
     print(f"  Baked UnifiedBody 3D XYZ map -> {bpos_png.name}")
 
 
-def rebuild_watertight_hornswoggle_hat():
-    """Rebuild hornswoggle_hat.glb with non-overlapping buckle bars so sculta reports NM=0, B=0, WT=OK."""
-    print("\n================ REBUILDING WATERTIGHT HORNSWOGGLE HAT ================")
-    clear_scene()
-    dst_head = load_unified_head()
-    head_top = max(v.co.z for v in dst_head.data.vertices)
-
-    def make_mat(name, rgba, rough=0.82, metal=0.0):
-        m = bpy.data.materials.new(name)
-        m.use_nodes = True
-        b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-        b.inputs["Base Color"].default_value = rgba
-        b.inputs["Roughness"].default_value = rough
-        b.inputs["Metallic"].default_value = metal
-        return m
-
-    m_green = make_mat("lep_green", (0.04, 0.34, 0.08, 1.0), 0.88, 0.0)
-    m_band = make_mat("lep_band", (0.04, 0.04, 0.05, 1.0), 0.72, 0.0)
-    m_gold = make_mat("lep_gold", (0.88, 0.68, 0.14, 1.0), 0.30, 0.80)
-
-    z0 = head_top - 0.034
-    segs = 32
-    prof = [
-        (0.086, 0.000), (0.115, -0.004), (0.148, 0.002), (0.150, 0.011),
-        (0.112, 0.012), (0.092, 0.018), (0.094, 0.052), (0.114, 0.165),
-        (0.106, 0.174), (0.008, 0.176),
-    ]
-    bm = bmesh.new()
-    rings = []
-    for ri, (rad, dz) in enumerate(prof):
-        ring = []
-        for si in range(segs):
-            ang = 2.0 * math.pi * si / segs
-            x = rad * math.cos(ang) * 0.94
-            y = rad * math.sin(ang) * 1.08 + 0.006
-            brim_curl = 0.010 * math.cos(2.0 * ang) if ri in (2, 3) else 0.0
-            ring.append(bm.verts.new((x, y, z0 + dz + brim_curl)))
-        rings.append(ring)
-    bot_c = bm.verts.new((0.0, 0.006, z0 + 0.008))
-    top_c = bm.verts.new((0.0, 0.006, z0 + 0.177))
-    for si in range(segs):
-        sn = (si + 1) % segs
-        bm.faces.new((bot_c, rings[0][sn], rings[0][si])).material_index = 0
-        bm.faces.new((top_c, rings[-1][si], rings[-1][sn])).material_index = 0
-    for ri in range(len(rings) - 1):
-        mat_idx = 1 if ri == 5 else 0
-        for si in range(segs):
-            sn = (si + 1) % segs
-            bm.faces.new((rings[ri][si], rings[ri][sn], rings[ri + 1][sn], rings[ri + 1][si])).material_index = mat_idx
-
-    # Clean single manifold gold buckle frame (4 disjoint closed boxes that do NOT share edges!)
-    bw, bh, bd = 0.030, 0.026, 0.007
-    cy_b = -0.094 * 1.08 + 0.006 - 0.005
-    cz_b = z0 + 0.035
-    bt = 0.0055
-    gap = 0.0004  # tiny gap between top/bottom & side bars so zero vertices merge into NM edges!
-    bars = [
-        ((0, cy_b, cz_b + bh * 0.5 - bt * 0.5), (bw, bd, bt)),
-        ((0, cy_b, cz_b - bh * 0.5 + bt * 0.5), (bw, bd, bt)),
-        ((-bw * 0.5 + bt * 0.5, cy_b, cz_b), (bt, bd, bh - 2 * bt - 2 * gap)),
-        ((bw * 0.5 - bt * 0.5, cy_b, cz_b), (bt, bd, bh - 2 * bt - 2 * gap)),
-    ]
-    for (bx, by, bz), (sx, sy, sz) in bars:
-        res = bmesh.ops.create_cube(bm, size=1.0)
-        for v in res["verts"]:
-            v.co.x = v.co.x * sx + bx
-            v.co.y = v.co.y * sy + by
-            v.co.z = v.co.z * sz + bz
-        for v in res["verts"]:
-            for f in v.link_faces:
-                f.material_index = 2
-
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    hat_mesh = bpy.data.meshes.new("hornswoggle_hat")
-    bm.to_mesh(hat_mesh)
-    bm.free()
-    hat_obj = bpy.data.objects.new("hornswoggle_hat", hat_mesh)
-    bpy.context.collection.objects.link(hat_obj)
-    for m in (m_green, m_band, m_gold):
-        hat_obj.data.materials.append(m)
-    bpy.ops.object.select_all(action="DESELECT")
-    hat_obj.select_set(True)
-    bpy.context.view_layer.objects.active = hat_obj
-    bpy.ops.export_scene.gltf(
-        filepath=str(UNIFIED / "clothing_meshes/hornswoggle_hat.glb"),
-        export_format="GLB",
-        use_selection=True,
-        export_apply=True,
-        export_texcoords=True,
-        export_normals=True,
-        export_materials="EXPORT",
-        export_yup=True,
-    )
-    print("  Exported watertight hornswoggle_hat.glb")
-
-
 def rebake_jeff_neck_tattoo():
     """Bake Jeff Hardy's tattoA1 neck tattoo with larger cage distance onto UnifiedHead."""
     print("\n================ RE-BAKING JEFF HARDY NECK TATTOO ================")
@@ -350,7 +252,6 @@ def rebake_jeff_neck_tattoo():
 
 def main():
     project_nano_faces()
-    rebuild_watertight_hornswoggle_hat()
     rebake_jeff_neck_tattoo()
     print("\nDONE!")
 

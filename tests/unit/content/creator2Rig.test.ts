@@ -451,7 +451,7 @@ describe("HD Character Creator 2", () => {
 
   it("deduplicates roster characters to their newest version", () => {
     const dedup = deduplicateRoster(catalog);
-    expect(dedup.length).toBe(62);
+    expect(dedup.length).toBe(61);
     const taker = dedup.find((w) => w.name === "Undertaker");
     expect(taker).toBeDefined();
     expect(taker!.primary.id).toBe("2010_Taker");

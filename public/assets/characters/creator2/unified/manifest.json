@@ -117,9 +117,9 @@
       "file": "morphs/body/jeff_hardy_exact.json"
     },
     {
-      "id": "hornswoggle_calibration",
-      "label": "Hornswoggle (Calibration)",
-      "file": "morphs/body/hornswoggle_calibration.json",
+      "id": "edge_calibration",
+      "label": "Edge (Calibration)",
+      "file": "morphs/body/edge_calibration.json",
       "female": false
     },
     {
@@ -189,9 +189,9 @@
       "file": "morphs/head/jeff_hardy_exact.json"
     },
     {
-      "id": "hornswoggle_calibration",
-      "label": "Hornswoggle (Calibration)",
-      "file": "morphs/head/hornswoggle_calibration.json",
+      "id": "edge_calibration",
+      "label": "Edge (Calibration)",
+      "file": "morphs/head/edge_calibration.json",
       "female": false
     },
     {
@@ -269,15 +269,51 @@
       "category": "hair"
     },
     {
-      "id": "hornswoggle_hair",
-      "label": "Hornswoggle Tousled Hair",
-      "file": "hair/hornswoggle_hair.glb",
-      "category": "hair"
-    },
-    {
       "id": "eve_hair",
       "label": "Eve Long Wavy Hair",
       "file": "hair/eve_hair.glb",
+      "category": "hair"
+    },
+    {
+      "id": "triple_h_hair",
+      "label": "Triple H Hair",
+      "file": "hair/triple_h_hair.glb",
+      "category": "hair"
+    },
+    {
+      "id": "shawn_michaels_hair",
+      "label": "Shawn Michaels Hair",
+      "file": "hair/shawn_michaels_hair.glb",
+      "category": "hair"
+    },
+    {
+      "id": "chris_jericho_hair",
+      "label": "Chris Jericho Hair",
+      "file": "hair/chris_jericho_hair.glb",
+      "category": "hair"
+    },
+    {
+      "id": "christian_hair",
+      "label": "Christian Hair",
+      "file": "hair/christian_hair.glb",
+      "category": "hair"
+    },
+    {
+      "id": "edge_hair",
+      "label": "Edge Hair",
+      "file": "hair/edge_hair.glb",
+      "category": "hair"
+    },
+    {
+      "id": "matt_hardy_hair",
+      "label": "Matt Hardy Hair",
+      "file": "hair/matt_hardy_hair.glb",
+      "category": "hair"
+    },
+    {
+      "id": "jbl_hair",
+      "label": "JBL Hair",
+      "file": "hair/jbl_hair.glb",
       "category": "hair"
     }
   ],
@@ -367,13 +403,6 @@
       "dyeable": true
     },
     {
-      "id": "hornswoggle_vest_2010",
-      "label": "Hornswoggle Irish Vest (2010)",
-      "category": "upper_body",
-      "file": "clothing_layers/hornswoggle_vest_2010.png",
-      "dyeable": false
-    },
-    {
       "id": "eve_sandals_2010",
       "label": "Eve Strappy Sandals (2010)",
       "category": "feet",
@@ -384,6 +413,104 @@
       "id": "goldberg_trunks",
       "label": "Goldberg Trunks",
       "file": "clothing_layers/goldberg_trunks.png",
+      "category": "ring_attire",
+      "dyeable": true
+    },
+    {
+      "id": "triple_h_trunks_2010",
+      "label": "Triple H Trunks",
+      "file": "clothing_layers/triple_h_trunks_2010.png",
+      "category": "ring_attire",
+      "dyeable": true
+    },
+    {
+      "id": "triple_h_wrist_tape_2010",
+      "label": "Triple H Wrist Tape",
+      "file": "clothing_layers/triple_h_wrist_tape_2010.png",
+      "category": "wristband",
+      "dyeable": true
+    },
+    {
+      "id": "shawn_michaels_pants_2010",
+      "label": "Shawn Michaels Pants",
+      "file": "clothing_layers/shawn_michaels_pants_2010.png",
+      "category": "ring_attire",
+      "dyeable": true
+    },
+    {
+      "id": "shawn_michaels_wrist_tape_2010",
+      "label": "Shawn Michaels Wrist Tape",
+      "file": "clothing_layers/shawn_michaels_wrist_tape_2010.png",
+      "category": "wristband",
+      "dyeable": true
+    },
+    {
+      "id": "big_show_singlet_2010",
+      "label": "Big Show Singlet",
+      "file": "clothing_layers/big_show_singlet_2010.png",
+      "category": "ring_attire",
+      "dyeable": true
+    },
+    {
+      "id": "chris_jericho_trunks_2010",
+      "label": "Chris Jericho Trunks",
+      "file": "clothing_layers/chris_jericho_trunks_2010.png",
+      "category": "ring_attire",
+      "dyeable": true
+    },
+    {
+      "id": "chris_jericho_wrist_tape_2010",
+      "label": "Chris Jericho Wrist Tape",
+      "file": "clothing_layers/chris_jericho_wrist_tape_2010.png",
+      "category": "wristband",
+      "dyeable": true
+    },
+    {
+      "id": "christian_tights_2010",
+      "label": "Christian Tights",
+      "file": "clothing_layers/christian_tights_2010.png",
+      "category": "ring_attire",
+      "dyeable": true
+    },
+    {
+      "id": "christian_wrist_tape_2010",
+      "label": "Christian Wrist Tape",
+      "file": "clothing_layers/christian_wrist_tape_2010.png",
+      "category": "wristband",
+      "dyeable": true
+    },
+    {
+      "id": "edge_tights_2010",
+      "label": "Edge Tights",
+      "file": "clothing_layers/edge_tights_2010.png",
+      "category": "ring_attire",
+      "dyeable": true
+    },
+    {
+      "id": "edge_wrist_tape_2010",
+      "label": "Edge Wrist Tape",
+      "file": "clothing_layers/edge_wrist_tape_2010.png",
+      "category": "wristband",
+      "dyeable": true
+    },
+    {
+      "id": "matt_hardy_pants_2010",
+      "label": "Matt Hardy Pants",
+      "file": "clothing_layers/matt_hardy_pants_2010.png",
+      "category": "ring_attire",
+      "dyeable": true
+    },
+    {
+      "id": "matt_hardy_wrist_tape_2010",
+      "label": "Matt Hardy Wrist Tape",
+      "file": "clothing_layers/matt_hardy_wrist_tape_2010.png",
+      "category": "wristband",
+      "dyeable": true
+    },
+    {
+      "id": "jbl_trunks_2009",
+      "label": "JBL Trunks",
+      "file": "clothing_layers/jbl_trunks_2009.png",
       "category": "ring_attire",
       "dyeable": true
     }
@@ -419,38 +546,6 @@
       "category": "feet",
       "target": "body",
       "file": "clothing_meshes/undertaker_boots_2010.glb",
-      "dyeable": true
-    },
-    {
-      "id": "hornswoggle_jacket_2010",
-      "label": "Hornswoggle Tailcoat Jacket (2010)",
-      "category": "upper_body",
-      "target": "body",
-      "file": "clothing_meshes/hornswoggle_jacket_2010.glb",
-      "dyeable": true
-    },
-    {
-      "id": "hornswoggle_pants_2010",
-      "label": "Hornswoggle Irish Trousers (2010)",
-      "category": "ring_attire",
-      "target": "body",
-      "file": "clothing_meshes/hornswoggle_pants_2010.glb",
-      "dyeable": true
-    },
-    {
-      "id": "hornswoggle_shoes_2010",
-      "label": "Hornswoggle Irish Sneakers (2010)",
-      "category": "feet",
-      "target": "body",
-      "file": "clothing_meshes/hornswoggle_shoes_2010.glb",
-      "dyeable": false
-    },
-    {
-      "id": "hornswoggle_hat",
-      "label": "Hornswoggle Leprechaun Hat",
-      "category": "hats_caps",
-      "target": "head",
-      "file": "clothing_meshes/hornswoggle_hat.glb",
       "dyeable": true
     },
     {
@@ -540,6 +635,142 @@
       "category": "feet",
       "target": "body",
       "dyeable": true
+    },
+    {
+      "id": "triple_h_boots_2010",
+      "label": "Triple H Boots",
+      "file": "clothing_meshes/triple_h_boots_2010.glb",
+      "category": "feet",
+      "target": "body",
+      "dyeable": true
+    },
+    {
+      "id": "triple_h_knee_pads_2010",
+      "label": "Triple H Knee Pads",
+      "file": "clothing_meshes/triple_h_knee_pads_2010.glb",
+      "category": "knee_pad",
+      "target": "body",
+      "dyeable": true
+    },
+    {
+      "id": "triple_h_elbow_pads_2010",
+      "label": "Triple H Elbow Pads",
+      "file": "clothing_meshes/triple_h_elbow_pads_2010.glb",
+      "category": "elbow_pad",
+      "target": "body",
+      "dyeable": true
+    },
+    {
+      "id": "shawn_michaels_boots_2010",
+      "label": "Shawn Michaels Boots",
+      "file": "clothing_meshes/shawn_michaels_boots_2010.glb",
+      "category": "feet",
+      "target": "body",
+      "dyeable": true
+    },
+    {
+      "id": "big_show_boots_2010",
+      "label": "Big Show Boots",
+      "file": "clothing_meshes/big_show_boots_2010.glb",
+      "category": "feet",
+      "target": "body",
+      "dyeable": true
+    },
+    {
+      "id": "big_show_knee_pads_2010",
+      "label": "Big Show Knee Pads",
+      "file": "clothing_meshes/big_show_knee_pads_2010.glb",
+      "category": "knee_pad",
+      "target": "body",
+      "dyeable": true
+    },
+    {
+      "id": "big_show_elbow_pads_2010",
+      "label": "Big Show Elbow Pads",
+      "file": "clothing_meshes/big_show_elbow_pads_2010.glb",
+      "category": "elbow_pad",
+      "target": "body",
+      "dyeable": true
+    },
+    {
+      "id": "chris_jericho_boots_2010",
+      "label": "Chris Jericho Boots",
+      "file": "clothing_meshes/chris_jericho_boots_2010.glb",
+      "category": "feet",
+      "target": "body",
+      "dyeable": true
+    },
+    {
+      "id": "chris_jericho_knee_pads_2010",
+      "label": "Chris Jericho Knee Pads",
+      "file": "clothing_meshes/chris_jericho_knee_pads_2010.glb",
+      "category": "knee_pad",
+      "target": "body",
+      "dyeable": true
+    },
+    {
+      "id": "christian_boots_2010",
+      "label": "Christian Boots",
+      "file": "clothing_meshes/christian_boots_2010.glb",
+      "category": "feet",
+      "target": "body",
+      "dyeable": true
+    },
+    {
+      "id": "christian_elbow_pads_2010",
+      "label": "Christian Elbow Pads",
+      "file": "clothing_meshes/christian_elbow_pads_2010.glb",
+      "category": "elbow_pad",
+      "target": "body",
+      "dyeable": true
+    },
+    {
+      "id": "edge_boots_2010",
+      "label": "Edge Boots",
+      "file": "clothing_meshes/edge_boots_2010.glb",
+      "category": "feet",
+      "target": "body",
+      "dyeable": true
+    },
+    {
+      "id": "edge_elbow_pads_2010",
+      "label": "Edge Elbow Pads",
+      "file": "clothing_meshes/edge_elbow_pads_2010.glb",
+      "category": "elbow_pad",
+      "target": "body",
+      "dyeable": true
+    },
+    {
+      "id": "matt_hardy_boots_2010",
+      "label": "Matt Hardy Boots",
+      "file": "clothing_meshes/matt_hardy_boots_2010.glb",
+      "category": "feet",
+      "target": "body",
+      "dyeable": true
+    },
+    {
+      "id": "matt_hardy_elbow_pads_2010",
+      "label": "Matt Hardy Elbow Pads",
+      "file": "clothing_meshes/matt_hardy_elbow_pads_2010.glb",
+      "category": "elbow_pad",
+      "target": "body",
+      "dyeable": true
+    },
+    {
+      "id": "jbl_boots_2009",
+      "label": "JBL Boots",
+      "file": "clothing_meshes/jbl_boots_2009.glb",
+      "category": "feet",
+      "target": "body",
+      "dyeable": true
+    },
+    {
+      "id": "jbl_knee_pads_2009",
+      "label": "JBL Knee Pads",
+      "file": "clothing_meshes/jbl_knee_pads_2009.glb",
+      "category": "knee_pad",
+      "target": "body",
+      "dyeable": true
     }
   ],
   "faces": [
@@ -554,11 +785,6 @@
       "file": "faces/undertaker.png"
     },
     {
-      "id": "hornswoggle",
-      "label": "Hornswoggle",
-      "file": "faces/hornswoggle.png"
-    },
-    {
       "id": "eve",
       "label": "Eve",
       "file": "faces/eve.png"
@@ -567,6 +793,46 @@
       "id": "goldberg",
       "label": "Goldberg",
       "file": "faces/goldberg.png"
+    },
+    {
+      "id": "triple_h",
+      "label": "Triple H",
+      "file": "faces/triple_h.png"
+    },
+    {
+      "id": "shawn_michaels",
+      "label": "Shawn Michaels",
+      "file": "faces/shawn_michaels.png"
+    },
+    {
+      "id": "big_show",
+      "label": "Big Show",
+      "file": "faces/big_show.png"
+    },
+    {
+      "id": "chris_jericho",
+      "label": "Chris Jericho",
+      "file": "faces/chris_jericho.png"
+    },
+    {
+      "id": "christian",
+      "label": "Christian",
+      "file": "faces/christian.png"
+    },
+    {
+      "id": "edge",
+      "label": "Edge",
+      "file": "faces/edge.png"
+    },
+    {
+      "id": "matt_hardy",
+      "label": "Matt Hardy",
+      "file": "faces/matt_hardy.png"
+    },
+    {
+      "id": "jbl",
+      "label": "JBL",
+      "file": "faces/jbl.png"
     }
   ],
   "eyeTypes": [
@@ -712,15 +978,45 @@
       "dyeable": true
     },
     {
-      "id": "hornswoggle_beard",
-      "label": "Hornswoggle Beard",
-      "file": "facial_hair/hornswoggle_beard.png",
-      "dyeable": true
-    },
-    {
       "id": "goldberg_goatee",
       "label": "Goldberg Goatee",
       "file": "facial_hair/goldberg_goatee.png",
+      "dyeable": true
+    },
+    {
+      "id": "triple_h_beard",
+      "label": "Triple H Beard",
+      "file": "facial_hair/triple_h_beard.png",
+      "dyeable": true
+    },
+    {
+      "id": "shawn_michaels_stubble",
+      "label": "Shawn Michaels Stubble",
+      "file": "facial_hair/shawn_michaels_stubble.png",
+      "dyeable": true
+    },
+    {
+      "id": "big_show_goatee",
+      "label": "Big Show Goatee",
+      "file": "facial_hair/big_show_goatee.png",
+      "dyeable": true
+    },
+    {
+      "id": "christian_stubble",
+      "label": "Christian Stubble",
+      "file": "facial_hair/christian_stubble.png",
+      "dyeable": true
+    },
+    {
+      "id": "edge_beard",
+      "label": "Edge Beard",
+      "file": "facial_hair/edge_beard.png",
+      "dyeable": true
+    },
+    {
+      "id": "matt_hardy_chin_strap",
+      "label": "Matt Hardy Chin Strap",
+      "file": "facial_hair/matt_hardy_chin_strap.png",
       "dyeable": true
     }
   ],
@@ -756,6 +1052,41 @@
       "id": "undertaker_hairline",
       "label": "Undertaker Hairline",
       "file": "hairlines/undertaker_hairline.png"
+    },
+    {
+      "id": "triple_h_hairline",
+      "label": "Triple H Hairline",
+      "file": "hairlines/triple_h_hairline.png"
+    },
+    {
+      "id": "shawn_michaels_hairline",
+      "label": "Shawn Michaels Hairline",
+      "file": "hairlines/shawn_michaels_hairline.png"
+    },
+    {
+      "id": "chris_jericho_hairline",
+      "label": "Chris Jericho Hairline",
+      "file": "hairlines/chris_jericho_hairline.png"
+    },
+    {
+      "id": "christian_hairline",
+      "label": "Christian Hairline",
+      "file": "hairlines/christian_hairline.png"
+    },
+    {
+      "id": "edge_hairline",
+      "label": "Edge Hairline",
+      "file": "hairlines/edge_hairline.png"
+    },
+    {
+      "id": "matt_hardy_hairline",
+      "label": "Matt Hardy Hairline",
+      "file": "hairlines/matt_hardy_hairline.png"
+    },
+    {
+      "id": "jbl_hairline",
+      "label": "JBL Hairline",
+      "file": "hairlines/jbl_hairline.png"
     }
   ],
   "tattoos": [
@@ -788,6 +1119,30 @@
       "label": "Goldberg Tribal",
       "file": "tattoos/goldberg_tribal.png",
       "region": "arms"
+    },
+    {
+      "id": "shawn_michaels_ink",
+      "label": "Shawn Michaels Tattoos",
+      "file": "tattoos/shawn_michaels_ink.png",
+      "region": "arms"
+    },
+    {
+      "id": "big_show_ink",
+      "label": "Big Show Tattoos",
+      "file": "tattoos/big_show_ink.png",
+      "region": "arms"
+    },
+    {
+      "id": "christian_ink",
+      "label": "Christian Tattoos",
+      "file": "tattoos/christian_ink.png",
+      "region": "arms"
+    },
+    {
+      "id": "edge_ink",
+      "label": "Edge Tattoos",
+      "file": "tattoos/edge_ink.png",
+      "region": "arms"
     }
   ],
   "entranceProps": [],
@@ -803,11 +1158,6 @@
       "file": "roster_presets/undertaker.json"
     },
     {
-      "id": "2010_Hornswoggle",
-      "label": "Hornswoggle",
-      "file": "roster_presets/hornswoggle.json"
-    },
-    {
       "id": "2010_Eve",
       "label": "Eve",
       "file": "roster_presets/eve.json"
@@ -816,6 +1166,46 @@
       "id": "goldberg",
       "label": "Goldberg",
       "file": "roster_presets/goldberg.json"
+    },
+    {
+      "id": "2010_HHH",
+      "label": "Triple H",
+      "file": "roster_presets/triple_h.json"
+    },
+    {
+      "id": "2010_Shawn",
+      "label": "Shawn Michaels",
+      "file": "roster_presets/shawn_michaels.json"
+    },
+    {
+      "id": "2010_Bigshow",
+      "label": "Big Show",
+      "file": "roster_presets/big_show.json"
+    },
+    {
+      "id": "2010_Jericho",
+      "label": "Chris Jericho",
+      "file": "roster_presets/chris_jericho.json"
+    },
+    {
+      "id": "2010_Christian",
+      "label": "Christian",
+      "file": "roster_presets/christian.json"
+    },
+    {
+      "id": "2010_Edge",
+      "label": "Edge",
+      "file": "roster_presets/edge.json"
+    },
+    {
+      "id": "2010_Matt",
+      "label": "Matt Hardy",
+      "file": "roster_presets/matt_hardy.json"
+    },
+    {
+      "id": "2009_JBL",
+      "label": "JBL",
+      "file": "roster_presets/jbl.json"
     }
   ],
   "calibrationRoster": [
@@ -994,89 +1384,89 @@
       }
     },
     {
-      "id": "2010_Hornswoggle",
-      "label": "Hornswoggle",
-      "morph": "hornswoggle_calibration",
+      "id": "2010_Edge",
+      "label": "Edge",
+      "morph": "edge_calibration",
       "sex": "male",
       "source": "roster",
       "reconstruction": {
         "profile": "refined",
-        "split": "training",
+        "split": "holdout",
         "sliders": {
-          "height": -99.79,
-          "neckHeight": 100.0,
-          "neckWidth": 32.47,
-          "neckDepth": -1.45,
-          "chestHeight": 100.0,
-          "chestWidth": 7.46,
-          "chestDepth": 68.58,
-          "shouldersHeight": 40.7,
-          "shouldersWidth": 26.26,
-          "shouldersDepth": 34.62,
-          "abdomenHeight": 100.0,
-          "abdomenWidth": 100.0,
-          "abdomenDepth": 19.11,
-          "waistWidth": 67.34,
-          "waistDepth": 100.0,
-          "armsHeight": -37.82,
-          "armsWidth": -31.28,
-          "armsDepth": 9.54,
-          "handsHeight": -67.11,
-          "handsWidth": 64.22,
-          "handsDepth": 9.77,
-          "legsHeight": -94.65,
-          "legsWidth": 53.26,
-          "legsDepth": 14.16,
-          "feetHeight": -61.14,
-          "feetWidth": 62.31,
-          "feetDepth": 100.0,
-          "headHeight": 42.1,
-          "headWidth": 3.63,
-          "headDepth": -16.19,
-          "foreheadSize": 0.0,
-          "foreheadHeight": 25.0,
-          "foreheadWidth": 48.19,
-          "foreheadDepth": 34.68,
-          "faceSize": 23.71,
-          "faceHeight": 41.94,
-          "faceWidth": 39.17,
-          "faceDepth": 16.01,
-          "eyeSize": -68.03,
-          "eyeHeight": -43.77,
-          "eyeWidth": 38.77,
-          "eyeYAxis": -64.92,
-          "eyeXAxis": 6.89,
-          "eyeDepth": 5.27,
-          "eyeAngle": -7.46,
-          "noseSize": -14.69,
-          "noseHeight": -44.22,
-          "noseWidth": 2.02,
-          "noseLength": -34.79,
-          "nostrilHeight": -1.14,
-          "nostrilWidth": -0.42,
-          "noseDepth": -10.77,
-          "noseAngle": 1.83,
-          "cheeksSize": -20.06,
-          "cheeksXAxis": -2.5,
-          "cheeksYAxis": -33.98,
-          "cheeksDepth": 9.77,
-          "mouthHeight": 5.16,
-          "mouthThickness": -5.91,
-          "mouthWidth": -41.45,
-          "mouthDepth": -26.38,
-          "mouthUpperLip": -2.88,
-          "mouthLowerLip": 0.79,
-          "mouthAngle": 6.87,
-          "jawHeight": -4.25,
-          "jawWidth": 20.8,
-          "jawDepth": 27.56,
-          "jawOutline": 33.82,
-          "jawUpperLine": 11.39,
-          "jawThickness": 4.05,
-          "earsSize": -8.48,
-          "earsAngle1": -5.14,
-          "earsAngle2": -13.27,
-          "earsAngle3": 2.99
+          "height": 3.53,
+          "neckHeight": 63.02,
+          "neckWidth": 6.19,
+          "neckDepth": 47.57,
+          "chestHeight": 12.47,
+          "chestWidth": 13.2,
+          "chestDepth": 10.06,
+          "shouldersHeight": 36.88,
+          "shouldersWidth": 9.14,
+          "shouldersDepth": 9.75,
+          "abdomenHeight": 90.85,
+          "abdomenWidth": 60.22,
+          "abdomenDepth": -44.65,
+          "waistWidth": 49.97,
+          "waistDepth": 44.9,
+          "armsHeight": 31.65,
+          "armsWidth": -82.31,
+          "armsDepth": -10.14,
+          "handsHeight": -16.63,
+          "handsWidth": 10.83,
+          "handsDepth": -83.36,
+          "legsHeight": -2.92,
+          "legsWidth": 34.38,
+          "legsDepth": -32.91,
+          "feetHeight": -7.17,
+          "feetWidth": -10.73,
+          "feetDepth": 10.7,
+          "headHeight": 20.46,
+          "headWidth": 55.92,
+          "headDepth": -51.75,
+          "foreheadSize": 8.84,
+          "foreheadHeight": -15.5,
+          "foreheadWidth": 22.85,
+          "foreheadDepth": 34.71,
+          "faceSize": 7.5,
+          "faceHeight": 47.56,
+          "faceWidth": 28.15,
+          "faceDepth": 50.96,
+          "eyeSize": -44.68,
+          "eyeHeight": -42.01,
+          "eyeWidth": 15.29,
+          "eyeYAxis": 20.76,
+          "eyeXAxis": -8.46,
+          "eyeDepth": 58.26,
+          "eyeAngle": 15.33,
+          "noseSize": 34.37,
+          "noseHeight": -35.18,
+          "noseWidth": -28.85,
+          "noseLength": -27.93,
+          "nostrilHeight": -11.21,
+          "nostrilWidth": -25.06,
+          "noseDepth": 9.14,
+          "noseAngle": 25.3,
+          "cheeksSize": 8.92,
+          "cheeksXAxis": -58.2,
+          "cheeksYAxis": -21.52,
+          "cheeksDepth": -22.5,
+          "mouthHeight": 6.19,
+          "mouthThickness": -4.31,
+          "mouthWidth": 18.86,
+          "mouthDepth": 5.86,
+          "mouthUpperLip": -17.67,
+          "mouthLowerLip": 17.16,
+          "mouthAngle": -9.38,
+          "jawHeight": 41.71,
+          "jawWidth": -3.96,
+          "jawDepth": 61.58,
+          "jawOutline": 41.0,
+          "jawUpperLine": -7.28,
+          "jawThickness": 3.99,
+          "earsSize": 9.7,
+          "earsAngle1": 11.08,
+          "earsAngle2": -8.3,
+          "earsAngle3": -12.28
         }
       }
     },

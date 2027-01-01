@@ -85,8 +85,6 @@ def build_faces_and_facial_hair():
          lambda x, f, z: (f > 0.020) & (z > 1.515) & (z < 1.588) & (np.abs(x) < 0.068)),
         ("undertaker", base_male, True, "undertaker_goatee.png",
          lambda x, f, z: (f > 0.040) & (z > 1.518) & (z < 1.586) & (np.abs(x) < 0.052)),
-        ("hornswoggle", base_male, True, "hornswoggle_beard.png",
-         lambda x, f, z: (f > -0.015) & (z > 1.515) & (z < 1.622) & (np.abs(x) < 0.078)),
         ("eve", base_female, False, None, None),
     ]
 
@@ -366,33 +364,6 @@ def build_clothing_layers():
     clean_cloth_layer(LAYERS_IN / "undertaker_gloves_2010_raw.png", UNIFIED / "clothing_layers/undertaker_gloves_2010.png",
                       hands_zone, strip_skin=True, dark_only_lum=105.0)
 
-    # 11. Hornswoggle orange patterned vest + white collared shirt (continuous full torso coverage, ZERO bare chest!)
-    h_im = np.array(Image.open(LAYERS_IN / "hornswoggle_vest_2010_raw.png").convert("RGBA"), dtype=np.float32)
-    yy, xx = np.mgrid[0:512, 0:512]
-    # Author crisp orange Irish brocade vest + white shirt V-front right across torso_zone (z in [0.90, 1.47])
-    vest_zone = (np.abs(bx) < 0.22) & (bz > 0.89) & (bz < 1.47)
-    # Sample rich orange color & subtle brocade texture from 2010 Hornswoggle's Inner texture
-    vest_rgb = np.zeros((512, 512, 3), dtype=np.float32)
-    # Rich Irish burnt-orange vest base with subtle woven pattern
-    pat = 1.0 + 0.12 * np.sin(bx * 180.0) * np.cos(bz * 180.0)
-    vest_rgb[:, :, 0] = np.clip(212.0 * pat, 0, 255)
-    vest_rgb[:, :, 1] = np.clip(88.0 * pat, 0, 255)
-    vest_rgb[:, :, 2] = np.clip(26.0 * pat, 0, 255)
-    # White dress shirt V-neck & collar at upper front chest (bfwd > 0, z > 1.31, |x| < 0.085*(z-1.26)/0.18)
-    v_width = np.maximum(0.0, (bz - 1.24) * 0.48)
-    shirt_mask = (bfwd > 0.0) & (bz > 1.24) & (np.abs(bx) < v_width)
-    vest_rgb[shirt_mask] = [235.0, 236.0, 232.0]
-    # Overlay actual baked orange texture wherever it landed cleanly inside torso
-    h_valid = (h_im[:, :, 3] > 200) & ((h_im[:, :, 0] + h_im[:, :, 1] + h_im[:, :, 2]) > 40) & vest_zone & (~shirt_mask)
-    vest_rgb[h_valid] = h_im[h_valid, :3]
-    h_a = blur_mask(vest_zone.astype(np.float32), radius=0.6)
-    h_a[h_a < 0.18] = 0.0
-    h_out = np.zeros((512, 512, 4), dtype=np.uint8)
-    h_out[:, :, :3] = np.clip(vest_rgb, 0, 255).astype(np.uint8)
-    h_out[:, :, 3] = np.clip(h_a * 255.0, 0, 255).astype(np.uint8)
-    Image.fromarray(h_out).save(UNIFIED / "clothing_layers/hornswoggle_vest_2010.png")
-    print(f"  Saved clothing_layers/hornswoggle_vest_2010.png (cloth px={(h_out[:,:,3] > 20).sum()})")
-
     # 12. Eve gold strappy sandals (feet only, strip peach skin!)
     clean_cloth_layer(LAYERS_IN / "eve_sandals_2010_raw.png", UNIFIED / "clothing_layers/eve_sandals_2010.png",
                       feet_zone, strip_skin=True)
@@ -401,13 +372,13 @@ def build_clothing_layers():
 def make_contact_sheet():
     items = (
         sorted((UNIFIED / "faces").glob("*.png"))
-        + [UNIFIED / "facial_hair" / f for f in ("jeff_hardy_goatee.png", "undertaker_goatee.png", "hornswoggle_beard.png")]
+        + [UNIFIED / "facial_hair" / f for f in ("jeff_hardy_goatee.png", "undertaker_goatee.png")]
         + sorted((UNIFIED / "tattoos").glob("*.png"))
         + [UNIFIED / "clothing_layers" / f for f in (
             "jeff_hardy_tank_2010.png", "jeff_hardy_sleeves_2010.png", "jeff_hardy_sleeves_2008.png",
             "undertaker_singlet_2010.png", "undertaker_tights_2010.png", "undertaker_tights_2009.png",
             "undertaker_tights_2008.png", "undertaker_elbow_pads.png", "undertaker_wrist_tape.png",
-            "undertaker_gloves_2010.png", "hornswoggle_vest_2010.png", "eve_sandals_2010.png",
+            "undertaker_gloves_2010.png", "eve_sandals_2010.png",
         )]
     )
     cols = 6; tw, th = 190, 210; rows = (len(items) + cols - 1) // cols

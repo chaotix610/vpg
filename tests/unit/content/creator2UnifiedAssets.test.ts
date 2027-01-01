@@ -179,13 +179,23 @@ function expectOpaqueTexture({ w, h, data, alpha }: Awaited<ReturnType<typeof co
   expect(data.every((value, i) => i % 4 !== 3 || value === 255)).toBe(true);
 }
 
-const pilots = [
-  { id: "2010_Hornswoggle", sex: "male", bones: 71, attachments: 5 },
+const originalPilots = [
   { id: "2010_Eve", sex: "female", bones: 73, attachments: 2 },
   { id: "2010_Jeff", sex: "male", bones: 71, attachments: 6 },
   { id: "2010_Taker", sex: "male", bones: 71, attachments: 4 },
   { id: "goldberg", sex: "male", bones: 71, attachments: 4 },
 ] as const;
+const phase3 = [
+  { id: "2010_HHH", attachments: 4 },
+  { id: "2010_Shawn", attachments: 2 },
+  { id: "2010_Bigshow", attachments: 3 },
+  { id: "2010_Jericho", attachments: 3 },
+  { id: "2010_Christian", attachments: 3 },
+  { id: "2010_Edge", attachments: 3 },
+  { id: "2010_Matt", attachments: 3 },
+  { id: "2009_JBL", attachments: 3 },
+].map((row) => ({ ...row, sex: "male" as const, bones: 71 }));
+const pilots = [...originalPilots, ...phase3];
 
 describe("HD Character Creator 2 unified assets", () => {
   it("loads the version 1 manifest and resolves every referenced file", () => {
@@ -275,7 +285,7 @@ describe("HD Character Creator 2 unified assets", () => {
 
   it("assembles the dressed presets with their shipped attachments in anatomical height order", () => {
     let previousHeight = 0;
-    for (const { id, sex, bones, attachments } of pilots) {
+    for (const { id, sex, bones, attachments } of originalPilots) {
       const rig = assemblePreset(presetPaint(id).unified);
       expectPilotRig(rig, bones, attachments, id);
       expect(rig.female, id).toBe(sex === "female");
@@ -286,10 +296,38 @@ describe("HD Character Creator 2 unified assets", () => {
     }
   });
 
+  it.each(phase3)("assembles $id from editable refined sliders without an identity morph", ({ id, bones, attachments }) => {
+    const state = presetPaint(id).unified;
+    expect(state).toMatchObject({ sliderProfile: "refined", bodyMorph: null, headMorph: null });
+    expect(Object.keys(loadPreset(id).sliders)).toHaveLength(75);
+    const rig = assemblePreset(state);
+    expectPilotRig(rig, bones, attachments, id);
+    for (const [i, part] of [body, head].entries()) {
+      for (const [j, p] of part.prims.entries()) {
+        expectOrientation(p.positions, rig.pieces[i][j].positions, p.indices, id + " " + p.surface);
+      }
+    }
+  });
+
+  it("keeps Jeff’s removable front hair close to the reference scalp and temples", () => {
+    const rig = assemblePreset(presetPaint("2010_Jeff").unified);
+    const crown = (p: Float32Array) => p.reduce((top, v, i) => i % 3 === 1 ? Math.max(top, v) : top, -Infinity);
+    const top = crown(rig.pieces[1][0].positions);
+    const hair = rig.pieces[3][0].positions;
+    expect(crown(hair) - top).toBeGreaterThan(0.003);
+    expect(crown(hair) - top).toBeLessThan(0.008);
+    let halfWidth = 0;
+    for (let i = 0; i < hair.length; i += 3) {
+      if (hair[i + 1] > top - 0.08 && hair[i + 2] > -0.015) halfWidth = Math.max(halfWidth, Math.abs(hair[i]));
+    }
+    expect(halfWidth).toBeGreaterThan(0.085);
+    expect(halfWidth).toBeLessThan(0.099);
+  });
+
   it("keeps ten distinct calibration targets separate from dressed presets", () => {
     const rows = manifest.calibrationRoster!;
     expect(rows.map((row) => row.id)).toEqual([
-      "2010_Taker", "2010_Jeff", "2010_Hornswoggle", "2010_Bigshow", "2010_HHH",
+      "2010_Taker", "2010_Jeff", "2010_Edge", "2010_Bigshow", "2010_HHH",
       "2010_Shawn", "2010_Benjamin", "2010_Eve", "2010_Stephanie", "2010_KellyKelly",
     ]);
     expect(rows.filter((row) => row.sex === "female")).toHaveLength(3);
@@ -306,14 +344,14 @@ describe("HD Character Creator 2 unified assets", () => {
   it("keeps the split, basis version and 74 bounded geometric values together", () => {
     const rows = manifest.calibrationRoster!;
     expect(rows.filter((r) => r.reconstruction?.split === "holdout").map((r) => r.id).sort())
-      .toEqual(["2010_Shawn"]);
+      .toEqual(["2010_Edge", "2010_Shawn"]);
     expect(() => parseUnifiedManifest({ ...rawManifest, proportionSliders: undefined })).toThrow(/reconstruction/);
-    expect(report.productionHoldout).toEqual(["2010_Shawn"]);
-    expect(report.holdout).toEqual(["2010_KellyKelly", "2010_Shawn"]);
+    expect(report.productionHoldout).toEqual(["2010_Edge", "2010_Shawn"]);
+    expect(report.holdout).toEqual(["2010_Edge", "2010_KellyKelly", "2010_Shawn"]);
     expect(newUnifiedBase("male", manifest).sliderProfile).toBe("refined");
     expect(normalizeUnifiedState({ sex: "male", sliderProfile: "calibrated" })?.sliderProfile).toBe("calibrated");
     expect(normalizeUnifiedState({ sex: "female", sliders: { height: 14 } })?.sliderProfile).toBeUndefined();
-    for (const { id } of pilots) expect(presetPaint(id).unified.sliderProfile).toBeUndefined();
+    for (const { id } of originalPilots) expect(presetPaint(id).unified.sliderProfile).toBeUndefined();
     const row = rows[0], reconstruction = row.reconstruction!;
     const invalid = (extra: object) => parseUnifiedManifest({ ...rawManifest, calibrationRoster: [
       { ...row, reconstruction: { ...reconstruction, sliders: { ...reconstruction.sliders, ...extra } } },

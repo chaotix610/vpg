@@ -564,6 +564,8 @@ export function normalizeUnifiedState(raw: unknown): Creator2UnifiedState | null
 
 /** A roster wrestler rebuilt from the unified parts (`unified/roster_presets/<id>.json`). */
 export interface UnifiedRosterPreset {
+  /** The original pilots predate calibration. Leave those on the authored basis. */
+  sliderProfile?: Creator2UnifiedState["sliderProfile"];
   version: number;
   /** Catalog id such as `2010_Jeff`, or a standalone unified id such as `goldberg`. */
   id: string;
@@ -644,6 +646,12 @@ export function parseUnifiedRosterPreset(raw: unknown): UnifiedRosterPreset {
     hairColor: colour(raw.hairColor, "hairColor") ?? fail("hairColor is missing"),
     sliders,
   };
+  if (raw.sliderProfile !== undefined) {
+    if (raw.sliderProfile !== "calibrated" && raw.sliderProfile !== "refined" && raw.sliderProfile !== "proportions") {
+      return fail("unknown slider profile");
+    }
+    out.sliderProfile = raw.sliderProfile;
+  }
   for (const key of PRESET_PARTS) {
     const v = raw[key];
     if (v == null) continue;
@@ -695,8 +703,12 @@ export function unifiedStateFromPreset(
   const bodyMorph = part(preset.bodyMorph, manifest.bodyMorphs) || null;
   const headMorph = part(preset.headMorph, manifest.headMorphs) || null;
 
+  if (preset.sliderProfile && !sliderFiles(manifest, preset.sliderProfile)) {
+    throw new Error(`Missing ${preset.sliderProfile} slider basis for ${preset.id}`);
+  }
   const unified: Creator2UnifiedState = {
     ...newUnifiedState(preset.sex),
+    sliderProfile: preset.sliderProfile,
     bodyMorph,
     headMorph,
     sliders: normalizeSliders(preset.sliders),

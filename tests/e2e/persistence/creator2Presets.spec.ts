@@ -52,6 +52,34 @@ test.describe("Creator 2 roster presets", () => {
     });
   }
 
+  for (const [id, face] of [
+    ["2010_HHH", "triple_h"], ["2010_Shawn", "shawn_michaels"], ["2010_Bigshow", "big_show"],
+    ["2010_Jericho", "chris_jericho"], ["2010_Christian", "christian"], ["2010_Edge", "edge"],
+    ["2010_Matt", "matt_hardy"], ["2009_JBL", "jbl"],
+  ]) {
+    test(`opens the dressed ${id} with editable sliders and no reference mesh`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("response", (response) => {
+        if (response.status() >= 400 || /_calibration\.json$/.test(response.url())) errors.push(response.url());
+      });
+      await open(page, `?preset=${id}&view=texlit`);
+      const row = page.locator(`[data-wrestler-id="${id}"]`);
+      await expect(row).toHaveAttribute("aria-selected", "true");
+      await expect(row).toContainText("UNIFIED");
+      await expect(stage(page)).toHaveAttribute("data-wrestler", id);
+      await expect(stage(page)).toHaveAttribute("data-bones", "71");
+      await expect(stage(page)).toHaveAttribute("data-collar-gap-mm", "0.0000");
+      await expect(stage(page)).toHaveAttribute("data-ground-mm", "0.0000");
+      const { unified } = await saved(page);
+      expect(unified).toMatchObject({ face, sliderProfile: "refined", bodyMorph: null, headMorph: null });
+      expect(Object.keys(unified.sliders)).toHaveLength(75);
+      expect(unified.layers.length).toBeGreaterThan(0);
+      expect(unified.meshes.length).toBeGreaterThan(0);
+      expect(errors).toEqual([]);
+    });
+  }
+
   test("selects, saves and reloads a standalone Goldberg without requesting SvR parts", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));

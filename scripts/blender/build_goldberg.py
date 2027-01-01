@@ -204,10 +204,11 @@ def equipment(w, parts):
         gear.write_glb(UNIFIED / f"clothing_meshes/{key}.glb", key, mesh, rest, image, mesh.arrays()[0])
 
 
-def texels(w, part):
+def texels(w, part, *, rest=False):
     """Rasterize the fitted skin in its original UV layout."""
     uv, _ = material(UNIFIED / f"base_{part}.glb", "Unified"+part.title())
     grid = np.full((512, 512, 3), np.nan)
+    points = (w.base if rest else w.pos)[part]
     for face in w.tris[part]:
         tri = uv[face]*512 - .5
         lo, hi = np.maximum(np.ceil(tri.min(0)), 0).astype(int), np.minimum(np.floor(tri.max(0)), 511).astype(int)
@@ -220,7 +221,7 @@ def texels(w, part):
         ab = (np.column_stack([xx, yy])-tri[0]) @ np.linalg.inv(m)
         bary = np.column_stack([1-ab.sum(1), ab])
         hit = bary.min(1) >= -1.e-6
-        grid[yy[hit], xx[hit]] = bary[hit] @ w.pos[part][face]
+        grid[yy[hit], xx[hit]] = bary[hit] @ points[face]
     used = np.isfinite(grid[:, :, 0])
     return used, grid[used]
 
@@ -246,7 +247,7 @@ def sample(points, parts, key):
     return color[:, :3], np.array([h[3] for h in hits])
 
 
-def paint(path, mask, rgb, alpha=1.):
+def atlas(mask, rgb, alpha=1., opaque=False):
     """Bleed colour across UV island boundaries for mip filtering."""
     image = np.zeros((512, 512, 4))
     image[mask, :3] = rgb
@@ -258,9 +259,14 @@ def paint(path, mask, rgb, alpha=1.):
             image[edge] = np.roll(image, direction, axis)[edge]
             valid |= edge
     image[image[..., 3] < .5, :3] = 0
-    if path.startswith("faces/") or path.startswith("textures/"):
+    if opaque:
         image[~valid] = [194, 134, 108, 255]
-    (UNIFIED / path).write_bytes(gear.png(np.rint(image.clip(0, 255))))
+    return np.rint(image.clip(0, 255))
+
+
+def paint(path, mask, rgb, alpha=1.):
+    image = atlas(mask, rgb, alpha, path.startswith(("faces/", "textures/")))
+    (UNIFIED / path).write_bytes(gear.png(image))
 
 
 def collar_fade(w, points):

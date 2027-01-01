@@ -271,7 +271,7 @@ test.describe("Creator 2 Body Sculpt", () => {
     await expect(pin(page, "nose")).toHaveCount(0);
   }
 
-  for (const search of ["?unified=female", "?unified=male", "?preset=2010_Hornswoggle", "?preset=2010_Eve"]) {
+  for (const search of ["?unified=female", "?unified=male", "?preset=2010_HHH", "?preset=2010_Eve"]) {
     test(`edits width, length and depth from the body pins on ${search}`, async ({ page }) => {
       const errors: string[] = [];
       page.on("pageerror", (err) => errors.push(err.message));
@@ -301,11 +301,13 @@ test.describe("Creator 2 Body Sculpt", () => {
       const chest = await centre(page, "chest-left");
       await page.mouse.move(chest.x, chest.y);
       await page.mouse.wheel(0, -80);
-      await expect.poll(() => number(page, "chestDepth")).toBe(original.sliders.chestDepth + 4);
+      // Fitted presets start at fractional values. A gesture snaps to a whole slider step.
+      const editedDepth = Math.round(original.sliders.chestDepth + 4);
+      await expect.poll(() => number(page, "chestDepth")).toBe(editedDepth);
       await button(page, "3D GEAR").click();
       await expect(button(page, "3D GEAR")).toHaveAttribute("aria-pressed", "false");
       await tool(page, "apply").click();
-      await expect.poll(async () => (await saved(page)).sliders.chestDepth).toBe(original.sliders.chestDepth + 4);
+      await expect.poll(async () => (await saved(page)).sliders.chestDepth).toBe(editedDepth);
       expect(await saved(page)).toMatchObject({
         bodyMorph: original.bodyMorph, headMorph: original.headMorph, meshes: original.meshes, asymmetry: {},
       });

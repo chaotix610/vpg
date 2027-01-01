@@ -2,7 +2,7 @@
 """
 Automated GLB -> 75-Slider Metrics Fitter for HD Character Creator 2 (Phase 1.5 / Phase 2).
 
-Given any existing roster wrestler GLB (e.g., Triple H, Jeff Hardy, Undertaker, Hornswoggle, Eve),
+Given any existing roster wrestler GLB (e.g., Triple H, Jeff Hardy, Undertaker, Eve),
 this script aligns it to VPG Rig 2.0 and solves the optimal bounded [-100 .. +100] values for
 all 74 geometric sliders (`body_sliders.json/.bin` + `head_sliders.json/.bin`) using alternating
 nearest-surface correspondence + regularized bounded least squares (active-set projection).
@@ -197,6 +197,27 @@ def solve_sliders_icp(base_pos: np.ndarray, target_pts: np.ndarray, keys, pos_ba
     err_mm = float(np.linalg.norm(nn_full - final_pos[::2], axis=1).mean() * 1000.0)
     slider_ints = {k: int(round(float(vals[j]) * 100.0)) for j, k in enumerate(keys)}
     return slider_ints, final_pos, err_mm
+
+
+def fit_registered_wrestler(model, problem, docs, key):
+    """Fit corresponding welded head/body targets against the shipping slider basis.
+
+    The old nearest-point fitter below is for unregistered GLBs. Roster meshes
+    already registered by fit_calibration_roster can use exact correspondence,
+    joint depth registration, eyelid constraints and quantized fold checks.
+    """
+    from calibrate_creator2_sliders import sliders, measure, solve_registered
+    target = []
+    for part, doc in zip((model.body, model.head), docs, strict=True):
+        if doc["target"] != part.part:
+            raise ValueError(f"Expected {part.part}")
+        delta = np.asarray(doc["deltas"]).reshape(-1, 3)[:len(part.base)]
+        target.append(part.base + 1000 * delta)
+    solution = solve_registered(model, problem, np.vstack(target), key)
+    metrics = measure(model, solution)
+    if metrics["flips"]:
+        raise ValueError("Folded slider reconstruction")
+    return sliders(model, solution), metrics, solution[2] / 1000
 
 
 def fit_wrestler(glb_path: Path, wrestler_id: str, sex: str, out_path: Path):

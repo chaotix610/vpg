@@ -673,19 +673,6 @@
       "wrestlerName": "Hardcore Holly"
     },
     {
-      "id": "r:2010_Hornswoggle:body-shape",
-      "label": "Hornswoggle Build",
-      "category": "body",
-      "subcategory": "roster-builds",
-      "kind": "roster-body",
-      "kit": "r",
-      "optionId": "2010_Hornswoggle",
-      "meshRef": "r/2010_Hornswoggle_B",
-      "thumbKey": "2010_Hornswoggle",
-      "year": 2010,
-      "wrestlerName": "Hornswoggle"
-    },
-    {
       "id": "r:2010_Swagger:body-shape",
       "label": "Jack Swagger Build",
       "category": "body",
@@ -1551,19 +1538,6 @@
       "wrestlerName": "Hardcore Holly"
     },
     {
-      "id": "r:2010_Hornswoggle:head-shape",
-      "label": "Hornswoggle Head Shape",
-      "category": "head",
-      "subcategory": "roster-heads",
-      "kind": "roster-head",
-      "kit": "r",
-      "optionId": "2010_Hornswoggle",
-      "meshRef": "r/2010_Hornswoggle_H",
-      "thumbKey": "2010_Hornswoggle",
-      "year": 2010,
-      "wrestlerName": "Hornswoggle"
-    },
-    {
       "id": "r:2010_Swagger:head-shape",
       "label": "Jack Swagger Head Shape",
       "category": "head",
@@ -2399,19 +2373,6 @@
       "thumbKey": "2009_Holly",
       "year": 2009,
       "wrestlerName": "Hardcore Holly"
-    },
-    {
-      "id": "r:2010_Hornswoggle:face",
-      "label": "Hornswoggle",
-      "category": "face",
-      "subcategory": "roster-faces",
-      "kind": "roster-face",
-      "kit": "r",
-      "optionId": "2010_Hornswoggle",
-      "meshRef": "r/2010_Hornswoggle_H",
-      "thumbKey": "2010_Hornswoggle",
-      "year": 2010,
-      "wrestlerName": "Hornswoggle"
     },
     {
       "id": "r:2010_Swagger:face",
@@ -3911,19 +3872,6 @@
       "thumbKey": "2009_Holly",
       "year": 2009,
       "wrestlerName": "Hardcore Holly"
-    },
-    {
-      "id": "r:2010_Hornswoggle:hair",
-      "label": "Hornswoggle Hair",
-      "category": "hair",
-      "subcategory": "roster-hair",
-      "kind": "roster-hair",
-      "kit": "r",
-      "optionId": "2010_Hornswoggle",
-      "meshRef": "r/2010_Hornswoggle_H",
-      "thumbKey": "2010_Hornswoggle",
-      "year": 2010,
-      "wrestlerName": "Hornswoggle"
     },
     {
       "id": "r:2010_Swagger:hair",

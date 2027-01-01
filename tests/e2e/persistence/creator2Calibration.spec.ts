@@ -49,8 +49,8 @@ test.describe("Creator 2 calibration roster", () => {
     const reference = page.getByRole("button", { name: "REFERENCE", exact: true });
     await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 60_000 });
     await expect(only).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByRole("option", { name: /HOLDOUT/ })).toHaveCount(1);
-    await expect(page.getByRole("option", { name: /TRAINING/ })).toHaveCount(9);
+    await expect(page.getByRole("option", { name: /HOLDOUT/ })).toHaveCount(2);
+    await expect(page.getByRole("option", { name: /TRAINING/ })).toHaveCount(8);
     const shawn = await current(page);
     expect(shawn).toMatchObject({ sliderProfile: "refined", bodyMorph: null, headMorph: null, sex: "male" });
     expect(shawn.sliders.height).not.toBe(0);
@@ -95,7 +95,7 @@ test.describe("Creator 2 calibration roster", () => {
   });
 
   for (const [id, morph, sex] of [
-    ["2010_Hornswoggle", "hornswoggle_calibration", "male"],
+    ["2010_Edge", "edge_calibration", "male"],
     ["2010_Stephanie", "stephanie_mcmahon_calibration", "female"],
   ] as const) {
     test(`sculpts the fitted ${id} head without replacing its body or losing the weld`, async ({ page }) => {

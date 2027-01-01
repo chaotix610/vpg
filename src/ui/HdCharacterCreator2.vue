@@ -732,7 +732,6 @@ import {
   type UnifiedManifest,
   type UnifiedPick,
   type UnifiedQuery,
-  type UnifiedRosterPreset,
   type UnifiedSex,
   type UnifiedSliderKey,
 } from "@/content/creator2Unified";
@@ -1356,10 +1355,11 @@ async function loadRosterWrestlerState(w: WrestlerChoice): Promise<boolean> {
   }
   loadingWrestler = w;
   loadingParts.value = true;
-  let preset: UnifiedRosterPreset | null = null;
+  let dressed: Creator2State | null = null;
   let problem = "";
   try {
-    preset = await dataStore.unified.loadRosterPreset(id);
+    const preset = await dataStore.unified.loadRosterPreset(id);
+    if (preset) dressed = { ...original, ...unifiedStateFromPreset(preset, manifest) };
   } catch (err) {
     problem = err instanceof Error ? err.message : String(err);
   }
@@ -1367,7 +1367,7 @@ async function loadRosterWrestlerState(w: WrestlerChoice): Promise<boolean> {
   if (problem) flash(problem.toUpperCase(), true);
   // A missing standalone preset must never request nonexistent legacy pieces.
   const fallback = catalog.value && rosterById(catalog.value, id) ? original : newState();
-  applyStateObject(preset ? { ...original, ...unifiedStateFromPreset(preset, manifest) } : fallback);
+  applyStateObject(dressed ?? fallback);
   return true;
 }
 

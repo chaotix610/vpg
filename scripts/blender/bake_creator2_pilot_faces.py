@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Phase 2 Step A: Align all 4 pilot source heads onto UnifiedHead, Cycles-bake their
+Phase 2 Step A: Align all 3 pilot source heads onto UnifiedHead, Cycles-bake their
 2010 face textures (and neck tattoos) onto UnifiedHead's 512x512 UV, and render
 upright orthographic Front portraits for hair/facial-hair cleanup & inspection.
 
@@ -36,13 +36,6 @@ PILOT_HEADS = [
         "glb": SRC / "2010_Taker_H.glb",
         "face_mats": ("face", "Material", "Material2", "neck_T02"),
         "tattoo_mats": ("neck_T02", "Material2", "Material"),
-        "female": False,
-    },
-    {
-        "slug": "hornswoggle",
-        "glb": SRC / "2010_Hornswoggle_H.glb",
-        "face_mats": ("Face",),
-        "tattoo_mats": (),
         "female": False,
     },
     {
@@ -211,7 +204,7 @@ def align_source_head_to_unified(src_obj, dst_obj, slug: str):
 
     # Compute anatomical scale from head width (X) and skull height (Z):
     # Note: UnifiedHead spans neck-base (1.471) to crown (1.746), height = 0.275 m, width = 0.202 m.
-    # Source head (Face + Neck): Eve/Jeff/Taker span ~2.7-3.4 SvR units in Z; Hornswoggle ~2.9 units.
+    # Source head (Face + Neck): Eve/Jeff/Taker span ~2.7-3.4 SvR units in Z.
     # Better: measure source crown (s_max_z) and source chin/nose!
     # Nose tip is the most forward vertex (min y) in the middle |x - s_cx| < 15% width:
     mid_src = [p for p in src_pts if abs(p.x - s_cx) < 0.15 * (s_max_x - s_min_x) and p.z > s_min_z + 0.25 * (s_max_z - s_min_z)]

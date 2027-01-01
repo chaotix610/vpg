@@ -24,7 +24,7 @@ from sculpt_exact_head_blender import build_adj, make_lap_solver, order_loop, al
 # The cut scalp is completed using the unified skull, never the hairstyle.
 REFERENCES = [
     # roster id, file stem, name, sex, face, body, loose cloth
-    ("Hornswoggle", "hornswoggle", "Hornswoggle", "male", 4, [0, 1, 4, 7], [1, 4, 7]),
+    ("Edge", "edge", "Edge", "male", 5, [0, 1, 2, 4, 5, 6], [2, 6]),
     ("Bigshow", "big_show", "Big Show", "male", 4, [0, 1, 2, 3, 6, 7, 8, 10], [8, 10]),
     ("HHH", "triple_h", "Triple H", "male", 5, [0, 1, 2, 3, 6, 7, 8, 9], [1, 7, 9]),
     ("Shawn", "shawn_michaels", "Shawn Michaels", "male", 5, [2, 3, 4, 6, 8], [8]),
@@ -35,9 +35,9 @@ REFERENCES = [
 ]
 
 
-def reference(key, face_index, body_indices, loose):
+def reference(key, face_index, body_indices, loose, year=2010):
     def part(which):
-        path = ROSTER_R / f"2010_{key}_{which}.js"
+        path = ROSTER_R / f"{year}_{key}_{which}.js"
         meshes, bones = fit.read_glb_meshes(load_glb_bytes(path))
         return [(p * VPG2_METRES, t) for p, t in meshes.values()], bones
 
@@ -278,8 +278,8 @@ def register(base, tris, seed, ib, ih, face, bodies, cloth, eyes_raw):
     return pos, balls, quality
 
 
-def fit_one(key, slug, label, sex, face_index, body_indices, loose):
-    face, bodies, cloth, target, half_span = reference(key, face_index, body_indices, loose)
+def fit_one(key, slug, label, sex, face_index, body_indices, loose, year=2010):
+    face, bodies, cloth, target, half_span = reference(key, face_index, body_indices, loose, year)
     lm = landmarks(face)
     female = sex == "female"
     warp = initial_warp(target, bodies, lm, female, half_span)
@@ -333,9 +333,9 @@ def fit_one(key, slug, label, sex, face_index, body_indices, loose):
     quality["fittedHeadHeightMm"] = round(quality["fittedCrownMm"] - quality["fittedChinMm"], 2)
     quality["fittedArmSpanMm"] = round(float(np.ptp(b[:, 0]) * 1000), 2)
     report = {
-        "id": "2010_" + key, "name": label, "sex": sex, "morph": morph,
+        "id": f"{year}_{key}", "name": label, "sex": sex, "morph": morph,
         "method": "svr_welded_landmarks_bvh_laplacian",
-        "source": {"head": f"r/2010_{key}_H.js", "body": f"r/2010_{key}_B.js",
+        "source": {"head": f"r/{year}_{key}_H.js", "body": f"r/{year}_{key}_B.js",
                    "faceTriangles": len(face[1]), "bodyTriangles": sum(len(t) for _, t in bodies),
                    "armSpanMm": round(float(half_span * 2000), 2),
                    "socketLoops": lm["sockets"], "measuredCrownMm": round(float(lm["crown"] * 1000), 2),

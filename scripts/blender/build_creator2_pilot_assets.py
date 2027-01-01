@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Phase 2 Step B: Extract & bake ALL modular assets for the 4 pilot wrestlers
-(Jeff Hardy, Undertaker, Hornswoggle, Eve) + harvested 2009/2008 garments:
+Phase 2 Step B: Extract & bake ALL modular assets for the 3 pilot wrestlers
+(Jeff Hardy, Undertaker, Eve) + harvested 2009/2008 garments:
   - Standalone 3D Hair meshes (hair/*.glb) -> target: "head", unskinned, NM=0
-  - Standalone 3D Clothing & Hat meshes (clothing_meshes/*.glb) -> ZERO skin faces/textures, NM=0
+  - Standalone 3D Clothing meshes (clothing_meshes/*.glb) -> ZERO skin faces/textures, NM=0
   - Raw Cycles-baked body clothing layers & arm/chest tattoos -> /tmp/pilot_layers/
     (post-processed by clean_creator2_pilot_textures.py into 512x512 RGBA PNGs with ZERO skin!)
 
@@ -557,160 +557,6 @@ def build_pilot_hairs():
             src = add_front_scalp_cap(src, dst_head, cap_z, cap_col, src.name + "_cap")
         clean_manifold_and_export(src, UNIFIED / "hair" / out_name, ensure_double_sided=True)
 
-    # Also build Hornswoggle's sculpted tousled blonde hair mesh!
-    clear_scene()
-    dst_head = load_unified_mesh("base_head.glb", "UnifiedHead")
-    # Build a clean dome wrapped over the upper/back/side scalp of UnifiedHead + slightly spiky tousled top!
-    bm = bmesh.new()
-    bm.from_mesh(dst_head.data)
-    # Keep only scalp vertices (above eyebrows at front, covering sides above ears & back of head)
-    del_f = []
-    for f in bm.faces:
-        c = f.calc_center_median()
-        # Front is -Y; eyebrows sit around z=1.655, back nape around z=1.555, ears around |x|>0.075, z<1.64
-        hairline_z = 1.678 if c.y < -0.02 else (1.635 if c.y < 0.03 else 1.565)
-        # Sideburn swoop near temples
-        if abs(c.x) > 0.068 and c.y < 0.02 and c.z < 1.655:
-            hairline_z = 1.665
-        if c.z < hairline_z:
-            del_f.append(f)
-    bmesh.ops.delete(bm, geom=del_f, context="FACES")
-    loose = [v for v in bm.verts if not v.link_faces]
-    if loose:
-        bmesh.ops.delete(bm, geom=loose, context="VERTS")
-    # Push outward for short fluffy tousled blonde volume (tapered at edges so it blends seamlessly!)
-    bm.edges.ensure_lookup_table()
-    boundary_verts = {v for e in bm.edges if e.is_boundary for v in e.verts}
-    for v in bm.verts:
-        n = v.normal.normalized()
-        is_edge = v in boundary_verts
-        # Tousled wave modulation
-        wave = 0.005 * math.sin(v.co.x * 95.0) * math.cos(v.co.y * 85.0)
-        lift = 0.003 if is_edge else (0.015 + 0.008 * max(0.0, (v.co.z - 1.68) / 0.07) + wave)
-        v.co += n * lift
-        if not is_edge and v.co.z > 1.71:
-            v.co.z += 0.007  # slight spiky crown lift
-    hair_mesh = bpy.data.meshes.new("hornswoggle_hair")
-    bm.to_mesh(hair_mesh)
-    bm.free()
-    hair_obj = bpy.data.objects.new("hornswoggle_hair", hair_mesh)
-    bpy.context.collection.objects.link(hair_obj)
-    # Assign warm blonde hair material (neutral light blonde so hairColor dyes cleanly too!)
-    mat = bpy.data.materials.new("hornswoggle_hair_mat")
-    mat.use_nodes = True
-    bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    bsdf.inputs["Base Color"].default_value = (0.76, 0.62, 0.34, 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.78
-    hair_obj.data.materials.append(mat)
-    # Smooth subdivide once for crisp silhouette
-    sub = hair_obj.modifiers.new("Sub", "SUBSURF")
-    sub.levels = 1; sub.render_levels = 1
-    bpy.context.view_layer.objects.active = hair_obj
-    bpy.ops.object.modifier_apply(modifier=sub.name)
-    push_outside_skin(hair_obj, dst_head, min_clearance=0.003, max_push=0.015)
-    clean_manifold_and_export(hair_obj, UNIFIED / "hair/hornswoggle_hair.glb", ensure_double_sided=True)
-
-
-def build_hornswoggle_hat():
-    """Sculpt a clean, watertight SvR-style Irish Leprechaun Top Hat (green felt + black band + gold buckle)."""
-    print("\n================ 2. BUILDING HORNSWOGGLE LEPRECHAUN HAT ================")
-    clear_scene()
-    dst_head = load_unified_mesh("base_head.glb", "UnifiedHead")
-    head_top = max(v.co.z for v in dst_head.data.vertices)  # ~1.746
-
-    # Create Procedural Multi-Material Hat: Green Felt + Black Band + Gold Buckle
-    def make_mat(name, rgba, rough=0.82, metal=0.0):
-        m = bpy.data.materials.new(name)
-        m.use_nodes = True
-        b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-        b.inputs["Base Color"].default_value = rgba
-        b.inputs["Roughness"].default_value = rough
-        b.inputs["Metallic"].default_value = metal
-        return m
-
-    m_green = make_mat("lep_green", (0.04, 0.34, 0.08, 1.0), 0.88, 0.0)
-    m_band = make_mat("lep_band", (0.04, 0.04, 0.05, 1.0), 0.72, 0.0)
-    m_gold = make_mat("lep_gold", (0.88, 0.68, 0.14, 1.0), 0.30, 0.80)
-
-    # Profile lathe (32 radial segments) for curved brim + flared top-hat crown (solid watertight shell)
-    # Placed sitting slightly tilted/jaunty atop UnifiedHead (base at z = head_top - 0.032)
-    z0 = head_top - 0.034
-    segs = 32
-    # (radius, dz) profile going from inner bottom rim -> outer brim -> crown base -> flared top -> flat top center
-    prof = [
-        (0.086, 0.000),
-        (0.115, -0.004),
-        (0.148, 0.002),
-        (0.150, 0.011),
-        (0.112, 0.012),
-        (0.092, 0.018),  # crown base
-        (0.094, 0.052),  # top of band
-        (0.114, 0.165),  # flared crown top
-        (0.106, 0.174),  # rounded top rim
-        (0.002, 0.176),  # top center cap
-    ]
-    bm = bmesh.new()
-    rings = []
-    for ri, (rad, dz) in enumerate(prof):
-        ring = []
-        for si in range(segs):
-            ang = 2.0 * math.pi * si / segs
-            # Slightly oval to fit head (deeper front-to-back along Y than X)
-            x = rad * math.cos(ang) * 0.94
-            y = rad * math.sin(ang) * 1.08 + 0.006
-            # Subtle brim curl up on sides, down in front/back
-            brim_curl = 0.010 * (math.cos(2.0 * ang)) if ri in (2, 3) else 0.0
-            ring.append(bm.verts.new((x, y, z0 + dz + brim_curl)))
-        rings.append(ring)
-    # Cap bottom hole cleanly so hat is 100% closed watertight manifold
-    bot_c = bm.verts.new((0.0, 0.006, z0 + 0.008))
-    top_c = bm.verts.new((0.0, 0.006, z0 + 0.177))
-    for si in range(segs):
-        sn = (si + 1) % segs
-        f_bot = bm.faces.new((bot_c, rings[0][sn], rings[0][si]))
-        f_bot.material_index = 0
-        f_top = bm.faces.new((top_c, rings[-1][si], rings[-1][sn]))
-        f_top.material_index = 0
-    for ri in range(len(rings) - 1):
-        mat_idx = 1 if ri == 5 else 0  # black band between ring 5 and 6
-        for si in range(segs):
-            sn = (si + 1) % segs
-            f = bm.faces.new((rings[ri][si], rings[ri][sn], rings[ri + 1][sn], rings[ri + 1][si]))
-            f.material_index = mat_idx
-
-    # Clean single manifold gold buckle frame (4 disjoint closed boxes that do NOT share edges -> NM=0, WT=ok!)
-    bw, bh, bd = 0.030, 0.026, 0.007
-    cy_b = -0.094 * 1.08 + 0.006 - 0.005
-    cz_b = z0 + 0.035
-    b_thick = 0.0055
-    gap = 0.0004
-    bars = [
-        ((0, cy_b, cz_b + bh * 0.5 - b_thick * 0.5), (bw, bd, b_thick)),
-        ((0, cy_b, cz_b - bh * 0.5 + b_thick * 0.5), (bw, bd, b_thick)),
-        ((-bw * 0.5 + b_thick * 0.5, cy_b, cz_b), (b_thick, bd, bh - 2 * b_thick - 2 * gap)),
-        ((bw * 0.5 - b_thick * 0.5, cy_b, cz_b), (b_thick, bd, bh - 2 * b_thick - 2 * gap)),
-    ]
-    for (bx, by, bz), (sx, sy, sz) in bars:
-        res = bmesh.ops.create_cube(bm, size=1.0)
-        for v in res["verts"]:
-            v.co.x = v.co.x * sx + bx
-            v.co.y = v.co.y * sy + by
-            v.co.z = v.co.z * sz + bz
-        for v in res["verts"]:
-            for f in v.link_faces:
-                f.material_index = 2
-
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    hat_mesh = bpy.data.meshes.new("hornswoggle_hat")
-    bm.to_mesh(hat_mesh)
-    bm.free()
-    hat_obj = bpy.data.objects.new("hornswoggle_hat", hat_mesh)
-    bpy.context.collection.objects.link(hat_obj)
-    for m in (m_green, m_band, m_gold):
-        hat_obj.data.materials.append(m)
-    clean_manifold_and_export(hat_obj, UNIFIED / "clothing_meshes/hornswoggle_hat.glb", ensure_double_sided=False)
-
-
 def build_pilot_3d_garments():
     print("\n================ 3. EXTRACTING STANDALONE 3D CLOTHING MESHES ================")
     garment_specs = [
@@ -719,9 +565,6 @@ def build_pilot_3d_garments():
         ("jeff_hardy_pants_2009.glb", SRC / "2009_Jeff_B.glb", ("Zubon", "Zubon_pocket"), False, False, (1.05, 1.06), 0.012, 1),
         ("jeff_hardy_boots_2010.glb", SRC / "2010_Jeff_B.glb", ("Boot1",), False, True, (1.06, 1.06), 0.010, 1),
         ("undertaker_boots_2010.glb", SRC / "2010_Taker_B.glb", ("boot_c", "Material1"), False, True, (1.06, 1.06), 0.010, 1),
-        ("hornswoggle_jacket_2010.glb", SRC / "2010_Hornswoggle_B.glb", ("Jaket_body", "Jaket_arm"), False, False, (1.08, 1.12), 0.014, 1),
-        ("hornswoggle_pants_2010.glb", SRC / "2010_Hornswoggle_B.glb", ("Pants",), False, False, (1.08, 1.12), 0.012, 1),
-        ("hornswoggle_shoes_2010.glb", SRC / "2010_Hornswoggle_B.glb", ("Material",), False, True, (1.06, 1.06), 0.010, 1),
         ("eve_dress_2010.glb", SRC / "2010_Eve_B.glb", ("Material2", "leg2"), True, False, (1.06, 1.08), 0.012, 1),
     ]
     for out_name, glb, keep_mats, is_eve_dress, is_foot, xy_sc, clr, subdiv in garment_specs:
@@ -750,33 +593,7 @@ def build_pilot_3d_garments():
             mod.render_levels = subdiv
             bpy.ops.object.modifier_apply(modifier=mod.name)
 
-        # Center garment's own Y directly over UnifiedBody's nearest slice if it's torso/pants (e.g. Hornswoggle coat!)
-        if "hornswoggle_jacket" in out_name or "hornswoggle_pants" in out_name:
-            # Measure src median Y vs UnifiedBody median Y in the same Z span
-            sz_lo = min(v.co.z for v in src.data.vertices)
-            sz_hi = max(v.co.z for v in src.data.vertices)
-            src_ys = sorted(v.co.y for v in src.data.vertices if abs(v.co.x) < 0.25)
-            dst_ys = sorted(v.co.y for v in dst_body.data.vertices if sz_lo <= v.co.z <= sz_hi and abs(v.co.x) < 0.25)
-            if src_ys and dst_ys:
-                dy_fix = dst_ys[len(dst_ys) // 2] - src_ys[len(src_ys) // 2]
-                for v in src.data.vertices:
-                    v.co.y += dy_fix
-                src.data.update()
-                print(f"[{out_name}] applied Y center correction {dy_fix:+.4f} m")
-
         pushed = push_outside_skin(src, dst_body, min_clearance=clr, max_push=0.055)
-        # Extra sleeve clearance on Hornswoggle's jacket arms so upper arms stay cleanly inside sleeves during idle bend!
-        if "hornswoggle_jacket" in out_name:
-            deps = bpy.context.evaluated_depsgraph_get()
-            bvh = BVHTree.FromObject(dst_body, deps)
-            for v in src.data.vertices:
-                if abs(v.co.x) > 0.17:
-                    loc, norm, _, _ = bvh.find_nearest(v.co)
-                    if loc is not None:
-                        s = (v.co - loc).dot(norm)
-                        if s < 0.024:
-                            v.co += norm * min(0.024 - s, 0.04)
-            src.data.update()
         print(f"[{out_name}] pushed {pushed} verts for clearance")
         src.name = out_name.replace(".glb", "")
         clean_manifold_and_export(src, UNIFIED / "clothing_meshes" / out_name, ensure_double_sided=True)
@@ -797,7 +614,6 @@ def bake_pilot_body_layers():
         ("undertaker_wrist_tape_raw.png", SRC / "2010_Taker_B.glb", ("wrist",)),
         ("undertaker_gloves_2010_raw.png", SRC / "2010_Taker_B.glb", ("glove",)),
         ("undertaker_arms_tattoo_raw.png", SRC / "2010_Taker_B.glb", ("arm_L", "arm_R")),
-        ("hornswoggle_vest_2010_raw.png", SRC / "2010_Hornswoggle_B.glb", ("Inner", "Material1")),
         ("eve_sandals_2010_raw.png", SRC / "2010_Eve_B.glb", ("Material8",)),
     ]
     for raw_name, glb, keep_mats in bake_specs:
@@ -815,7 +631,6 @@ def bake_pilot_body_layers():
 
 def main():
     build_pilot_hairs()
-    build_hornswoggle_hat()
     build_pilot_3d_garments()
     bake_pilot_body_layers()
     print("\nALL PHASE 2 BLENDER EXTRACTION & BAKING COMPLETE!")

@@ -5,7 +5,6 @@ True Anatomically-Guided 3D Silhouette + Surface ICP Fitter for HD Character Cre
 Fits all 74 pure geometric sliders [-100..+100] to match the exact 3D vertex shapes of:
   - Undertaker  -> Undertaker-highpoly.glb (exact high-poly vertex target!)
   - Jeff Hardy  -> HD_Characters/Jeff_Hardy.glb + 2010_Jeff_{B,H}.glb
-  - Hornswoggle -> 2010_Hornswoggle_{B,H}.glb
   - Eve         -> 2010_Eve_{B,H}.glb (front-face ICP + slender feminine silhouette + calibrated Breasts)
 
 Guarantees:
@@ -400,33 +399,14 @@ def main():
     jeff_b, _ = read_glb_meshes_filtered(ROSTER_R / "2010_Jeff_B.js", scale=VPG2_METRES, skip_mats=("acce",))
     jeff_h, _ = read_glb_meshes_filtered(ROSTER_R / "2010_Jeff_H.js", scale=VPG2_METRES, skip_mats=("Top1", "Material", "Material6", "Eye", "Ha", "acce"))
 
-    # 3. Hornswoggle -> 2010_Hornswoggle_{B,H}.js
-    horn_b, _ = read_glb_meshes_filtered(ROSTER_R / "2010_Hornswoggle_B.js", scale=VPG2_METRES)
-    horn_h, _ = read_glb_meshes_filtered(ROSTER_R / "2010_Hornswoggle_H.js", scale=VPG2_METRES, skip_mats=("Eye", "Tooth", "Material1", "Material2", "Material3"))
-
-    # 4. Eve -> 2010_Eve_{B,H}.js (front-face only for Eve's open-back face mask!)
+    # 3. Eve -> 2010_Eve_{B,H}.js (front-face only for Eve's open-back face mask!)
     eve_b, _ = read_glb_meshes_filtered(ROSTER_R / "2010_Eve_B.js", scale=VPG2_METRES)
     eve_h, _ = read_glb_meshes_filtered(ROSTER_R / "2010_Eve_H.js", scale=VPG2_METRES, skip_mats=("Material3", "Material13", "Material5"))
 
     # Note: for Eve, keep calibrated Breasts sliders (+18/+16/+18) locked so skirt/dress & female bust stay accurate!
-    # For Hornswoggle, jacket coat tails distort waist slice in 2010_Hornswoggle_B (was 0.000 width at waist slice),
-    # so weight Hornswoggle's height, arm_span, chest, hips, legs & head accurately!
-    w_horn = np.array([
-        5.5, 3.8,   # neck_y (short 1.00m!), arm_span (1.24m!)
-        1.5, 1.0,   # calf
-        2.0, 1.5,   # thigh
-        0.5, 0.5,   # waist (coat tails obscure waist slice)
-        1.8, 1.5,   # abd
-        2.4, 1.6,   # chest
-        2.2, 1.4,   # shoulders
-        2.0, 1.5,   # neck
-        2.4, 2.0,   # thick short arms
-    ], dtype=np.float64)
-
     jobs = [
         ("undertaker", UNIFIED / "roster_presets/undertaker.json", False, taker_b, taker_h, False, {"muscleDefinition": 10}, None),
         ("jeff_hardy", UNIFIED / "roster_presets/jeff_hardy.json", False, jeff_b, jeff_h, False, {"muscleDefinition": 25}, None),
-        ("hornswoggle", UNIFIED / "roster_presets/hornswoggle.json", False, horn_b, horn_h, False, {"muscleDefinition": -30, "height": -100}, w_horn),
         ("eve", UNIFIED / "roster_presets/eve.json", True, eve_b, eve_h, True, {"muscleDefinition": 12, "chestDepth": 18, "chestHeight": 15, "chestWidth": 16}, None),
     ]
 

@@ -92,6 +92,7 @@ describe("parseUnifiedRosterPreset", () => {
     [{ name: 3 }, /2010_Taker: name/],
     [{ version: "x" }, /version/],
     [{ sex: "other" }, /sex/],
+    [{ sliderProfile: "unknown" }, /unknown slider profile/],
     [{ hairColor: null }, /hairColor is missing/],
     [{ skin: "red" }, /skin is not a #rrggbb/],
     [{ facialHairColor: "#12" }, /facialHairColor/],
@@ -126,6 +127,13 @@ describe("unifiedStateFromPreset", () => {
     ] as const) expect(unified[key], key).toEqual(taker[key]);
     expect(unified.previewEntrance).toBe(false);
     expect(normalizeUnifiedState(JSON.parse(JSON.stringify(unified)))).toEqual(unified);
+  });
+
+  it("requires the slider basis requested by a fitted preset", () => {
+    expect(() => stateOf({ sliderProfile: "refined" }, { ...manifest, refinedSliders: undefined }))
+      .toThrow(/Missing refined slider basis/);
+    expect(stateOf({ sliderProfile: "refined" }, { ...manifest, refinedSliders: { body: "body.json", head: "head.json" } })
+      .unified.sliderProfile).toBe("refined");
   });
 
   it("leaves off parts that are not installed", () => {

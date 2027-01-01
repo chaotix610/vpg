@@ -377,8 +377,10 @@ def front_hair(w):
     t = np.linspace(0, 1, rows) ** .85
     way = np.array([[arc(start[j], end[j], ti) for j in range(columns)] for ti in t])
     scalp, outer = np.moveaxis(np.array([[radii(d) for d in row] for row in way]), 2, 0)
-    # Drape: clear of the scalp in front, settling on to the long hair behind the ears
-    rest = np.clip(outer - scalp, 0, .045) * smoothstep(.30, .60, t)[:, None] + .0012
+    # The scan already supplies the long hair and rises just 5.5 mm above
+    # the fitted skull. Fill the front up to that silhouette, letting the
+    # original strands emerge through it instead of stacking two full caps.
+    rest = np.clip(outer - scalp, 0, .0035) * smoothstep(.36, .7, t)[:, None] + .0008
     lifted = rest.copy()
     for _ in range(12):
         pad = np.pad(lifted, 1, mode="edge")
@@ -386,8 +388,8 @@ def front_hair(w):
         lifted[1:] = np.maximum(.4 * lifted + .6 * mean, rest)[1:]
     volume = smoothstep(0, .42, t) * (1 - .92 * smoothstep(.55, 1, t))
     j = np.arange(columns)
-    ridge = .0013 * np.sin(j * 1.9) + .0009 * np.sin(j * 4.3 + 1)
-    r = scalp + lifted + (.0105 - .0035 * a[None] ** 2 + ridge[None]) * volume[:, None]
+    ridge = .00035 * np.sin(j * 1.9) + .00025 * np.sin(j * 4.3 + 1)
+    r = scalp + lifted + (.0015 - .0006 * a[None] ** 2 + ridge[None]) * volume[:, None]
     points = centre + way * r[..., None]
     v, u = np.meshgrid(t, np.linspace(.01, .485, columns), indexing="ij")
     mesh.grid(points, np.stack([u, v], 2), flip=True)
@@ -407,7 +409,7 @@ def front_hair(w):
         column = (c + 1) / 2 * (columns - 1)
         width = rng.uniform(1.6, 2.7)
         t0, t1 = rng.uniform(0, .16), rng.uniform(.82, 1.0)
-        high = rng.uniform(.0030, .0075)
+        high = rng.uniform(.0006, .0016)
         drift = rng.uniform(-1.3, 1.3)
         strip = np.empty((11, 4, 3))
         for i, x in enumerate(np.linspace(0, 1, 11)):
@@ -416,7 +418,7 @@ def front_hair(w):
                 bow = 1 - abs(m - 1.5) / 1.5 * .45
                 direction, radius = on_layer(t0 + (t1 - t0) * x, jj)
                 rise = np.sin(np.pi * x) ** .7 * (1 - .75 * smoothstep(.55, .95, x))
-                strip[i, m] = centre + direction * (radius + .0007 + high * .75 * rise * bow)
+                strip[i, m] = centre + direction * (radius + .0003 + high * .75 * rise * bow)
         slot = .5 + (k % 4) * .125
         v, u = np.meshgrid(np.linspace(.03, .985, 11), slot + np.linspace(.006, .119, 4), indexing="ij")
         mesh.grid(strip, np.stack([u, v], 2), flip=True)
