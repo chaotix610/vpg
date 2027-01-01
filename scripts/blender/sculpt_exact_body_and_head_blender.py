@@ -30,7 +30,7 @@ ANCHORS = {
 # Art direction on top of the scans, in metres. Their lid rims float 2-8 mm in
 # front of the eyeball, and their hooded look is painted on. HOOD lowers the
 # middle of the upper lid margin; SEAT is the lid thickness left over the eye.
-HOOD = {"undertaker": 0.0017, "jeff_hardy": 0.0021}
+HOOD = {"undertaker": 0.0017, "jeff_hardy": 0.0021, "goldberg": 0.0007}
 SEAT = 0.0009
 
 
@@ -256,7 +256,7 @@ def ring_hops(adj, seeds, limit):
     return hops
 
 
-def solve_joint(slug, result, body, rest, joints, groups, ground):
+def solve_joint(slug, result, body, rest, joints, groups, ground, *, complete_scalp=False, initial_body=None):
     bp, bt = body
     hp, ht = result["bh_raw"], result["bh_idx"]
     base, tris, raw_map = fit.weld_vertices(
@@ -277,7 +277,7 @@ def solve_joint(slug, result, body, rest, joints, groups, ground):
     offset = ground - result["shift"]
     seed = np.zeros_like(base)
     seed[ih] = result["bh_fitted"] + offset
-    seed[ib] = body_seed(bp, rest, joints)
+    seed[ib] = body_seed(bp, rest, joints) if initial_body is None else initial_body
     # Transfer the fitted shoulder motion across the entire neck column,
     # imposing the skull and the new collar as shared Dirichlet boundaries.
     pins = np.full(len(base), 1000.)
@@ -296,9 +296,9 @@ def solve_joint(slug, result, body, rest, joints, groups, ground):
     align_ears(base, seed, face, raw_face)
     seed = fit.symmetrize_positions(seed, mirror)
     crown_top = raw_face[:, 1].max()
-    # Both references have a scalp opening. Extend the cut perimeter over a
+    # Both original references have a scalp opening. Extend the cut perimeter over a
     # rounded cap under the hair, without attracting the crown to the cut edge.
-    cap = face[base[face, 1] > 1.685]
+    cap = face[:0] if complete_scalp else face[base[face, 1] > 1.685]
     radius = np.array([np.max(abs(raw_face[:, 0])) * .97, .116, .119])
     center = np.array([0., crown_top - radius[1] + .008, .031])
     direction = base[cap] - [0., 1.630, -.018]
@@ -311,11 +311,13 @@ def solve_joint(slug, result, body, rest, joints, groups, ground):
     cap_mask[cap] = cap_weight
     # The ear, underside of the jaw and nape cross the reference's separate
     # face and neck meshes. The UV island boundary is not an anatomical cut.
-    tree = make_tree(groups["torso"] + groups["hips"] + groups["arms"] + groups["neck"]
+    tree = make_tree(groups["torso"] + groups["hips"] + groups["arms"] + groups["neck"] + groups.get("legs", [])
                      + [(raw_face - ground, result["th_widx"])], ground)
     border = face[(base[face, 1] < 1.615) & (base[face, 2] < .015)]
     face = np.setdiff1d(face, border)
-    body_ids = body_ids[(y[body_ids] > (0.57 if slug == "jeff_hardy" else 0.42)) & (x[body_ids] < 0.675)]
+    shin = .15 if "legs" in groups else .415
+    lower = .15 if "legs" in groups else (.57 if slug == "jeff_hardy" else .42)
+    body_ids = body_ids[(y[body_ids] > lower) & (x[body_ids] < 0.675)]
     body_ids = np.union1d(body_ids, np.r_[neck, border])
     # The reference trousers are loose. Only constrain hip/upper thigh volume,
     # leaving room for the separate garment and preserving the inner legs.
@@ -352,7 +354,7 @@ def solve_joint(slug, result, body, rest, joints, groups, ground):
                 normals[v] = normal
                 w[v] = weight
                 if surface is tree:
-                    w[v] *= smoothstep(0.415, 0.54, y[v]) * (1 - smoothstep(0.58, 0.68, x[v]))
+                    w[v] *= smoothstep(shin, shin + .125, y[v]) * (1 - smoothstep(0.58, 0.68, x[v]))
                     w[v] *= 1 - 0.97 * garment[v]
                     delta -= normal * 0.014 * garment[v]
                 else:
@@ -374,6 +376,21 @@ def solve_joint(slug, result, body, rest, joints, groups, ground):
     pins[columns] = 1000
     motion = solve(1., pins, motion * pins[:, None], x0=motion)
     pos = fit.symmetrize_positions(base + motion, mirror)
+    if initial_body is not None:
+        # An unrigged scan has cut edges at the ends of the gear and deep
+        # nasal cavities. Smooth the displacement there, retaining the
+        # supplied seed anatomy, mouth, eyelids and articulated digits.
+        nose = smoothstep(.052, .082, base[:, 2]) * (1-smoothstep(.015, .032, x))
+        nose *= smoothstep(1.578, 1.593, y)*(1-smoothstep(1.606, 1.622, y))
+        shoulder = smoothstep(.09, .18, x)*(1-smoothstep(.34, .46, x))*smoothstep(1.21, 1.34, y)
+        blend = np.maximum(nose, shoulder)
+        blend[mouth] = 0
+        blend[columns] = 0
+        weight = 1.5 + 200*(1-blend)
+        residual = pos-seed
+        filtered = solve(3., weight, weight[:, None]*residual, x0=residual)
+        pos += blend[:, None]*(filtered-residual)
+        pos = fit.symmetrize_positions(pos, mirror)
     normals = fit.compute_vertex_normals(pos, tris)
     pos = relax_flips(base, pos, tris, normals, mirror, mobility)
     print(f"{slug}: {len(base)} welded points, {len(collar)} shared collar points")
@@ -391,6 +408,15 @@ def solve_joint(slug, result, body, rest, joints, groups, ground):
         "eyelidsFromScan": metrics(np.linalg.norm(pos[columns[:, 0]] - eyes, axis=1)),
         "eyeSeat": eye_seat(pos, columns, eyeballs),
     }
+    if groups.get("pads"):
+        # Keep the full score above. Where the source cuts away the skin
+        # under equipment, the nearest hit often lies on a distant cut edge.
+        points = pos[skin] - ground
+        covered = np.zeros(len(points), bool)
+        for pad, _ in groups["pads"]:
+            covered |= ((points >= pad.min(0)) & (points <= pad.max(0))).all(1)
+        quality["insidePadBounds"] = metrics(body_distances[covered])
+        quality["outsidePadBounds"] = metrics(body_distances[~covered])
     if len(loose):
         trousers = make_tree(groups["hips"], ground)
         quality["looseTrouserDistance"] = metrics([trousers.find_nearest(pos[i])[3] for i in loose])

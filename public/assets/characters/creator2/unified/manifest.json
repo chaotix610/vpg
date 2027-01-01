@@ -163,6 +163,12 @@
       "label": "Kelly Kelly (Calibration)",
       "file": "morphs/body/kelly_kelly_calibration.json",
       "female": true
+    },
+    {
+      "id": "goldberg_exact",
+      "label": "Goldberg",
+      "file": "morphs/body/goldberg_exact.json",
+      "female": false
     }
   ],
   "headMorphs": [
@@ -229,6 +235,12 @@
       "label": "Kelly Kelly (Calibration)",
       "file": "morphs/head/kelly_kelly_calibration.json",
       "female": true
+    },
+    {
+      "id": "goldberg_exact",
+      "label": "Goldberg",
+      "file": "morphs/head/goldberg_exact.json",
+      "female": false
     }
   ],
   "hairMeshes": [
@@ -367,6 +379,13 @@
       "category": "feet",
       "file": "clothing_layers/eve_sandals_2010.png",
       "dyeable": true
+    },
+    {
+      "id": "goldberg_trunks",
+      "label": "Goldberg Trunks",
+      "file": "clothing_layers/goldberg_trunks.png",
+      "category": "ring_attire",
+      "dyeable": true
     }
   ],
   "clothingMeshes": [
@@ -489,6 +508,38 @@
       "target": "body",
       "file": "clothing_meshes/undertaker_trench_coat.glb",
       "dyeable": true
+    },
+    {
+      "id": "goldberg_gloves",
+      "label": "Goldberg Gloves",
+      "file": "clothing_meshes/goldberg_gloves.glb",
+      "category": "gloves",
+      "target": "body",
+      "dyeable": true
+    },
+    {
+      "id": "goldberg_elbow_pads",
+      "label": "Goldberg Elbow Pads",
+      "file": "clothing_meshes/goldberg_elbow_pads.glb",
+      "category": "elbow_pad",
+      "target": "body",
+      "dyeable": true
+    },
+    {
+      "id": "goldberg_knee_pads",
+      "label": "Goldberg Knee Pads",
+      "file": "clothing_meshes/goldberg_knee_pads.glb",
+      "category": "knee_pad",
+      "target": "body",
+      "dyeable": true
+    },
+    {
+      "id": "goldberg_boots",
+      "label": "Goldberg Boots",
+      "file": "clothing_meshes/goldberg_boots.glb",
+      "category": "feet",
+      "target": "body",
+      "dyeable": true
     }
   ],
   "faces": [
@@ -511,6 +562,11 @@
       "id": "eve",
       "label": "Eve",
       "file": "faces/eve.png"
+    },
+    {
+      "id": "goldberg",
+      "label": "Goldberg",
+      "file": "faces/goldberg.png"
     }
   ],
   "eyeTypes": [
@@ -660,6 +716,12 @@
       "label": "Hornswoggle Beard",
       "file": "facial_hair/hornswoggle_beard.png",
       "dyeable": true
+    },
+    {
+      "id": "goldberg_goatee",
+      "label": "Goldberg Goatee",
+      "file": "facial_hair/goldberg_goatee.png",
+      "dyeable": true
     }
   ],
   "facepaint": [
@@ -720,6 +782,12 @@
       "label": "Jeff Hardy Neck Tattoo",
       "region": "neck",
       "file": "tattoos/jeff_hardy_neck.png"
+    },
+    {
+      "id": "goldberg_tribal",
+      "label": "Goldberg Tribal",
+      "file": "tattoos/goldberg_tribal.png",
+      "region": "arms"
     }
   ],
   "entranceProps": [],
@@ -743,6 +811,11 @@
       "id": "2010_Eve",
       "label": "Eve",
       "file": "roster_presets/eve.json"
+    },
+    {
+      "id": "goldberg",
+      "label": "Goldberg",
+      "file": "roster_presets/goldberg.json"
     }
   ],
   "calibrationRoster": [
@@ -1536,8 +1609,8 @@
       "sex": "female",
       "source": "roster",
       "reconstruction": {
-        "profile": "refined",
-        "split": "holdout",
+        "profile": "proportions",
+        "split": "training",
         "sliders": {
           "height": 33.68,
           "neckHeight": 76.09,
@@ -1624,5 +1697,16 @@
   "refinedSliders": {
     "body": "morphs/sliders/body_refined.json",
     "head": "morphs/sliders/head_refined.json"
-  }
+  },
+  "proportionSliders": {
+    "body": "morphs/sliders/body_proportions.json",
+    "head": "morphs/sliders/head_refined.json"
+  },
+  "bodySkins": [
+    {
+      "id": "goldberg",
+      "label": "Goldberg",
+      "file": "textures/goldberg_body.png"
+    }
+  ]
 }

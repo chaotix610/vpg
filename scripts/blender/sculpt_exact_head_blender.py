@@ -453,7 +453,7 @@ def region_deltas(bh_raw, base_lm, skin_deltas):
     return region_stats
 
 
-def sculpt_head_in_blender(target_glb: Path, character_id: str, label: str, *, write=True):
+def sculpt_head_in_blender(target_glb: Path, character_id: str, label: str, *, write=True, target_meshes=None):
     t0 = time.time()
 
     manifest = json.loads((UNIFIED / "manifest.json").read_text())
@@ -538,7 +538,7 @@ def sculpt_head_in_blender(target_glb: Path, character_id: str, label: str, *, w
         base_lm[k[:-2] + "_r"] = r
 
     # 2. Load target GLB cleanly, auto-center X, and measure ground-truth proportions
-    tgt_meshes, _ = base_fit.load_glb_meshes(target_glb)
+    tgt_meshes = target_meshes if target_meshes is not None else base_fit.load_glb_meshes(target_glb)[0]
     face_k, eye_k, teeth_k = base_fit.pick_target_meshes(tgt_meshes)
     th_raw, th_idx = tgt_meshes[face_k]
     te_raw, te_idx = tgt_meshes[eye_k]

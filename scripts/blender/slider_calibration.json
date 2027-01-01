@@ -2683,6 +2683,66 @@
         "earsAngle1": -24.1,
         "earsAngle2": 74.21,
         "earsAngle3": 22.18
+      },
+      "proportions": {
+        "openingError": 0.2879,
+        "regions": {
+          "shoulders": {
+            "mean": 3.6299,
+            "p95": 11.2212,
+            "maximum": 14.8065
+          },
+          "chest": {
+            "mean": 1.9741,
+            "p95": 4.686,
+            "maximum": 10.2533
+          },
+          "waist": {
+            "mean": 1.0075,
+            "p95": 3.0508,
+            "maximum": 4.2968
+          },
+          "hips": {
+            "mean": 1.2251,
+            "p95": 2.6698,
+            "maximum": 5.7365
+          },
+          "legs": {
+            "mean": 4.9315,
+            "p95": 11.596,
+            "maximum": 14.5859
+          },
+          "eyelids": {
+            "mean": 1.5244,
+            "p95": 2.967,
+            "maximum": 3.4689
+          },
+          "jaw": {
+            "mean": 1.4053,
+            "p95": 3.2217,
+            "maximum": 5.1486
+          }
+        },
+        "alignZ": 58.64597,
+        "head": {
+          "mean": 1.6271,
+          "p95": 4.7573,
+          "maximum": 19.925
+        },
+        "face": {
+          "mean": 0.937,
+          "p95": 3.2539,
+          "maximum": 5.2922
+        },
+        "body": {
+          "mean": 2.245,
+          "p95": 8.9924,
+          "maximum": 19.1761
+        },
+        "crownError": -0.6095,
+        "spanError": 0.137,
+        "flips": 0,
+        "atLimit": 3
       }
     },
     "2010_Stephanie": {
@@ -3018,6 +3078,66 @@
         "earsAngle1": 20.92,
         "earsAngle2": 71.81,
         "earsAngle3": 0.0
+      },
+      "proportions": {
+        "openingError": 0.3566,
+        "regions": {
+          "shoulders": {
+            "mean": 2.5596,
+            "p95": 8.7844,
+            "maximum": 12.0478
+          },
+          "chest": {
+            "mean": 1.3845,
+            "p95": 2.9024,
+            "maximum": 5.21
+          },
+          "waist": {
+            "mean": 0.8671,
+            "p95": 2.3656,
+            "maximum": 2.8654
+          },
+          "hips": {
+            "mean": 1.2002,
+            "p95": 3.3878,
+            "maximum": 5.6324
+          },
+          "legs": {
+            "mean": 2.2722,
+            "p95": 4.5433,
+            "maximum": 5.6959
+          },
+          "eyelids": {
+            "mean": 1.0051,
+            "p95": 2.1426,
+            "maximum": 2.5058
+          },
+          "jaw": {
+            "mean": 1.0416,
+            "p95": 2.4062,
+            "maximum": 4.8436
+          }
+        },
+        "alignZ": 49.01577,
+        "head": {
+          "mean": 1.481,
+          "p95": 4.9324,
+          "maximum": 12.9539
+        },
+        "face": {
+          "mean": 0.7085,
+          "p95": 2.1501,
+          "maximum": 4.6867
+        },
+        "body": {
+          "mean": 1.5042,
+          "p95": 5.0554,
+          "maximum": 12.0478
+        },
+        "crownError": 6.6183,
+        "spanError": -0.4032,
+        "flips": 0,
+        "atLimit": 2
       }
     },
     "2010_KellyKelly": {
@@ -3353,7 +3473,70 @@
         "earsAngle1": 18.08,
         "earsAngle2": 64.44,
         "earsAngle3": 1.48
+      },
+      "proportions": {
+        "openingError": 0.3429,
+        "regions": {
+          "shoulders": {
+            "mean": 4.4898,
+            "p95": 12.9507,
+            "maximum": 17.6774
+          },
+          "chest": {
+            "mean": 3.3293,
+            "p95": 10.6421,
+            "maximum": 13.0813
+          },
+          "waist": {
+            "mean": 0.9073,
+            "p95": 1.9824,
+            "maximum": 9.0653
+          },
+          "hips": {
+            "mean": 1.1671,
+            "p95": 2.523,
+            "maximum": 3.3722
+          },
+          "legs": {
+            "mean": 3.4609,
+            "p95": 8.8517,
+            "maximum": 14.175
+          },
+          "eyelids": {
+            "mean": 1.195,
+            "p95": 2.3862,
+            "maximum": 2.8592
+          },
+          "jaw": {
+            "mean": 1.5908,
+            "p95": 4.0668,
+            "maximum": 5.4024
+          }
+        },
+        "alignZ": 60.87259,
+        "head": {
+          "mean": 1.4535,
+          "p95": 4.1163,
+          "maximum": 17.556
+        },
+        "face": {
+          "mean": 0.9849,
+          "p95": 3.0795,
+          "maximum": 5.4024
+        },
+        "body": {
+          "mean": 3.0454,
+          "p95": 11.1352,
+          "maximum": 19.1121
+        },
+        "crownError": -0.864,
+        "spanError": 3.298,
+        "flips": 0,
+        "atLimit": 0
       }
     }
-  }
+  },
+  "productionHoldout": [
+    "2010_Shawn"
+  ]
 }

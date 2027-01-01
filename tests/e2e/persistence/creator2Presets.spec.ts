@@ -52,6 +52,42 @@ test.describe("Creator 2 roster presets", () => {
     });
   }
 
+  test("selects, saves and reloads a standalone Goldberg without requesting SvR parts", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("response", (response) => {
+      if (response.status() >= 400 || /\/r\/goldberg/i.test(response.url())) errors.push(response.url());
+    });
+    await open(page, "?preset=Goldberg&view=texlit");
+    const row = page.locator('[data-wrestler-id="goldberg"]');
+    await expect(row).toHaveCount(1);
+    await expect(row).toHaveAttribute("aria-selected", "true");
+    await expect(row).toContainText("UNIFIED");
+    await expect(stage(page)).toHaveAttribute("data-bones", "71");
+    await expect(stage(page)).toHaveAttribute("data-collar-gap-mm", "0.0000");
+    await expect(stage(page)).toHaveAttribute("data-ground-mm", "0.0000");
+    const before = (await saved(page)).unified;
+    expect(before).toMatchObject({ bodySkin: "goldberg", face: "goldberg", facialHair: "goldberg_goatee",
+      headMorph: "goldberg_exact", bodyMorph: "goldberg_exact", tattoos: ["goldberg_tribal"] });
+    await row.click();
+    await page.getByRole("button", { name: /PROFILE & EXPORT/ }).click();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: /SAVE WRESTLER/ }).click();
+    await download;
+    await open(page, "?preset=2010_Jeff");
+    await page.getByRole("option", { name: /GOLDBERG.*SAVED/ }).click();
+    await expect.poll(async () => (await saved(page)).unified).toEqual(before);
+    await expect(stage(page)).toHaveAttribute("data-ready", "true");
+    await page.getByRole("button", { name: "APPEARANCE", exact: true }).click();
+    await page.locator("[data-appearance-cat=body]").click();
+    await expect(page.locator("[data-field-row=unified_body_skin]")).toContainText(/GOLDBERG/i);
+    await open(page, "?roster=goldberg&bodySkin=&facialHair=&tattoos=&clothing=goldberg_trunks");
+    expect((await saved(page)).unified).toMatchObject({ bodySkin: "", meshes: [], tattoos: [], facialHair: "" });
+    await open(page, "?roster=2010_Jeff&legacy=1");
+    await expect(row).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test("open from the address, take overrides, and fill the appearance menu", async ({ page }) => {
     await installPreset(page);
     await open(page, "?preset=jeff_hardy&facialHair=&sliders=height:-90");

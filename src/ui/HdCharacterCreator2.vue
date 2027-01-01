@@ -189,7 +189,7 @@
               @blur="typing = false"
             />
           </label>
-          <span class="roster-count">{{ calibrating ? calibrationEntries.length + ' FITS' : deduplicatedRoster.length + ' WRESTLERS' }}</span>
+          <span class="roster-count">{{ calibrating ? calibrationEntries.length + ' FITS' : wrestlerChoices.length + ' WRESTLERS' }}</span>
         </div>
 
         <div ref="rosterListEl" class="menu-stack menu-stack--scroll" role="listbox" aria-label="Wrestlers">
@@ -1137,6 +1137,8 @@ const billingText = computed(() => {
   if (state.unified) {
     const wrestler = rosterById(cat, state.body.src);
     if (wrestler) return `${wrestler.name.toUpperCase()} (${wrestler.year}) · UNIFIED`;
+    const standalone = unifiedManifest.value?.rosterPresets?.find((p) => p.id === state.body.src);
+    if (standalone) return `${standalone.label.toUpperCase()} · UNIFIED`;
     return `UNIFIED BASE (${state.unified.sex.toUpperCase()})`;
   }
   const bodyLabel = isKit(state.body.src)
@@ -1166,7 +1168,7 @@ interface RosterMenuItem {
   slot?: number;
   wrestlerId?: string;
   savedIndex?: number;
-  roster?: DeduplicatedRosterWrestler;
+  roster?: WrestlerChoice;
 }
 
 const UNIFIED_BASES: ReadonlyArray<{ sex: UnifiedSex; name: string }> = [
@@ -1178,6 +1180,19 @@ const UNIFIED_BASES: ReadonlyArray<{ sex: UnifiedSex; name: string }> = [
 const legacyRoster = hasLegacyQuery();
 /** Ids of the roster wrestlers that open as a unified preset. */
 const unifiedPresetIds = computed(() => new Set(legacyRoster ? [] : unifiedManifest.value?.rosterPresets?.map((p) => p.id)));
+
+// Standalone unified wrestlers have no SvR year, neck joint or piece files.
+// Merge them only in Select Wrestler, never in legacy part or shape pickers.
+type WrestlerChoice = { key: string; name: string; primary: { id: string; name: string } };
+const wrestlerChoices = computed<WrestlerChoice[]>(() => {
+  const presets = unifiedManifest.value?.rosterPresets;
+  if (!presets || legacyRoster || !catalog.value) return deduplicatedRoster.value;
+  const known = new Set(catalog.value.roster.map((r) => r.id));
+  const extra = presets.filter((p) => !known.has(p.id)).map(({ id, label: name }) => ({
+    key: name.trim().toLowerCase(), name, primary: { id, name },
+  }));
+  return [...deduplicatedRoster.value, ...extra].sort((a, b) => a.name.localeCompare(b.name));
+});
 
 const rosterMenuItems = computed<RosterMenuItem[]>(() => {
   const q = rosterSearch.value.trim().toLowerCase();
@@ -1216,7 +1231,7 @@ const rosterMenuItems = computed<RosterMenuItem[]>(() => {
     });
   });
   let slot = 1;
-  for (const w of deduplicatedRoster.value) {
+  for (const w of wrestlerChoices.value) {
     if (q && !w.name.toLowerCase().includes(q)) continue;
     out.push({
       key: `roster:${w.key}`,
@@ -1319,12 +1334,12 @@ function setView(v: Creator2ViewId): void {
 let previewTimer = 0;
 
 /** The wrestler whose preset is being fetched. Showing anything else in the meantime calls it off. */
-let loadingWrestler: DeduplicatedRosterWrestler | null = null;
+let loadingWrestler: WrestlerChoice | null = null;
 /** Key of the roster row the address opened, while it is on screen: selecting the row must not reset it. */
 let queriedRow: string | null = null;
 
 /** Set up a roster wrestler, as a unified preset where one is installed. False if something else was shown first. */
-async function loadRosterWrestlerState(w: DeduplicatedRosterWrestler): Promise<boolean> {
+async function loadRosterWrestlerState(w: WrestlerChoice): Promise<boolean> {
   const { id } = w.primary;
   activeSavedIndex.value = -1;
   // Unified wrestlers keep these too, to show where the unified assets are not installed
@@ -1350,11 +1365,13 @@ async function loadRosterWrestlerState(w: DeduplicatedRosterWrestler): Promise<b
   }
   if (disposed || loadingWrestler !== w) return false;
   if (problem) flash(problem.toUpperCase(), true);
-  applyStateObject(preset ? { ...original, ...unifiedStateFromPreset(preset, manifest) } : original);
+  // A missing standalone preset must never request nonexistent legacy pieces.
+  const fallback = catalog.value && rosterById(catalog.value, id) ? original : newState();
+  applyStateObject(preset ? { ...original, ...unifiedStateFromPreset(preset, manifest) } : fallback);
   return true;
 }
 
-async function showRosterWrestler(w: DeduplicatedRosterWrestler): Promise<void> {
+async function showRosterWrestler(w: WrestlerChoice): Promise<void> {
   if (await loadRosterWrestlerState(w)) await rebuild(true);
 }
 
@@ -1439,7 +1456,7 @@ function hoverRoster(idx: number, fromMouse = true): void {
     } else if (item.kind === "saved" && item.savedIndex != null) {
       const entry = savedList.value[item.savedIndex];
       if (entry && catalog.value) {
-        const v = validateState(clonePlain(entry), catalog.value);
+        const v = validateState(clonePlain(entry), catalog.value, unifiedManifest.value);
         if (v) {
           activeSavedIndex.value = item.savedIndex;
           applyStateObject(v);
@@ -1475,7 +1492,7 @@ function activateRoster(idx: number): void {
   } else if (item.kind === "saved" && item.savedIndex != null) {
     const entry = savedList.value[item.savedIndex];
     if (entry && catalog.value) {
-      const v = validateState(clonePlain(entry), catalog.value);
+      const v = validateState(clonePlain(entry), catalog.value, unifiedManifest.value);
       if (v) {
         activeSavedIndex.value = item.savedIndex;
         applyStateObject(v);
@@ -2553,6 +2570,7 @@ function unifiedParts(kind: UnifiedPartKind, categoryId: string): Creator2PartIt
     "unified-body-morph": m.bodyMorphs,
     "unified-head-morph": m.headMorphs,
     "unified-face": m.faces,
+    "unified-body-skin": m.bodySkins ?? [],
     "unified-facial-hair": m.facialHair,
     "unified-hairline": m.hairlines,
     "unified-tattoo": m.tattoos,
@@ -2754,8 +2772,13 @@ function unifiedOptionRows(option: UnifiedMenuOption, categoryId: string): Detai
       });
       return id ? [row, blend("headAmount", "HEAD BLEND")] : [row];
     }
-    case "skinColor":
-      return shared("body", "skin_color");
+    case "skinColor": {
+      const rows = shared("body", "skin_color");
+      if (m.bodySkins?.length || u.bodySkin) {
+        rows.push(single("unified_body_skin", "BODY SKIN", ["unified-body-skin"], u.bodySkin, "Base", (id) => (u.bodySkin = id)));
+      }
+      return rows;
+    }
     case "hairColor":
       return shared("hair", "hair_color");
     case "eyeColor":
@@ -3437,7 +3460,7 @@ async function onOpenFile(e: Event): Promise<void> {
   if (!file || !catalog.value) return;
   try {
     const parsed = JSON.parse(await file.text());
-    const v = validateState(parsed, catalog.value);
+    const v = validateState(parsed, catalog.value, unifiedManifest.value);
     if (!v) {
       flash("NOT A VALID CREATOR 2 FILE", true);
       return;
@@ -3930,7 +3953,7 @@ async function openQuery(q: UnifiedQuery, fallback: DeduplicatedRosterWrestler |
     const presets = manifest?.rosterPresets?.filter((p) => unifiedPresetIds.value.has(p.id)) ?? [];
     const preset = findRosterEntry(presets, wanted, (p) => [p.label, ...names(p.id)]);
     if (q.preset && !preset && !legacyRoster) flash(`NO UNIFIED PRESET FOR ${wanted.toUpperCase()}`, true);
-    const newest = deduplicatedRoster.value.map((w) => w.primary);
+    const newest = wrestlerChoices.value.map((w) => w.primary);
     const entry = findRosterEntry([...newest, ...catalog.value!.roster], preset?.id ?? wanted, (r) => [r.name]);
     if (!entry) flash(`${wanted.toUpperCase()} IS NOT ON THE ROSTER`, true);
     const wrestler = entry ? { key: entry.name.trim().toLowerCase(), name: entry.name, primary: entry } : fallback;
@@ -3990,7 +4013,7 @@ onMounted(async () => {
 
     const rawSaved = store.get<unknown[]>("mine", []);
     savedList.value = rawSaved
-      .map((entry) => validateState(entry, cat))
+      .map((entry) => validateState(entry, cat, unifiedManifest.value))
       .filter((entry): entry is Creator2State => Boolean(entry));
 
     if (dataStore.unified.problem) flash(dataStore.unified.problem.toUpperCase(), true);

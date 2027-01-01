@@ -66,17 +66,20 @@ const refined = {
   body: loadSliderBasis("body", manifest.refinedSliders),
   head: loadSliderBasis("head", manifest.refinedSliders),
 };
+const proportions = { head: refined.head, body: loadSliderBasis("body", manifest.proportionSliders) };
+const profiles = { calibrated, refined, proportions };
 const report = readJson(new URL("scripts/blender/slider_calibration.json", repo));
 const manifestFiles = [...new Set([
   manifest.baseBody, manifest.baseHead, ...Object.values(manifest.textures),
   ...[
-    manifest.bodyMorphs, manifest.headMorphs, manifest.hairMeshes, manifest.clothingLayers,
+    manifest.bodyMorphs, manifest.headMorphs, manifest.hairMeshes, manifest.clothingLayers, manifest.bodySkins,
     manifest.clothingMeshes, manifest.faces, manifest.facialHair, manifest.hairlines, manifest.tattoos,
     manifest.eyeTypes, manifest.eyebrows, manifest.eyelashes, manifest.makeup, manifest.facepaint,
     manifest.frontHairMeshes, manifest.entranceProps, manifest.rosterPresets,
   ].flatMap((entries) => (entries ?? []).map(({ file }) => file)),
   ...(manifest.sliders ? Object.values(manifest.sliders) : []),
   sliderBasis.body.manifest.binFile, sliderBasis.head.manifest.binFile,
+  ...Object.values(manifest.proportionSliders!), proportions.body.manifest.binFile,
   ...Object.values(manifest.refinedSliders!), refined.body.manifest.binFile, refined.head.manifest.binFile,
   ...Object.values(manifest.calibratedSliders!), calibrated.body.manifest.binFile, calibrated.head.manifest.binFile,
 ])];
@@ -129,7 +132,7 @@ function assemblePreset(state: Creator2UnifiedState): UnifiedAssembledRig {
   });
   return assembleUnifiedRig({
     manifest, body, head,
-    sliderBasis: state.sliderProfile === "refined" ? refined : state.sliderProfile === "calibrated" ? calibrated : sliderBasis,
+    sliderBasis: state.sliderProfile ? profiles[state.sliderProfile] : sliderBasis,
     asymmetry: state.asymmetry,
     bodyMorphs: loadMorphPlan(planUnifiedMorphs(state, manifest, "body")),
     headMorphs: loadMorphPlan(planUnifiedMorphs(state, manifest, "head")),
@@ -181,6 +184,7 @@ const pilots = [
   { id: "2010_Eve", sex: "female", bones: 73, attachments: 2 },
   { id: "2010_Jeff", sex: "male", bones: 71, attachments: 6 },
   { id: "2010_Taker", sex: "male", bones: 71, attachments: 4 },
+  { id: "goldberg", sex: "male", bones: 71, attachments: 4 },
 ] as const;
 
 describe("HD Character Creator 2 unified assets", () => {
@@ -238,7 +242,7 @@ describe("HD Character Creator 2 unified assets", () => {
     expect(preset).toMatchObject({ id: entry.id, name: entry.label, sex });
     const { unified } = unifiedStateFromPreset(preset, manifest);
     const singlePicks = {
-      face: manifest.faces, hair: manifest.hairMeshes, hairline: manifest.hairlines, facialHair: manifest.facialHair,
+      face: manifest.faces, bodySkin: manifest.bodySkins, hair: manifest.hairMeshes, hairline: manifest.hairlines, facialHair: manifest.facialHair,
       frontHair: [...(manifest.frontHairMeshes ?? []), ...manifest.hairlines], eyeType: manifest.eyeTypes,
       eyebrows: manifest.eyebrows, eyelashes: manifest.eyelashes, makeup: manifest.makeup, facepaint: manifest.facepaint,
       hat: manifest.clothingMeshes.filter(({ category }) => category === "hats_caps"),
@@ -269,7 +273,7 @@ describe("HD Character Creator 2 unified assets", () => {
     expect(Object.values(unified.sliders).every((value) => Number.isFinite(value) && Math.abs(value) <= 100)).toBe(true);
   });
 
-  it("assembles the four pilots with their shipped attachments in anatomical height order", () => {
+  it("assembles the dressed presets with their shipped attachments in anatomical height order", () => {
     let previousHeight = 0;
     for (const { id, sex, bones, attachments } of pilots) {
       const rig = assemblePreset(presetPaint(id).unified);
@@ -282,7 +286,7 @@ describe("HD Character Creator 2 unified assets", () => {
     }
   });
 
-  it("keeps ten distinct calibration targets separate from the four dressed presets", () => {
+  it("keeps ten distinct calibration targets separate from dressed presets", () => {
     const rows = manifest.calibrationRoster!;
     expect(rows.map((row) => row.id)).toEqual([
       "2010_Taker", "2010_Jeff", "2010_Hornswoggle", "2010_Bigshow", "2010_HHH",
@@ -302,7 +306,9 @@ describe("HD Character Creator 2 unified assets", () => {
   it("keeps the split, basis version and 74 bounded geometric values together", () => {
     const rows = manifest.calibrationRoster!;
     expect(rows.filter((r) => r.reconstruction?.split === "holdout").map((r) => r.id).sort())
-      .toEqual(["2010_KellyKelly", "2010_Shawn"]);
+      .toEqual(["2010_Shawn"]);
+    expect(() => parseUnifiedManifest({ ...rawManifest, proportionSliders: undefined })).toThrow(/reconstruction/);
+    expect(report.productionHoldout).toEqual(["2010_Shawn"]);
     expect(report.holdout).toEqual(["2010_KellyKelly", "2010_Shawn"]);
     expect(newUnifiedBase("male", manifest).sliderProfile).toBe("refined");
     expect(normalizeUnifiedState({ sex: "male", sliderProfile: "calibrated" })?.sliderProfile).toBe("calibrated");
@@ -322,7 +328,8 @@ describe("HD Character Creator 2 unified assets", () => {
   it.each(manifest.calibrationRoster!)("reproduces the $label residuals using only the shared sliders", (row) => {
     const target = assemblePreset(calibrationState(row, manifest, false));
     const state = calibrationState(row, manifest, true);
-    expect(state).toMatchObject({ bodyMorph: null, headMorph: null, sliderProfile: "refined" });
+    const isKelly = row.id === "2010_KellyKelly";
+    expect(state).toMatchObject({ bodyMorph: null, headMorph: null, sliderProfile: isKelly ? "proportions" : "refined" });
     expect(state.sliders.muscleDefinition).toBe(0);
     expect(normalizeUnifiedState(state)).toEqual(state);
     for (const part of ["head", "body"] as const) {
@@ -330,13 +337,25 @@ describe("HD Character Creator 2 unified assets", () => {
       expect(plan.map(({ entry }) => entry.id)).toEqual(row.sex === "female" ? ["female_base"] : []);
     }
     const result = report.characters[row.id];
-    expect(result.split).toBe(row.reconstruction!.split);
+    expect(row.reconstruction!.split).toBe(result.proportions ? "training" : result.split);
+    const prior = { ...state, sliderProfile: "refined" as const };
+    const updated = { ...state, sliderProfile: "proportions" as const };
+    if (result.proportions) {
+      expect(result.proportions.body.mean).toBeLessThan(result.calibrated.body.mean);
+      expect(assemblePreset(prior).pieces[1][0].positions).toEqual(assemblePreset(updated).pieces[1][0].positions);
+    }
     const legacy = newUnifiedState(row.sex);
     Object.assign(legacy.sliders, result.baselineSliders);
     const previous = newUnifiedState(row.sex);
     previous.sliderProfile = "calibrated";
     Object.assign(previous.sliders, result.previousSliders);
-    for (const [test, measures] of [[state, result.calibrated], [previous, result.previous], [legacy, result.baseline]] as const) {
+    const versions = [
+      [prior, result.calibrated],
+      [previous, result.previous],
+      [legacy, result.baseline],
+      ...(result.proportions ? [[updated, result.proportions] as const] : []),
+    ] as const;
+    for (const [test, measures] of versions) {
       const rig = assemblePreset(test);
       expectPilotRig(rig, row.sex === "female" ? 73 : 71, 0, row.label);
       expect((rig.collarGap * 1000).toFixed(4)).toBe("0.0000");
@@ -351,7 +370,7 @@ describe("HD Character Creator 2 unified assets", () => {
         expect(distance / (a.length / 3), part).toBeCloseTo(measures[part].mean, 2);
         expect(result.calibrated[part].mean).toBeLessThan(result.previous[part].mean);
         expect(result.previous[part].mean).toBeLessThan(result.baseline[part].mean);
-        if (test === state) {
+        if (test === prior || test === updated) {
           for (const [j, p] of [body, head][i].prims.entries()) {
             expectOrientation(p.positions, rig.pieces[i][j].positions, p.indices, row.label + " " + p.surface);
           }
@@ -360,9 +379,17 @@ describe("HD Character Creator 2 unified assets", () => {
     }
   });
 
+  it("brings Kelly closer to the reference across the torso, shoulders and legs", () => {
+    const { calibrated, proportions } = report.characters["2010_KellyKelly"];
+    expect(proportions.body.mean).toBeLessThan(4);
+    for (const zone of ["chest", "shoulders", "waist", "hips", "legs"]) {
+      expect(proportions.regions[zone].mean, zone).toBeLessThan(calibrated.regions[zone].mean);
+    }
+  });
+
   it("reduces the eyelid, opening, jaw, shoulder and female proportion errors on both splits", () => {
     for (const split of ["training", "holdout"]) {
-      const rows = manifest.calibrationRoster!.filter((r) => r.reconstruction!.split === split);
+      const rows = manifest.calibrationRoster!.filter((r) => report.characters[r.id].split === split);
       for (const zone of ["eyelids", "opening", "jaw", "shoulders", "waist", "hips", "legs"]) {
         const subjects = rows.filter((r) => !["waist", "hips", "legs"].includes(zone) || r.sex === "female");
         const total = (profile: string) => subjects.reduce((sum, row) => {
@@ -400,23 +427,25 @@ describe("HD Character Creator 2 unified assets", () => {
     expectOrientation(body.prims[0].positions, edited.pieces[0][0].positions, body.prims[0].indices, sex);
   });
 
-  it.each(["male", "female"] as const)("checks all calibrated endpoints on the %s base including the carried neck", (sex) => {
-    const state = newUnifiedBase(sex, manifest);
-    for (const key of UNIFIED_SLIDER_KEYS) {
-      if (key === "muscleDefinition") continue;
-      for (const v of [-100, 100]) {
-        state.sliders[key] = v;
-        const rig = assemblePreset(state);
-        const label = key + " " + v;
-        expect((rig.collarGap * 1000).toFixed(4), label).toBe("0.0000");
-        expect(Math.abs(rig.ground), label).toBeLessThan(1e-6);
-        for (const [i, piece] of [body, head].entries()) {
-          expectOrientation(piece.prims[0].positions, rig.pieces[i][0].positions, piece.prims[0].indices, label);
+  it.each([["male", "refined"], ["female", "refined"], ["female", "proportions"]] as const)(
+    "checks all %s %s endpoints including the carried neck", (sex, profile) => {
+      const state = newUnifiedBase(sex, manifest);
+      state.sliderProfile = profile;
+      for (const key of UNIFIED_SLIDER_KEYS) {
+        if (key === "muscleDefinition") continue;
+        for (const v of [-100, 100]) {
+          state.sliders[key] = v;
+          const rig = assemblePreset(state);
+          const label = key + " " + v;
+          expect((rig.collarGap * 1000).toFixed(4), label).toBe("0.0000");
+          expect(Math.abs(rig.ground), label).toBeLessThan(1e-6);
+          for (const [i, piece] of [body, head].entries()) {
+            expectOrientation(piece.prims[0].positions, rig.pieces[i][0].positions, piece.prims[0].indices, label);
+          }
         }
+        state.sliders[key] = 0;
       }
-      state.sliders[key] = 0;
-    }
-  }, 30_000);
+    }, 30_000);
 
   it.each(manifest.calibrationRoster!)("assembles the paired $label calibration target without folds or collar drift", (row) => {
     const state = newUnifiedBase(row.sex, manifest);
@@ -507,6 +536,39 @@ describe("HD Character Creator 2 unified assets", () => {
     expect(paint).not.toContain("undertaker_elbow_pads");
   });
 
+  it("assembles Goldberg with independently removable skin, gear, ink and facial hair", () => {
+    const state = presetPaint("goldberg");
+    const u = state.unified;
+    expect(u.hair).toBe("");
+    expect(u.bodySkin).toBe("goldberg");
+    expect(planUnifiedLayers("body", "skin", state, manifest).map((p) => p.file)).toEqual([
+      "textures/goldberg_body.png", "tattoos/goldberg_tribal.png", "clothing_layers/goldberg_trunks.png",
+    ]);
+    expect(planUnifiedLayers("head", "skin", state, manifest).map((p) => p.file)).toEqual([
+      "faces/goldberg.png", "facial_hair/goldberg_goatee.png",
+    ]);
+    expect(u.meshes.map((p) => p.id)).toEqual([
+      "goldberg_gloves", "goldberg_elbow_pads", "goldberg_knee_pads", "goldberg_boots",
+    ]);
+    const rig = assemblePreset(u);
+    const boots = rig.pieces[2 + u.meshes.findIndex((p) => p.id === "goldberg_boots")][0];
+    const sole = Math.min(...boots.positions.filter((_, i) => i % 3 === 1));
+    expect(sole).toBeGreaterThanOrEqual(0);
+    expect(sole).toBeLessThan(.0001);
+    const bare = { ...u, bodySkin: "", tattoos: [], facialHair: "", meshes: [] };
+    const skin = assemblePreset(bare);
+    expect(skin.pieces).toHaveLength(2);
+    expect(skin.pieces[0][0].positions).toEqual(rig.pieces[0][0].positions);
+    expect(planUnifiedLayers("body", "skin", { ...state, unified: bare }, manifest)[0].file).toBe(manifest.textures.bodySkin);
+    const report = readJson(new URL("scripts/blender/exact_head_fits/goldberg_head_delta_analysis.json", repo));
+    expect(statSync(new URL(report.targetGlb, repo)).isFile()).toBe(true);
+    expect(report.fitQuality.frontFace.meanMm).toBeLessThan(1);
+    expect(report.fitQuality.insidePadBounds.vertices + report.fitQuality.outsidePadBounds.vertices)
+      .toBe(report.fitQuality.bodyAndNeckSurface.vertices);
+    expect(report.fitQuality.bodyAndNeckSurface.meanMm).toBeLessThan(7);
+    expect(report.fitQuality.crownMm).toBeCloseTo(1930, -1);
+  });
+
   it("wears Undertaker's hat and trench coat in the entrance only", () => {
     const { unified } = presetPaint("2010_Taker");
     expect(unified.entranceAttire.map(({ id }) => id)).toEqual(["undertaker_hat", "undertaker_trench_coat"]);
@@ -530,6 +592,7 @@ describe("HD Character Creator 2 unified assets", () => {
   it.each([
     ["2010_Taker", "undertaker_exact"],
     ["2010_Jeff", "jeff_hardy_exact"],
+    ["goldberg", "goldberg_exact"],
   ])("fits %s with a shared moving collar, fitted joints and no inverted triangles", (id, morph) => {
     const { unified: state } = presetPaint(id);
     expect(state).toMatchObject({ bodyMorph: morph, headMorph: morph, bodyAmount: 1, headAmount: 1 });
@@ -605,6 +668,7 @@ describe("HD Character Creator 2 unified assets", () => {
 
   it.each([
     ["2010_Jeff", ["jeff_hardy_neck"], []],
+    ["goldberg", [], ["goldberg_tribal"]],
     ["2010_Taker", ["undertaker_neck"], ["undertaker_arms", "undertaker_chest"]],
   ] as const)("routes %s neck ink to the head and body ink beneath clothing layers", async (id, neckTattoos, bodyTattoos) => {
     const state = presetPaint(id);

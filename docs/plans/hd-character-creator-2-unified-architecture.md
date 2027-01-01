@@ -1,6 +1,6 @@
 # HD Character Creator 2 — Unified Base Mesh, Pure-Slider Metrics & Modular Parts Plan
 
-> **Status** — The editor includes Face Sculpt, Body Sculpt and a ten-character calibration roster. Undertaker and Jeff Hardy have high-poly reference fits. The remaining eight use provisional fits to lower-resolution 2010 roster geometry. Steps 3 and 4 include a refined slider profile with eight training fits and two holdouts. Checkpoint 2.5 awaits visual review. Keep the reference morphs and dressed presets in place.
+> **Status** — The editor includes Face Sculpt, Body Sculpt and a ten-character calibration roster. Undertaker and Jeff Hardy have high-poly reference fits. The remaining eight use provisional fits to lower-resolution 2010 roster geometry. The eight-subject benchmark has two holdouts. Kelly Kelly’s subsequent proportions pass uses her target, leaving Shawn as the sole holdout for the current fits. Goldberg joins the dressed roster separately from the ten calibration targets. Checkpoint 2.5 awaits visual review. Keep the reference morphs and dressed presets in place.
 >
 > **Unified Base Mesh:** Quaternius-derived watertight anatomy (`base_body.glb` 9,682 tris + `base_head.glb` 3,843 post-export skin verts / 3,656 welded, 7,174 total skin tris / 5,600 Island 0 face tris + separate 3D `UnifiedEyes` 420 verts & `UnifiedTeeth` 104 verts, open loops `[30, 32, 32, 48]`, `0` inverted normals; 71-bone Male / 73-bone Female VPG Rig 2.0, 5 individually skinned fingers/hand, `0.0000 mm` welded neck collar)
 
@@ -262,7 +262,7 @@ One drag makes one undo step. Reset restores the region's starting values on bot
 
 **What is fitted.** The reference uses its paired head and body morphs. A reconstruction starts from the neutral male or female base, clears both identity morphs, and applies the 47 head/face and 27 geometric body values in `calibrationRoster[].reconstruction.sliders`. The normal female base supplies its geometry and two extra pivots. No character-specific correction mesh or residual is loaded. Muscle Definition starts at zero.
 
-New bases and calibration rows use `unified.sliderProfile = "refined"` and `manifest.refinedSliders`. This is a separate pair of descriptors and binaries. The first calibration's `"calibrated"` saves still use `manifest.calibratedSliders`. Unmarked saves and the four dressed pilots use `manifest.sliders`. Only the requested profile is downloaded.
+New bases and nine calibration rows use `unified.sliderProfile = "refined"` and `manifest.refinedSliders`. This is a separate pair of descriptors and binaries. The first calibration's `"calibrated"` saves still use `manifest.calibratedSliders`. Unmarked saves and all five dressed presets use `manifest.sliders`. Kelly Kelly’s updated reconstruction uses the proportions profile described in Step 4. Only the requested profile is downloaded.
 
 **Method.** The ten subjects already have vertex correspondence. The solver fits the positive and negative sides of each bounded control jointly across the head and body. It carries the head from the moving collar, accounts for neck reach, and weights the crown, fingertips and collar to preserve proportions. It removes one shared Z translation per comparison to account for the original models' differing depth origins. There is no separate head registration, rotation, rescaling or height adjustment.
 
@@ -270,7 +270,7 @@ Eight subjects train the shared endpoints. The solver alternates signed, bounded
 
 Four additional passes fit local corrections around the eye sockets, lower jaw, shoulder caps, chest and upper arms. The female torso and legs learn separate corrections to preserve waist, hip and leg proportions. The solver weights both visible eyelid rims and adds a penalty for the vertical gap and depth difference between the central upper and lower lids. This separates aperture from socket placement. Each update is mirrored, smoothed, bounded to its region and checked again after quantization. No endpoint moves the head ring independently of the body.
 
-Shawn Michaels and Kelly Kelly are held out of every basis update. Once the endpoints are frozen, the solver fits their slider values to their target vertices. This measures how well the shared controls can express unseen shapes. It does not test predicting values without a target. Both held-out references are provisional.
+The refined-profile benchmark holds Shawn Michaels and Kelly Kelly out of its basis updates. Once the endpoints are frozen, the solver fits their slider values to their target vertices. This measures how well the shared controls can express unseen shapes. It does not test predicting values without a target. Both held-out references are provisional.
 
 **Results in millimetres.** Each pair compares the first calibrated profile with the refined profile. The means cover all 3,843 head skin vertices or all 5,604 body vertices, including UV duplicates. Eyes and teeth are separate primitives. Crown and span are signed slider-minus-reference differences after refinement. The targets here are the paired fits from Step 2. These measurements differ from the source-surface distances in that step.
 
@@ -287,7 +287,7 @@ Shawn Michaels and Kelly Kelly are held out of every basis update. Once the endp
 | Stephanie McMahon | Training | 1.61 → 1.48 | 6.89 → 3.71 | +6.62 | -2.60 |
 | Kelly Kelly | Holdout | 1.60 → 1.45 | 9.56 → 8.60 | -0.86 | +6.61 |
 
-Across all ten, mean head error fell from 1.81 to 1.66 mm and body error from 6.26 to 5.08 mm. The frontal subset improved from 1.16 to 1.05 mm. Holdout means fell from 1.49 to 1.39 mm on heads and 7.32 to 6.80 mm on bodies. Each of the ten improved on both whole-part means. The original Phase 1.5 basis measured 3.99 mm on heads and 15.55 mm on bodies. In the [full report](../../scripts/blender/slider_calibration.json), `baseline` is the original, `previous` is the first calibration and `calibrated` is the current refined result. The report also records registration offsets, percentiles, maxima and saturated controls.
+Across all ten, mean head error fell from 1.81 to 1.66 mm and body error from 6.26 to 5.08 mm. The frontal subset improved from 1.16 to 1.05 mm. Holdout means fell from 1.49 to 1.39 mm on heads and 7.32 to 6.80 mm on bodies. Each of the ten improved on both whole-part means. The original Phase 1.5 basis measured 3.99 mm on heads and 15.55 mm on bodies. In the [full report](../../scripts/blender/slider_calibration.json), `baseline` is the original, `previous` is the first calibration and `calibrated` is the refined benchmark result. The report also records registration offsets, percentiles, maxima and saturated controls.
 
 | Area | Subjects | Previous mean (mm) | Refined mean (mm) |
 | --- | ---: | ---: | ---: |
@@ -322,7 +322,42 @@ npm run test:e2e -- tests/e2e/persistence/creator2Calibration.spec.ts tests/e2e/
 
 All 86 calibration captures reported 0.0000 mm for the collar gap and ground offset with no console or page errors. The full run passed 49 Playwright tests (one skipped) and 637 Vitest tests (four skipped), data validation, typechecking and a temporary Vite bundle check with `copyPublicDir: false`. The browser tests include direct eyelid editing, mirrored and one-sided body changes, profile depth, undo, discard, save and reload.
 
-**Checkpoint 2.5 remains open.** All ten slider reconstructions improve on the old basis, but the largest local errors reach roughly 22 mm on the head and 59 mm on the body. Kelly Kelly has the largest mean body error (8.60 mm). Compare eyelids, jaw and skull shapes, shoulders, torso and limb proportions in Clay Lit and Lit before approving parity. The neutral attire and common skin isolate geometry. This comparison does not establish likeness with character-specific textures. Retain both high-poly morphs, replace provisional targets as better sources become available, and wait for review before Phase 3.
+#### Kelly Kelly — body proportions
+
+Open `?calibration=2010_KellyKelly&fit=sliders&view=texlit` and switch between **Reference** and **Sliders Only**. The reference is still the provisional 2010 fit. These numbers measure the reconstruction against that mesh. The character’s original dimensions in real life are unknown.
+
+| Kelly Kelly | Refined mean (mm) | Proportions mean (mm) |
+| --- | ---: | ---: |
+| Whole body | 8.60 | 3.05 |
+| Shoulders | 13.28 | 4.49 |
+| Chest | 17.85 | 3.33 |
+| Waist | 9.79 | 0.91 |
+| Hips | 7.28 | 1.17 |
+| Legs | 9.55 | 3.46 |
+
+The 95th percentile fell from 18.56 to 11.14 mm. The maximum fell from 33.19 to 19.11 mm. All 74 values and the assembled head vertices are unchanged. A small change in the common Z registration affects the reported head residual.
+
+After the benchmark, `calibrate_creator2_sliders.py` uses all three female references to update the body endpoints together. Six passes distribute residuals within anatomical masks, mirror and smooth them, and fade them out near the collar and soles. The solver tests every changed endpoint and the three combinations after quantization. If a triangle would fold, the solver backs off the correction around that triangle and its mirror. The new `manifest.proportionSliders` pairs `body_proportions.json` with `head_refined.json`.
+
+Only Kelly’s reconstruction opts in. The other nine fits and existing saves retain their original geometry. The report’s `proportions` records include diagnostics for Eve and Stephanie. Their overall means improved in the trial, but Eve’s leg mean rose from 2.64 to 4.93 mm. The original `holdout` and `characters.*.split` document the benchmark above. `productionHoldout` and the editor identify only Shawn as held out. Kelly’s new result is a training measurement.
+
+#### Goldberg — standalone dressed preset
+
+Open `?preset=goldberg&view=texlit` or choose Goldberg in Select Wrestler. The preset uses the 71-bone male rig, paired head and body morphs, a bald face, removable goatee, independent body skin and left arm ink, black trunks, gloves, elbow pads, knee pads and boots. Body Skin is selectable under Appearance → Body. The preset has no SvR pieces or year and stays out of legacy pickers. Its id is valid on an imported or saved unified wrestler only when both sources match an installed preset.
+
+Rebuild from the unrigged `public/assets/characters/models/goldberg.glb` with the following command. Append `-- --textures-only` to project the image layers again without changing geometry.
+
+```sh
+/opt/blender/blender -b --factory-startup --python-exit-code 1 -P scripts/blender/build_goldberg.py
+```
+
+The 2.5-unit export has no physical scale. The builder assumes a 1.93 m standing height including soles, straightens the relaxed arms and legs, and fits joint centres from limb sections. It registers the complete scalp, head, neck and body on a welded mesh. It projects the source art onto the shared UVs and fits the boots and pads to the rig. The source has closed fists and omits much of the bare skin under the pads. The builder uses the base rig’s articulated hands and bridges those missing surfaces, with a second mesh inside the pads to cover bent joints.
+
+The [fit report](../../scripts/blender/exact_head_fits/goldberg_head_delta_analysis.json) records a 0.705 mm mean distance for 2,475 frontal face samples and 6.418 mm for 2,775 body and neck samples. The latter includes the gaps under the equipment. Samples inside the original pads’ bounding boxes averaged 24.276 mm and those outside averaged 1.923 mm. These nearest-surface distances use different samples and a different metric from the slider table. Both exported skin meshes had zero inverted triangles. The collar and floor offsets were 0.0000 mm. Ring-stance inspection covered front, side and back views, plus a gear removal check. Other poses may reveal clipping.
+
+**Verification for Kelly and Goldberg.** The calibration rebuild matched byte for byte and the proportions profile passed 112 separate one-sided and opposite-endpoint checks. Creator 2’s GLB exports reopened in headless Blender with complete vertex weights and embedded textures. Kelly’s export had 73 bones, two meshes and four textures. Goldberg’s had 71 bones, six meshes and eight textures. The boot check measures the lowest point of the fitted soles separately from the body. The full suites passed 645 Vitest tests (four skipped) and 50 Playwright tests (one skipped, no retries). Data validation, typechecking and the temporary Vite bundle check with `copyPublicDir: false` passed.
+
+**Checkpoint 2.5 remains open.** Review the faces, shoulders, torsos and limbs in Clay Lit and Lit. The neutral attire and common skin isolate geometry. Keep the paired references and replace provisional targets when better sources become available. Goldberg is separate from slider training. Phase 3 still awaits visual approval.
 
 ### Phase 3 — Scale-Out to Remaining Wrestlers
 - Adapt the legacy GLB fitter (`fit_wrestler_sliders.py`) to the refined profile before batch fitting the remaining unique characters (newest version only). Extract faces, tattoos and clothing, then harvest modular parts including the 2008/2009 clothing items.

@@ -10,7 +10,7 @@ import {
   type Creator2BodyMorph,
   type Creator2HeadMorph,
 } from "./creator2Morph";
-import { normalizeUnifiedState, type Creator2UnifiedState } from "./creator2Unified";
+import { normalizeUnifiedState, type Creator2UnifiedState, type UnifiedManifest } from "./creator2Unified";
 
 export type Creator2KitId = "09" | "10";
 export type Creator2BodySize = "ms" | "mm" | "ml" | "mx";
@@ -399,13 +399,18 @@ function clampNum(v: unknown, lo: number, hi: number, def: number): number {
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def;
 }
 
-export function validateState(raw: unknown, catalog: Creator2Catalog): Creator2State | null {
+export function validateState(
+  raw: unknown, catalog: Creator2Catalog, manifest?: Pick<UnifiedManifest, "rosterPresets"> | null,
+): Creator2State | null {
   try {
     if (!raw || typeof raw !== "object") return null;
     const s = raw as Partial<Creator2State>;
     const ok = (x: unknown): x is string =>
       typeof x === "string" && (isKit(x) || isMascot(x) || Boolean(rosterById(catalog, x)));
-    if (!s.body || !s.head || !ok(s.body.src) || !ok(s.head.src) || isMascot(s.head.src)) return null;
+    if (!s.body || !s.head || isMascot(s.head.src)) return null;
+    const unified = normalizeUnifiedState(s.unified);
+    const standalone = unified && s.body.src === s.head.src && manifest?.rosterPresets?.some((p) => p.id === s.body?.src);
+    if (!standalone && (!ok(s.body.src) || !ok(s.head.src))) return null;
     const n = newState();
     const rawBm = (s.bodyMorph ?? {}) as Partial<Creator2BodyMorph>;
     const rawHm = (s.headMorph ?? {}) as Partial<Creator2HeadMorph>;
@@ -442,7 +447,7 @@ export function validateState(raw: unknown, catalog: Creator2Catalog): Creator2S
       ),
       height: Math.min(1.2, Math.max(0.8, Number(s.height) || 1)),
       bulk: Math.min(1.2, Math.max(0.8, Number(s.bulk) || 1)),
-      unified: normalizeUnifiedState(s.unified),
+      unified,
       bodyMorph: {
         preset: typeof rawBm.preset === "string" ? rawBm.preset : defBm.preset,
         shapeSrc: typeof rawBm.shapeSrc === "string" && rosterById(catalog, rawBm.shapeSrc) ? rawBm.shapeSrc : null,

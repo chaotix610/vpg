@@ -620,7 +620,7 @@ def shell(points, tris, normals, keep, offset, rim=.0032):
     return p[used], remap[t]
 
 
-def gloves(w):
+def gloves(w, name="undertaker_gloves_3d"):
     names, table = body_weights()
     dominant = np.array(names)[table.argmax(1)]
     p, t = w.pos["body"], w.tris["body"]
@@ -643,7 +643,7 @@ def gloves(w):
     cuff = np.minimum(np.abs(p[:, 0] - w.joints["hand_l"][0] + .022), np.abs(p[:, 0] + w.joints["hand_l"][0] - .022))
     offset = .0021 + .0013 * (1 - smoothstep(.007, .012, cuff))  # wrist strap
     q, f = shell(p, t, w.normals["body"], keep, offset)
-    finish(w, "undertaker_gloves_3d", q, f, leather(31, 36), 7.5, "body")
+    finish(w, name, q, f, leather(31, 36), 7.5, "body")
 
 
 def finish(w, name, points, faces, image, scale, target, folder="clothing_meshes"):

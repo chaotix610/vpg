@@ -86,6 +86,7 @@ import {
   assembleUnifiedRig,
   planUnifiedMorphs,
   skinVertexCount,
+  sliderFiles,
   type UnifiedAppliedMorph,
   type UnifiedAssembledRig,
   type UnifiedManifest,
@@ -1206,8 +1207,7 @@ export class Creator2Stage {
     }
 
     const basis = async (target: "body" | "head"): Promise<UnifiedSliderBasis | null> => {
-      const profile = u.sliderProfile === "refined" ? manifest.refinedSliders
-        : u.sliderProfile === "calibrated" ? manifest.calibratedSliders : manifest.sliders;
+      const profile = sliderFiles(manifest, u.sliderProfile);
       const file = profile?.[target];
       if (!file) return null;
       const [loaded, mesh] = await Promise.all([

@@ -295,6 +295,77 @@ class Skin:
                         break
                     proposal = (prev + proposal)*.5
 
+    def fit_proportions(self, weights, errors):
+        """Fit the three female bodies together after scoring the untouched holdout.
+
+        Keep the signed coefficients and head endpoints fixed. Jointly constrain
+        each endpoint and the three actual sums, including at the thumb webs
+        and deltoids where a very small change can turn a triangle inside out.
+        """
+        x, y, _ = self.base.T
+        x = abs(x)
+
+        def ramp(t):
+            u = np.clip(t, 0, 1)
+            return u*u*(3-2*u)
+
+        masks = self.local_masks()
+        masks.update(
+            hands=ramp((x-585)/110),
+            feet=ramp((330-y)/215),
+            arms=ramp((y-1200)/110)*ramp((x-150)/100)*ramp((800-x)/140),
+            shoulders=ramp((y-1190)/120)*np.exp(-.5*((x-193)/130)**2)*ramp((x-40)/80),
+            chest=ramp((240-x)/100)*np.exp(-.5*((y-1300)/125)**2)*ramp((1500-y)/65),
+            legs=ramp((y-15)/105)*ramp((1100-y)/205),
+            neck=ramp((y-1250)/100)*ramp((190-x)/95),
+        )
+        active = np.flatnonzero(weights.any(0))
+        support = np.array([next((v for k, v in masks.items() if self.keys[i//2].startswith(k)),
+                                 np.zeros_like(y)) for i in active])
+        # Match the unchanged neck tangent as well as the collar positions.
+        distance = np.linalg.norm(self.base[:, None] - self.base[self.ring], axis=2).min(1)
+        fade = ramp((distance-8)/62)
+        support *= ramp(y/35)*fade
+        w = weights[:, active]
+        cov = (support.T**2)[:, :, None]*w.T
+        gram = w @ cov + .025*np.eye(len(w))
+        rest = self.base + self.female
+        fields = self.endpoints(1)[active]
+        combinations = np.vstack([np.eye(len(active)), w])
+        reference = [normals(p, self.tris) for p in (self.base, rest)]
+        reference = [a / (a*a).sum(1)[:, None] for a in reference]
+        current = np.zeros_like(fields)
+        for _ in range(6):
+            remaining = errors - np.einsum("ij,jkl->ikl", w, current)
+            alpha = np.linalg.solve(gram, self.smooth(remaining, 1).transpose(1, 0, 2))
+            proposal = current + .95*self.smooth((cov @ alpha).transpose(1, 0, 2), 3)
+            proposal *= np.minimum(1, 24*support / np.maximum(1e-9, np.linalg.norm(proposal, axis=2)))[:, :, None]
+            proposal = self.smooth(proposal, 1)
+            proposal *= fade[:, None]
+            proposal[:, y < 2] = 0
+            # Back off on the welded graph, tapering over adjacent rings to
+            # avoid creases. Retest after packing to the actual slider step.
+            fraction = np.ones(len(self.first))
+            for attempt in range(32):
+                q = np.rint((current + (proposal-current)*fraction[self.index, None])/self.step)*self.step
+                bad = np.zeros(len(self.tris), bool)
+                for field in (combinations @ (fields + q).reshape(len(active), -1)).reshape(-1, len(x), 3):
+                    normal = normals(rest + field, self.tris)
+                    for ref in reference:
+                        bad |= (normal*ref).sum(1) <= 0
+                if not bad.any():
+                    current = q
+                    break
+                affected = np.zeros_like(fraction)
+                affected[self.index[self.tris[bad]]] = 1
+                for _ in range(3):
+                    np.maximum.at(affected, self.i, affected[self.j]*.7)
+                affected = np.maximum(affected, affected[self.mirror])
+                fraction *= 1 - (.6 if attempt < 12 else 1.)*affected
+            else:
+                raise ValueError("Could not preserve female body orientation")
+        self.local[1, active] += current
+
     def safe(self, rest, delta):
         a, b = normals(rest, self.tris), normals(rest + delta, self.tris)
         return np.all((a * b).sum(1) > 0) and np.all((normals(self.base, self.tris) * b).sum(1) > 0)
@@ -535,9 +606,9 @@ def calibrate_followers(model, skin, meta, fields):
                 bones["Head"] = metres(lift[j])
 
 
-def encode(model, skin):
+def encode(model, skin, output=OUTPUT):
     meta = copy.deepcopy(skin.meta)
-    path = UNIFIED / OUTPUT[skin.part]
+    path = UNIFIED / output[skin.part]
     meta["binFile"] = str(path.with_suffix(".bin").relative_to(UNIFIED))
     binary = bytearray()
     fields = [skin.endpoints(f) for f in (0, 1)]
@@ -611,7 +682,7 @@ def run(check):
     baseline = evaluate(model, rows)
     model.calibrated = True
     # Stabilize limb lengths and the moving collar first. Finish on the head
-    # with the body basis frozen. Held-out rows never enter an update.
+    # with the body basis frozen. Keep both holdouts out of this benchmark.
     female = np.array([r["sex"] == "female" for r in training])
     cut = len(model.body.base)
     n = len(model.body.change)
@@ -649,10 +720,43 @@ def run(check):
                                      "previousSliders": sliders(model, previous[key]),
                                      "baselineSliders": sliders(model, baseline[key])}
         print(key, split, *(f"{part} {before[part]['mean']} -> {after[part]['mean']}" for part in PARTS))
-    assets = {MANIFEST: (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode(),
-              REPORT: (json.dumps(report, indent=2) + "\n").encode()}
+    assets = {}
     for skin in (model.body, model.head):
         assets.update(encode(model, skin))
+
+    # Score the original split above before using Kelly for production.
+    # Keep Eve and Stephanie in this solve to constrain the shared controls.
+    # Retain their original profiles in the editor (Eve's leg error rises).
+    women = [r for r in rows if r["sex"] == "female"]
+    report["productionHoldout"] = sorted(HOLDOUT - {r["id"] for r in women})
+    weights = np.array([solutions[r["id"]][0][:n] for r in women])
+    errors = np.array([solutions[r["id"]][1][:cut] for r in women])
+    model.body.fit_proportions(weights, errors)
+    output = dict(OUTPUT, body="morphs/sliders/body_proportions.json")
+    manifest["proportionSliders"] = output
+    assets.update(encode(model, model.body, output))
+    problem = Problem(model, 1)
+    for row in women:
+        key = row["id"]
+        w = solutions[key][0]
+        posed = problem.rest + np.einsum("i,ijk->jk", w, problem.matrix)
+        error = np.vstack([s.base + morph(s.part, row["morph"])[:len(s.base)]
+                           for s in (model.body, model.head)]) - posed
+        shift = problem.w @ error[:, 2]
+        error[:, 2] -= shift
+        normal = normals(posed, problem.tris)
+        bad = np.count_nonzero(((normal*problem.norm).sum(1) <= 0) |
+                               ((normal*problem.original).sum(1) <= 0))
+        if bad:
+            raise ValueError(f"{key}: {bad} inverted or degenerate triangles in production fit")
+        after = measure(model, (w, error, posed, bad, shift))
+        result = report["characters"][key]
+        result["proportions"] = after
+        if key == "2010_KellyKelly":
+            row["reconstruction"].update(profile="proportions", split="training")
+        print(key, "proportions profile", result["calibrated"]["body"]["mean"], "->", after["body"]["mean"])
+    assets[MANIFEST] = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode()
+    assets[REPORT] = (json.dumps(report, indent=2) + "\n").encode()
     for path, data in assets.items():
         if check:
             if path.read_bytes() != data:

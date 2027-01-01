@@ -38,7 +38,7 @@ test.describe("Creator 2 calibration roster", () => {
     await expect.poll(async () => (await current(page)).meshes).toContainEqual({ id: "eve_dress_2010", color: null });
   });
 
-  test("switches reference and pure sliders on the two held-out shapes, and edits without a fitted morph", async ({ page }) => {
+  test("switches reference and pure sliders on the holdout and the new female fit, and edits without a fitted morph", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const fetched: string[] = [];
@@ -49,8 +49,8 @@ test.describe("Creator 2 calibration roster", () => {
     const reference = page.getByRole("button", { name: "REFERENCE", exact: true });
     await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 60_000 });
     await expect(only).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByRole("option", { name: /HOLDOUT/ })).toHaveCount(2);
-    await expect(page.getByRole("option", { name: /TRAINING/ })).toHaveCount(8);
+    await expect(page.getByRole("option", { name: /HOLDOUT/ })).toHaveCount(1);
+    await expect(page.getByRole("option", { name: /TRAINING/ })).toHaveCount(9);
     const shawn = await current(page);
     expect(shawn).toMatchObject({ sliderProfile: "refined", bodyMorph: null, headMorph: null, sex: "male" });
     expect(shawn.sliders.height).not.toBe(0);
@@ -70,7 +70,8 @@ test.describe("Creator 2 calibration roster", () => {
     await expect(canvas).toHaveAttribute("data-ready", "true");
     await expect(canvas).toHaveAttribute("data-bones", "73");
     const before = await current(page);
-    expect(before).toMatchObject({ sliderProfile: "refined", bodyMorph: null, headMorph: null, sex: "female" });
+    expect(before).toMatchObject({ sliderProfile: "proportions", bodyMorph: null, headMorph: null, sex: "female" });
+    expect(fetched.some((path) => path.endsWith("body_proportions.bin"))).toBe(true);
     expect(before.sliders).not.toEqual(shawn.sliders);
     await kelly.click();
     await page.locator("[data-option-id=appearance]").click();
@@ -86,7 +87,7 @@ test.describe("Creator 2 calibration roster", () => {
     await page.locator("[data-sculpt=apply]").click();
     await expect.poll(async () => (await current(page)).sliders.noseWidth).not.toEqual(before.sliders.noseWidth);
     expect(await current(page)).toMatchObject({
-      headMorph: null, bodyMorph: null, sliderProfile: "refined", sliders: { height: before.sliders.height },
+      headMorph: null, bodyMorph: null, sliderProfile: "proportions", sliders: { height: before.sliders.height },
     });
     await expect(canvas).toHaveAttribute("data-collar-gap-mm", "0.0000");
     await expect(canvas).toHaveAttribute("data-ground-mm", "0.0000");
