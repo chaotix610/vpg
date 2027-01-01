@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import struct
 import sys
 from collections import Counter, defaultdict
@@ -44,7 +45,11 @@ UNIFIED = REPO / "public/assets/characters/creator2/unified"
 # ---------------------------------------------------------------------------
 
 def load_glb_meshes(path: Path):
-    raw = path.read_bytes()
+    return read_glb_meshes(path.read_bytes())
+
+
+def read_glb_meshes(raw: bytes):
+    """Read a GLB in memory, including one decoded from a roster bundle."""
     jlen = struct.unpack_from("<I", raw, 12)[0]
     g = json.loads(raw[20 : 20 + jlen])
     boff = 20 + jlen + 8
@@ -221,12 +226,13 @@ def smoothstep(e0: float, e1: float, x: np.ndarray) -> np.ndarray:
     return t * t * (3.0 - 2.0 * t)
 
 
-def tps_rbf_warp(src_pts: np.ndarray, dst_pts: np.ndarray, query_pts: np.ndarray, reg: float = 5e-4) -> np.ndarray:
+def tps_rbf_warp(src_pts: np.ndarray, dst_pts: np.ndarray, query_pts: np.ndarray, reg: float = 5e-3) -> np.ndarray:
+    """3D biharmonic RBF with phi(r) = -r so (-D + reg*I) is strictly SPD on the affine-null space."""
     n = len(src_pts)
     D = np.linalg.norm(src_pts[:, None, :] - src_pts[None, :, :], axis=-1)
     P = np.hstack([np.ones((n, 1)), src_pts])
     A = np.zeros((n + 4, n + 4), dtype=np.float64)
-    A[:n, :n] = D + np.eye(n) * reg
+    A[:n, :n] = -D + np.eye(n) * reg
     A[:n, n:] = P
     A[n:, :n] = P.T
     rhs = np.zeros((n + 4, 3), dtype=np.float64)
@@ -235,7 +241,7 @@ def tps_rbf_warp(src_pts: np.ndarray, dst_pts: np.ndarray, query_pts: np.ndarray
     W, coeff = sol[:n], sol[n:]
     Dq = np.linalg.norm(query_pts[:, None, :] - src_pts[None, :, :], axis=-1)
     Pq = np.hstack([np.ones((len(query_pts), 1)), query_pts])
-    return query_pts + Dq @ W + Pq @ coeff
+    return query_pts + (-Dq) @ W + Pq @ coeff
 
 
 def count_flipped_tris(pos_ref: np.ndarray, pos_cur: np.ndarray, idx: np.ndarray) -> tuple[int, np.ndarray]:
@@ -290,86 +296,248 @@ def sample_mouth_branch(loop_pts: np.ndarray, is_upper: bool, x_norm: float) -> 
     return pts_s[idx - 1] * (1.0 - t) + pts_s[idx] * t
 
 
+def pick_target_meshes(tgt_meshes: dict):
+    """Select face, eye, and teeth meshes from a high-poly target GLB without matching hair/body accessories."""
+    def clean_keys():
+        return [k for k in tgt_meshes if "backup" not in k.lower() and "hair" not in k.lower()]
+
+    keys = clean_keys()
+    face_k = next((k for k in keys if "face" in k.lower() and "body" not in k.lower()), None)
+    if face_k is None:
+        face_k = next((k for k in keys if "face" in k.lower()), None)
+
+    eye_k = next(
+        (k for k in keys if "body" not in k.lower() and any(s in k.lower() for s in ("material4", "eye"))),
+        None,
+    )
+    teeth_k = next(
+        (
+            k for k in keys
+            if "body" not in k.lower()
+            and (
+                any(s in k.lower() for s in ("material5", "teeth", "mouth"))
+                or bool(re.search(r"(?:^|_)ha\d*$", k.lower()))
+            )
+        ),
+        None,
+    )
+    if not (face_k and eye_k and teeth_k):
+        raise KeyError(
+            f"Could not find (face={face_k}, eyes={eye_k}, teeth={teeth_k}) in {list(tgt_meshes.keys())}"
+        )
+    return face_k, eye_k, teeth_k
+
+
+def measure_target_proportions(tgt_meshes: dict, face_k: str, lm: dict, extra: dict) -> dict:
+    """Measure ground-truth full-body and cranial proportions of a high-poly target GLB (glTF Y-up metres)."""
+    all_pts = np.vstack([p for k, (p, _) in tgt_meshes.items() if "backup" not in k.lower()])
+    y0 = float(all_pts[:, 1].min())
+    fp = tgt_meshes[face_k][0]
+    skull_top = float(fp[:, 1].max())
+    for k, (p, _) in tgt_meshes.items():
+        if "top1" in k.lower() and "backup" not in k.lower():
+            skull_top = max(skull_top, float(p[:, 1].max()))
+    chin_y = float(lm["chin_bot"][1])
+    eye_y = float(lm["eye_center_l"][1])
+    total_h = skull_top - y0
+    head_h = skull_top - chin_y
+    temple_w = float(2.0 * lm["temple_l"][0])
+    cheek_w = float(2.0 * lm["cheek_l"][0])
+    jaw_w = float(2.0 * lm["jaw_corner_l"][0])
+    torso_k = next(
+        (
+            k for k in tgt_meshes
+            if "backup" not in k.lower()
+            and "body" in k.lower()
+            and any(s in k.lower() for s in ("tanktop", "body4", "torso", "shirt", "chest", "body_body"))
+        ),
+        None,
+    )
+    if torso_k is not None:
+        tp_b = tgt_meshes[torso_k][0]
+        torso_w = float(tp_b[:, 0].max() - tp_b[:, 0].min())
+        torso_d = float(tp_b[:, 2].max() - tp_b[:, 2].min())
+    else:
+        body_pts = np.vstack([p for k, (p, _) in tgt_meshes.items() if "body" in k.lower() and "backup" not in k.lower()])
+        band = body_pts[(body_pts[:, 1] > chin_y - 0.50) & (body_pts[:, 1] < chin_y - 0.08) & (np.abs(body_pts[:, 0]) < 0.28)]
+        torso_w = float(band[:, 0].max() - band[:, 0].min()) if len(band) else 0.44
+        torso_d = float(band[:, 2].max() - band[:, 2].min()) if len(band) else 0.30
+    return {
+        "standingHeightM": round(total_h, 4),
+        "skullTopM": round(skull_top - y0, 4),
+        "eyeHeightM": round(eye_y - y0, 4),
+        "chinHeightM": round(chin_y - y0, 4),
+        "headHeightMm": round(head_h * 1000.0, 1),
+        "headToHeightRatio": round(head_h / max(total_h, 1e-4), 4),
+        "headsTall": round(total_h / max(head_h, 1e-4), 2),
+        "templeWidthMm": round(temple_w * 1000.0, 1),
+        "cheekWidthMm": round(cheek_w * 1000.0, 1),
+        "jawWidthMm": round(jaw_w * 1000.0, 1),
+        "torsoMesh": torso_k,
+        "torsoWidthMm": round(torso_w * 1000.0, 1),
+        "torsoDepthMm": round(torso_d * 1000.0, 1),
+        "headWidthToTorsoRatio": round(temple_w / max(torso_w, 1e-4), 4),
+        "eyeXMm": round(float(lm["eye_center_l"][0]) * 1000.0, 2),
+        "eyeRadiusMm": round(float(extra["eye_r"]) * 1000.0, 2),
+    }
+
+
 # ---------------------------------------------------------------------------
 # Automatic 3D Facial Landmark Extraction (Base & Target)
 # ---------------------------------------------------------------------------
 
 def extract_landmarks(face_pos: np.ndarray, face_idx: np.ndarray, eye_pos: np.ndarray, teeth_pos: np.ndarray, is_target: bool):
-    # Eye sphere geometry: compute TRUE eyeball sphere center from front cornea Z_max & X/Y diameter!
-    el = eye_pos[eye_pos[:, 0] > 0]
-    er = eye_pos[eye_pos[:, 0] < 0]
-    eye_x = 0.5 * (abs(el[:, 0].mean()) + abs(er[:, 0].mean()))
-    eye_y = 0.5 * (el[:, 1].mean() + er[:, 1].mean())
-    eye_r = 0.25 * ((el[:, 0].max() - el[:, 0].min()) + (el[:, 1].max() - el[:, 1].min()))
-    eye_z_max = 0.5 * (el[:, 2].max() + er[:, 2].max())
-    # True sphere center sits `eye_r` behind the front cornea!
-    eye_z = eye_z_max - eye_r
+    def safe_pick(arr: np.ndarray, key_fn, fallback: np.ndarray) -> np.ndarray:
+        if len(arr) == 0:
+            return fallback.copy()
+        return arr[key_fn(arr)].copy()
 
-    mid = face_pos[(np.abs(face_pos[:, 0]) < 0.006) & (face_pos[:, 2] > eye_z - 0.02)]
-    nose_tip = mid[np.argmax(mid[:, 2])].copy()
-    nose_tip[0] = 0.0
-
-    nas_band = mid[(mid[:, 1] >= eye_y - 0.004) & (mid[:, 1] <= eye_y + 0.012)]
-    nasion = nas_band[np.argmin(nas_band[:, 2])].copy() if len(nas_band) else np.array([0.0, eye_y + 0.004, nose_tip[2] - 0.022])
-    nasion[0] = 0.0
-
-    glab_band = mid[(mid[:, 1] >= eye_y + 0.008) & (mid[:, 1] <= eye_y + 0.030)]
-    glabella = glab_band[np.argmax(glab_band[:, 2])].copy()
-    glabella[0] = 0.0
-
-    fh_band = mid[(mid[:, 1] >= eye_y + 0.036) & (mid[:, 1] <= eye_y + 0.052)]
-    forehead_mid = fh_band[np.argmax(fh_band[:, 2])].copy() if len(fh_band) else glabella + np.array([0, 0.032, -0.005])
-    forehead_mid[0] = 0.0
-
-    sub_band = mid[(mid[:, 1] >= nose_tip[1] - 0.020) & (mid[:, 1] <= nose_tip[1] - 0.005)]
-    subnasale = sub_band[np.argmin(sub_band[:, 2])].copy() if len(sub_band) else nose_tip + np.array([0, -0.012, -0.018])
-    subnasale[0] = 0.0
-
+    # For targets, inspect open boundary loops FIRST so flat eye cards (e.g. Jeff_Hardy_head_Eye2)
+    # never corrupt eye height, radius, or depth!
     loops = find_boundary_loops(face_pos, face_idx) if is_target else []
     mouth_loop = None
     eye_loop_l = None
     eye_loop_r = None
-    for lp in loops:
-        pts = face_pos[lp]
-        ym, xm, zm = pts[:, 1].mean(), pts[:, 0].mean(), pts[:, 2].mean()
-        if abs(xm) < 0.01 and zm > eye_z + 0.005 and ym < nose_tip[1] - 0.01 and ym > eye_y - 0.095 and len(lp) <= 40:
-            mouth_loop = lp
-        elif xm > 0.012 and abs(ym - eye_y) < 0.015 and zm > eye_z - 0.015 and len(lp) <= 32:
-            eye_loop_l = lp
-        elif xm < -0.012 and abs(ym - eye_y) < 0.015 and zm > eye_z - 0.015 and len(lp) <= 32:
-            eye_loop_r = lp
+    if is_target:
+        eye_cands = [
+            lp for lp in loops
+            if 16 <= len(lp) <= 36 and abs(float(face_pos[lp, 0].mean())) > 0.014
+        ]
+        # Keep the pair closest to upper front face (max Z)
+        l_cands = [lp for lp in eye_cands if float(face_pos[lp, 0].mean()) > 0.0]
+        r_cands = [lp for lp in eye_cands if float(face_pos[lp, 0].mean()) < 0.0]
+        if l_cands:
+            eye_loop_l = max(l_cands, key=lambda lp: float(face_pos[lp, 2].mean()))
+        if r_cands:
+            eye_loop_r = max(r_cands, key=lambda lp: float(face_pos[lp, 2].mean()))
+
+    el = eye_pos[eye_pos[:, 0] > 0]
+    er = eye_pos[eye_pos[:, 0] < 0]
+    if eye_loop_l is not None and eye_loop_r is not None:
+        ep_l = face_pos[eye_loop_l]
+        ep_r = face_pos[eye_loop_r]
+        eye_x = 0.5 * (abs(float(ep_l[:, 0].mean())) + abs(float(ep_r[:, 0].mean())))
+        eye_y = 0.5 * (float(ep_l[:, 1].mean()) + float(ep_r[:, 1].mean()))
+        loop_z_front = 0.5 * (float(ep_l[:, 2].max()) + float(ep_r[:, 2].max()))
+        loop_w = 0.5 * (float(ep_l[:, 0].max() - ep_l[:, 0].min()) + float(ep_r[:, 0].max() - ep_r[:, 0].min()))
+        eye_span_y = float(eye_pos[:, 1].max() - eye_pos[:, 1].min())
+        if len(el) and len(er) and eye_span_y <= 0.035:
+            eye_r = 0.25 * (float(el[:, 0].max() - el[:, 0].min()) + float(el[:, 1].max() - el[:, 1].min()))
+        else:
+            # Flat textured eye card (like Jeff_Hardy_head_Eye2 spanning 56.7 mm)
+            eye_r = 0.55 * loop_w
+        eye_z_raw = 0.5 * (float(el[:, 2].max()) + float(er[:, 2].max())) if (len(el) and len(er)) else loop_z_front
+        if abs(eye_z_raw - loop_z_front) <= 0.015:
+            eye_z_max = eye_z_raw
+        else:
+            eye_z_max = loop_z_front + 0.005
+        eye_z = eye_z_max - eye_r
+    else:
+        eye_x = 0.5 * (abs(float(el[:, 0].mean())) + abs(float(er[:, 0].mean())))
+        eye_y = 0.5 * (float(el[:, 1].mean()) + float(er[:, 1].mean()))
+        eye_r = 0.25 * (float(el[:, 0].max() - el[:, 0].min()) + float(el[:, 1].max() - el[:, 1].min()))
+        eye_z_max = 0.5 * (float(el[:, 2].max()) + float(er[:, 2].max()))
+        eye_z = eye_z_max - eye_r
+
+    mid = face_pos[(np.abs(face_pos[:, 0]) < 0.006) & (face_pos[:, 2] > eye_z - 0.025)]
+    if len(mid) == 0:
+        mid = face_pos[np.abs(face_pos[:, 0]) < 0.012]
+    nose_tip = mid[np.argmax(mid[:, 2])].copy()
+    nose_tip[0] = 0.0
+
+    nas_band = mid[(mid[:, 1] >= eye_y - 0.004) & (mid[:, 1] <= eye_y + 0.014)]
+    nasion = safe_pick(nas_band, lambda a: np.argmin(a[:, 2]), np.array([0.0, eye_y + 0.004, nose_tip[2] - 0.022]))
+    nasion[0] = 0.0
+
+    glab_band = mid[(mid[:, 1] >= eye_y + 0.008) & (mid[:, 1] <= eye_y + 0.032)]
+    glabella = safe_pick(glab_band, lambda a: np.argmax(a[:, 2]), np.array([0.0, eye_y + 0.018, nose_tip[2] - 0.018]))
+    glabella[0] = 0.0
+
+    fh_band = mid[(mid[:, 1] >= eye_y + 0.034) & (mid[:, 1] <= eye_y + 0.056)]
+    forehead_mid = safe_pick(fh_band, lambda a: np.argmax(a[:, 2]), glabella + np.array([0.0, 0.032, -0.005]))
+    forehead_mid[0] = 0.0
+
+    sub_band = mid[(mid[:, 1] >= nose_tip[1] - 0.022) & (mid[:, 1] <= nose_tip[1] - 0.004)]
+    subnasale = safe_pick(sub_band, lambda a: np.argmin(a[:, 2]), nose_tip + np.array([0.0, -0.012, -0.018]))
+    subnasale[0] = 0.0
+
+    if is_target:
+        for lp in loops:
+            if lp is eye_loop_l or lp is eye_loop_r:
+                continue
+            pts = face_pos[lp]
+            ym, xm, zm = float(pts[:, 1].mean()), float(pts[:, 0].mean()), float(pts[:, 2].mean())
+            if abs(xm) < 0.012 and zm > eye_z + 0.005 and ym < nose_tip[1] - 0.01 and ym > eye_y - 0.105 and len(lp) <= 44:
+                mouth_loop = lp
 
     if mouth_loop is not None:
         mp = face_pos[mouth_loop]
-        mouth_center = np.array([0.0, mp[:, 1].mean(), mp[:, 2].max()])
-        mc_x = 0.5 * (abs(mp[:, 0].max()) + abs(mp[:, 0].min()))
+        mouth_center = np.array([0.0, float(mp[:, 1].mean()), float(mp[:, 2].max())])
+        mc_x = 0.5 * (abs(float(mp[:, 0].max())) + abs(float(mp[:, 0].min())))
         mc_pts = mp[np.abs(mp[:, 0]) > mc_x * 0.85]
-        mouth_corner_l = np.array([mc_x, mc_pts[:, 1].mean(), mc_pts[:, 2].mean()])
+        mouth_corner_l = np.array([mc_x, float(mc_pts[:, 1].mean()), float(mc_pts[:, 2].mean())])
     else:
-        ty = teeth_pos[:, 1].mean()
-        mouth_band = mid[(mid[:, 1] >= ty - 0.008) & (mid[:, 1] <= ty + 0.008)]
-        mouth_center = np.array([0.0, ty, mouth_band[:, 2].max() if len(mouth_band) else nose_tip[2] - 0.018])
-        mc_cand = face_pos[
-            (face_pos[:, 0] > 0.020)
-            & (face_pos[:, 0] < 0.032)
-            & (np.abs(face_pos[:, 1] - ty) < 0.005)
-            & (face_pos[:, 2] > eye_z + 0.010)
-        ]
-        if len(mc_cand):
-            best = mc_cand[np.argmin(np.abs(mc_cand[:, 0] - 0.0245))]
-            mouth_corner_l = best.copy()
+        ty = float(teeth_pos[:, 1].mean()) if len(teeth_pos) else (nose_tip[1] - 0.032)
+        if is_target:
+            # Closed-mouth target (e.g. jeff-hardy-highpoly.glb): strip internal closed mouth pocket
+            # and locate the recessed outer lip slit crease near teeth Y.
+            tz_min = float(teeth_pos[:, 2].min()) - 0.010 if len(teeth_pos) else float(nose_tip[2] - 0.055)
+            t_hw = 0.5 * float(teeth_pos[:, 0].max() - teeth_pos[:, 0].min()) if len(teeth_pos) else 0.030
+            target_mc_x = float(np.clip(t_hw * 0.66, 0.021, 0.025))
+            in_mouth_box = (
+                (np.abs(face_pos[:, 0]) < 0.036)
+                & (np.abs(face_pos[:, 1] - ty) < 0.016)
+                & (face_pos[:, 2] > tz_min)
+            )
+            nrm = compute_vertex_normals(face_pos, face_idx)
+            pocket = np.zeros(len(face_pos), dtype=bool)
+            for vi in np.nonzero(in_mouth_box)[0]:
+                xi = float(face_pos[vi, 0])
+                col = face_pos[in_mouth_box & (np.abs(face_pos[:, 0] - xi) < 0.005)]
+                if len(col) and float(face_pos[vi, 2]) < float(col[:, 2].max()) - 0.012 and float(nrm[vi, 2]) < 0.05:
+                    pocket[vi] = True
+            outer_m = in_mouth_box & (~pocket)
+            mc_band = face_pos[outer_m & (np.abs(face_pos[:, 0]) < 0.005) & (np.abs(face_pos[:, 1] - ty) < 0.006)]
+            if len(mc_band):
+                mouth_center = mc_band[np.argmin(mc_band[:, 2])].copy()
+            else:
+                fb = face_pos[outer_m & (np.abs(face_pos[:, 0]) < 0.006)]
+                mouth_center = fb[np.argmin(np.abs(fb[:, 1] - ty))].copy() if len(fb) else mid[np.argmin(np.abs(mid[:, 1] - ty))].copy()
+            mouth_center[0] = 0.0
+            mc_cand = face_pos[
+                outer_m
+                & (np.abs(face_pos[:, 0] - target_mc_x) < 0.004)
+                & (np.abs(face_pos[:, 1] - mouth_center[1]) < 0.008)
+            ]
+            if len(mc_cand):
+                mouth_corner_l = mc_cand[np.argmin(mc_cand[:, 2])].copy()
+            else:
+                mouth_corner_l = np.array([target_mc_x, mouth_center[1], mouth_center[2] - 0.012])
+            mouth_corner_l[1] = float(np.clip(mouth_corner_l[1], mouth_center[1] - 0.0018, mouth_center[1] + 0.0010))
         else:
-            mouth_corner_l = np.array([0.0245, ty, mouth_center[2] - 0.012])
+            mouth_band = mid[(mid[:, 1] >= ty - 0.008) & (mid[:, 1] <= ty + 0.008)]
+            mouth_center = np.array([0.0, ty, float(mouth_band[:, 2].max()) if len(mouth_band) else float(nose_tip[2] - 0.018)])
+            target_mc_x = 0.0245
+            mc_cand = face_pos[
+                (face_pos[:, 0] > 0.018)
+                & (face_pos[:, 0] < 0.034)
+                & (np.abs(face_pos[:, 1] - mouth_center[1]) < 0.007)
+                & (face_pos[:, 2] > eye_z + 0.005)
+            ]
+            if len(mc_cand):
+                mouth_corner_l = mc_cand[np.argmin(np.abs(mc_cand[:, 0] - target_mc_x))].copy()
+            else:
+                mouth_corner_l = np.array([target_mc_x, mouth_center[1], mouth_center[2] - 0.012])
 
-    chin_front = mid[(mid[:, 1] < mouth_center[1] - 0.015) & (mid[:, 1] > mouth_center[1] - 0.075)]
-    chin_tip = chin_front[np.argmax(chin_front[:, 2])].copy()
+    chin_front = mid[(mid[:, 1] < mouth_center[1] - 0.014) & (mid[:, 1] > mouth_center[1] - 0.085)]
+    chin_tip = safe_pick(chin_front, lambda a: np.argmax(a[:, 2]), mouth_center + np.array([0.0, -0.040, -0.004]))
     chin_tip[0] = 0.0
     chin_bot_cand = face_pos[
-        (np.abs(face_pos[:, 0]) < 0.016)
-        & (face_pos[:, 1] < mouth_center[1] - 0.025)
-        & (face_pos[:, 2] > eye_z - 0.025)
+        (np.abs(face_pos[:, 0]) < 0.020)
+        & (face_pos[:, 1] < mouth_center[1] - 0.022)
+        & (face_pos[:, 2] > eye_z - 0.040)
     ]
-    chin_bot = chin_bot_cand[np.argmin(chin_bot_cand[:, 1])].copy()
+    chin_bot = safe_pick(chin_bot_cand, lambda a: np.argmin(a[:, 1]), chin_tip + np.array([0.0, -0.022, -0.035]))
     chin_bot[0] = 0.0
 
     # Eye aperture corners & lid peaks
@@ -388,73 +556,75 @@ def extract_landmarks(face_pos: np.ndarray, face_idx: np.ndarray, eye_pos: np.nd
         ]
         d_eye = np.linalg.norm(el_front - np.array([eye_x, eye_y, eye_z]), axis=1)
         rim = el_front[d_eye < 0.020]
+        if len(rim) == 0:
+            rim = el_front
         eye_in_l = rim[np.argmin(rim[:, 0])].copy()
         eye_out_l = rim[np.argmax(rim[:, 0])].copy()
         eye_top_l = rim[np.argmax(rim[:, 1])].copy()
         eye_bot_l = rim[np.argmin(rim[:, 1])].copy()
 
     brow_mid_cand = face_pos[
-        (face_pos[:, 0] > eye_x - 0.008)
-        & (face_pos[:, 0] < eye_x + 0.012)
+        (face_pos[:, 0] > eye_x - 0.010)
+        & (face_pos[:, 0] < eye_x + 0.014)
         & (face_pos[:, 1] > eye_y + 0.008)
-        & (face_pos[:, 1] < eye_y + 0.030)
-        & (face_pos[:, 2] > eye_z + 0.005)
+        & (face_pos[:, 1] < eye_y + 0.023)
+        & (face_pos[:, 2] > eye_z - 0.005)
     ]
-    brow_mid_l = brow_mid_cand[np.argmax(brow_mid_cand[:, 2])].copy()
+    brow_mid_l = safe_pick(brow_mid_cand, lambda a: np.argmax(a[:, 2]), glabella + np.array([eye_x, 0.0, -0.005]))
 
     brow_out_cand = face_pos[
-        (face_pos[:, 0] > eye_x + 0.016)
-        & (face_pos[:, 0] < eye_x + 0.036)
+        (face_pos[:, 0] > eye_x + 0.014)
+        & (face_pos[:, 0] < eye_x + 0.040)
         & (face_pos[:, 1] > eye_y + 0.006)
-        & (face_pos[:, 1] < eye_y + 0.026)
-        & (face_pos[:, 2] > eye_z - 0.015)
+        & (face_pos[:, 1] < eye_y + 0.022)
+        & (face_pos[:, 2] > eye_z - 0.025)
     ]
-    brow_out_l = brow_out_cand[np.argmax(brow_out_cand[:, 2])].copy()
+    brow_out_l = safe_pick(brow_out_cand, lambda a: np.argmax(a[:, 2]), brow_mid_l + np.array([0.022, -0.003, -0.014]))
 
     ala_cand = face_pos[
-        (face_pos[:, 0] > 0.010)
-        & (face_pos[:, 0] < 0.028)
-        & (np.abs(face_pos[:, 1] - (nose_tip[1] - 0.003)) < 0.009)
-        & (face_pos[:, 2] > nose_tip[2] - 0.026)
+        (face_pos[:, 0] > 0.009)
+        & (face_pos[:, 0] < 0.030)
+        & (np.abs(face_pos[:, 1] - (nose_tip[1] - 0.003)) < 0.010)
+        & (face_pos[:, 2] > nose_tip[2] - 0.032)
     ]
-    ala_l = ala_cand[np.argmax(ala_cand[:, 0] * 0.7 + ala_cand[:, 2] * 0.3)].copy()
+    ala_l = safe_pick(ala_cand, lambda a: np.argmax(a[:, 0] * 0.7 + a[:, 2] * 0.3), nose_tip + np.array([0.016, -0.004, -0.016]))
 
     cheek_cand = face_pos[
-        (face_pos[:, 0] > 0.040)
-        & (face_pos[:, 1] > eye_y - 0.035)
+        (face_pos[:, 0] > 0.035)
+        & (face_pos[:, 1] > eye_y - 0.040)
         & (face_pos[:, 1] < eye_y - 0.004)
-        & (face_pos[:, 2] > eye_z - 0.050)
-        & (face_pos[:, 2] < eye_z + 0.015)
+        & (face_pos[:, 2] > eye_z - 0.060)
+        & (face_pos[:, 2] < eye_z + 0.020)
     ]
-    cheek_l = cheek_cand[np.argmax(cheek_cand[:, 0])].copy()
+    cheek_l = safe_pick(cheek_cand, lambda a: np.argmax(a[:, 0]), np.array([0.068, eye_y - 0.022, eye_z - 0.020]))
 
     jaw_cand = face_pos[
-        (face_pos[:, 0] > 0.035)
-        & (face_pos[:, 1] > chin_bot[1] + 0.010)
-        & (face_pos[:, 1] < mouth_center[1] + 0.005)
-        & (face_pos[:, 2] > eye_z - 0.088)
-        & (face_pos[:, 2] < eye_z - 0.010)
+        (face_pos[:, 0] > 0.032)
+        & (face_pos[:, 1] > chin_bot[1] + 0.008)
+        & (face_pos[:, 1] < mouth_center[1] + 0.010)
+        & (face_pos[:, 2] > eye_z - 0.095)
+        & (face_pos[:, 2] < eye_z - 0.005)
     ]
-    jaw_corner_l = jaw_cand[np.argmax(jaw_cand[:, 0])].copy()
+    jaw_corner_l = safe_pick(jaw_cand, lambda a: np.argmax(a[:, 0]), np.array([0.064, mouth_center[1] - 0.012, eye_z - 0.050]))
 
     midjaw_cand = face_pos[
-        (face_pos[:, 0] > 0.022)
-        & (face_pos[:, 0] < 0.065)
-        & (face_pos[:, 1] > chin_bot[1] + 0.008)
-        & (face_pos[:, 1] < mouth_center[1] - 0.008)
-        & (face_pos[:, 2] > chin_tip[2] - 0.045)
-        & (face_pos[:, 2] < chin_tip[2] - 0.005)
+        (face_pos[:, 0] > 0.020)
+        & (face_pos[:, 0] < 0.072)
+        & (face_pos[:, 1] > chin_bot[1] + 0.006)
+        & (face_pos[:, 1] < mouth_center[1] - 0.006)
+        & (face_pos[:, 2] > chin_tip[2] - 0.055)
+        & (face_pos[:, 2] < chin_tip[2] - 0.002)
     ]
-    midjaw_l = midjaw_cand[np.argmax(midjaw_cand[:, 0] * 0.6 + midjaw_cand[:, 2] * 0.4)].copy()
+    midjaw_l = safe_pick(midjaw_cand, lambda a: np.argmax(a[:, 0] * 0.6 + a[:, 2] * 0.4), np.array([0.042, chin_bot[1] + 0.018, chin_tip[2] - 0.024]))
 
     temple_cand = face_pos[
-        (face_pos[:, 0] > 0.050)
-        & (face_pos[:, 1] > eye_y + 0.018)
-        & (face_pos[:, 1] < eye_y + 0.050)
-        & (face_pos[:, 2] > eye_z - 0.055)
-        & (face_pos[:, 2] < eye_z)
+        (face_pos[:, 0] > 0.045)
+        & (face_pos[:, 1] > eye_y + 0.016)
+        & (face_pos[:, 1] < eye_y + 0.056)
+        & (face_pos[:, 2] > eye_z - 0.065)
+        & (face_pos[:, 2] < eye_z + 0.010)
     ]
-    temple_l = temple_cand[np.argmax(temple_cand[:, 0])].copy()
+    temple_l = safe_pick(temple_cand, lambda a: np.argmax(a[:, 0]), np.array([0.074, eye_y + 0.032, eye_z - 0.028]))
 
     ear_cand = face_pos[
         (face_pos[:, 0] > 0.068)
@@ -462,7 +632,7 @@ def extract_landmarks(face_pos: np.ndarray, face_idx: np.ndarray, eye_pos: np.nd
         & (face_pos[:, 1] < eye_y + 0.030)
         & (face_pos[:, 2] < eye_z - 0.048)
     ]
-    ear_l = ear_cand[np.argmax(ear_cand[:, 0])].copy() if len(ear_cand) else np.array([0.085, eye_y - 0.015, eye_z - 0.080])
+    ear_l = safe_pick(ear_cand, lambda a: np.argmax(a[:, 0]), np.array([0.085, eye_y - 0.015, eye_z - 0.080]))
 
     lm = {
         "forehead_mid": forehead_mid,

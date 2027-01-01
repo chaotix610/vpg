@@ -1,0 +1,50 @@
+{
+  "id": "2010_Shawn",
+  "name": "Shawn Michaels",
+  "sex": "male",
+  "morph": "shawn_michaels_calibration",
+  "method": "svr_welded_landmarks_bvh_laplacian",
+  "source": {
+    "head": "r/2010_Shawn_H.js",
+    "body": "r/2010_Shawn_B.js",
+    "faceTriangles": 321,
+    "bodyTriangles": 459,
+    "armSpanMm": 1879.75,
+    "socketLoops": 2,
+    "measuredCrownMm": 1877.52,
+    "chinMm": 1618.73,
+    "eyesMm": 1752.91
+  },
+  "fitQuality": {
+    "eyeSeat": {
+      "lidOverEyeMm": [
+        0.574,
+        3.424
+      ],
+      "socketUnderEyeMm": [
+        -0.4,
+        -0.4
+      ]
+    },
+    "frontFace": {
+      "vertices": 1158,
+      "meanMm": 1.918,
+      "p95Mm": 4.614,
+      "maxMm": 6.055
+    },
+    "bodySurface": {
+      "vertices": 2147,
+      "meanMm": 7.385,
+      "p95Mm": 20.398,
+      "maxMm": 42.349
+    },
+    "collarGapMm": 0.0,
+    "groundMm": 0.0,
+    "bodyFlips": 0,
+    "headFlips": 0,
+    "fittedCrownMm": 1875.45,
+    "fittedChinMm": 1609.9,
+    "fittedHeadHeightMm": 265.55,
+    "fittedArmSpanMm": 1879.75
+  }
+}

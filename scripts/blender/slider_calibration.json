@@ -1,0 +1,3542 @@
+{
+  "units": "mm",
+  "holdout": [
+    "2010_KellyKelly",
+    "2010_Shawn"
+  ],
+  "characters": {
+    "2010_Taker": {
+      "split": "training",
+      "baseline": {
+        "openingError": 2.3591,
+        "regions": {
+          "shoulders": {
+            "mean": 26.8514,
+            "p95": 51.7012,
+            "maximum": 61.6944
+          },
+          "chest": {
+            "mean": 41.3423,
+            "p95": 68.5453,
+            "maximum": 91.5009
+          },
+          "waist": {
+            "mean": 48.6882,
+            "p95": 88.2995,
+            "maximum": 101.1801
+          },
+          "hips": {
+            "mean": 35.4872,
+            "p95": 47.1083,
+            "maximum": 55.7619
+          },
+          "legs": {
+            "mean": 22.1167,
+            "p95": 38.9399,
+            "maximum": 46.4454
+          },
+          "eyelids": {
+            "mean": 3.4569,
+            "p95": 5.4744,
+            "maximum": 6.4186
+          },
+          "jaw": {
+            "mean": 2.8101,
+            "p95": 6.389,
+            "maximum": 8.181
+          }
+        },
+        "alignZ": 52.30068,
+        "head": {
+          "mean": 4.1891,
+          "p95": 11.9755,
+          "maximum": 31.6728
+        },
+        "face": {
+          "mean": 2.7634,
+          "p95": 7.3397,
+          "maximum": 11.4947
+        },
+        "body": {
+          "mean": 21.633,
+          "p95": 47.0841,
+          "maximum": 101.1801
+        },
+        "crownError": -4.3864,
+        "spanError": 2.1672,
+        "flips": 0,
+        "atLimit": 2
+      },
+      "calibrated": {
+        "openingError": 0.7763,
+        "regions": {
+          "shoulders": {
+            "mean": 6.7847,
+            "p95": 12.5962,
+            "maximum": 17.5757
+          },
+          "chest": {
+            "mean": 8.4364,
+            "p95": 18.0644,
+            "maximum": 40.1915
+          },
+          "waist": {
+            "mean": 16.6197,
+            "p95": 43.0608,
+            "maximum": 59.0477
+          },
+          "hips": {
+            "mean": 13.9505,
+            "p95": 24.7387,
+            "maximum": 36.7109
+          },
+          "legs": {
+            "mean": 9.6756,
+            "p95": 20.4941,
+            "maximum": 31.7762
+          },
+          "eyelids": {
+            "mean": 1.6504,
+            "p95": 2.8532,
+            "maximum": 3.7715
+          },
+          "jaw": {
+            "mean": 1.8767,
+            "p95": 4.2794,
+            "maximum": 6.8724
+          }
+        },
+        "alignZ": 58.27107,
+        "head": {
+          "mean": 2.3449,
+          "p95": 6.7828,
+          "maximum": 21.1904
+        },
+        "face": {
+          "mean": 1.438,
+          "p95": 3.204,
+          "maximum": 5.6054
+        },
+        "body": {
+          "mean": 6.5206,
+          "p95": 19.1122,
+          "maximum": 59.0477
+        },
+        "crownError": 0.9104,
+        "spanError": -0.5579,
+        "flips": 0,
+        "atLimit": 0
+      },
+      "previous": {
+        "openingError": 1.4677,
+        "regions": {
+          "shoulders": {
+            "mean": 10.7096,
+            "p95": 22.5836,
+            "maximum": 29.0652
+          },
+          "chest": {
+            "mean": 15.2993,
+            "p95": 33.58,
+            "maximum": 52.5451
+          },
+          "waist": {
+            "mean": 18.7505,
+            "p95": 49.2049,
+            "maximum": 64.6186
+          },
+          "hips": {
+            "mean": 13.6635,
+            "p95": 24.3544,
+            "maximum": 36.4188
+          },
+          "legs": {
+            "mean": 9.6573,
+            "p95": 20.4239,
+            "maximum": 31.4181
+          },
+          "eyelids": {
+            "mean": 2.9125,
+            "p95": 4.9684,
+            "maximum": 5.5908
+          },
+          "jaw": {
+            "mean": 1.9816,
+            "p95": 4.9268,
+            "maximum": 7.3671
+          }
+        },
+        "alignZ": 58.12918,
+        "head": {
+          "mean": 2.3609,
+          "p95": 7.2179,
+          "maximum": 21.0793
+        },
+        "face": {
+          "mean": 1.3949,
+          "p95": 3.472,
+          "maximum": 7.9352
+        },
+        "body": {
+          "mean": 7.2101,
+          "p95": 20.4878,
+          "maximum": 64.6186
+        },
+        "crownError": 0.7683,
+        "spanError": -0.3016,
+        "flips": 0,
+        "atLimit": 1
+      },
+      "previousSliders": {
+        "height": 58.89,
+        "neckHeight": -78.18,
+        "neckWidth": -68.66,
+        "neckDepth": 15.29,
+        "chestHeight": 88.04,
+        "chestWidth": 46.74,
+        "chestDepth": 42.73,
+        "shouldersHeight": -59.63,
+        "shouldersWidth": -56.18,
+        "shouldersDepth": 42.3,
+        "abdomenHeight": 71.86,
+        "abdomenWidth": 80.18,
+        "abdomenDepth": -98.02,
+        "waistWidth": 29.9,
+        "waistDepth": 100.0,
+        "armsHeight": 7.56,
+        "armsWidth": 0.0,
+        "armsDepth": -0.3,
+        "handsHeight": 12.78,
+        "handsWidth": -16.27,
+        "handsDepth": -18.98,
+        "legsHeight": -34.95,
+        "legsWidth": 72.45,
+        "legsDepth": -91.1,
+        "feetHeight": -99.63,
+        "feetWidth": -69.54,
+        "feetDepth": -67.67,
+        "headHeight": 67.28,
+        "headWidth": 73.4,
+        "headDepth": 85.78,
+        "foreheadSize": -38.23,
+        "foreheadHeight": 1.57,
+        "foreheadWidth": -80.56,
+        "foreheadDepth": -38.61,
+        "faceSize": -86.36,
+        "faceHeight": 27.19,
+        "faceWidth": 17.35,
+        "faceDepth": 43.3,
+        "eyeSize": -67.91,
+        "eyeHeight": -15.0,
+        "eyeWidth": -12.52,
+        "eyeYAxis": -19.44,
+        "eyeXAxis": -78.81,
+        "eyeDepth": -52.5,
+        "eyeAngle": -8.52,
+        "noseSize": 22.94,
+        "noseHeight": 52.59,
+        "noseWidth": 2.68,
+        "noseLength": -34.08,
+        "nostrilHeight": 0.0,
+        "nostrilWidth": 0.0,
+        "noseDepth": -50.67,
+        "noseAngle": 0.0,
+        "cheeksSize": -25.2,
+        "cheeksXAxis": 19.67,
+        "cheeksYAxis": 0.0,
+        "cheeksDepth": -82.03,
+        "mouthHeight": 30.5,
+        "mouthThickness": 24.0,
+        "mouthWidth": -9.89,
+        "mouthDepth": -29.76,
+        "mouthUpperLip": -7.72,
+        "mouthLowerLip": 6.55,
+        "mouthAngle": -6.33,
+        "jawHeight": -55.45,
+        "jawWidth": 54.55,
+        "jawDepth": 51.55,
+        "jawOutline": 0.0,
+        "jawUpperLine": -4.34,
+        "jawThickness": 65.35,
+        "earsSize": -72.07,
+        "earsAngle1": -84.53,
+        "earsAngle2": 87.1,
+        "earsAngle3": 23.1
+      },
+      "baselineSliders": {
+        "height": 16.62,
+        "neckHeight": -7.61,
+        "neckWidth": -10.36,
+        "neckDepth": 47.58,
+        "chestHeight": 84.27,
+        "chestWidth": 43.03,
+        "chestDepth": 18.62,
+        "shouldersHeight": -2.6,
+        "shouldersWidth": -28.67,
+        "shouldersDepth": 50.84,
+        "abdomenHeight": 90.21,
+        "abdomenWidth": 51.94,
+        "abdomenDepth": 0.0,
+        "waistWidth": 25.4,
+        "waistDepth": 33.6,
+        "armsHeight": 15.87,
+        "armsWidth": 19.6,
+        "armsDepth": -8.28,
+        "handsHeight": 42.13,
+        "handsWidth": 25.03,
+        "handsDepth": -24.5,
+        "legsHeight": -8.9,
+        "legsWidth": 31.88,
+        "legsDepth": -28.57,
+        "feetHeight": -4.36,
+        "feetWidth": 3.46,
+        "feetDepth": -17.33,
+        "headHeight": 52.82,
+        "headWidth": 84.39,
+        "headDepth": 82.2,
+        "foreheadSize": -50.5,
+        "foreheadHeight": 14.92,
+        "foreheadWidth": -77.49,
+        "foreheadDepth": -37.99,
+        "faceSize": -100.0,
+        "faceHeight": 16.25,
+        "faceWidth": 39.02,
+        "faceDepth": 32.19,
+        "eyeSize": -80.93,
+        "eyeHeight": -44.41,
+        "eyeWidth": -21.93,
+        "eyeYAxis": -8.22,
+        "eyeXAxis": -97.32,
+        "eyeDepth": -67.77,
+        "eyeAngle": -8.72,
+        "noseSize": -1.13,
+        "noseHeight": 63.77,
+        "noseWidth": 5.16,
+        "noseLength": -16.82,
+        "nostrilHeight": -18.58,
+        "nostrilWidth": -9.71,
+        "noseDepth": -23.64,
+        "noseAngle": 0.63,
+        "cheeksSize": -24.11,
+        "cheeksXAxis": 26.74,
+        "cheeksYAxis": -23.21,
+        "cheeksDepth": -70.31,
+        "mouthHeight": 16.32,
+        "mouthThickness": 0.74,
+        "mouthWidth": -43.22,
+        "mouthDepth": -3.56,
+        "mouthUpperLip": -8.89,
+        "mouthLowerLip": 12.75,
+        "mouthAngle": -19.53,
+        "jawHeight": -30.48,
+        "jawWidth": 58.49,
+        "jawDepth": 35.72,
+        "jawOutline": 15.88,
+        "jawUpperLine": -25.14,
+        "jawThickness": 40.88,
+        "earsSize": -100.0,
+        "earsAngle1": -67.58,
+        "earsAngle2": -60.62,
+        "earsAngle3": 56.96
+      }
+    },
+    "2010_Jeff": {
+      "split": "training",
+      "baseline": {
+        "openingError": 2.0895,
+        "regions": {
+          "shoulders": {
+            "mean": 24.2617,
+            "p95": 50.8241,
+            "maximum": 63.552
+          },
+          "chest": {
+            "mean": 23.2163,
+            "p95": 35.8713,
+            "maximum": 55.8422
+          },
+          "waist": {
+            "mean": 37.5886,
+            "p95": 54.8749,
+            "maximum": 65.7943
+          },
+          "hips": {
+            "mean": 31.8756,
+            "p95": 56.4336,
+            "maximum": 60.6604
+          },
+          "legs": {
+            "mean": 17.5736,
+            "p95": 30.343,
+            "maximum": 43.9232
+          },
+          "eyelids": {
+            "mean": 6.2819,
+            "p95": 8.0835,
+            "maximum": 8.5574
+          },
+          "jaw": {
+            "mean": 4.0086,
+            "p95": 7.2945,
+            "maximum": 10.6399
+          }
+        },
+        "alignZ": 55.21181,
+        "head": {
+          "mean": 6.396,
+          "p95": 20.6868,
+          "maximum": 29.1678
+        },
+        "face": {
+          "mean": 3.6819,
+          "p95": 9.4832,
+          "maximum": 18.0363
+        },
+        "body": {
+          "mean": 18.7298,
+          "p95": 40.4595,
+          "maximum": 65.7943
+        },
+        "crownError": -4.4768,
+        "spanError": 1.526,
+        "flips": 0,
+        "atLimit": 6
+      },
+      "calibrated": {
+        "openingError": 0.3344,
+        "regions": {
+          "shoulders": {
+            "mean": 6.1628,
+            "p95": 13.2075,
+            "maximum": 19.6229
+          },
+          "chest": {
+            "mean": 6.9757,
+            "p95": 15.6172,
+            "maximum": 26.8314
+          },
+          "waist": {
+            "mean": 9.8204,
+            "p95": 21.7095,
+            "maximum": 33.2536
+          },
+          "hips": {
+            "mean": 11.7043,
+            "p95": 24.1117,
+            "maximum": 34.3636
+          },
+          "legs": {
+            "mean": 5.2592,
+            "p95": 10.2064,
+            "maximum": 12.7796
+          },
+          "eyelids": {
+            "mean": 2.6477,
+            "p95": 4.1062,
+            "maximum": 4.6445
+          },
+          "jaw": {
+            "mean": 1.2839,
+            "p95": 2.5431,
+            "maximum": 6.0619
+          }
+        },
+        "alignZ": 64.82559,
+        "head": {
+          "mean": 2.3315,
+          "p95": 7.5551,
+          "maximum": 21.5535
+        },
+        "face": {
+          "mean": 1.2523,
+          "p95": 3.2117,
+          "maximum": 8.0276
+        },
+        "body": {
+          "mean": 5.0259,
+          "p95": 15.2941,
+          "maximum": 34.3636
+        },
+        "crownError": 3.0096,
+        "spanError": -0.117,
+        "flips": 0,
+        "atLimit": 10
+      },
+      "previous": {
+        "openingError": 0.8097,
+        "regions": {
+          "shoulders": {
+            "mean": 8.5938,
+            "p95": 21.3775,
+            "maximum": 29.9501
+          },
+          "chest": {
+            "mean": 11.82,
+            "p95": 22.866,
+            "maximum": 33.2555
+          },
+          "waist": {
+            "mean": 11.2534,
+            "p95": 25.0624,
+            "maximum": 36.2687
+          },
+          "hips": {
+            "mean": 11.6487,
+            "p95": 23.5476,
+            "maximum": 34.0168
+          },
+          "legs": {
+            "mean": 5.0065,
+            "p95": 10.1253,
+            "maximum": 12.6694
+          },
+          "eyelids": {
+            "mean": 3.6458,
+            "p95": 5.57,
+            "maximum": 6.0734
+          },
+          "jaw": {
+            "mean": 1.6929,
+            "p95": 3.14,
+            "maximum": 6.0059
+          }
+        },
+        "alignZ": 64.05316,
+        "head": {
+          "mean": 2.5145,
+          "p95": 7.6505,
+          "maximum": 21.4491
+        },
+        "face": {
+          "mean": 1.4635,
+          "p95": 3.6473,
+          "maximum": 7.5581
+        },
+        "body": {
+          "mean": 5.4557,
+          "p95": 17.1321,
+          "maximum": 36.2687
+        },
+        "crownError": 2.7576,
+        "spanError": 0.0007,
+        "flips": 0,
+        "atLimit": 2
+      },
+      "previousSliders": {
+        "height": 87.14,
+        "neckHeight": -40.68,
+        "neckWidth": 2.61,
+        "neckDepth": -57.27,
+        "chestHeight": -59.55,
+        "chestWidth": 3.1,
+        "chestDepth": -2.34,
+        "shouldersHeight": 31.5,
+        "shouldersWidth": -33.0,
+        "shouldersDepth": 36.81,
+        "abdomenHeight": 78.49,
+        "abdomenWidth": 44.76,
+        "abdomenDepth": -32.27,
+        "waistWidth": 34.23,
+        "waistDepth": 99.99,
+        "armsHeight": 5.09,
+        "armsWidth": -1.48,
+        "armsDepth": -10.59,
+        "handsHeight": -2.51,
+        "handsWidth": -54.07,
+        "handsDepth": -14.13,
+        "legsHeight": -56.81,
+        "legsWidth": -28.49,
+        "legsDepth": -77.86,
+        "feetHeight": -100.0,
+        "feetWidth": -94.21,
+        "feetDepth": -52.37,
+        "headHeight": 99.91,
+        "headWidth": 100.0,
+        "headDepth": 99.9,
+        "foreheadSize": 6.26,
+        "foreheadHeight": -37.35,
+        "foreheadWidth": -18.13,
+        "foreheadDepth": -5.52,
+        "faceSize": 0.0,
+        "faceHeight": -10.31,
+        "faceWidth": 16.52,
+        "faceDepth": 38.86,
+        "eyeSize": -81.92,
+        "eyeHeight": -20.33,
+        "eyeWidth": -25.0,
+        "eyeYAxis": -18.12,
+        "eyeXAxis": -1.28,
+        "eyeDepth": -98.55,
+        "eyeAngle": -16.6,
+        "noseSize": -51.82,
+        "noseHeight": 8.89,
+        "noseWidth": -31.17,
+        "noseLength": -31.71,
+        "nostrilHeight": -39.43,
+        "nostrilWidth": -12.49,
+        "noseDepth": 0.0,
+        "noseAngle": -0.73,
+        "cheeksSize": -88.53,
+        "cheeksXAxis": 0.0,
+        "cheeksYAxis": -59.98,
+        "cheeksDepth": -57.05,
+        "mouthHeight": 0.0,
+        "mouthThickness": -23.07,
+        "mouthWidth": -24.28,
+        "mouthDepth": -53.51,
+        "mouthUpperLip": 14.28,
+        "mouthLowerLip": -50.27,
+        "mouthAngle": -1.89,
+        "jawHeight": 12.49,
+        "jawWidth": 13.61,
+        "jawDepth": 2.2,
+        "jawOutline": 32.65,
+        "jawUpperLine": 1.42,
+        "jawThickness": 4.9,
+        "earsSize": 99.99,
+        "earsAngle1": 0.0,
+        "earsAngle2": -99.85,
+        "earsAngle3": 0.26
+      },
+      "baselineSliders": {
+        "height": 18.58,
+        "neckHeight": -2.11,
+        "neckWidth": 10.92,
+        "neckDepth": 100.0,
+        "chestHeight": 25.49,
+        "chestWidth": 13.41,
+        "chestDepth": 3.25,
+        "shouldersHeight": 36.82,
+        "shouldersWidth": -14.95,
+        "shouldersDepth": 35.25,
+        "abdomenHeight": 97.39,
+        "abdomenWidth": 33.84,
+        "abdomenDepth": 0.0,
+        "waistWidth": 33.66,
+        "waistDepth": 94.16,
+        "armsHeight": 24.77,
+        "armsWidth": 19.2,
+        "armsDepth": -23.71,
+        "handsHeight": 36.23,
+        "handsWidth": 8.27,
+        "handsDepth": -17.56,
+        "legsHeight": -12.69,
+        "legsWidth": 12.82,
+        "legsDepth": -39.07,
+        "feetHeight": -17.28,
+        "feetWidth": -1.32,
+        "feetDepth": 9.88,
+        "headHeight": 89.45,
+        "headWidth": 100.0,
+        "headDepth": 73.8,
+        "foreheadSize": 4.52,
+        "foreheadHeight": -0.97,
+        "foreheadWidth": -45.82,
+        "foreheadDepth": -30.16,
+        "faceSize": -49.28,
+        "faceHeight": -3.33,
+        "faceWidth": 45.98,
+        "faceDepth": 25.03,
+        "eyeSize": -100.0,
+        "eyeHeight": -38.05,
+        "eyeWidth": -9.64,
+        "eyeYAxis": 23.59,
+        "eyeXAxis": -7.26,
+        "eyeDepth": -100.0,
+        "eyeAngle": -30.71,
+        "noseSize": -70.38,
+        "noseHeight": 51.36,
+        "noseWidth": -37.02,
+        "noseLength": -11.52,
+        "nostrilHeight": -46.45,
+        "nostrilWidth": -19.97,
+        "noseDepth": 60.1,
+        "noseAngle": -1.62,
+        "cheeksSize": -50.0,
+        "cheeksXAxis": 3.6,
+        "cheeksYAxis": -56.48,
+        "cheeksDepth": -77.24,
+        "mouthHeight": -19.83,
+        "mouthThickness": -53.71,
+        "mouthWidth": -46.36,
+        "mouthDepth": -0.57,
+        "mouthUpperLip": 25.4,
+        "mouthLowerLip": -70.01,
+        "mouthAngle": 8.72,
+        "jawHeight": 27.94,
+        "jawWidth": 28.41,
+        "jawDepth": -15.56,
+        "jawOutline": 41.7,
+        "jawUpperLine": -19.46,
+        "jawThickness": -16.93,
+        "earsSize": 100.0,
+        "earsAngle1": -18.95,
+        "earsAngle2": -100.0,
+        "earsAngle3": -46.36
+      }
+    },
+    "2010_Hornswoggle": {
+      "split": "training",
+      "baseline": {
+        "openingError": 0.6687,
+        "regions": {
+          "shoulders": {
+            "mean": 16.5529,
+            "p95": 25.8065,
+            "maximum": 30.8397
+          },
+          "chest": {
+            "mean": 25.0497,
+            "p95": 44.0763,
+            "maximum": 49.6381
+          },
+          "waist": {
+            "mean": 28.4014,
+            "p95": 46.439,
+            "maximum": 50.3406
+          },
+          "hips": {
+            "mean": 28.752,
+            "p95": 42.3662,
+            "maximum": 44.3348
+          },
+          "legs": {
+            "mean": 27.3158,
+            "p95": 44.2546,
+            "maximum": 47.0788
+          },
+          "eyelids": {
+            "mean": 1.7064,
+            "p95": 3.0858,
+            "maximum": 3.5793
+          },
+          "jaw": {
+            "mean": 2.8647,
+            "p95": 6.5906,
+            "maximum": 14.6345
+          }
+        },
+        "alignZ": 34.51294,
+        "head": {
+          "mean": 2.8533,
+          "p95": 6.996,
+          "maximum": 24.3432
+        },
+        "face": {
+          "mean": 1.5855,
+          "p95": 3.9568,
+          "maximum": 11.5292
+        },
+        "body": {
+          "mean": 17.1473,
+          "p95": 40.3976,
+          "maximum": 50.3406
+        },
+        "crownError": -0.4523,
+        "spanError": 0.0914,
+        "flips": 0,
+        "atLimit": 6
+      },
+      "calibrated": {
+        "openingError": 0.2462,
+        "regions": {
+          "shoulders": {
+            "mean": 3.629,
+            "p95": 8.356,
+            "maximum": 14.6319
+          },
+          "chest": {
+            "mean": 5.0386,
+            "p95": 13.5025,
+            "maximum": 21.3975
+          },
+          "waist": {
+            "mean": 9.9248,
+            "p95": 25.5537,
+            "maximum": 30.6047
+          },
+          "hips": {
+            "mean": 11.3356,
+            "p95": 23.315,
+            "maximum": 27.8138
+          },
+          "legs": {
+            "mean": 4.631,
+            "p95": 11.6308,
+            "maximum": 14.64
+          },
+          "eyelids": {
+            "mean": 1.2762,
+            "p95": 2.8136,
+            "maximum": 3.3573
+          },
+          "jaw": {
+            "mean": 0.6025,
+            "p95": 1.1587,
+            "maximum": 2.6173
+          }
+        },
+        "alignZ": 37.3811,
+        "head": {
+          "mean": 0.9222,
+          "p95": 2.7433,
+          "maximum": 8.617
+        },
+        "face": {
+          "mean": 0.6799,
+          "p95": 1.901,
+          "maximum": 5.5648
+        },
+        "body": {
+          "mean": 3.6686,
+          "p95": 12.3407,
+          "maximum": 30.6047
+        },
+        "crownError": -0.7224,
+        "spanError": 0.2918,
+        "flips": 0,
+        "atLimit": 6
+      },
+      "previous": {
+        "openingError": 0.7057,
+        "regions": {
+          "shoulders": {
+            "mean": 5.723,
+            "p95": 12.017,
+            "maximum": 17.3863
+          },
+          "chest": {
+            "mean": 13.8254,
+            "p95": 27.6373,
+            "maximum": 33.5686
+          },
+          "waist": {
+            "mean": 11.5571,
+            "p95": 31.9722,
+            "maximum": 35.9328
+          },
+          "hips": {
+            "mean": 11.374,
+            "p95": 23.6712,
+            "maximum": 27.7589
+          },
+          "legs": {
+            "mean": 4.8959,
+            "p95": 11.7879,
+            "maximum": 14.6753
+          },
+          "eyelids": {
+            "mean": 2.3876,
+            "p95": 4.5388,
+            "maximum": 4.8585
+          },
+          "jaw": {
+            "mean": 0.766,
+            "p95": 1.5358,
+            "maximum": 3.3078
+          }
+        },
+        "alignZ": 36.49339,
+        "head": {
+          "mean": 0.9817,
+          "p95": 2.7405,
+          "maximum": 8.1432
+        },
+        "face": {
+          "mean": 0.7181,
+          "p95": 2.1953,
+          "maximum": 7.4638
+        },
+        "body": {
+          "mean": 4.3948,
+          "p95": 15.2925,
+          "maximum": 35.9328
+        },
+        "crownError": -0.7839,
+        "spanError": 0.2463,
+        "flips": 0,
+        "atLimit": 5
+      },
+      "previousSliders": {
+        "height": -99.94,
+        "neckHeight": 98.57,
+        "neckWidth": 32.86,
+        "neckDepth": 0.0,
+        "chestHeight": 100.0,
+        "chestWidth": 11.0,
+        "chestDepth": 62.16,
+        "shouldersHeight": 38.76,
+        "shouldersWidth": 22.4,
+        "shouldersDepth": 38.78,
+        "abdomenHeight": 100.0,
+        "abdomenWidth": 100.0,
+        "abdomenDepth": 22.31,
+        "waistWidth": 66.89,
+        "waistDepth": 100.0,
+        "armsHeight": -37.33,
+        "armsWidth": -35.34,
+        "armsDepth": 8.96,
+        "handsHeight": -67.25,
+        "handsWidth": 70.46,
+        "handsDepth": 10.16,
+        "legsHeight": -94.06,
+        "legsWidth": 55.05,
+        "legsDepth": 12.39,
+        "feetHeight": -66.61,
+        "feetWidth": 65.04,
+        "feetDepth": 100.0,
+        "headHeight": 41.55,
+        "headWidth": 2.82,
+        "headDepth": -23.16,
+        "foreheadSize": 0.0,
+        "foreheadHeight": 25.73,
+        "foreheadWidth": 51.45,
+        "foreheadDepth": 40.51,
+        "faceSize": 12.45,
+        "faceHeight": 49.89,
+        "faceWidth": 56.13,
+        "faceDepth": 23.37,
+        "eyeSize": -15.0,
+        "eyeHeight": 7.6,
+        "eyeWidth": 21.2,
+        "eyeYAxis": -60.73,
+        "eyeXAxis": 7.44,
+        "eyeDepth": 33.42,
+        "eyeAngle": -13.46,
+        "noseSize": -15.06,
+        "noseHeight": -41.19,
+        "noseWidth": 1.09,
+        "noseLength": -29.93,
+        "nostrilHeight": 1.75,
+        "nostrilWidth": -6.14,
+        "noseDepth": -1.29,
+        "noseAngle": 2.38,
+        "cheeksSize": -27.82,
+        "cheeksXAxis": 0.0,
+        "cheeksYAxis": -35.1,
+        "cheeksDepth": 16.2,
+        "mouthHeight": 2.62,
+        "mouthThickness": -6.13,
+        "mouthWidth": -42.96,
+        "mouthDepth": -19.9,
+        "mouthUpperLip": -1.63,
+        "mouthLowerLip": -0.09,
+        "mouthAngle": 6.11,
+        "jawHeight": -6.37,
+        "jawWidth": 18.08,
+        "jawDepth": 31.72,
+        "jawOutline": 35.25,
+        "jawUpperLine": 8.72,
+        "jawThickness": 6.82,
+        "earsSize": -11.02,
+        "earsAngle1": -4.79,
+        "earsAngle2": -17.76,
+        "earsAngle3": -1.9
+      },
+      "baselineSliders": {
+        "height": -95.71,
+        "neckHeight": 100.0,
+        "neckWidth": 32.31,
+        "neckDepth": 82.95,
+        "chestHeight": 100.0,
+        "chestWidth": 16.94,
+        "chestDepth": 47.99,
+        "shouldersHeight": 37.82,
+        "shouldersWidth": 11.08,
+        "shouldersDepth": 38.93,
+        "abdomenHeight": 100.0,
+        "abdomenWidth": 97.04,
+        "abdomenDepth": 9.99,
+        "waistWidth": 43.79,
+        "waistDepth": 70.27,
+        "armsHeight": -37.63,
+        "armsWidth": -58.44,
+        "armsDepth": -5.74,
+        "handsHeight": -74.55,
+        "handsWidth": 100.0,
+        "handsDepth": 10.05,
+        "legsHeight": -100.0,
+        "legsWidth": 38.03,
+        "legsDepth": 1.22,
+        "feetHeight": -74.72,
+        "feetWidth": 55.78,
+        "feetDepth": 100.0,
+        "headHeight": 79.37,
+        "headWidth": 17.59,
+        "headDepth": 10.14,
+        "foreheadSize": 13.72,
+        "foreheadHeight": 0.23,
+        "foreheadWidth": 21.25,
+        "foreheadDepth": -31.98,
+        "faceSize": -7.13,
+        "faceHeight": -10.26,
+        "faceWidth": 27.46,
+        "faceDepth": -16.73,
+        "eyeSize": -19.2,
+        "eyeHeight": 0.95,
+        "eyeWidth": 30.92,
+        "eyeYAxis": -5.74,
+        "eyeXAxis": 6.34,
+        "eyeDepth": -61.1,
+        "eyeAngle": -18.62,
+        "noseSize": -15.51,
+        "noseHeight": 1.35,
+        "noseWidth": 19.58,
+        "noseLength": -48.26,
+        "nostrilHeight": -2.67,
+        "nostrilWidth": -4.81,
+        "noseDepth": -9.99,
+        "noseAngle": 0.14,
+        "cheeksSize": -8.91,
+        "cheeksXAxis": 7.95,
+        "cheeksYAxis": 14.88,
+        "cheeksDepth": -23.51,
+        "mouthHeight": 26.67,
+        "mouthThickness": -21.74,
+        "mouthWidth": -59.91,
+        "mouthDepth": -16.78,
+        "mouthUpperLip": -2.92,
+        "mouthLowerLip": -21.86,
+        "mouthAngle": 15.6,
+        "jawHeight": 8.84,
+        "jawWidth": 39.94,
+        "jawDepth": -27.97,
+        "jawOutline": -4.66,
+        "jawUpperLine": 10.61,
+        "jawThickness": -45.19,
+        "earsSize": 44.91,
+        "earsAngle1": -22.16,
+        "earsAngle2": -58.74,
+        "earsAngle3": 17.13
+      }
+    },
+    "2010_Bigshow": {
+      "split": "training",
+      "baseline": {
+        "openingError": 0.6986,
+        "regions": {
+          "shoulders": {
+            "mean": 28.1157,
+            "p95": 49.2719,
+            "maximum": 53.8261
+          },
+          "chest": {
+            "mean": 39.6574,
+            "p95": 74.5437,
+            "maximum": 96.6864
+          },
+          "waist": {
+            "mean": 52.0557,
+            "p95": 99.4593,
+            "maximum": 102.5226
+          },
+          "hips": {
+            "mean": 45.9199,
+            "p95": 73.6834,
+            "maximum": 76.6088
+          },
+          "legs": {
+            "mean": 15.9663,
+            "p95": 21.1843,
+            "maximum": 58.3257
+          },
+          "eyelids": {
+            "mean": 2.3204,
+            "p95": 3.8291,
+            "maximum": 4.006
+          },
+          "jaw": {
+            "mean": 5.5616,
+            "p95": 13.8488,
+            "maximum": 14.9504
+          }
+        },
+        "alignZ": 45.95865,
+        "head": {
+          "mean": 5.2075,
+          "p95": 13.3107,
+          "maximum": 37.1793
+        },
+        "face": {
+          "mean": 2.7859,
+          "p95": 7.8983,
+          "maximum": 11.1084
+        },
+        "body": {
+          "mean": 18.2987,
+          "p95": 56.8079,
+          "maximum": 102.5226
+        },
+        "crownError": 11.1025,
+        "spanError": 1.3872,
+        "flips": 0,
+        "atLimit": 6
+      },
+      "calibrated": {
+        "openingError": 0.39,
+        "regions": {
+          "shoulders": {
+            "mean": 5.2062,
+            "p95": 11.5211,
+            "maximum": 19.1825
+          },
+          "chest": {
+            "mean": 6.5798,
+            "p95": 17.3914,
+            "maximum": 40.9957
+          },
+          "waist": {
+            "mean": 15.4997,
+            "p95": 42.5738,
+            "maximum": 48.8836
+          },
+          "hips": {
+            "mean": 14.739,
+            "p95": 24.8678,
+            "maximum": 30.2171
+          },
+          "legs": {
+            "mean": 6.2765,
+            "p95": 13.4715,
+            "maximum": 20.9976
+          },
+          "eyelids": {
+            "mean": 1.1751,
+            "p95": 2.6642,
+            "maximum": 3.1027
+          },
+          "jaw": {
+            "mean": 1.9224,
+            "p95": 5.1941,
+            "maximum": 8.7083
+          }
+        },
+        "alignZ": 50.13262,
+        "head": {
+          "mean": 2.1359,
+          "p95": 6.1394,
+          "maximum": 14.1175
+        },
+        "face": {
+          "mean": 1.3764,
+          "p95": 3.1486,
+          "maximum": 4.8902
+        },
+        "body": {
+          "mean": 4.5378,
+          "p95": 15.4595,
+          "maximum": 48.8836
+        },
+        "crownError": -0.2753,
+        "spanError": 0.5187,
+        "flips": 0,
+        "atLimit": 6
+      },
+      "previous": {
+        "openingError": 1.0268,
+        "regions": {
+          "shoulders": {
+            "mean": 8.9102,
+            "p95": 21.5492,
+            "maximum": 26.3388
+          },
+          "chest": {
+            "mean": 16.4663,
+            "p95": 35.7814,
+            "maximum": 53.9192
+          },
+          "waist": {
+            "mean": 17.7151,
+            "p95": 48.4212,
+            "maximum": 55.7294
+          },
+          "hips": {
+            "mean": 14.6426,
+            "p95": 24.7459,
+            "maximum": 29.8651
+          },
+          "legs": {
+            "mean": 6.3421,
+            "p95": 13.4911,
+            "maximum": 20.7409
+          },
+          "eyelids": {
+            "mean": 1.4786,
+            "p95": 2.9333,
+            "maximum": 3.2271
+          },
+          "jaw": {
+            "mean": 3.1511,
+            "p95": 8.2459,
+            "maximum": 10.1611
+          }
+        },
+        "alignZ": 49.98214,
+        "head": {
+          "mean": 2.5198,
+          "p95": 6.6532,
+          "maximum": 14.0045
+        },
+        "face": {
+          "mean": 1.7083,
+          "p95": 3.592,
+          "maximum": 7.8616
+        },
+        "body": {
+          "mean": 5.3862,
+          "p95": 19.1158,
+          "maximum": 55.7294
+        },
+        "crownError": 0.4866,
+        "spanError": 0.273,
+        "flips": 0,
+        "atLimit": 4
+      },
+      "previousSliders": {
+        "height": -21.89,
+        "neckHeight": 63.53,
+        "neckWidth": 46.43,
+        "neckDepth": 100.0,
+        "chestHeight": 51.11,
+        "chestWidth": 39.81,
+        "chestDepth": 99.81,
+        "shouldersHeight": 58.65,
+        "shouldersWidth": 58.37,
+        "shouldersDepth": 75.16,
+        "abdomenHeight": 90.87,
+        "abdomenWidth": 100.0,
+        "abdomenDepth": 44.46,
+        "waistWidth": 100.0,
+        "waistDepth": 100.0,
+        "armsHeight": 14.52,
+        "armsWidth": -22.95,
+        "armsDepth": 25.54,
+        "handsHeight": -27.09,
+        "handsWidth": 54.01,
+        "handsDepth": 9.87,
+        "legsHeight": 43.67,
+        "legsWidth": 79.83,
+        "legsDepth": 64.66,
+        "feetHeight": 33.77,
+        "feetWidth": 46.53,
+        "feetDepth": 37.0,
+        "headHeight": 32.39,
+        "headWidth": 75.92,
+        "headDepth": -69.56,
+        "foreheadSize": 76.34,
+        "foreheadHeight": -64.28,
+        "foreheadWidth": -64.29,
+        "foreheadDepth": 57.11,
+        "faceSize": 0.0,
+        "faceHeight": 96.78,
+        "faceWidth": 0.0,
+        "faceDepth": 83.86,
+        "eyeSize": 0.0,
+        "eyeHeight": 20.3,
+        "eyeWidth": -54.21,
+        "eyeYAxis": 85.35,
+        "eyeXAxis": -75.11,
+        "eyeDepth": 92.76,
+        "eyeAngle": 0.0,
+        "noseSize": 0.0,
+        "noseHeight": 0.0,
+        "noseWidth": -27.39,
+        "noseLength": 0.0,
+        "nostrilHeight": -25.52,
+        "nostrilWidth": 0.0,
+        "noseDepth": -0.38,
+        "noseAngle": 0.0,
+        "cheeksSize": 35.61,
+        "cheeksXAxis": -41.6,
+        "cheeksYAxis": -44.52,
+        "cheeksDepth": 11.92,
+        "mouthHeight": 0.0,
+        "mouthThickness": 23.52,
+        "mouthWidth": 0.0,
+        "mouthDepth": -10.45,
+        "mouthUpperLip": -41.12,
+        "mouthLowerLip": 20.04,
+        "mouthAngle": 0.0,
+        "jawHeight": 83.77,
+        "jawWidth": -32.25,
+        "jawDepth": 90.82,
+        "jawOutline": 98.81,
+        "jawUpperLine": 23.45,
+        "jawThickness": 10.01,
+        "earsSize": 27.48,
+        "earsAngle1": 10.35,
+        "earsAngle2": 46.61,
+        "earsAngle3": 0.15
+      },
+      "baselineSliders": {
+        "height": 6.4,
+        "neckHeight": 18.91,
+        "neckWidth": 52.93,
+        "neckDepth": 19.49,
+        "chestHeight": 31.29,
+        "chestWidth": 46.91,
+        "chestDepth": 82.65,
+        "shouldersHeight": 27.33,
+        "shouldersWidth": 29.57,
+        "shouldersDepth": 68.19,
+        "abdomenHeight": 96.82,
+        "abdomenWidth": 100.0,
+        "abdomenDepth": 16.53,
+        "waistWidth": 60.15,
+        "waistDepth": 100.0,
+        "armsHeight": -1.35,
+        "armsWidth": -35.21,
+        "armsDepth": 3.46,
+        "handsHeight": -54.95,
+        "handsWidth": 100.0,
+        "handsDepth": 16.39,
+        "legsHeight": -6.81,
+        "legsWidth": 32.57,
+        "legsDepth": 15.23,
+        "feetHeight": -1.91,
+        "feetWidth": -7.1,
+        "feetDepth": 21.63,
+        "headHeight": 69.49,
+        "headWidth": 69.05,
+        "headDepth": -15.71,
+        "foreheadSize": 27.24,
+        "foreheadHeight": -77.54,
+        "foreheadWidth": -41.5,
+        "foreheadDepth": 53.79,
+        "faceSize": -2.36,
+        "faceHeight": 100.0,
+        "faceWidth": 30.77,
+        "faceDepth": 44.99,
+        "eyeSize": -24.81,
+        "eyeHeight": 32.81,
+        "eyeWidth": -49.01,
+        "eyeYAxis": 76.72,
+        "eyeXAxis": -67.36,
+        "eyeDepth": 100.0,
+        "eyeAngle": 8.26,
+        "noseSize": -17.65,
+        "noseHeight": -6.73,
+        "noseWidth": -2.0,
+        "noseLength": -84.56,
+        "nostrilHeight": -64.26,
+        "nostrilWidth": -11.81,
+        "noseDepth": 29.84,
+        "noseAngle": -46.2,
+        "cheeksSize": -0.47,
+        "cheeksXAxis": -29.81,
+        "cheeksYAxis": -14.2,
+        "cheeksDepth": 39.07,
+        "mouthHeight": 20.87,
+        "mouthThickness": -7.7,
+        "mouthWidth": 7.28,
+        "mouthDepth": 10.13,
+        "mouthUpperLip": -10.5,
+        "mouthLowerLip": -0.15,
+        "mouthAngle": 9.94,
+        "jawHeight": 68.13,
+        "jawWidth": -7.54,
+        "jawDepth": 64.15,
+        "jawOutline": 51.2,
+        "jawUpperLine": 20.56,
+        "jawThickness": -9.08,
+        "earsSize": 13.78,
+        "earsAngle1": 48.44,
+        "earsAngle2": 100.0,
+        "earsAngle3": 0.0
+      }
+    },
+    "2010_HHH": {
+      "split": "training",
+      "baseline": {
+        "openingError": 0.8862,
+        "regions": {
+          "shoulders": {
+            "mean": 18.5822,
+            "p95": 31.1459,
+            "maximum": 41.5327
+          },
+          "chest": {
+            "mean": 24.0497,
+            "p95": 37.9834,
+            "maximum": 47.3753
+          },
+          "waist": {
+            "mean": 39.6147,
+            "p95": 67.7364,
+            "maximum": 73.1734
+          },
+          "hips": {
+            "mean": 31.1422,
+            "p95": 39.9535,
+            "maximum": 46.0944
+          },
+          "legs": {
+            "mean": 14.9524,
+            "p95": 22.3985,
+            "maximum": 32.418
+          },
+          "eyelids": {
+            "mean": 1.1973,
+            "p95": 1.7024,
+            "maximum": 1.9058
+          },
+          "jaw": {
+            "mean": 5.2807,
+            "p95": 13.4451,
+            "maximum": 14.8018
+          }
+        },
+        "alignZ": 46.43205,
+        "head": {
+          "mean": 3.8718,
+          "p95": 10.4851,
+          "maximum": 27.508
+        },
+        "face": {
+          "mean": 2.0979,
+          "p95": 5.4586,
+          "maximum": 12.932
+        },
+        "body": {
+          "mean": 12.5194,
+          "p95": 37.5233,
+          "maximum": 73.1734
+        },
+        "crownError": 5.5525,
+        "spanError": 1.2591,
+        "flips": 0,
+        "atLimit": 3
+      },
+      "calibrated": {
+        "openingError": 0.2926,
+        "regions": {
+          "shoulders": {
+            "mean": 4.9947,
+            "p95": 10.2601,
+            "maximum": 12.2417
+          },
+          "chest": {
+            "mean": 6.7734,
+            "p95": 11.8959,
+            "maximum": 17.5462
+          },
+          "waist": {
+            "mean": 14.8699,
+            "p95": 33.6516,
+            "maximum": 40.8505
+          },
+          "hips": {
+            "mean": 12.6626,
+            "p95": 22.6974,
+            "maximum": 25.6949
+          },
+          "legs": {
+            "mean": 7.9642,
+            "p95": 15.6217,
+            "maximum": 23.2994
+          },
+          "eyelids": {
+            "mean": 1.0141,
+            "p95": 2.3727,
+            "maximum": 2.8393
+          },
+          "jaw": {
+            "mean": 1.6205,
+            "p95": 3.9877,
+            "maximum": 6.0992
+          }
+        },
+        "alignZ": 52.86624,
+        "head": {
+          "mean": 1.2112,
+          "p95": 3.1705,
+          "maximum": 9.133
+        },
+        "face": {
+          "mean": 0.9258,
+          "p95": 2.2552,
+          "maximum": 4.5705
+        },
+        "body": {
+          "mean": 4.6584,
+          "p95": 15.1764,
+          "maximum": 40.8505
+        },
+        "crownError": -0.1936,
+        "spanError": 0.0572,
+        "flips": 0,
+        "atLimit": 3
+      },
+      "previous": {
+        "openingError": 0.8493,
+        "regions": {
+          "shoulders": {
+            "mean": 8.001,
+            "p95": 14.5205,
+            "maximum": 16.4583
+          },
+          "chest": {
+            "mean": 11.7939,
+            "p95": 18.6254,
+            "maximum": 24.2595
+          },
+          "waist": {
+            "mean": 16.3106,
+            "p95": 35.2833,
+            "maximum": 41.4067
+          },
+          "hips": {
+            "mean": 12.937,
+            "p95": 23.4269,
+            "maximum": 26.9091
+          },
+          "legs": {
+            "mean": 8.1188,
+            "p95": 15.7817,
+            "maximum": 24.2972
+          },
+          "eyelids": {
+            "mean": 1.2575,
+            "p95": 3.0141,
+            "maximum": 3.3741
+          },
+          "jaw": {
+            "mean": 2.0376,
+            "p95": 6.0197,
+            "maximum": 8.1351
+          }
+        },
+        "alignZ": 53.03434,
+        "head": {
+          "mean": 1.3185,
+          "p95": 3.7615,
+          "maximum": 9.62
+        },
+        "face": {
+          "mean": 0.9847,
+          "p95": 2.3697,
+          "maximum": 7.8172
+        },
+        "body": {
+          "mean": 5.438,
+          "p95": 16.6199,
+          "maximum": 41.4067
+        },
+        "crownError": -0.2049,
+        "spanError": 0.2552,
+        "flips": 0,
+        "atLimit": 3
+      },
+      "previousSliders": {
+        "height": 3.7,
+        "neckHeight": 61.06,
+        "neckWidth": 11.43,
+        "neckDepth": 69.83,
+        "chestHeight": 47.31,
+        "chestWidth": -28.13,
+        "chestDepth": 15.32,
+        "shouldersHeight": 37.81,
+        "shouldersWidth": 59.42,
+        "shouldersDepth": 40.89,
+        "abdomenHeight": 63.01,
+        "abdomenWidth": 72.5,
+        "abdomenDepth": -88.11,
+        "waistWidth": 49.07,
+        "waistDepth": 100.0,
+        "armsHeight": 17.46,
+        "armsWidth": -47.49,
+        "armsDepth": 32.13,
+        "handsHeight": -22.15,
+        "handsWidth": 18.03,
+        "handsDepth": -48.96,
+        "legsHeight": -1.15,
+        "legsWidth": -31.64,
+        "legsDepth": -74.33,
+        "feetHeight": -12.38,
+        "feetWidth": -15.65,
+        "feetDepth": 12.16,
+        "headHeight": 24.21,
+        "headWidth": 19.98,
+        "headDepth": -92.34,
+        "foreheadSize": 0.0,
+        "foreheadHeight": -9.73,
+        "foreheadWidth": -40.59,
+        "foreheadDepth": 52.34,
+        "faceSize": 19.4,
+        "faceHeight": 97.74,
+        "faceWidth": 32.57,
+        "faceDepth": 100.0,
+        "eyeSize": 33.19,
+        "eyeHeight": 12.18,
+        "eyeWidth": 2.54,
+        "eyeYAxis": 0.0,
+        "eyeXAxis": 30.52,
+        "eyeDepth": 100.0,
+        "eyeAngle": 2.96,
+        "noseSize": 39.58,
+        "noseHeight": -47.35,
+        "noseWidth": -36.46,
+        "noseLength": -4.53,
+        "nostrilHeight": -11.55,
+        "nostrilWidth": -31.25,
+        "noseDepth": -7.23,
+        "noseAngle": 51.84,
+        "cheeksSize": 28.31,
+        "cheeksXAxis": -82.88,
+        "cheeksYAxis": -31.17,
+        "cheeksDepth": -38.86,
+        "mouthHeight": 27.41,
+        "mouthThickness": 5.65,
+        "mouthWidth": -7.01,
+        "mouthDepth": 5.63,
+        "mouthUpperLip": -28.43,
+        "mouthLowerLip": 24.5,
+        "mouthAngle": -1.69,
+        "jawHeight": 10.42,
+        "jawWidth": 15.56,
+        "jawDepth": 83.91,
+        "jawOutline": 51.36,
+        "jawUpperLine": -6.79,
+        "jawThickness": 21.51,
+        "earsSize": -9.44,
+        "earsAngle1": 6.01,
+        "earsAngle2": 5.93,
+        "earsAngle3": -3.07
+      },
+      "baselineSliders": {
+        "height": 2.65,
+        "neckHeight": 45.71,
+        "neckWidth": 27.13,
+        "neckDepth": -29.04,
+        "chestHeight": 39.16,
+        "chestWidth": 27.07,
+        "chestDepth": 0.0,
+        "shouldersHeight": 23.67,
+        "shouldersWidth": 18.1,
+        "shouldersDepth": 49.15,
+        "abdomenHeight": 94.45,
+        "abdomenWidth": 36.59,
+        "abdomenDepth": -21.9,
+        "waistWidth": 33.8,
+        "waistDepth": 44.62,
+        "armsHeight": 19.13,
+        "armsWidth": -49.43,
+        "armsDepth": 19.04,
+        "handsHeight": -22.22,
+        "handsWidth": 94.88,
+        "handsDepth": -45.6,
+        "legsHeight": -3.02,
+        "legsWidth": -1.8,
+        "legsDepth": -40.22,
+        "feetHeight": 2.84,
+        "feetWidth": -3.67,
+        "feetDepth": 22.02,
+        "headHeight": 59.29,
+        "headWidth": 16.77,
+        "headDepth": -25.79,
+        "foreheadSize": -9.11,
+        "foreheadHeight": -47.97,
+        "foreheadWidth": -50.77,
+        "foreheadDepth": 24.92,
+        "faceSize": -63.14,
+        "faceHeight": 100.0,
+        "faceWidth": 44.21,
+        "faceDepth": 81.2,
+        "eyeSize": 35.84,
+        "eyeHeight": 5.58,
+        "eyeWidth": 32.17,
+        "eyeYAxis": 30.75,
+        "eyeXAxis": 57.11,
+        "eyeDepth": 100.0,
+        "eyeAngle": 13.5,
+        "noseSize": 44.95,
+        "noseHeight": -22.88,
+        "noseWidth": -16.75,
+        "noseLength": -57.91,
+        "nostrilHeight": -31.18,
+        "nostrilWidth": -26.34,
+        "noseDepth": 36.58,
+        "noseAngle": 10.02,
+        "cheeksSize": -14.86,
+        "cheeksXAxis": -7.34,
+        "cheeksYAxis": -7.57,
+        "cheeksDepth": -11.56,
+        "mouthHeight": 36.61,
+        "mouthThickness": -10.46,
+        "mouthWidth": -3.83,
+        "mouthDepth": 15.7,
+        "mouthUpperLip": -20.47,
+        "mouthLowerLip": 5.59,
+        "mouthAngle": 5.32,
+        "jawHeight": 17.94,
+        "jawWidth": 19.69,
+        "jawDepth": 63.06,
+        "jawOutline": 19.79,
+        "jawUpperLine": 8.35,
+        "jawThickness": 11.65,
+        "earsSize": -26.73,
+        "earsAngle1": 35.23,
+        "earsAngle2": 100.0,
+        "earsAngle3": 0.0
+      }
+    },
+    "2010_Shawn": {
+      "split": "holdout",
+      "baseline": {
+        "openingError": 0.5456,
+        "regions": {
+          "shoulders": {
+            "mean": 17.3984,
+            "p95": 27.9418,
+            "maximum": 36.4287
+          },
+          "chest": {
+            "mean": 22.9966,
+            "p95": 38.0141,
+            "maximum": 48.4848
+          },
+          "waist": {
+            "mean": 31.928,
+            "p95": 56.574,
+            "maximum": 60.2725
+          },
+          "hips": {
+            "mean": 22.9235,
+            "p95": 31.7979,
+            "maximum": 32.6486
+          },
+          "legs": {
+            "mean": 16.6261,
+            "p95": 28.124,
+            "maximum": 30.0987
+          },
+          "eyelids": {
+            "mean": 1.8695,
+            "p95": 2.7539,
+            "maximum": 2.9978
+          },
+          "jaw": {
+            "mean": 3.0398,
+            "p95": 8.786,
+            "maximum": 10.0862
+          }
+        },
+        "alignZ": 45.676,
+        "head": {
+          "mean": 3.0169,
+          "p95": 8.0804,
+          "maximum": 25.716
+        },
+        "face": {
+          "mean": 1.6861,
+          "p95": 4.7205,
+          "maximum": 10.3372
+        },
+        "body": {
+          "mean": 12.1751,
+          "p95": 31.8861,
+          "maximum": 60.2725
+        },
+        "crownError": 0.9759,
+        "spanError": 1.3247,
+        "flips": 0,
+        "atLimit": 3
+      },
+      "calibrated": {
+        "openingError": 0.3202,
+        "regions": {
+          "shoulders": {
+            "mean": 8.9222,
+            "p95": 14.4271,
+            "maximum": 17.7242
+          },
+          "chest": {
+            "mean": 8.9364,
+            "p95": 14.9506,
+            "maximum": 20.6974
+          },
+          "waist": {
+            "mean": 8.6395,
+            "p95": 23.4816,
+            "maximum": 31.2115
+          },
+          "hips": {
+            "mean": 8.2026,
+            "p95": 13.8432,
+            "maximum": 18.2895
+          },
+          "legs": {
+            "mean": 7.6849,
+            "p95": 13.3317,
+            "maximum": 16.3153
+          },
+          "eyelids": {
+            "mean": 1.2123,
+            "p95": 2.3203,
+            "maximum": 2.7866
+          },
+          "jaw": {
+            "mean": 1.1687,
+            "p95": 2.5407,
+            "maximum": 4.14
+          }
+        },
+        "alignZ": 51.65143,
+        "head": {
+          "mean": 1.3345,
+          "p95": 3.5136,
+          "maximum": 8.9908
+        },
+        "face": {
+          "mean": 0.9676,
+          "p95": 2.2702,
+          "maximum": 4.3178
+        },
+        "body": {
+          "mean": 5.0025,
+          "p95": 12.4648,
+          "maximum": 31.2115
+        },
+        "crownError": -0.7327,
+        "spanError": -0.9132,
+        "flips": 0,
+        "atLimit": 1
+      },
+      "previous": {
+        "openingError": 0.6654,
+        "regions": {
+          "shoulders": {
+            "mean": 9.5435,
+            "p95": 17.6722,
+            "maximum": 20.7949
+          },
+          "chest": {
+            "mean": 11.3191,
+            "p95": 21.1435,
+            "maximum": 26.5028
+          },
+          "waist": {
+            "mean": 9.3602,
+            "p95": 24.9502,
+            "maximum": 32.2818
+          },
+          "hips": {
+            "mean": 7.9111,
+            "p95": 13.0946,
+            "maximum": 18.6453
+          },
+          "legs": {
+            "mean": 7.5511,
+            "p95": 13.0975,
+            "maximum": 16.5721
+          },
+          "eyelids": {
+            "mean": 1.7613,
+            "p95": 3.6853,
+            "maximum": 3.9624
+          },
+          "jaw": {
+            "mean": 1.3888,
+            "p95": 3.5101,
+            "maximum": 4.9926
+          }
+        },
+        "alignZ": 51.52876,
+        "head": {
+          "mean": 1.3883,
+          "p95": 3.6844,
+          "maximum": 8.9003
+        },
+        "face": {
+          "mean": 0.9862,
+          "p95": 2.5015,
+          "maximum": 6.7502
+        },
+        "body": {
+          "mean": 5.078,
+          "p95": 13.5827,
+          "maximum": 32.2818
+        },
+        "crownError": -0.9282,
+        "spanError": -0.9069,
+        "flips": 0,
+        "atLimit": 2
+      },
+      "previousSliders": {
+        "height": -17.9,
+        "neckHeight": 100.0,
+        "neckWidth": 0.0,
+        "neckDepth": 62.96,
+        "chestHeight": 44.73,
+        "chestWidth": -22.18,
+        "chestDepth": 39.96,
+        "shouldersHeight": 43.04,
+        "shouldersWidth": 32.59,
+        "shouldersDepth": 31.54,
+        "abdomenHeight": 92.23,
+        "abdomenWidth": 65.13,
+        "abdomenDepth": -18.99,
+        "waistWidth": 32.19,
+        "waistDepth": 95.76,
+        "armsHeight": 59.42,
+        "armsWidth": -48.09,
+        "armsDepth": 4.14,
+        "handsHeight": 4.14,
+        "handsWidth": -46.2,
+        "handsDepth": -15.07,
+        "legsHeight": 31.18,
+        "legsWidth": 48.89,
+        "legsDepth": -35.68,
+        "feetHeight": -10.85,
+        "feetWidth": 38.19,
+        "feetDepth": 29.19,
+        "headHeight": 64.13,
+        "headWidth": 47.16,
+        "headDepth": -72.71,
+        "foreheadSize": -3.66,
+        "foreheadHeight": 9.31,
+        "foreheadWidth": -29.25,
+        "foreheadDepth": 54.31,
+        "faceSize": 22.51,
+        "faceHeight": 25.4,
+        "faceWidth": 10.92,
+        "faceDepth": 74.39,
+        "eyeSize": -26.19,
+        "eyeHeight": 21.81,
+        "eyeWidth": -38.88,
+        "eyeYAxis": -8.72,
+        "eyeXAxis": -69.26,
+        "eyeDepth": 100.0,
+        "eyeAngle": 3.43,
+        "noseSize": 4.69,
+        "noseHeight": -13.04,
+        "noseWidth": -5.67,
+        "noseLength": 25.5,
+        "nostrilHeight": 6.13,
+        "nostrilWidth": 14.22,
+        "noseDepth": 6.53,
+        "noseAngle": 44.64,
+        "cheeksSize": 23.42,
+        "cheeksXAxis": -63.49,
+        "cheeksYAxis": -8.59,
+        "cheeksDepth": -20.86,
+        "mouthHeight": -9.0,
+        "mouthThickness": 2.14,
+        "mouthWidth": 29.49,
+        "mouthDepth": 9.63,
+        "mouthUpperLip": -7.5,
+        "mouthLowerLip": 7.64,
+        "mouthAngle": -1.05,
+        "jawHeight": -8.52,
+        "jawWidth": 19.84,
+        "jawDepth": 66.25,
+        "jawOutline": 5.01,
+        "jawUpperLine": -12.64,
+        "jawThickness": 30.85,
+        "earsSize": -7.7,
+        "earsAngle1": 20.91,
+        "earsAngle2": 8.25,
+        "earsAngle3": -14.82
+      },
+      "baselineSliders": {
+        "height": -5.88,
+        "neckHeight": 52.75,
+        "neckWidth": 1.02,
+        "neckDepth": -10.34,
+        "chestHeight": 51.32,
+        "chestWidth": 11.75,
+        "chestDepth": 22.32,
+        "shouldersHeight": 14.47,
+        "shouldersWidth": -6.79,
+        "shouldersDepth": 40.18,
+        "abdomenHeight": 100.0,
+        "abdomenWidth": 38.27,
+        "abdomenDepth": 0.0,
+        "waistWidth": 26.95,
+        "waistDepth": 59.99,
+        "armsHeight": 52.76,
+        "armsWidth": -53.96,
+        "armsDepth": -12.91,
+        "handsHeight": -4.62,
+        "handsWidth": 22.28,
+        "handsDepth": -31.78,
+        "legsHeight": 2.79,
+        "legsWidth": 10.69,
+        "legsDepth": -25.67,
+        "feetHeight": -22.69,
+        "feetWidth": 10.96,
+        "feetDepth": 28.54,
+        "headHeight": 100.0,
+        "headWidth": 54.14,
+        "headDepth": -22.96,
+        "foreheadSize": -9.16,
+        "foreheadHeight": -20.35,
+        "foreheadWidth": -52.16,
+        "foreheadDepth": 30.87,
+        "faceSize": -52.67,
+        "faceHeight": 3.67,
+        "faceWidth": 0.7,
+        "faceDepth": 62.8,
+        "eyeSize": -30.93,
+        "eyeHeight": 21.08,
+        "eyeWidth": -22.74,
+        "eyeYAxis": 37.26,
+        "eyeXAxis": -50.07,
+        "eyeDepth": 100.0,
+        "eyeAngle": 8.81,
+        "noseSize": 23.88,
+        "noseHeight": 25.43,
+        "noseWidth": 5.75,
+        "noseLength": -10.56,
+        "nostrilHeight": 2.5,
+        "nostrilWidth": 22.49,
+        "noseDepth": 35.33,
+        "noseAngle": 17.65,
+        "cheeksSize": -0.59,
+        "cheeksXAxis": 9.43,
+        "cheeksYAxis": 32.51,
+        "cheeksDepth": -13.37,
+        "mouthHeight": 6.34,
+        "mouthThickness": -14.41,
+        "mouthWidth": 35.81,
+        "mouthDepth": 21.81,
+        "mouthUpperLip": -2.56,
+        "mouthLowerLip": -11.24,
+        "mouthAngle": -1.52,
+        "jawHeight": 2.44,
+        "jawWidth": 33.95,
+        "jawDepth": 43.59,
+        "jawOutline": -23.19,
+        "jawUpperLine": -6.14,
+        "jawThickness": 6.72,
+        "earsSize": -20.21,
+        "earsAngle1": 34.38,
+        "earsAngle2": 73.53,
+        "earsAngle3": -6.95
+      }
+    },
+    "2010_Benjamin": {
+      "split": "training",
+      "baseline": {
+        "openingError": 0.8681,
+        "regions": {
+          "shoulders": {
+            "mean": 20.2186,
+            "p95": 33.5733,
+            "maximum": 44.9308
+          },
+          "chest": {
+            "mean": 28.3973,
+            "p95": 41.862,
+            "maximum": 57.7006
+          },
+          "waist": {
+            "mean": 40.2189,
+            "p95": 65.2251,
+            "maximum": 67.4255
+          },
+          "hips": {
+            "mean": 32.5515,
+            "p95": 42.3643,
+            "maximum": 47.919
+          },
+          "legs": {
+            "mean": 13.6079,
+            "p95": 21.5234,
+            "maximum": 28.2083
+          },
+          "eyelids": {
+            "mean": 2.7038,
+            "p95": 3.5817,
+            "maximum": 3.6711
+          },
+          "jaw": {
+            "mean": 3.6754,
+            "p95": 8.7923,
+            "maximum": 9.2183
+          }
+        },
+        "alignZ": 51.17045,
+        "head": {
+          "mean": 4.0355,
+          "p95": 10.782,
+          "maximum": 30.1336
+        },
+        "face": {
+          "mean": 2.2286,
+          "p95": 6.2694,
+          "maximum": 10.9991
+        },
+        "body": {
+          "mean": 13.9975,
+          "p95": 40.7328,
+          "maximum": 67.4255
+        },
+        "crownError": 6.4465,
+        "spanError": 1.0632,
+        "flips": 0,
+        "atLimit": 4
+      },
+      "calibrated": {
+        "openingError": 0.4141,
+        "regions": {
+          "shoulders": {
+            "mean": 6.2478,
+            "p95": 11.9909,
+            "maximum": 18.8064
+          },
+          "chest": {
+            "mean": 8.0798,
+            "p95": 16.1608,
+            "maximum": 22.288
+          },
+          "waist": {
+            "mean": 12.0288,
+            "p95": 26.1664,
+            "maximum": 33.4566
+          },
+          "hips": {
+            "mean": 13.7602,
+            "p95": 20.4817,
+            "maximum": 22.4453
+          },
+          "legs": {
+            "mean": 10.5855,
+            "p95": 17.6379,
+            "maximum": 22.1032
+          },
+          "eyelids": {
+            "mean": 1.2087,
+            "p95": 2.6294,
+            "maximum": 3.1392
+          },
+          "jaw": {
+            "mean": 1.5286,
+            "p95": 3.6489,
+            "maximum": 5.2532
+          }
+        },
+        "alignZ": 56.75435,
+        "head": {
+          "mean": 1.7516,
+          "p95": 4.3338,
+          "maximum": 14.211
+        },
+        "face": {
+          "mean": 1.2226,
+          "p95": 2.9524,
+          "maximum": 4.6916
+        },
+        "body": {
+          "mean": 4.7816,
+          "p95": 16.5041,
+          "maximum": 33.4566
+        },
+        "crownError": 2.1377,
+        "spanError": -0.0597,
+        "flips": 0,
+        "atLimit": 2
+      },
+      "previous": {
+        "openingError": 1.0895,
+        "regions": {
+          "shoulders": {
+            "mean": 9.1762,
+            "p95": 15.593,
+            "maximum": 22.1092
+          },
+          "chest": {
+            "mean": 11.2691,
+            "p95": 21.4761,
+            "maximum": 27.3797
+          },
+          "waist": {
+            "mean": 12.9938,
+            "p95": 27.9881,
+            "maximum": 35.4975
+          },
+          "hips": {
+            "mean": 13.5915,
+            "p95": 20.3461,
+            "maximum": 22.3806
+          },
+          "legs": {
+            "mean": 10.6841,
+            "p95": 17.6443,
+            "maximum": 22.056
+          },
+          "eyelids": {
+            "mean": 1.4377,
+            "p95": 3.0808,
+            "maximum": 3.4427
+          },
+          "jaw": {
+            "mean": 1.8185,
+            "p95": 4.3151,
+            "maximum": 6.2544
+          }
+        },
+        "alignZ": 56.73179,
+        "head": {
+          "mean": 1.8461,
+          "p95": 4.5423,
+          "maximum": 13.9041
+        },
+        "face": {
+          "mean": 1.3293,
+          "p95": 2.8472,
+          "maximum": 7.6499
+        },
+        "body": {
+          "mean": 5.2755,
+          "p95": 17.2411,
+          "maximum": 35.4975
+        },
+        "crownError": 2.4137,
+        "spanError": 0.0594,
+        "flips": 0,
+        "atLimit": 2
+      },
+      "previousSliders": {
+        "height": 0.85,
+        "neckHeight": 100.0,
+        "neckWidth": 33.16,
+        "neckDepth": 78.67,
+        "chestHeight": 18.59,
+        "chestWidth": 17.31,
+        "chestDepth": 24.46,
+        "shouldersHeight": 38.79,
+        "shouldersWidth": 33.03,
+        "shouldersDepth": 28.43,
+        "abdomenHeight": 79.53,
+        "abdomenWidth": 76.13,
+        "abdomenDepth": -87.64,
+        "waistWidth": 45.69,
+        "waistDepth": 100.0,
+        "armsHeight": 14.95,
+        "armsWidth": -64.92,
+        "armsDepth": 17.84,
+        "handsHeight": -11.11,
+        "handsWidth": 58.97,
+        "handsDepth": -55.43,
+        "legsHeight": -0.48,
+        "legsWidth": 60.38,
+        "legsDepth": -35.5,
+        "feetHeight": 4.1,
+        "feetWidth": -3.88,
+        "feetDepth": 3.24,
+        "headHeight": 78.96,
+        "headWidth": 93.77,
+        "headDepth": -67.85,
+        "foreheadSize": 70.12,
+        "foreheadHeight": -74.08,
+        "foreheadWidth": -74.28,
+        "foreheadDepth": 43.07,
+        "faceSize": 0.0,
+        "faceHeight": 81.82,
+        "faceWidth": 0.0,
+        "faceDepth": 84.71,
+        "eyeSize": 0.0,
+        "eyeHeight": 5.2,
+        "eyeWidth": -11.7,
+        "eyeYAxis": 40.69,
+        "eyeXAxis": -21.76,
+        "eyeDepth": 96.94,
+        "eyeAngle": 0.0,
+        "noseSize": 88.56,
+        "noseHeight": -19.4,
+        "noseWidth": 0.0,
+        "noseLength": 0.0,
+        "nostrilHeight": 0.0,
+        "nostrilWidth": 0.0,
+        "noseDepth": 0.0,
+        "noseAngle": 88.59,
+        "cheeksSize": 16.85,
+        "cheeksXAxis": -21.44,
+        "cheeksYAxis": 0.0,
+        "cheeksDepth": 0.0,
+        "mouthHeight": 21.38,
+        "mouthThickness": 33.35,
+        "mouthWidth": 0.0,
+        "mouthDepth": -9.5,
+        "mouthUpperLip": -14.53,
+        "mouthLowerLip": 26.26,
+        "mouthAngle": 0.0,
+        "jawHeight": -6.44,
+        "jawWidth": -10.57,
+        "jawDepth": 59.23,
+        "jawOutline": 17.83,
+        "jawUpperLine": 5.32,
+        "jawThickness": 16.34,
+        "earsSize": 31.52,
+        "earsAngle1": -9.33,
+        "earsAngle2": 45.78,
+        "earsAngle3": 17.28
+      },
+      "baselineSliders": {
+        "height": -2.99,
+        "neckHeight": 54.58,
+        "neckWidth": 32.56,
+        "neckDepth": -3.28,
+        "chestHeight": 54.19,
+        "chestWidth": 30.98,
+        "chestDepth": 10.43,
+        "shouldersHeight": 3.95,
+        "shouldersWidth": 16.07,
+        "shouldersDepth": 38.28,
+        "abdomenHeight": 100.0,
+        "abdomenWidth": 44.56,
+        "abdomenDepth": -29.33,
+        "waistWidth": 35.4,
+        "waistDepth": 48.22,
+        "armsHeight": 23.95,
+        "armsWidth": -63.52,
+        "armsDepth": 6.74,
+        "handsHeight": -8.09,
+        "handsWidth": 100.0,
+        "handsDepth": -47.9,
+        "legsHeight": 2.47,
+        "legsWidth": 33.67,
+        "legsDepth": 2.55,
+        "feetHeight": 8.6,
+        "feetWidth": 5.32,
+        "feetDepth": 15.61,
+        "headHeight": 100.0,
+        "headWidth": 94.66,
+        "headDepth": -14.26,
+        "foreheadSize": 11.93,
+        "foreheadHeight": -42.84,
+        "foreheadWidth": -37.94,
+        "foreheadDepth": 35.93,
+        "faceSize": -33.35,
+        "faceHeight": 59.32,
+        "faceWidth": 5.58,
+        "faceDepth": 43.61,
+        "eyeSize": -8.88,
+        "eyeHeight": 38.51,
+        "eyeWidth": -0.57,
+        "eyeYAxis": 90.86,
+        "eyeXAxis": -5.51,
+        "eyeDepth": 92.61,
+        "eyeAngle": 0.19,
+        "noseSize": 27.59,
+        "noseHeight": 40.73,
+        "noseWidth": 28.58,
+        "noseLength": -66.42,
+        "nostrilHeight": -19.03,
+        "nostrilWidth": 6.7,
+        "noseDepth": 54.71,
+        "noseAngle": -4.5,
+        "cheeksSize": 10.96,
+        "cheeksXAxis": 3.12,
+        "cheeksYAxis": 57.72,
+        "cheeksDepth": 11.68,
+        "mouthHeight": 47.16,
+        "mouthThickness": -4.28,
+        "mouthWidth": 8.55,
+        "mouthDepth": 26.13,
+        "mouthUpperLip": -12.15,
+        "mouthLowerLip": 7.83,
+        "mouthAngle": 5.99,
+        "jawHeight": 16.42,
+        "jawWidth": -0.32,
+        "jawDepth": 24.2,
+        "jawOutline": 0.38,
+        "jawUpperLine": 4.56,
+        "jawThickness": -11.9,
+        "earsSize": 34.51,
+        "earsAngle1": 17.85,
+        "earsAngle2": 100.0,
+        "earsAngle3": 12.72
+      }
+    },
+    "2010_Eve": {
+      "split": "training",
+      "baseline": {
+        "openingError": 0.7896,
+        "regions": {
+          "shoulders": {
+            "mean": 25.2164,
+            "p95": 37.5642,
+            "maximum": 40.2611
+          },
+          "chest": {
+            "mean": 34.5726,
+            "p95": 49.8227,
+            "maximum": 58.7616
+          },
+          "waist": {
+            "mean": 31.7059,
+            "p95": 52.6112,
+            "maximum": 59.3639
+          },
+          "hips": {
+            "mean": 32.5449,
+            "p95": 41.2433,
+            "maximum": 43.6821
+          },
+          "legs": {
+            "mean": 14.5586,
+            "p95": 21.9713,
+            "maximum": 27.3224
+          },
+          "eyelids": {
+            "mean": 3.1279,
+            "p95": 4.3363,
+            "maximum": 4.4595
+          },
+          "jaw": {
+            "mean": 3.4335,
+            "p95": 9.5168,
+            "maximum": 11.2169
+          }
+        },
+        "alignZ": 52.69598,
+        "head": {
+          "mean": 3.9718,
+          "p95": 11.2169,
+          "maximum": 38.6568
+        },
+        "face": {
+          "mean": 1.9868,
+          "p95": 6.5862,
+          "maximum": 12.31
+        },
+        "body": {
+          "mean": 15.1802,
+          "p95": 37.9569,
+          "maximum": 59.3639
+        },
+        "crownError": 0.0368,
+        "spanError": 3.9702,
+        "flips": 0,
+        "atLimit": 2
+      },
+      "calibrated": {
+        "openingError": 0.2879,
+        "regions": {
+          "shoulders": {
+            "mean": 6.2643,
+            "p95": 13.4405,
+            "maximum": 18.6415
+          },
+          "chest": {
+            "mean": 5.1111,
+            "p95": 14.2378,
+            "maximum": 22.9778
+          },
+          "waist": {
+            "mean": 1.9291,
+            "p95": 3.0682,
+            "maximum": 4.4003
+          },
+          "hips": {
+            "mean": 3.304,
+            "p95": 6.7553,
+            "maximum": 9.4714
+          },
+          "legs": {
+            "mean": 2.6384,
+            "p95": 5.6728,
+            "maximum": 10.4235
+          },
+          "eyelids": {
+            "mean": 1.4545,
+            "p95": 2.8756,
+            "maximum": 3.3782
+          },
+          "jaw": {
+            "mean": 1.4278,
+            "p95": 3.2372,
+            "maximum": 5.0626
+          }
+        },
+        "alignZ": 58.55411,
+        "head": {
+          "mean": 1.6256,
+          "p95": 4.8306,
+          "maximum": 19.8353
+        },
+        "face": {
+          "mean": 0.9371,
+          "p95": 3.2712,
+          "maximum": 5.3475
+        },
+        "body": {
+          "mean": 4.288,
+          "p95": 10.3994,
+          "maximum": 24.1297
+        },
+        "crownError": -0.6095,
+        "spanError": 0.272,
+        "flips": 0,
+        "atLimit": 3
+      },
+      "previous": {
+        "openingError": 0.7663,
+        "regions": {
+          "shoulders": {
+            "mean": 15.0717,
+            "p95": 21.8518,
+            "maximum": 24.033
+          },
+          "chest": {
+            "mean": 20.2708,
+            "p95": 32.1264,
+            "maximum": 38.7685
+          },
+          "waist": {
+            "mean": 11.8308,
+            "p95": 21.9965,
+            "maximum": 29.2406
+          },
+          "hips": {
+            "mean": 10.4831,
+            "p95": 19.5598,
+            "maximum": 24.0379
+          },
+          "legs": {
+            "mean": 9.0716,
+            "p95": 15.1574,
+            "maximum": 18.0055
+          },
+          "eyelids": {
+            "mean": 2.1042,
+            "p95": 4.2133,
+            "maximum": 4.5263
+          },
+          "jaw": {
+            "mean": 1.826,
+            "p95": 4.3692,
+            "maximum": 6.2522
+          }
+        },
+        "alignZ": 58.03891,
+        "head": {
+          "mean": 1.9369,
+          "p95": 6.2598,
+          "maximum": 18.8192
+        },
+        "face": {
+          "mean": 1.1575,
+          "p95": 3.9539,
+          "maximum": 7.0555
+        },
+        "body": {
+          "mean": 7.8737,
+          "p95": 18.8304,
+          "maximum": 38.7685
+        },
+        "crownError": 0.1152,
+        "spanError": -0.4322,
+        "flips": 0,
+        "atLimit": 3
+      },
+      "previousSliders": {
+        "height": 39.15,
+        "neckHeight": 61.91,
+        "neckWidth": -64.68,
+        "neckDepth": 82.97,
+        "chestHeight": -7.66,
+        "chestWidth": -18.74,
+        "chestDepth": -57.89,
+        "shouldersHeight": 46.91,
+        "shouldersWidth": -39.05,
+        "shouldersDepth": 25.46,
+        "abdomenHeight": 53.38,
+        "abdomenWidth": 61.48,
+        "abdomenDepth": -100.0,
+        "waistWidth": -77.68,
+        "waistDepth": 82.92,
+        "armsHeight": 79.0,
+        "armsWidth": -76.3,
+        "armsDepth": -11.27,
+        "handsHeight": 33.01,
+        "handsWidth": 32.33,
+        "handsDepth": 0.0,
+        "legsHeight": -23.37,
+        "legsWidth": -100.0,
+        "legsDepth": -46.27,
+        "feetHeight": -16.69,
+        "feetWidth": -31.22,
+        "feetDepth": -10.11,
+        "headHeight": -87.74,
+        "headWidth": -26.03,
+        "headDepth": -88.9,
+        "foreheadSize": 49.91,
+        "foreheadHeight": 36.2,
+        "foreheadWidth": 73.25,
+        "foreheadDepth": 98.36,
+        "faceSize": 89.18,
+        "faceHeight": 25.97,
+        "faceWidth": -29.44,
+        "faceDepth": 78.99,
+        "eyeSize": 16.98,
+        "eyeHeight": 13.29,
+        "eyeWidth": 6.26,
+        "eyeYAxis": -23.0,
+        "eyeXAxis": -25.7,
+        "eyeDepth": 100.0,
+        "eyeAngle": -23.73,
+        "noseSize": -12.67,
+        "noseHeight": -13.53,
+        "noseWidth": 11.09,
+        "noseLength": 20.07,
+        "nostrilHeight": 2.22,
+        "nostrilWidth": 11.63,
+        "noseDepth": -39.8,
+        "noseAngle": 17.21,
+        "cheeksSize": 0.0,
+        "cheeksXAxis": 13.68,
+        "cheeksYAxis": -1.22,
+        "cheeksDepth": 30.62,
+        "mouthHeight": 29.76,
+        "mouthThickness": 4.62,
+        "mouthWidth": -31.29,
+        "mouthDepth": -4.34,
+        "mouthUpperLip": -19.12,
+        "mouthLowerLip": 22.37,
+        "mouthAngle": 10.36,
+        "jawHeight": -16.87,
+        "jawWidth": -5.96,
+        "jawDepth": 53.49,
+        "jawOutline": 20.92,
+        "jawUpperLine": 5.44,
+        "jawThickness": 36.99,
+        "earsSize": -11.34,
+        "earsAngle1": 4.4,
+        "earsAngle2": -0.87,
+        "earsAngle3": -8.77
+      },
+      "baselineSliders": {
+        "height": 3.91,
+        "neckHeight": 72.0,
+        "neckWidth": -49.82,
+        "neckDepth": -45.58,
+        "chestHeight": 15.96,
+        "chestWidth": -16.1,
+        "chestDepth": -91.12,
+        "shouldersHeight": 59.91,
+        "shouldersWidth": -30.34,
+        "shouldersDepth": 24.14,
+        "abdomenHeight": 100.0,
+        "abdomenWidth": 29.3,
+        "abdomenDepth": -60.3,
+        "waistWidth": -10.8,
+        "waistDepth": 28.79,
+        "armsHeight": 100.0,
+        "armsWidth": -50.73,
+        "armsDepth": -17.26,
+        "handsHeight": 41.36,
+        "handsWidth": 57.25,
+        "handsDepth": -82.22,
+        "legsHeight": -4.55,
+        "legsWidth": -38.96,
+        "legsDepth": -1.32,
+        "feetHeight": -4.23,
+        "feetWidth": -4.94,
+        "feetDepth": 9.32,
+        "headHeight": -45.71,
+        "headWidth": -7.64,
+        "headDepth": -7.13,
+        "foreheadSize": 1.89,
+        "foreheadHeight": 6.11,
+        "foreheadWidth": 55.04,
+        "foreheadDepth": 84.49,
+        "faceSize": -18.79,
+        "faceHeight": 20.49,
+        "faceWidth": 21.95,
+        "faceDepth": 44.26,
+        "eyeSize": -15.47,
+        "eyeHeight": 1.74,
+        "eyeWidth": 26.25,
+        "eyeYAxis": -1.07,
+        "eyeXAxis": -7.32,
+        "eyeDepth": 82.22,
+        "eyeAngle": -10.57,
+        "noseSize": -18.86,
+        "noseHeight": -11.08,
+        "noseWidth": 8.61,
+        "noseLength": -11.91,
+        "nostrilHeight": -26.0,
+        "nostrilWidth": 28.03,
+        "noseDepth": 18.1,
+        "noseAngle": -12.29,
+        "cheeksSize": 17.32,
+        "cheeksXAxis": 0.81,
+        "cheeksYAxis": -21.02,
+        "cheeksDepth": 23.85,
+        "mouthHeight": -10.84,
+        "mouthThickness": -16.01,
+        "mouthWidth": -35.73,
+        "mouthDepth": 11.3,
+        "mouthUpperLip": -7.59,
+        "mouthLowerLip": -7.47,
+        "mouthAngle": 3.93,
+        "jawHeight": -4.43,
+        "jawWidth": -22.12,
+        "jawDepth": 31.44,
+        "jawOutline": 18.67,
+        "jawUpperLine": 5.57,
+        "jawThickness": 14.16,
+        "earsSize": -58.05,
+        "earsAngle1": -24.1,
+        "earsAngle2": 74.21,
+        "earsAngle3": 22.18
+      },
+      "proportions": {
+        "openingError": 0.2879,
+        "regions": {
+          "shoulders": {
+            "mean": 3.6299,
+            "p95": 11.2212,
+            "maximum": 14.8065
+          },
+          "chest": {
+            "mean": 1.9741,
+            "p95": 4.686,
+            "maximum": 10.2533
+          },
+          "waist": {
+            "mean": 1.0075,
+            "p95": 3.0508,
+            "maximum": 4.2968
+          },
+          "hips": {
+            "mean": 1.2251,
+            "p95": 2.6698,
+            "maximum": 5.7365
+          },
+          "legs": {
+            "mean": 4.9315,
+            "p95": 11.596,
+            "maximum": 14.5859
+          },
+          "eyelids": {
+            "mean": 1.5244,
+            "p95": 2.967,
+            "maximum": 3.4689
+          },
+          "jaw": {
+            "mean": 1.4053,
+            "p95": 3.2217,
+            "maximum": 5.1486
+          }
+        },
+        "alignZ": 58.64597,
+        "head": {
+          "mean": 1.6271,
+          "p95": 4.7573,
+          "maximum": 19.925
+        },
+        "face": {
+          "mean": 0.937,
+          "p95": 3.2539,
+          "maximum": 5.2922
+        },
+        "body": {
+          "mean": 2.245,
+          "p95": 8.9924,
+          "maximum": 19.1761
+        },
+        "crownError": -0.6095,
+        "spanError": 0.137,
+        "flips": 0,
+        "atLimit": 3
+      }
+    },
+    "2010_Stephanie": {
+      "split": "training",
+      "baseline": {
+        "openingError": 1.3243,
+        "regions": {
+          "shoulders": {
+            "mean": 16.5978,
+            "p95": 24.944,
+            "maximum": 27.2491
+          },
+          "chest": {
+            "mean": 20.7944,
+            "p95": 31.6302,
+            "maximum": 34.631
+          },
+          "waist": {
+            "mean": 24.1337,
+            "p95": 39.3037,
+            "maximum": 43.229
+          },
+          "hips": {
+            "mean": 21.7105,
+            "p95": 31.9305,
+            "maximum": 36.8724
+          },
+          "legs": {
+            "mean": 23.5432,
+            "p95": 36.5073,
+            "maximum": 40.4649
+          },
+          "eyelids": {
+            "mean": 2.14,
+            "p95": 3.07,
+            "maximum": 3.1238
+          },
+          "jaw": {
+            "mean": 3.4335,
+            "p95": 8.3972,
+            "maximum": 8.9472
+          }
+        },
+        "alignZ": 42.41542,
+        "head": {
+          "mean": 3.2179,
+          "p95": 7.7901,
+          "maximum": 24.4558
+        },
+        "face": {
+          "mean": 1.8366,
+          "p95": 4.9549,
+          "maximum": 10.3349
+        },
+        "body": {
+          "mean": 12.4318,
+          "p95": 31.7198,
+          "maximum": 43.229
+        },
+        "crownError": 6.4156,
+        "spanError": 3.4417,
+        "flips": 0,
+        "atLimit": 3
+      },
+      "calibrated": {
+        "openingError": 0.3566,
+        "regions": {
+          "shoulders": {
+            "mean": 4.845,
+            "p95": 9.6495,
+            "maximum": 15.2665
+          },
+          "chest": {
+            "mean": 3.6752,
+            "p95": 7.7171,
+            "maximum": 11.2477
+          },
+          "waist": {
+            "mean": 2.8716,
+            "p95": 7.0517,
+            "maximum": 8.3461
+          },
+          "hips": {
+            "mean": 3.0995,
+            "p95": 7.2329,
+            "maximum": 11.9474
+          },
+          "legs": {
+            "mean": 4.8135,
+            "p95": 14.0604,
+            "maximum": 19.222
+          },
+          "eyelids": {
+            "mean": 1.0324,
+            "p95": 2.1837,
+            "maximum": 2.5469
+          },
+          "jaw": {
+            "mean": 1.0336,
+            "p95": 2.3677,
+            "maximum": 4.8067
+          }
+        },
+        "alignZ": 49.05742,
+        "head": {
+          "mean": 1.4775,
+          "p95": 4.9476,
+          "maximum": 12.9943
+        },
+        "face": {
+          "mean": 0.7038,
+          "p95": 2.1462,
+          "maximum": 4.6463
+        },
+        "body": {
+          "mean": 3.7139,
+          "p95": 9.2439,
+          "maximum": 19.222
+        },
+        "crownError": 6.6183,
+        "spanError": -2.5966,
+        "flips": 0,
+        "atLimit": 2
+      },
+      "previous": {
+        "openingError": 1.0373,
+        "regions": {
+          "shoulders": {
+            "mean": 11.6267,
+            "p95": 15.5785,
+            "maximum": 18.2888
+          },
+          "chest": {
+            "mean": 12.4784,
+            "p95": 19.1113,
+            "maximum": 20.2823
+          },
+          "waist": {
+            "mean": 9.4583,
+            "p95": 16.1769,
+            "maximum": 18.9542
+          },
+          "hips": {
+            "mean": 7.7238,
+            "p95": 14.6801,
+            "maximum": 18.4356
+          },
+          "legs": {
+            "mean": 13.5954,
+            "p95": 27.2301,
+            "maximum": 30.0182
+          },
+          "eyelids": {
+            "mean": 1.9431,
+            "p95": 3.9419,
+            "maximum": 4.1079
+          },
+          "jaw": {
+            "mean": 1.3508,
+            "p95": 3.4654,
+            "maximum": 7.0501
+          }
+        },
+        "alignZ": 49.30236,
+        "head": {
+          "mean": 1.6124,
+          "p95": 5.784,
+          "maximum": 12.6677
+        },
+        "face": {
+          "mean": 0.8096,
+          "p95": 2.4457,
+          "maximum": 6.6176
+        },
+        "body": {
+          "mean": 6.8882,
+          "p95": 17.3044,
+          "maximum": 30.0182
+        },
+        "crownError": 5.9475,
+        "spanError": -4.0029,
+        "flips": 0,
+        "atLimit": 3
+      },
+      "previousSliders": {
+        "height": 23.37,
+        "neckHeight": 67.88,
+        "neckWidth": -47.71,
+        "neckDepth": 54.01,
+        "chestHeight": 3.72,
+        "chestWidth": -20.94,
+        "chestDepth": 0.0,
+        "shouldersHeight": 57.1,
+        "shouldersWidth": 0.0,
+        "shouldersDepth": 1.77,
+        "abdomenHeight": 69.23,
+        "abdomenWidth": 47.44,
+        "abdomenDepth": -41.64,
+        "waistWidth": -57.01,
+        "waistDepth": 63.37,
+        "armsHeight": 83.5,
+        "armsWidth": -35.14,
+        "armsDepth": 0.0,
+        "handsHeight": 3.77,
+        "handsWidth": -100.0,
+        "handsDepth": 0.0,
+        "legsHeight": -17.07,
+        "legsWidth": -59.06,
+        "legsDepth": -100.0,
+        "feetHeight": -69.22,
+        "feetWidth": -35.18,
+        "feetDepth": 12.04,
+        "headHeight": 0.0,
+        "headWidth": 33.78,
+        "headDepth": -83.86,
+        "foreheadSize": 55.36,
+        "foreheadHeight": -98.6,
+        "foreheadWidth": -60.47,
+        "foreheadDepth": 49.95,
+        "faceSize": 20.59,
+        "faceHeight": 29.81,
+        "faceWidth": -18.8,
+        "faceDepth": 91.35,
+        "eyeSize": -26.65,
+        "eyeHeight": -6.42,
+        "eyeWidth": 0.0,
+        "eyeYAxis": 61.03,
+        "eyeXAxis": -35.84,
+        "eyeDepth": 100.0,
+        "eyeAngle": -8.33,
+        "noseSize": -2.63,
+        "noseHeight": 53.58,
+        "noseWidth": 14.94,
+        "noseLength": 27.55,
+        "nostrilHeight": 32.26,
+        "nostrilWidth": 27.02,
+        "noseDepth": -25.51,
+        "noseAngle": 17.01,
+        "cheeksSize": 4.64,
+        "cheeksXAxis": -27.43,
+        "cheeksYAxis": 53.15,
+        "cheeksDepth": -25.92,
+        "mouthHeight": 31.4,
+        "mouthThickness": 5.24,
+        "mouthWidth": -39.92,
+        "mouthDepth": -11.48,
+        "mouthUpperLip": 0.0,
+        "mouthLowerLip": 7.47,
+        "mouthAngle": 10.84,
+        "jawHeight": -30.82,
+        "jawWidth": 41.76,
+        "jawDepth": 64.24,
+        "jawOutline": 0.0,
+        "jawUpperLine": 31.0,
+        "jawThickness": 33.5,
+        "earsSize": 38.14,
+        "earsAngle1": -8.28,
+        "earsAngle2": 0.0,
+        "earsAngle3": 21.64
+      },
+      "baselineSliders": {
+        "height": 5.91,
+        "neckHeight": 45.74,
+        "neckWidth": -48.65,
+        "neckDepth": -22.79,
+        "chestHeight": 51.35,
+        "chestWidth": -20.35,
+        "chestDepth": -45.5,
+        "shouldersHeight": 59.92,
+        "shouldersWidth": -31.09,
+        "shouldersDepth": 9.95,
+        "abdomenHeight": 100.0,
+        "abdomenWidth": 27.68,
+        "abdomenDepth": 0.0,
+        "waistWidth": -19.69,
+        "waistDepth": 19.29,
+        "armsHeight": 100.0,
+        "armsWidth": -30.65,
+        "armsDepth": -13.98,
+        "handsHeight": 26.5,
+        "handsWidth": -21.34,
+        "handsDepth": -43.56,
+        "legsHeight": -8.42,
+        "legsWidth": -15.76,
+        "legsDepth": -42.09,
+        "feetHeight": -37.34,
+        "feetWidth": -6.09,
+        "feetDepth": 28.88,
+        "headHeight": -50.66,
+        "headWidth": 12.76,
+        "headDepth": -18.05,
+        "foreheadSize": 2.39,
+        "foreheadHeight": -46.52,
+        "foreheadWidth": -16.64,
+        "foreheadDepth": 29.79,
+        "faceSize": -33.57,
+        "faceHeight": 100.0,
+        "faceWidth": 33.35,
+        "faceDepth": 51.82,
+        "eyeSize": -15.9,
+        "eyeHeight": 11.77,
+        "eyeWidth": 6.72,
+        "eyeYAxis": 37.98,
+        "eyeXAxis": -7.3,
+        "eyeDepth": 70.2,
+        "eyeAngle": 6.69,
+        "noseSize": 3.62,
+        "noseHeight": 5.85,
+        "noseWidth": 0.82,
+        "noseLength": 14.14,
+        "nostrilHeight": 12.61,
+        "nostrilWidth": 38.77,
+        "noseDepth": -2.78,
+        "noseAngle": 4.14,
+        "cheeksSize": -11.94,
+        "cheeksXAxis": -10.8,
+        "cheeksYAxis": -6.81,
+        "cheeksDepth": -2.92,
+        "mouthHeight": -3.93,
+        "mouthThickness": -12.72,
+        "mouthWidth": -36.15,
+        "mouthDepth": 4.05,
+        "mouthUpperLip": 7.43,
+        "mouthLowerLip": -14.95,
+        "mouthAngle": 3.31,
+        "jawHeight": -15.56,
+        "jawWidth": 21.31,
+        "jawDepth": 34.29,
+        "jawOutline": 45.89,
+        "jawUpperLine": 34.38,
+        "jawThickness": 20.43,
+        "earsSize": 15.15,
+        "earsAngle1": 20.92,
+        "earsAngle2": 71.81,
+        "earsAngle3": 0.0
+      },
+      "proportions": {
+        "openingError": 0.3566,
+        "regions": {
+          "shoulders": {
+            "mean": 2.5596,
+            "p95": 8.7844,
+            "maximum": 12.0478
+          },
+          "chest": {
+            "mean": 1.3845,
+            "p95": 2.9024,
+            "maximum": 5.21
+          },
+          "waist": {
+            "mean": 0.8671,
+            "p95": 2.3656,
+            "maximum": 2.8654
+          },
+          "hips": {
+            "mean": 1.2002,
+            "p95": 3.3878,
+            "maximum": 5.6324
+          },
+          "legs": {
+            "mean": 2.2722,
+            "p95": 4.5433,
+            "maximum": 5.6959
+          },
+          "eyelids": {
+            "mean": 1.0051,
+            "p95": 2.1426,
+            "maximum": 2.5058
+          },
+          "jaw": {
+            "mean": 1.0416,
+            "p95": 2.4062,
+            "maximum": 4.8436
+          }
+        },
+        "alignZ": 49.01577,
+        "head": {
+          "mean": 1.481,
+          "p95": 4.9324,
+          "maximum": 12.9539
+        },
+        "face": {
+          "mean": 0.7085,
+          "p95": 2.1501,
+          "maximum": 4.6867
+        },
+        "body": {
+          "mean": 1.5042,
+          "p95": 5.0554,
+          "maximum": 12.0478
+        },
+        "crownError": 6.6183,
+        "spanError": -0.4032,
+        "flips": 0,
+        "atLimit": 2
+      }
+    },
+    "2010_KellyKelly": {
+      "split": "holdout",
+      "baseline": {
+        "openingError": 0.987,
+        "regions": {
+          "shoulders": {
+            "mean": 26.9859,
+            "p95": 38.4233,
+            "maximum": 39.6677
+          },
+          "chest": {
+            "mean": 24.6928,
+            "p95": 40.3995,
+            "maximum": 49.0227
+          },
+          "waist": {
+            "mean": 22.4373,
+            "p95": 32.8124,
+            "maximum": 37.0387
+          },
+          "hips": {
+            "mean": 21.9402,
+            "p95": 33.1638,
+            "maximum": 37.1346
+          },
+          "legs": {
+            "mean": 17.7747,
+            "p95": 29.5782,
+            "maximum": 37.9878
+          },
+          "eyelids": {
+            "mean": 2.4022,
+            "p95": 3.5068,
+            "maximum": 3.5597
+          },
+          "jaw": {
+            "mean": 3.4214,
+            "p95": 8.3038,
+            "maximum": 9.5796
+          }
+        },
+        "alignZ": 54.43661,
+        "head": {
+          "mean": 3.1357,
+          "p95": 7.5689,
+          "maximum": 32.0706
+        },
+        "face": {
+          "mean": 1.6397,
+          "p95": 4.8628,
+          "maximum": 9.8494
+        },
+        "body": {
+          "mean": 13.3997,
+          "p95": 31.4367,
+          "maximum": 49.0227
+        },
+        "crownError": 1.9656,
+        "spanError": 5.3844,
+        "flips": 0,
+        "atLimit": 3
+      },
+      "calibrated": {
+        "openingError": 0.3429,
+        "regions": {
+          "shoulders": {
+            "mean": 13.2827,
+            "p95": 18.8976,
+            "maximum": 32.5537
+          },
+          "chest": {
+            "mean": 17.8461,
+            "p95": 31.7791,
+            "maximum": 33.189
+          },
+          "waist": {
+            "mean": 9.7927,
+            "p95": 16.9105,
+            "maximum": 26.5236
+          },
+          "hips": {
+            "mean": 7.2799,
+            "p95": 13.8672,
+            "maximum": 16.5522
+          },
+          "legs": {
+            "mean": 9.5496,
+            "p95": 20.4351,
+            "maximum": 24.6271
+          },
+          "eyelids": {
+            "mean": 1.2475,
+            "p95": 2.4628,
+            "maximum": 2.9354
+          },
+          "jaw": {
+            "mean": 1.5627,
+            "p95": 3.9933,
+            "maximum": 5.4727
+          }
+        },
+        "alignZ": 60.94964,
+        "head": {
+          "mean": 1.4523,
+          "p95": 4.055,
+          "maximum": 17.627
+        },
+        "face": {
+          "mean": 0.981,
+          "p95": 3.0705,
+          "maximum": 5.4727
+        },
+        "body": {
+          "mean": 8.6028,
+          "p95": 18.5627,
+          "maximum": 33.189
+        },
+        "crownError": -0.864,
+        "spanError": 6.6081,
+        "flips": 0,
+        "atLimit": 0
+      },
+      "previous": {
+        "openingError": 0.9125,
+        "regions": {
+          "shoulders": {
+            "mean": 14.2209,
+            "p95": 22.0814,
+            "maximum": 28.7304
+          },
+          "chest": {
+            "mean": 17.5552,
+            "p95": 29.788,
+            "maximum": 37.0953
+          },
+          "waist": {
+            "mean": 12.1875,
+            "p95": 19.4688,
+            "maximum": 21.8531
+          },
+          "hips": {
+            "mean": 10.685,
+            "p95": 21.6416,
+            "maximum": 25.3288
+          },
+          "legs": {
+            "mean": 12.4956,
+            "p95": 22.7992,
+            "maximum": 24.7176
+          },
+          "eyelids": {
+            "mean": 1.9962,
+            "p95": 3.9109,
+            "maximum": 4.2036
+          },
+          "jaw": {
+            "mean": 1.8158,
+            "p95": 4.3453,
+            "maximum": 6.4279
+          }
+        },
+        "alignZ": 60.71828,
+        "head": {
+          "mean": 1.5971,
+          "p95": 5.1614,
+          "maximum": 16.7806
+        },
+        "face": {
+          "mean": 1.0798,
+          "p95": 3.526,
+          "maximum": 7.1876
+        },
+        "body": {
+          "mean": 9.5584,
+          "p95": 20.6343,
+          "maximum": 37.0953
+        },
+        "crownError": -1.1513,
+        "spanError": 9.4624,
+        "flips": 0,
+        "atLimit": 1
+      },
+      "previousSliders": {
+        "height": 33.42,
+        "neckHeight": 71.37,
+        "neckWidth": -61.01,
+        "neckDepth": 60.79,
+        "chestHeight": 2.35,
+        "chestWidth": -8.12,
+        "chestDepth": -60.83,
+        "shouldersHeight": 75.23,
+        "shouldersWidth": -52.06,
+        "shouldersDepth": -69.92,
+        "abdomenHeight": 56.92,
+        "abdomenWidth": 41.06,
+        "abdomenDepth": -96.61,
+        "waistWidth": -47.11,
+        "waistDepth": 35.31,
+        "armsHeight": 77.17,
+        "armsWidth": -82.2,
+        "armsDepth": -12.81,
+        "handsHeight": -1.12,
+        "handsWidth": 6.31,
+        "handsDepth": 0.0,
+        "legsHeight": -18.0,
+        "legsWidth": -94.81,
+        "legsDepth": -59.39,
+        "feetHeight": 0.0,
+        "feetWidth": -20.45,
+        "feetDepth": -10.95,
+        "headHeight": -58.57,
+        "headWidth": 39.64,
+        "headDepth": -78.89,
+        "foreheadSize": 39.86,
+        "foreheadHeight": -10.2,
+        "foreheadWidth": 2.25,
+        "foreheadDepth": 77.38,
+        "faceSize": 45.5,
+        "faceHeight": 21.58,
+        "faceWidth": 4.79,
+        "faceDepth": 80.5,
+        "eyeSize": -7.79,
+        "eyeHeight": 4.61,
+        "eyeWidth": -10.09,
+        "eyeYAxis": 17.49,
+        "eyeXAxis": -51.83,
+        "eyeDepth": 100.0,
+        "eyeAngle": -11.1,
+        "noseSize": 10.55,
+        "noseHeight": 0.0,
+        "noseWidth": -23.16,
+        "noseLength": 26.18,
+        "nostrilHeight": 12.01,
+        "nostrilWidth": -2.74,
+        "noseDepth": -23.67,
+        "noseAngle": 32.95,
+        "cheeksSize": 11.62,
+        "cheeksXAxis": -62.48,
+        "cheeksYAxis": 10.46,
+        "cheeksDepth": -11.32,
+        "mouthHeight": 32.08,
+        "mouthThickness": 0.19,
+        "mouthWidth": -17.66,
+        "mouthDepth": 0.0,
+        "mouthUpperLip": -16.82,
+        "mouthLowerLip": 21.34,
+        "mouthAngle": 0.0,
+        "jawHeight": 0.0,
+        "jawWidth": 36.73,
+        "jawDepth": 64.61,
+        "jawOutline": 6.59,
+        "jawUpperLine": -2.61,
+        "jawThickness": 19.64,
+        "earsSize": -4.29,
+        "earsAngle1": 0.18,
+        "earsAngle2": -8.61,
+        "earsAngle3": -3.58
+      },
+      "baselineSliders": {
+        "height": 3.27,
+        "neckHeight": 70.61,
+        "neckWidth": -63.87,
+        "neckDepth": -38.47,
+        "chestHeight": 25.6,
+        "chestWidth": -14.91,
+        "chestDepth": -98.07,
+        "shouldersHeight": 84.18,
+        "shouldersWidth": -41.81,
+        "shouldersDepth": -43.61,
+        "abdomenHeight": 100.0,
+        "abdomenWidth": 21.18,
+        "abdomenDepth": -57.5,
+        "waistWidth": 1.45,
+        "waistDepth": 0.0,
+        "armsHeight": 100.0,
+        "armsWidth": -64.51,
+        "armsDepth": -23.69,
+        "handsHeight": -14.22,
+        "handsWidth": 38.28,
+        "handsDepth": -100.0,
+        "legsHeight": -2.24,
+        "legsWidth": -21.07,
+        "legsDepth": -17.03,
+        "feetHeight": 5.29,
+        "feetWidth": -4.01,
+        "feetDepth": 5.95,
+        "headHeight": -49.35,
+        "headWidth": 34.17,
+        "headDepth": -7.5,
+        "foreheadSize": 8.27,
+        "foreheadHeight": -20.24,
+        "foreheadWidth": 4.95,
+        "foreheadDepth": 42.82,
+        "faceSize": -40.17,
+        "faceHeight": 56.65,
+        "faceWidth": 23.37,
+        "faceDepth": 44.45,
+        "eyeSize": -22.13,
+        "eyeHeight": 11.24,
+        "eyeWidth": 8.71,
+        "eyeYAxis": 15.33,
+        "eyeXAxis": -22.4,
+        "eyeDepth": 83.24,
+        "eyeAngle": 1.52,
+        "noseSize": 14.9,
+        "noseHeight": -1.64,
+        "noseWidth": -18.85,
+        "noseLength": 12.73,
+        "nostrilHeight": -3.99,
+        "nostrilWidth": 18.67,
+        "noseDepth": 9.85,
+        "noseAngle": 11.69,
+        "cheeksSize": -7.03,
+        "cheeksXAxis": -8.43,
+        "cheeksYAxis": -8.05,
+        "cheeksDepth": 1.04,
+        "mouthHeight": 7.98,
+        "mouthThickness": -15.58,
+        "mouthWidth": -3.65,
+        "mouthDepth": 15.95,
+        "mouthUpperLip": -8.58,
+        "mouthLowerLip": -4.63,
+        "mouthAngle": -3.76,
+        "jawHeight": 10.16,
+        "jawWidth": 30.19,
+        "jawDepth": 37.07,
+        "jawOutline": 12.26,
+        "jawUpperLine": 6.23,
+        "jawThickness": 4.2,
+        "earsSize": -20.44,
+        "earsAngle1": 18.08,
+        "earsAngle2": 64.44,
+        "earsAngle3": 1.48
+      },
+      "proportions": {
+        "openingError": 0.3429,
+        "regions": {
+          "shoulders": {
+            "mean": 4.4898,
+            "p95": 12.9507,
+            "maximum": 17.6774
+          },
+          "chest": {
+            "mean": 3.3293,
+            "p95": 10.6421,
+            "maximum": 13.0813
+          },
+          "waist": {
+            "mean": 0.9073,
+            "p95": 1.9824,
+            "maximum": 9.0653
+          },
+          "hips": {
+            "mean": 1.1671,
+            "p95": 2.523,
+            "maximum": 3.3722
+          },
+          "legs": {
+            "mean": 3.4609,
+            "p95": 8.8517,
+            "maximum": 14.175
+          },
+          "eyelids": {
+            "mean": 1.195,
+            "p95": 2.3862,
+            "maximum": 2.8592
+          },
+          "jaw": {
+            "mean": 1.5908,
+            "p95": 4.0668,
+            "maximum": 5.4024
+          }
+        },
+        "alignZ": 60.87259,
+        "head": {
+          "mean": 1.4535,
+          "p95": 4.1163,
+          "maximum": 17.556
+        },
+        "face": {
+          "mean": 0.9849,
+          "p95": 3.0795,
+          "maximum": 5.4024
+        },
+        "body": {
+          "mean": 3.0454,
+          "p95": 11.1352,
+          "maximum": 19.1121
+        },
+        "crownError": -0.864,
+        "spanError": 3.298,
+        "flips": 0,
+        "atLimit": 0
+      }
+    }
+  },
+  "productionHoldout": [
+    "2010_Shawn"
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "id": "2010_Eve",
+  "name": "Eve",
+  "sex": "female",
+  "morph": "eve_calibration",
+  "method": "svr_welded_landmarks_bvh_laplacian",
+  "source": {
+    "head": "r/2010_Eve_H.js",
+    "body": "r/2010_Eve_B.js",
+    "faceTriangles": 250,
+    "bodyTriangles": 430,
+    "armSpanMm": 1869.79,
+    "socketLoops": 2,
+    "measuredCrownMm": 1838.99,
+    "chinMm": 1625.87,
+    "eyesMm": 1734.49
+  },
+  "fitQuality": {
+    "eyeSeat": {
+      "lidOverEyeMm": [
+        0.334,
+        3.603
+      ],
+      "socketUnderEyeMm": [
+        -0.4,
+        -0.4
+      ]
+    },
+    "frontFace": {
+      "vertices": 1158,
+      "meanMm": 1.606,
+      "p95Mm": 4.885,
+      "maxMm": 10.421
+    },
+    "bodySurface": {
+      "vertices": 2147,
+      "meanMm": 5.908,
+      "p95Mm": 20.305,
+      "maxMm": 46.792
+    },
+    "collarGapMm": 0.0,
+    "groundMm": 0.0,
+    "bodyFlips": 0,
+    "headFlips": 0,
+    "fittedCrownMm": 1841.35,
+    "fittedChinMm": 1623.54,
+    "fittedHeadHeightMm": 217.81,
+    "fittedArmSpanMm": 1869.79
+  }
+}

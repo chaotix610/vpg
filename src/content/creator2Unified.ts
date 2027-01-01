@@ -40,8 +40,12 @@ import {
   defaultSliders,
   evaluateSliders,
   isSliderKey,
+  leftSideWeights,
   moveEyes,
+  UNIFIED_SLIDER_KEYS,
+  normalizeAsymmetry,
   normalizeSliders,
+  type SliderAsymmetry,
   type UnifiedSliderBasis,
   type UnifiedSliders,
 } from "./creator2Sliders";
@@ -100,6 +104,20 @@ export interface UnifiedPropEntry extends UnifiedFileEntry {
   dyeable?: boolean;
 }
 
+/** Neutral paired fits for comparison. They never replace dressed roster presets. */
+export interface CalibrationEntry {
+  id: string;
+  label: string;
+  sex: UnifiedSex;
+  morph: string;
+  source: "high-poly" | "roster";
+  reconstruction?: {
+    profile?: "refined" | "proportions";
+    split: "training" | "holdout";
+    sliders: Omit<UnifiedSliders, "muscleDefinition">;
+  };
+}
+
 export interface UnifiedManifest {
   version: number;
   baseBody: string;
@@ -121,6 +139,10 @@ export interface UnifiedManifest {
   };
   /** Descriptors of the slider bases. Without them the sliders do not move the meshes. */
   sliders?: { body?: string; head?: string };
+  /** Phase 2.5. Stored separately so older saves and dressed presets keep their shapes. */
+  calibratedSliders?: { body: string; head: string };
+  refinedSliders?: { body: string; head: string };
+  proportionSliders?: { body: string; head: string };
   neckCollar: { bodyVertexIndices: number[]; headVertexIndices: number[] };
   femaleRig: { breast_l: Vec3; breast_r: Vec3 };
   bodyMorphs: UnifiedMorphEntry[];
@@ -129,6 +151,7 @@ export interface UnifiedManifest {
   clothingLayers: UnifiedClothingLayerEntry[];
   clothingMeshes: UnifiedClothingMeshEntry[];
   faces: UnifiedFileEntry[];
+  bodySkins?: UnifiedFileEntry[];
   facialHair: UnifiedFileEntry[];
   hairlines: UnifiedFileEntry[];
   tattoos: UnifiedTattooEntry[];
@@ -141,6 +164,7 @@ export interface UnifiedManifest {
   frontHairMeshes?: UnifiedHairEntry[];
   entranceProps?: UnifiedPropEntry[];
   rosterPresets?: UnifiedFileEntry[];
+  calibrationRoster?: CalibrationEntry[];
 }
 
 const OPTIONAL_TEXTURES = [
@@ -154,6 +178,7 @@ const OPTIONAL_TEXTURES = [
 ] as const;
 
 const OPTIONAL_LISTS = [
+  "bodySkins",
   "eyeTypes",
   "eyelashes",
   "eyebrows",
@@ -221,7 +246,52 @@ export function parseUnifiedManifest(raw: unknown): UnifiedManifest {
   const bases = Object.fromEntries(
     (["body", "head"] as const).flatMap((k) => (sliders?.[k] != null ? [[k, path(sliders[k], `sliders.${k}`)]] : [])),
   );
+  const profile = (key: "calibratedSliders" | "refinedSliders" | "proportionSliders") => {
+    const pair = raw[key];
+    if (pair == null) return undefined;
+    if (!isRecord(pair)) return fail(`${key} is not an object`);
+    return { body: path(pair.body, `${key}.body`), head: path(pair.head, `${key}.head`) };
+  };
+  const calibratedSliders = profile("calibratedSliders");
+  const refinedSliders = profile("refinedSliders");
+  const proportionSliders = profile("proportionSliders");
   const listed = Object.fromEntries(OPTIONAL_LISTS.flatMap((k) => (raw[k] != null ? [[k, list(k)]] : [])));
+  const bodyMorphs = list<UnifiedMorphEntry>("bodyMorphs");
+  const headMorphs = list<UnifiedMorphEntry>("headMorphs");
+  const calibrationRoster: CalibrationEntry[] = [];
+  if (raw.calibrationRoster != null) {
+    if (!Array.isArray(raw.calibrationRoster)) return fail("calibrationRoster is not a list");
+    for (const row of raw.calibrationRoster) {
+      if (!isRecord(row)) return fail("invalid calibration entry");
+      const { id, label, sex, morph, source } = row;
+      if (typeof id !== "string" || !id || typeof label !== "string" || !label || typeof morph !== "string" ||
+          (sex !== "male" && sex !== "female") || (source !== "high-poly" && source !== "roster")) {
+        return fail("invalid calibration entry");
+      }
+      if (calibrationRoster.some((e) => e.id === id || e.morph === morph)) return fail(`duplicate calibration entry ${id}`);
+      if (![bodyMorphs, headMorphs].every((entries) => entries.some((e) => e.id === morph && !!e.female === (sex === "female")))) {
+        return fail(`calibration entry ${id} needs matching head and body morphs`);
+      }
+      const entry: CalibrationEntry = { id, label, sex, morph, source };
+      const fit = row.reconstruction;
+      if (fit != null) {
+        if (!isRecord(fit) || !isRecord(fit.sliders) ||
+            (fit.profile === "proportions" ? !proportionSliders :
+              fit.profile === "refined" ? !refinedSliders : fit.profile !== undefined || !calibratedSliders) ||
+            (fit.split !== "training" && fit.split !== "holdout")) {
+          return fail(`invalid reconstruction for ${id}`);
+        }
+        const values = fit.sliders;
+        const geometry = UNIFIED_SLIDER_KEYS.filter((k) => k !== "muscleDefinition");
+        if (Object.keys(values).length !== geometry.length || geometry.some((k) => clampSlider(values[k]) !== values[k])) {
+          return fail(`invalid geometry sliders for ${id}`);
+        }
+        entry.reconstruction = { split: fit.split, sliders: values as Omit<UnifiedSliders, "muscleDefinition"> };
+        if (fit.profile === "refined" || fit.profile === "proportions") entry.reconstruction.profile = fit.profile;
+      }
+      calibrationRoster.push(entry);
+    }
+  }
   for (const prop of (listed.entranceProps ?? []) as unknown as Record<string, unknown>[]) {
     const what = `entranceProps.${String(prop.id)}`;
     if (typeof prop.bone !== "string" || !rigBoneName(prop.bone)) return fail(`${what} has an unknown bone`);
@@ -240,6 +310,9 @@ export function parseUnifiedManifest(raw: unknown): UnifiedManifest {
       teeth: path(tex.teeth, "textures.teeth"),
     },
     ...(sliders ? { sliders: bases } : {}),
+    ...(calibratedSliders ? { calibratedSliders } : {}),
+    ...(refinedSliders ? { refinedSliders } : {}),
+    ...(proportionSliders ? { proportionSliders } : {}),
     neckCollar: {
       bodyVertexIndices: indices(collar.bodyVertexIndices, "neckCollar.bodyVertexIndices"),
       headVertexIndices: indices(collar.headVertexIndices, "neckCollar.headVertexIndices"),
@@ -248,8 +321,9 @@ export function parseUnifiedManifest(raw: unknown): UnifiedManifest {
       breast_l: vec(female.breast_l, "femaleRig.breast_l"),
       breast_r: vec(female.breast_r, "femaleRig.breast_r"),
     },
-    bodyMorphs: list("bodyMorphs"),
-    headMorphs: list("headMorphs"),
+    bodyMorphs,
+    headMorphs,
+    ...(raw.calibrationRoster != null ? { calibrationRoster } : {}),
     hairMeshes: list("hairMeshes"),
     clothingLayers: list("clothingLayers", ["category"]),
     clothingMeshes: list("clothingMeshes", ["category", "target"]),
@@ -304,6 +378,8 @@ export const PAINTED_HAIR = "__painted__";
 
 export interface Creator2UnifiedState {
   sex: UnifiedSex;
+  /** Absent on legacy characters. Slider numbers are specific to their basis. */
+  sliderProfile?: "calibrated" | "refined" | "proportions";
   /** Wrestler build and head shape; null keeps the base mesh. */
   bodyMorph: string | null;
   bodyAmount: number;
@@ -314,12 +390,15 @@ export interface Creator2UnifiedState {
   hairline: string;
   /** "" is the base head skin. */
   face: string;
+  bodySkin: string;
   facialHair: string;
   tattoos: string[];
   layers: UnifiedPick[];
   meshes: UnifiedPick[];
   /** All 75 sliders, -100 to 100. */
   sliders: UnifiedSliders;
+  /** Left and right differences from Face or Body Sculpt. */
+  asymmetry: SliderAsymmetry;
   /** A front hair mesh or a painted hairline; "" is none. */
   frontHair: string;
   /** "" is the base eye. In the other fields "" is none, and a null colour the picture's own. */
@@ -354,11 +433,13 @@ export function newUnifiedState(sex: UnifiedSex = "male"): Creator2UnifiedState 
     hair: "",
     hairline: "",
     face: "",
+    bodySkin: "",
     facialHair: "",
     tattoos: [],
     layers: [],
     meshes: [],
     sliders: defaultSliders(),
+    asymmetry: {},
     frontHair: "",
     eyeType: "",
     eyelashes: "",
@@ -385,9 +466,36 @@ const DEFAULT_EYEBROWS = "brows_natural";
 /** A base as the creator offers it: wearing its ring attire and eyebrows, where those are installed. */
 export function newUnifiedBase(sex: UnifiedSex, manifest: UnifiedManifest | null): Creator2UnifiedState {
   const u = newUnifiedState(sex);
+  if (manifest?.refinedSliders) u.sliderProfile = "refined";
+  else if (manifest?.calibratedSliders) u.sliderProfile = "calibrated";
   const attire = DEFAULT_ATTIRE[sex];
   if (manifest?.clothingLayers.some((e) => e.id === attire)) u.layers = [{ id: attire, color: null }];
   if (manifest?.eyebrows?.some((e) => e.id === DEFAULT_EYEBROWS)) u.eyebrows = DEFAULT_EYEBROWS;
+  return u;
+}
+
+export function sliderFiles(manifest: UnifiedManifest, profile: Creator2UnifiedState["sliderProfile"]) {
+  switch (profile) {
+    case "proportions": return manifest.proportionSliders;
+    case "refined": return manifest.refinedSliders;
+    case "calibrated": return manifest.calibratedSliders;
+    default: return manifest.sliders;
+  }
+}
+
+/** Use exactly one source of shape. The female base is still applied by planUnifiedMorphs. */
+export function calibrationState(fit: CalibrationEntry, manifest: UnifiedManifest, slidersOnly: boolean): Creator2UnifiedState {
+  const u = newUnifiedBase(fit.sex, manifest);
+  if (slidersOnly) {
+    const profile = fit.reconstruction?.profile ?? "calibrated";
+    if (!fit.reconstruction || !sliderFiles(manifest, profile)) {
+      throw new Error(`Missing reconstruction for ${fit.id}`);
+    }
+    u.sliderProfile = profile;
+    Object.assign(u.sliders, fit.reconstruction.sliders);
+  } else {
+    u.headMorph = u.bodyMorph = fit.morph;
+  }
   return u;
 }
 
@@ -415,6 +523,7 @@ export function normalizeUnifiedState(raw: unknown): Creator2UnifiedState | null
       .map((p) => ({ id: p.id, color: HEX.test(text(p.color)) ? p.color : null }));
   return {
     sex: raw.sex === "female" ? "female" : "male",
+    ...(raw.sliderProfile === "calibrated" || raw.sliderProfile === "refined" || raw.sliderProfile === "proportions" ? { sliderProfile: raw.sliderProfile } : {}),
     bodyMorph: text(raw.bodyMorph) || null,
     bodyAmount: amount(raw.bodyAmount),
     headMorph: text(raw.headMorph) || null,
@@ -422,11 +531,13 @@ export function normalizeUnifiedState(raw: unknown): Creator2UnifiedState | null
     hair: text(raw.hair),
     hairline: text(raw.hairline),
     face: text(raw.face),
+    bodySkin: text(raw.bodySkin),
     facialHair: text(raw.facialHair),
     tattoos: (Array.isArray(raw.tattoos) ? raw.tattoos : []).filter((t): t is string => typeof t === "string" && t !== ""),
     layers: picks(raw.layers),
     meshes: picks(raw.meshes),
     sliders: normalizeSliders(raw.sliders),
+    asymmetry: normalizeAsymmetry(raw.asymmetry),
     frontHair: text(raw.frontHair),
     eyeType: text(raw.eyeType),
     eyelashes: text(raw.eyelashes),
@@ -454,7 +565,7 @@ export function normalizeUnifiedState(raw: unknown): Creator2UnifiedState | null
 /** A roster wrestler rebuilt from the unified parts (`unified/roster_presets/<id>.json`). */
 export interface UnifiedRosterPreset {
   version: number;
-  /** The wrestler's id in the Creator 2 catalog, such as `2010_Jeff`. */
+  /** Catalog id such as `2010_Jeff`, or a standalone unified id such as `goldberg`. */
   id: string;
   name: string;
   sex: UnifiedSex;
@@ -466,6 +577,7 @@ export interface UnifiedRosterPreset {
   bodyMorph?: string;
   headMorph?: string;
   face?: string;
+  bodySkin?: string;
   hair?: string;
   frontHair?: string;
   hairline?: string;
@@ -491,7 +603,7 @@ export interface UnifiedRosterPreset {
 }
 
 const PRESET_PARTS = [
-  "bodyMorph", "headMorph", "face", "hair", "frontHair", "hairline", "eyeType", "eyebrows", "eyelashes", "makeup", "facialHair", "facepaint", "hat",
+  "bodyMorph", "headMorph", "face", "bodySkin", "hair", "frontHair", "hairline", "eyeType", "eyebrows", "eyelashes", "makeup", "facialHair", "facepaint", "hat",
 ] as const;
 const PRESET_COLOURS = [
   "eyebrowsColor", "eyelashesColor", "makeupColor", "mouthColor", "facialHairColor", "facepaintColor", "hatColor",
@@ -589,6 +701,7 @@ export function unifiedStateFromPreset(
     headMorph,
     sliders: normalizeSliders(preset.sliders),
     face: part(preset.face, manifest.faces),
+    bodySkin: part(preset.bodySkin, manifest.bodySkins),
     hair,
     hairline,
     frontHair: part(preset.frontHair, manifest.frontHairMeshes, manifest.hairlines),
@@ -672,11 +785,15 @@ export interface UnifiedQuery {
   preset?: string;
   /** Id or name of a roster wrestler, as their row in the roster shows them. */
   roster?: string;
+  /** Neutral paired head and body for inspecting a calibration target. */
+  calibration?: string;
+  slidersOnly?: boolean;
   /** Show roster wrestlers as the original SvR models even where they have a preset. */
   legacy: boolean;
   hair?: string;
   hairline?: string;
   face?: string;
+  bodySkin?: string;
   facialHair?: string;
   bodyMorph?: string;
   headMorph?: string;
@@ -711,8 +828,9 @@ export function parseUnifiedQuery(search: string): UnifiedQuery | null {
   const base = q.get("unified");
   const preset = q.get("preset")?.trim() || undefined;
   const roster = q.get("roster")?.trim() || undefined;
-  const sex = !preset && !roster && (base === "male" || base === "female") ? base : null;
-  if (!sex && !preset && !roster) return null;
+  const calibration = !preset && !roster ? q.get("calibration")?.trim() || undefined : undefined;
+  const sex = !preset && !roster && !calibration && (base === "male" || base === "female") ? base : null;
+  if (!sex && !preset && !roster && !calibration) return null;
   const text = (k: string) => q.get(k) ?? undefined;
   const on = (k: string) => q.get(k) === "1" || q.get(k) === "true";
   const colour = (k: string) => {
@@ -730,10 +848,13 @@ export function parseUnifiedQuery(search: string): UnifiedQuery | null {
     sex,
     preset,
     roster,
+    calibration,
+    ...(calibration && q.get("fit") === "sliders" ? { slidersOnly: true } : {}),
     legacy: on("legacy"),
     hair: text("hair"),
     hairline: text("hairline"),
     face: text("face"),
+    bodySkin: text("bodySkin"),
     facialHair: text("facialHair"),
     bodyMorph: text("bodyMorph"),
     headMorph: text("headMorph"),
@@ -761,7 +882,7 @@ export function parseUnifiedQuery(search: string): UnifiedQuery | null {
 /** Change a base or a roster preset, in place, by what the address names. */
 export function applyUnifiedQuery(u: Creator2UnifiedState, q: UnifiedQuery, manifest: UnifiedManifest | null): void {
   for (const key of [
-    "face", "facialHair", "hairline", "hair", "frontHair", "eyeType", "eyelashes", "eyebrows", "makeup", "facepaint", "hat", "mouthColor",
+    "face", "bodySkin", "facialHair", "hairline", "hair", "frontHair", "eyeType", "eyelashes", "eyebrows", "makeup", "facepaint", "hat", "mouthColor",
   ] as const) {
     const v = q[key];
     if (v !== undefined) u[key] = v;
@@ -1195,6 +1316,8 @@ export interface UnifiedAssembleInput {
   headSliders?: Creator2HeadMorph;
   /** The 75 pure sliders, applied last. A slider without a basis has no effect. */
   sliders?: Readonly<Partial<UnifiedSliders>>;
+  /** Left and right differences on top of `sliders`. */
+  asymmetry?: Readonly<SliderAsymmetry>;
   sliderBasis?: { body?: UnifiedSliderBasis | null; head?: UnifiedSliderBasis | null };
   /** Whether sliders use their female side; by default, whether the morphs add up to a female body. */
   sex?: UnifiedSex;
@@ -1676,7 +1799,12 @@ export function assembleUnifiedRig(input: UnifiedAssembleInput): UnifiedAssemble
     if (basis.manifest.vertexCount !== count) {
       throw new Error(`The ${part} slider basis has ${basis.manifest.vertexCount} vertices; the ${part} skin has ${count}`);
     }
-    return evaluateSliders(basis, input.sliders, input.sex ? input.sex === "female" : female, ring);
+    const sex = input.sex ? input.sex === "female" : female;
+    if (!input.asymmetry || !Object.keys(input.asymmetry).some((key) => basis.manifest.sliders[key])) {
+      return evaluateSliders(basis, input.sliders, sex, ring);
+    }
+    const weights = part === "body" ? leftSideWeights(bodyBase, count, .055) : leftSideWeights(headBase, count);
+    return evaluateSliders(basis, input.sliders, sex, ring, input.asymmetry, weights);
   };
   const ringOf = collar.filter((p) => p.head.length).map((p) => p.body[0]);
   const bodySlide = slide("body", ringOf);

@@ -1,0 +1,69 @@
+{
+  "character": "goldberg",
+  "targetGlb": "scripts/blender/references/goldberg_unrigged.glb",
+  "scale": 0.772,
+  "alignmentShiftMeters": [
+    0,
+    0.965,
+    0
+  ],
+  "projectionOffsetMeters": [
+    -0.0,
+    -0.16194761,
+    -0.0400535
+  ],
+  "method": "unrigged_welded_body_neck_head_bvh_laplacian",
+  "fitQuality": {
+    "bodyAndNeckSurface": {
+      "vertices": 2775,
+      "meanMm": 6.418,
+      "p95Mm": 46.77,
+      "maxMm": 90.206
+    },
+    "frontFace": {
+      "vertices": 2475,
+      "meanMm": 0.705,
+      "p95Mm": 2.215,
+      "maxMm": 5.674
+    },
+    "eyelids": {
+      "vertices": 64,
+      "meanMm": 0.815,
+      "p95Mm": 1.621,
+      "maxMm": 3.254
+    },
+    "eyelidsFromScan": {
+      "vertices": 64,
+      "meanMm": 1.125,
+      "p95Mm": 2.404,
+      "maxMm": 3.254
+    },
+    "eyeSeat": {
+      "lidOverEyeMm": [
+        0.542,
+        3.007
+      ],
+      "socketUnderEyeMm": [
+        -1.471,
+        -0.118
+      ]
+    },
+    "insidePadBounds": {
+      "vertices": 558,
+      "meanMm": 24.276,
+      "p95Mm": 76.647,
+      "maxMm": 90.206
+    },
+    "outsidePadBounds": {
+      "vertices": 2217,
+      "meanMm": 1.923,
+      "p95Mm": 8.103,
+      "maxMm": 77.775
+    },
+    "collarGapMm": 0.0,
+    "groundMm": 0.0,
+    "bodyFlips": 0,
+    "headFlips": 0,
+    "crownMm": 1929.66
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "id": "2010_HHH",
+  "name": "Triple H",
+  "sex": "male",
+  "morph": "triple_h_calibration",
+  "method": "svr_welded_landmarks_bvh_laplacian",
+  "source": {
+    "head": "r/2010_HHH_H.js",
+    "body": "r/2010_HHH_B.js",
+    "faceTriangles": 294,
+    "bodyTriangles": 512,
+    "armSpanMm": 1872.05,
+    "socketLoops": 2,
+    "measuredCrownMm": 1863.89,
+    "chinMm": 1615.06,
+    "eyesMm": 1753.72
+  },
+  "fitQuality": {
+    "eyeSeat": {
+      "lidOverEyeMm": [
+        0.507,
+        3.742
+      ],
+      "socketUnderEyeMm": [
+        -0.4,
+        -0.4
+      ]
+    },
+    "frontFace": {
+      "vertices": 1158,
+      "meanMm": 2.355,
+      "p95Mm": 5.945,
+      "maxMm": 7.668
+    },
+    "bodySurface": {
+      "vertices": 2147,
+      "meanMm": 5.529,
+      "p95Mm": 14.349,
+      "maxMm": 26.772
+    },
+    "collarGapMm": 0.0,
+    "groundMm": 0.0,
+    "bodyFlips": 0,
+    "headFlips": 0,
+    "fittedCrownMm": 1861.19,
+    "fittedChinMm": 1611.66,
+    "fittedHeadHeightMm": 249.53,
+    "fittedArmSpanMm": 1872.04
+  }
+}

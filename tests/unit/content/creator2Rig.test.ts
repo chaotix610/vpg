@@ -156,6 +156,19 @@ describe("HD Character Creator 2", () => {
     expectValidRig(rig, 71);
   });
 
+  it("accepts an installed standalone preset only as a matched unified wrestler", () => {
+    const manifest = { rosterPresets: [{ id: "goldberg", label: "Goldberg", file: "roster_presets/goldberg.json" }] };
+    const raw = {
+      ...newState(), body: { src: "goldberg" }, head: { src: "goldberg" },
+      unified: { sex: "male", bodySkin: "goldberg" },
+    };
+    expect(validateState(raw, catalog, manifest)?.unified?.bodySkin).toBe("goldberg");
+    expect(validateState(raw, catalog)).toBeNull();
+    expect(validateState({ ...raw, unified: null }, catalog, manifest)).toBeNull();
+    expect(validateState({ ...raw, head: customHead("10") }, catalog, manifest)).toBeNull();
+    expect(validateState({ ...raw, body: { src: "unknown" }, head: { src: "unknown" } }, catalog, manifest)).toBeNull();
+  });
+
   it("clamps unsupported 2009 kit sizes and plans valid pieces and recipes", () => {
     const raw = {
       ...newState(),

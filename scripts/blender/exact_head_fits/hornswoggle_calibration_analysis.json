@@ -1,0 +1,50 @@
+{
+  "id": "2010_Hornswoggle",
+  "name": "Hornswoggle",
+  "sex": "male",
+  "morph": "hornswoggle_calibration",
+  "method": "svr_welded_landmarks_bvh_laplacian",
+  "source": {
+    "head": "r/2010_Hornswoggle_H.js",
+    "body": "r/2010_Hornswoggle_B.js",
+    "faceTriangles": 342,
+    "bodyTriangles": 414,
+    "armSpanMm": 1242.17,
+    "socketLoops": 2,
+    "measuredCrownMm": 1260.87,
+    "chinMm": 1014.88,
+    "eyesMm": 1136.91
+  },
+  "fitQuality": {
+    "eyeSeat": {
+      "lidOverEyeMm": [
+        0.565,
+        4.465
+      ],
+      "socketUnderEyeMm": [
+        -0.4,
+        -0.4
+      ]
+    },
+    "frontFace": {
+      "vertices": 1158,
+      "meanMm": 1.92,
+      "p95Mm": 5.002,
+      "maxMm": 6.578
+    },
+    "bodySurface": {
+      "vertices": 2147,
+      "meanMm": 10.826,
+      "p95Mm": 29.889,
+      "maxMm": 69.343
+    },
+    "collarGapMm": 0.0,
+    "groundMm": 0.0,
+    "bodyFlips": 0,
+    "headFlips": 0,
+    "fittedCrownMm": 1262.51,
+    "fittedChinMm": 1013.49,
+    "fittedHeadHeightMm": 249.02,
+    "fittedArmSpanMm": 1242.17
+  }
+}

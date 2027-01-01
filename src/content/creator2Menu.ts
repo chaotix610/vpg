@@ -15,6 +15,8 @@ export type UnifiedMenuOption =
   | "base"
   | "build"
   | "skinColor"
+  | "sculpt"
+  | "bodySculpt"
   | "headMorph"
   | "faceSkin"
   | "hair"
@@ -82,6 +84,7 @@ const LEFT: ReadonlyArray<Omit<UnifiedCategory, "column">> = [
     items: [
       option("base"),
       option("build"),
+      option("bodySculpt"),
       slider("height", "HEIGHT"),
       menu("shape", "SHAPE", [
         slider("muscleDefinition", "MUSCLE DEFINITION"),
@@ -103,6 +106,7 @@ const LEFT: ReadonlyArray<Omit<UnifiedCategory, "column">> = [
     label: "HEAD",
     camera: "face",
     items: [
+      option("sculpt"),
       option("headMorph"),
       menu("head-shape", "HEAD SHAPE", hwd("head")),
       menu("forehead", "FOREHEAD SHAPE", [
@@ -119,6 +123,7 @@ const LEFT: ReadonlyArray<Omit<UnifiedCategory, "column">> = [
     label: "FACE",
     camera: "face",
     items: [
+      option("sculpt"),
       option("faceSkin"),
       menu("face-shape", "FACE SHAPE", [
         slider("faceSize", "SIZE"),

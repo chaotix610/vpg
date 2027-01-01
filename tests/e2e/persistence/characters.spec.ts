@@ -59,30 +59,21 @@ test("character editor renders a 71-bone VPG Rig 2.0 wrestler and navigates all 
       alpha: Number(el.dataset.camAlpha),
       radius: Number(el.dataset.camRadius),
     }));
+  // Camera input is consumed on render frames, which slow down on software WebGL.
+  const hold = async (key: string, measure: (cam: Awaited<ReturnType<typeof readCam>>) => number, min: number) => {
+    await page.keyboard.down(key);
+    try {
+      await expect.poll(async () => measure(await readCam()), { message: key, intervals: [50, 100] }).toBeGreaterThan(min);
+    } finally {
+      await page.keyboard.up(key);
+    }
+  };
   const cam0 = await readCam();
-  await page.keyboard.down("KeyA");
-  await page.waitForTimeout(220);
-  await page.keyboard.up("KeyA");
-  const camLeft = await readCam();
-  expect(camLeft.alpha).toBeGreaterThan(cam0.alpha + 0.15);
-
-  await page.keyboard.down("KeyD");
-  await page.waitForTimeout(420);
-  await page.keyboard.up("KeyD");
-  const camRight = await readCam();
-  expect(camRight.alpha).toBeLessThan(cam0.alpha - 0.1);
-
-  await page.keyboard.down("KeyW");
-  await page.waitForTimeout(250);
-  await page.keyboard.up("KeyW");
+  await hold("KeyA", (cam) => cam.alpha - cam0.alpha, 0.15);
+  await hold("KeyD", (cam) => cam0.alpha - cam.alpha, 0.1);
+  await hold("KeyW", (cam) => cam0.radius - cam.radius, 0.25);
   const camIn = await readCam();
-  expect(camIn.radius).toBeLessThan(cam0.radius - 0.25);
-
-  await page.keyboard.down("KeyS");
-  await page.waitForTimeout(450);
-  await page.keyboard.up("KeyS");
-  const camOut = await readCam();
-  expect(camOut.radius).toBeGreaterThan(camIn.radius + 0.4);
+  await hold("KeyS", (cam) => cam.radius - camIn.radius, 0.4);
   await expect(page.locator('[data-option-id="profile"]')).toHaveClass(/game-bar--active/);
 
   // D-Pad Right reaches top-right BACK bar; Left returns to options list
@@ -119,8 +110,8 @@ test("character editor renders a 71-bone VPG Rig 2.0 wrestler and navigates all 
   await expect(buildPicker.getByRole("tab", { name: "Male", exact: true })).toHaveAttribute("aria-selected", "true");
   const activeBuild = await page.locator('[data-field-row="look:body_type"]').textContent();
   await buildPicker.getByRole("tab", { name: "Female", exact: true }).click();
-  await expect(buildPicker.getByRole("button", { name: "Build 13", exact: true })).toBeVisible();
-  await expect(buildPicker.getByRole("button", { name: "Build 0", exact: true })).toHaveCount(0);
+  await expect(buildPicker.getByRole("button", { name: "Chyna", exact: true })).toBeVisible();
+  await expect(buildPicker.getByRole("button", { name: "Skinny 1", exact: true })).toHaveCount(0);
   await expect(page.locator('[data-field-row="look:body_type"]')).toHaveText(activeBuild ?? "");
   await page.keyboard.press("Escape");
   await expect(page.locator(".picker-box")).toHaveCount(0);
@@ -405,7 +396,7 @@ test("HD character editor puts a woman on a sculpted body with the female rig, a
   await expect(page.locator('[data-field-row="look:body_type"]')).toContainText("GENERIC 01");
   await expect.poll(() => canvasHasContent(page, ".stage-canvas")).toBe(true);
   // One of the original builds takes the two bones away again.
-  await pick("Female", "Build 15");
+  await pick("Female", "Petite 1");
   await expect(bones).toHaveAttribute("data-rig-bones", "71");
   await pick("Sculpted", "Superhero");
   await expect(bones).toHaveAttribute("data-rig-bones", "73");

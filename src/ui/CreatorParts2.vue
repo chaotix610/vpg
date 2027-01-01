@@ -354,6 +354,7 @@ const KIND_LABELS: Record<string, string> = {
   "mascot-suit": "Mascot Suit",
   "unified-body-morph": "Unified Build",
   "unified-head-morph": "Unified Head Shape",
+  "unified-body-skin": "Unified Body Skin",
   "unified-face": "Unified Face",
   "unified-facial-hair": "Unified Facial Hair",
   "unified-hairline": "Unified Hairline",
@@ -618,6 +619,7 @@ function buildPreviewStateFor(item: Creator2PartItem): { state: Creator2State; f
     const worn = [{ id, color: null }];
     if (item.kind === "unified-body-morph") u.bodyMorph = id;
     else if (item.kind === "unified-head-morph") u.headMorph = id;
+    else if (item.kind === "unified-body-skin") u.bodySkin = id;
     else if (item.kind === "unified-face") u.face = id;
     else if (item.kind === "unified-facial-hair") u.facialHair = id;
     else if (item.kind === "unified-hair-mesh") u.hair = id;

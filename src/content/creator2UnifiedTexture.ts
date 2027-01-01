@@ -115,7 +115,7 @@ export function planUnifiedLayers(
 
   const defaultBody = (isFemale && manifest.textures.bodySkinFemale) || manifest.textures.bodySkin;
   const mix = muscleMix(u.sliders.muscleDefinition, isFemale, manifest.textures);
-  out.push({ file: defaultBody, tint: "skin", color: state.skin, ...(mix ? { mix } : {}) });
+  out.push({ file: fileOf(manifest.bodySkins, u.bodySkin) ?? defaultBody, tint: "skin", color: state.skin, ...(mix ? { mix } : {}) });
   const rank = (category: string) => {
     const at = UNIFIED_LAYER_ORDER.indexOf(category);
     return at < 0 ? UNIFIED_LAYER_ORDER.length : at;

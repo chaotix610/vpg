@@ -1,0 +1,146 @@
+{
+  "undertaker": {
+    "abdomen": {
+      "baseTriangles": 406,
+      "sourceTriangles": 296,
+      "samples": 406,
+      "medianMm": 0.321,
+      "p95Mm": 1.587
+    },
+    "chestAndShoulders": {
+      "baseTriangles": 812,
+      "sourceTriangles": 1499,
+      "samples": 758,
+      "medianMm": 0.766,
+      "p95Mm": 3.336
+    },
+    "feet": {
+      "baseTriangles": 1440,
+      "sourceTriangles": 576,
+      "samples": 670,
+      "medianMm": 0.2,
+      "p95Mm": 1.283
+    },
+    "forearms": {
+      "baseTriangles": 636,
+      "sourceTriangles": 1102,
+      "samples": 426,
+      "medianMm": 0.69,
+      "p95Mm": 3.251
+    },
+    "hands": {
+      "baseTriangles": 3356,
+      "sourceTriangles": 2272,
+      "samples": 1916,
+      "medianMm": 0.063,
+      "p95Mm": 0.66
+    },
+    "hips": {
+      "baseTriangles": 575,
+      "sourceTriangles": 678,
+      "samples": 563,
+      "medianMm": 0.597,
+      "p95Mm": 3.004
+    },
+    "neck": {
+      "baseTriangles": 154,
+      "sourceTriangles": 276,
+      "samples": 148,
+      "medianMm": 0.288,
+      "p95Mm": 1.362
+    },
+    "shins": {
+      "baseTriangles": 872,
+      "sourceTriangles": 934,
+      "samples": 461,
+      "medianMm": 0.482,
+      "p95Mm": 1.948
+    },
+    "thighs": {
+      "baseTriangles": 865,
+      "sourceTriangles": 954,
+      "samples": 853,
+      "medianMm": 0.79,
+      "p95Mm": 3.138
+    },
+    "upperArms": {
+      "baseTriangles": 566,
+      "sourceTriangles": 1413,
+      "samples": 455,
+      "medianMm": 0.924,
+      "p95Mm": 3.462
+    }
+  },
+  "jeff_hardy": {
+    "abdomen": {
+      "baseTriangles": 406,
+      "sourceTriangles": 340,
+      "samples": 406,
+      "medianMm": 0.363,
+      "p95Mm": 1.609
+    },
+    "chestAndShoulders": {
+      "baseTriangles": 812,
+      "sourceTriangles": 2039,
+      "samples": 807,
+      "medianMm": 0.793,
+      "p95Mm": 3.326
+    },
+    "feet": {
+      "baseTriangles": 1440,
+      "sourceTriangles": 1306,
+      "samples": 584,
+      "medianMm": 0.021,
+      "p95Mm": 4.418
+    },
+    "forearms": {
+      "baseTriangles": 636,
+      "sourceTriangles": 790,
+      "samples": 606,
+      "medianMm": 0.854,
+      "p95Mm": 3.285
+    },
+    "hands": {
+      "baseTriangles": 3356,
+      "sourceTriangles": 2432,
+      "samples": 1668,
+      "medianMm": 0.094,
+      "p95Mm": 0.756
+    },
+    "hips": {
+      "baseTriangles": 575,
+      "sourceTriangles": 844,
+      "samples": 442,
+      "medianMm": 0.623,
+      "p95Mm": 2.053
+    },
+    "neck": {
+      "baseTriangles": 154,
+      "sourceTriangles": 517,
+      "samples": 154,
+      "medianMm": 0.323,
+      "p95Mm": 1.039
+    },
+    "shins": {
+      "baseTriangles": 872,
+      "sourceTriangles": 419,
+      "samples": 0,
+      "medianMm": null,
+      "p95Mm": null
+    },
+    "thighs": {
+      "baseTriangles": 865,
+      "sourceTriangles": 1121,
+      "samples": 22,
+      "medianMm": 0.388,
+      "p95Mm": 2.037
+    },
+    "upperArms": {
+      "baseTriangles": 566,
+      "sourceTriangles": 1552,
+      "samples": 555,
+      "medianMm": 0.833,
+      "p95Mm": 3.578
+    }
+  }
+}

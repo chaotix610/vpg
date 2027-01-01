@@ -113,6 +113,7 @@ describe("sculpted head files", () => {
     const men = Object.entries(bodySets).filter(([set]) => [0, 1, 2, 3, 5].includes(Number(set)));
     expect(women.length).toBeGreaterThan(0);
     expect(men.length).toBeGreaterThan(0);
+    const bodyRims = new Map<string, string[]>();
     for (const { name, spec, nodes } of heads) {
       const isFemale = (headItems.get(name)?.value ?? 7) >= 7;
       const collar = isFemale ? femaleCollar : maleCollar;
@@ -120,11 +121,14 @@ describe("sculpted head files", () => {
       const rim = openEdge([nodes.get(spec.skin)!], collar);
       expect(rim.size, name).toBeGreaterThan(50);
       for (const [set, parts] of sets) {
-        const body = (parts as number[]).filter(Boolean).map((model) => {
-          const entry = hd.models[String(model)];
-          return readGlbMeshes(bytes(entry.src)).get(entry.node)!;
-        });
-        expect([...openEdge(body, collar)].sort(), `${name} on body set ${set}`).toEqual([...rim].sort());
+        if (!bodyRims.has(set)) {
+          const body = (parts as number[]).filter(Boolean).map((model) => {
+            const entry = hd.models[String(model)];
+            return readGlbMeshes(bytes(entry.src)).get(entry.node)!;
+          });
+          bodyRims.set(set, [...openEdge(body, collar)].sort());
+        }
+        expect(bodyRims.get(set), `${name} on body set ${set}`).toEqual([...rim].sort());
       }
     }
   });

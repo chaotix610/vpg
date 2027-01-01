@@ -48,6 +48,7 @@ export type Creator2PartKind =
 export type UnifiedPartKind =
   | "unified-body-morph"
   | "unified-head-morph"
+  | "unified-body-skin"
   | "unified-face"
   | "unified-facial-hair"
   | "unified-hairline"
@@ -265,6 +266,7 @@ export function unifiedPartItems(manifest: UnifiedManifest): Creator2PartItem[] 
   const own = (entry: UnifiedFileEntry) => (entry as UnifiedClothingLayerEntry).category;
   add("unified-body-morph", manifest.bodyMorphs, "body", "meshRef");
   add("unified-head-morph", manifest.headMorphs, "head", "meshRef");
+  add("unified-body-skin", manifest.bodySkins ?? [], "body", "textureRef");
   add("unified-face", manifest.faces, "face", "textureRef");
   add("unified-eye-type", manifest.eyeTypes ?? [], "face", "textureRef");
   add("unified-eyelashes", manifest.eyelashes ?? [], "face", "textureRef");

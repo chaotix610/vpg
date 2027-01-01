@@ -1,0 +1,50 @@
+{
+  "id": "2010_KellyKelly",
+  "name": "Kelly Kelly",
+  "sex": "female",
+  "morph": "kelly_kelly_calibration",
+  "method": "svr_welded_landmarks_bvh_laplacian",
+  "source": {
+    "head": "r/2010_KellyKelly_H.js",
+    "body": "r/2010_KellyKelly_B.js",
+    "faceTriangles": 258,
+    "bodyTriangles": 452,
+    "armSpanMm": 1807.92,
+    "socketLoops": 2,
+    "measuredCrownMm": 1843.97,
+    "chinMm": 1630.0,
+    "eyesMm": 1745.64
+  },
+  "fitQuality": {
+    "eyeSeat": {
+      "lidOverEyeMm": [
+        0.369,
+        3.541
+      ],
+      "socketUnderEyeMm": [
+        -0.4,
+        -0.4
+      ]
+    },
+    "frontFace": {
+      "vertices": 1158,
+      "meanMm": 1.183,
+      "p95Mm": 3.999,
+      "maxMm": 6.264
+    },
+    "bodySurface": {
+      "vertices": 2147,
+      "meanMm": 5.462,
+      "p95Mm": 16.455,
+      "maxMm": 49.634
+    },
+    "collarGapMm": 0.0,
+    "groundMm": 0.0,
+    "bodyFlips": 0,
+    "headFlips": 0,
+    "fittedCrownMm": 1844.8,
+    "fittedChinMm": 1626.88,
+    "fittedHeadHeightMm": 217.92,
+    "fittedArmSpanMm": 1807.92
+  }
+}

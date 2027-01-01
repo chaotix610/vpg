@@ -11,11 +11,12 @@ export function hasViewerHash(): boolean {
 
 /**
  * Whether the address asks for a wrestler in HD Character Creator 2: a unified base mesh
- * (`?unified=male`), a unified roster preset (`?preset=2010_Jeff`) or a roster row (`?roster=2010_Jeff`).
+ * (`?unified=male`), a unified roster preset (`?preset=2010_Jeff`), a roster row
+ * (`?roster=2010_Jeff`) or a neutral calibration fit (`?calibration=2010_Eve`).
  */
 export function hasUnifiedQuery(search = location.search): boolean {
   const q = new URLSearchParams(search);
-  return /^(male|female)$/.test(q.get("unified") ?? "") || ["preset", "roster"].some((k) => Boolean(q.get(k)?.trim()));
+  return /^(male|female)$/.test(q.get("unified") ?? "") || ["preset", "roster", "calibration"].some((k) => Boolean(q.get(k)?.trim()));
 }
 
 /** Whether `&legacy=1` asks for the original SvR models of wrestlers that also have a unified preset. */

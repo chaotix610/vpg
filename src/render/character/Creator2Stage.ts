@@ -19,6 +19,7 @@ import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Viewport } from "@babylonjs/core/Maths/math.viewport";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
@@ -57,6 +58,16 @@ import {
   type Vpg2ParsedPiece,
 } from "@/content/creator2Rig";
 import {
+  isHidden,
+  nearestVertex,
+  type SculptMode,
+  type SculptPin,
+  type SculptPinSpot,
+  type SculptSide,
+  type SculptView,
+} from "@/content/creator2Sculpt";
+import { sliderPull, type UnifiedSliderKey } from "@/content/creator2Sliders";
+import {
   NECK_DEFAULT,
   classifyRosterHeadPart,
   isKit,
@@ -75,6 +86,7 @@ import {
   assembleUnifiedRig,
   planUnifiedMorphs,
   skinVertexCount,
+  sliderFiles,
   type UnifiedAppliedMorph,
   type UnifiedAssembledRig,
   type UnifiedManifest,
@@ -86,6 +98,9 @@ import {
 import { readGlbBaseColor, readGlbNormalMap, type PixelImage } from "@/content/creator2UnifiedStore";
 import { composeUnifiedLayers, dyeCloth, muscleNormalStrength, planUnifiedLayers } from "@/content/creator2UnifiedTexture";
 import { describeAsset, retarget, type LoadedAsset } from "@/render/viewer/retarget";
+
+/** How far each sculpt view is turned from the front. */
+const SCULPT_ANGLES: Record<SculptView, number> = { front: 0, three: 0.635, profile: Math.PI / 2 };
 
 interface LoadedPiece extends PlannedPiece {
   container: AssetContainer;
@@ -195,12 +210,15 @@ export class Creator2Stage {
   private idleClip: LoadedAsset | null = null;
   private idleClipPromise: Promise<LoadedAsset | null> | null = null;
   private idleGroup: AnimationGroup | null = null;
+  private comparing = false;
   private buildTicket = 0;
   private lastState: Creator2State | null = null;
   private unifiedManifest: UnifiedManifest | null = null;
   private readonly unifiedMorphs = new Map<string, UnifiedMorphDelta>();
   private sliderBasis: { body?: UnifiedSliderBasis | null; head?: UnifiedSliderBasis | null } = {};
   private repaintTicket = 0;
+  private sculpt: { mode: SculptMode; onDraw: () => void; hideGear: boolean; radiusLimit: number; seen?: { rig: UnifiedAssembledRig; from: number[] } } | null = null;
+  private readonly sculptVertices = new WeakMap<UnifiedParsedPiece, Map<string, number>>();
   private disposed = false;
 
   camMode: Creator2CamMode = "body";
@@ -302,6 +320,195 @@ export class Creator2Stage {
         this.applyIdleAnimation(false);
       }
     });
+  }
+
+  // ------------------------------------------------------------------ Face and Body Sculpt
+
+  /** Hold the wrestler in the rest pose so that each handle follows a skin vertex. */
+  startSculpt(mode: SculptMode, onDraw: () => void): boolean {
+    if (!this.unifiedRig || !this.sliderBasis[mode === "body" ? "body" : "head"] || this.disposed) return false;
+    this.sculpt = { mode, onDraw, hideGear: false, radiusLimit: this.cam.lowerRadiusLimit ?? 7 };
+    this.cam.lowerRadiusLimit = 3;
+    this.applyRig(this.unifiedRig);
+    this.setSculptView("front", "right");
+    this.scene.onAfterRenderObservable.add(onDraw);
+    return true;
+  }
+
+  stopSculpt(): void {
+    if (!this.sculpt) return;
+    const { onDraw, radiusLimit } = this.sculpt;
+    this.scene.onAfterRenderObservable.removeCallback(onDraw);
+    this.sculpt = null;
+    this.cam.lowerRadiusLimit = radiusLimit;
+    this.cam.alpha = Math.PI / 2 - 0.35;
+    this.cam.beta = 1.45;
+    this.showPieces();
+    this.applyIdleAnimation(false);
+    this.frame();
+  }
+
+  // Looking slightly down the arm in profile keeps the hand, elbow and
+  // shoulder separated on screen while the depth axis remains horizontal.
+  private sculptBeta(view: SculptView): number {
+    return Math.PI / 2 - (view === "profile" && this.sculpt?.mode === "body" ? .36 : 0);
+  }
+
+  /** Turn to the front, or to the wrestler's left or right side. */
+  setSculptView(view: SculptView, side: SculptSide): void {
+    this.cam.inertialAlphaOffset = this.cam.inertialBetaOffset = this.cam.inertialRadiusOffset = 0;
+    this.cam.alpha = Math.PI / 2 + SCULPT_ANGLES[view] * (side === "left" ? -1 : 1);
+    this.cam.beta = this.sculptBeta(view);
+    this.frame();
+  }
+
+  /** Temporarily hide head attachments for face edits, or all 3D gear for body edits. */
+  setSculptGear(hidden: boolean): void {
+    if (!this.sculpt) return;
+    this.sculpt.hideGear = hidden;
+    this.showPieces();
+  }
+
+  private showPieces(): void {
+    const bare = this.sculpt?.hideGear ?? false;
+    this.pieces.forEach((p, i) => {
+      p.parts?.forEach((m) => m.setEnabled(!(bare && i > 1 && (this.sculpt?.mode === "body" || p.unified?.target === "head"))));
+    });
+  }
+
+  /** The skin vertex of a pin: the one nearest to its place on the base mesh. */
+  private sculptVertex(pin: SculptPin): number {
+    const source = this.pieces[pin.on === "body" ? 0 : 1].unified!.source;
+    let found = this.sculptVertices.get(source);
+    if (!found) this.sculptVertices.set(source, (found = new Map()));
+    let v = found.get(pin.id);
+    if (v === undefined) {
+      v = nearestVertex(source.prims[0].positions, pin.at);
+      found.set(pin.id, v);
+    }
+    return v;
+  }
+
+  /** A position on the canvas in CSS pixels, and which way round the camera sees it. */
+  private toCanvas(at: Vector3): { x: number; y: number } {
+    const { width, height } = this.cam.viewport;
+    const w = this.canvas.clientWidth * width;
+    const h = this.canvas.clientHeight * height;
+    const p = Vector3.Project(at, Matrix.IdentityReadOnly, this.scene.getTransformMatrix(), new Viewport(0, 0, w, h));
+    return { x: p.x, y: p.y };
+  }
+
+  /**
+   * Where the pins are on the model as it is now drawn, and whether the camera can see them. Null
+   * when neither the model nor the camera has changed since the last call.
+   */
+  projectPins(pins: readonly SculptPin[]): SculptPinSpot[] | null {
+    if (!this.sculpt || !this.unifiedRig) return null;
+    const eye = this.cam.globalPosition;
+    const seen = [...this.scene.getTransformMatrix().asArray(), this.canvas.clientWidth, this.canvas.clientHeight];
+    const last = this.sculpt.seen;
+    if (last?.rig === this.unifiedRig && seen.every((x, i) => x === last.from[i])) return null;
+    this.sculpt.seen = { rig: this.unifiedRig, from: seen };
+    const head = this.unifiedRig.pieces[1][0];
+    const body = this.sculpt.mode === "body" ? this.unifiedRig.pieces[0][0] : null;
+    // Both skin pieces live in the same rest space, including the moving neck.
+    const localEye = Vector3.TransformCoordinates(eye, Matrix.Invert(this.pieces[1].parts![0].getWorldMatrix()));
+    const from: Vec3 = [localEye.x, localEye.y, localEye.z];
+    return pins.map((pin) => {
+      const piece = pin.on === "body" ? 0 : 1;
+      const mesh = this.pieces[piece].parts![0];
+      const { positions, normals } = this.unifiedRig!.pieces[piece][0];
+      const v = this.sculptVertex(pin) * 3;
+      const world = mesh.getWorldMatrix();
+      const at = Vector3.TransformCoordinates(Vector3.FromArray(positions, v), world);
+      const normal = Vector3.TransformNormal(Vector3.FromArray(normals, v), world).normalize();
+      const toEye = eye.subtract(at).normalize();
+      const far = pin.side !== null && (pin.side === "left" ? 1 : -1) * toEye.x < -0.8;
+      // The ears and the jaw line are seen edge on from the front, so what is just before a pin does not count
+      const to: Vec3 = [positions[v], positions[v + 1], positions[v + 2]];
+      const visible =
+        !far &&
+        Vector3.Dot(normal, toEye) > -0.5 &&
+        !isHidden(head.positions, head.indices, from, to, 0.015) &&
+        !(body && isHidden(body.positions, body.indices, from, to, 0.02));
+      return { ...this.toCanvas(at), visible };
+    });
+  }
+
+  /** How many canvas pixels a pin moves right and down when its slider goes from 0 to +100. */
+  sculptPull(pin: SculptPin, key: UnifiedSliderKey): { x: number; y: number; depth: number } {
+    const on = pin.on === "body" ? "body" : "head";
+    const basis = this.sliderBasis[on];
+    if (!this.sculpt || !this.unifiedRig || !basis) return { x: 0, y: 0, depth: 0 };
+    const piece = on === "body" ? 0 : 1;
+    const v = this.sculptVertex(pin);
+    const d = sliderPull(basis, key, v, this.lastState?.unified?.sex === "female");
+    // In body profile, pulling toward the front increases depth. A point
+    // on top of the deltoid can itself move backwards as the muscle grows.
+    if (this.sculpt.mode === "body" && this.sculptTurn > .85 && (key.endsWith("Depth") || key === "handsWidth")) {
+      d[2] = Math.max(.01, Math.abs(d[2]));
+    }
+    const world = this.pieces[piece].parts![0].getWorldMatrix();
+    const from = Vector3.FromArray(this.unifiedRig.pieces[piece][0].positions, v * 3);
+    const a = this.toCanvas(Vector3.TransformCoordinates(from, world));
+    const b = this.toCanvas(Vector3.TransformCoordinates(from.add(Vector3.FromArray(d)), world));
+    return { x: b.x - a.x, y: b.y - a.y, depth: d[2] };
+  }
+
+  /** The view the camera is in, null once it has been orbited out of it. */
+  get sculptView(): SculptView | null {
+    const at = Math.abs(Math.atan2(Math.cos(this.cam.alpha), Math.sin(this.cam.alpha)));
+    return (Object.keys(SCULPT_ANGLES) as SculptView[]).find(
+      (v) => Math.abs(SCULPT_ANGLES[v] - at) < 0.02 && Math.abs(this.cam.beta - this.sculptBeta(v)) < 0.02,
+    ) ?? null;
+  }
+
+  /** How far the camera has turned to a side: 0 in front, 1 in profile. Behind the head it stays 1. */
+  get sculptTurn(): number {
+    const forward = Math.sin(this.cam.alpha);
+    return forward < 0 ? 1 : Math.abs(Math.cos(this.cam.alpha));
+  }
+
+  /** Compare the two calibration shapes from the same angle in their bind pose. */
+  setComparison(active: boolean): void {
+    if (active === this.comparing) return;
+    this.comparing = active;
+    this.cam.alpha = active ? Math.PI / 2 : Math.PI / 2 - .35;
+    this.cam.beta = active ? Math.PI / 2 : 1.45;
+    this.cam.inertialAlphaOffset = this.cam.inertialBetaOffset = this.cam.inertialRadiusOffset = 0;
+    if (this.unifiedRig) {
+      this.applyRig(this.unifiedRig);
+      this.frame();
+    }
+  }
+
+  private frameRestPose(full: boolean): void {
+    let [low, high] = [Infinity, -Infinity];
+    let [back, front] = [Infinity, -Infinity];
+    const { positions } = this.unifiedRig!.pieces[1][0];
+    for (let i = 1; i < positions.length; i += 3) {
+      low = Math.min(low, positions[i]);
+      high = Math.max(high, positions[i]);
+      back = Math.min(back, positions[i + 1]);
+      front = Math.max(front, positions[i + 1]);
+    }
+    const units = this.unifiedRig!.scale / VPG2_METRES;
+    const aspect = Math.max(0.2, this.engine.getAspectRatio(this.cam));
+    let tall = Math.max((high - low) * 1.42, 0.34 / aspect) * units;
+    if (full) {
+      const body = this.unifiedRig!.pieces[0][0].positions;
+      let reach = 0;
+      for (let i = 0; i < body.length; i += 3) reach = Math.max(reach, Math.abs(body[i]));
+      low = 0;
+      // Reserve room for the entire hand pin, including near the edges of narrow canvases.
+      const span = this.sculpt ? 2.28 : 2.18;
+      tall = Math.max(high * 1.34, reach * span / aspect) * units;
+    }
+    // A new target would otherwise turn the camera, to keep it where it stands
+    const { alpha, beta } = this.cam;
+    this.cam.target = new Vector3(0, (low + high) * .5 * units, this.comparing ? (front + back) * .5 * units : 0);
+    [this.cam.alpha, this.cam.beta] = [alpha, beta];
+    this.cam.radius = tall / 2 / Math.tan(this.cam.fov / 2) + 1;
   }
 
   get currentRig(): Vpg2AssembledRig | null {
@@ -409,6 +616,10 @@ export class Creator2Stage {
 
   frame(): void {
     if (!this.lastState || !this.data.catalog) return;
+    if ((this.sculpt || this.comparing) && this.unifiedRig) {
+      this.frameRestPose(this.sculpt ? this.sculpt.mode === "body" : this.camMode === "body");
+      return;
+    }
     const s = this.lastState;
     const face = this.camMode === "face";
     let neck: number;
@@ -603,7 +814,7 @@ export class Creator2Stage {
   }
 
   private applyIdleAnimation(preserveTime: boolean, prevFrame: number | null = null): void {
-    if (this.disposed || !this.rig || !this.idleClip) return;
+    if (this.disposed || !this.rig || !this.idleClip || this.sculpt || this.comparing) return;
     const frame = preserveTime ? (prevFrame ?? this.idleGroup?.getCurrentFrame() ?? null) : null;
     this.idleGroup?.dispose();
     this.idleGroup = null;
@@ -996,7 +1207,8 @@ export class Creator2Stage {
     }
 
     const basis = async (target: "body" | "head"): Promise<UnifiedSliderBasis | null> => {
-      const file = manifest.sliders?.[target];
+      const profile = sliderFiles(manifest, u.sliderProfile);
+      const file = profile?.[target];
       if (!file) return null;
       const [loaded, mesh] = await Promise.all([
         optional(store.sliderBasis(file)),
@@ -1239,6 +1451,7 @@ export class Creator2Stage {
       bodySliders: state.bodyMorph,
       headSliders: state.headMorph,
       sliders: state.unified.sliders,
+      asymmetry: state.unified.asymmetry,
       sliderBasis: this.sliderBasis,
       sex: state.unified.sex,
       height: state.height,
@@ -1247,7 +1460,7 @@ export class Creator2Stage {
     // `makeUnifiedPiece` lists one material per primitive; the exporter looks them up there.
     for (const prims of rig.pieces) prims.forEach((prim, i) => (prim.material = i));
     this.applyRig(rig);
-    for (const p of this.pieces) p.parts?.forEach((m) => m.setEnabled(true));
+    this.showPieces();
   }
 
   capturePng(): Promise<Blob | null> {
