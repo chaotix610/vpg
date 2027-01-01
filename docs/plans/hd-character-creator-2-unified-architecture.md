@@ -2,6 +2,8 @@
 
 > **Status** — Phase 3 has an eight-wrestler pilot. Creator 2 now offers 12 dressed presets, including standalone Goldberg. The ten neutral calibration targets include two high-poly fits and eight provisional 2010 fits. Edge and Shawn Michaels remain outside production training. Keep the published slider profiles stable for existing saves.
 >
+> **Next** — [Phase 3A, customizable attire](#phase-3a--customizable-attire-planned), starting with Tights. Planned, not built.
+>
 > **Unified Base Mesh:** Quaternius-derived watertight anatomy (`base_body.glb` 9,682 tris + `base_head.glb` 3,843 post-export skin verts / 3,656 welded, 7,174 total skin tris / 5,600 Island 0 face tris + separate 3D `UnifiedEyes` 420 verts & `UnifiedTeeth` 104 verts, open loops `[30, 32, 32, 48]`, `0` inverted normals; 71-bone Male / 73-bone Female VPG Rig 2.0, 5 individually skinned fingers/hand, `0.0000 mm` welded neck collar)
 
 ---
@@ -71,8 +73,8 @@ All numeric sliders use **`-100` to `+100`** with **`0` in the middle** on Base 
 5. **Facial Hair** — Select from options (+ color)
 6. **Masks/Facepaint** — Select from options (2D facepaint layers + 3D mask meshes)
 7. **Hats/Caps** — Select from options (head-bone attached 3D meshes)
-8. **Lower Body Attire** — Skin-tight layers (trunks, tights) & 3D meshes (pants, shorts, skirts)
-9. **Upper Body Attire** — Skin-tight layers (singlets, bras, tops) & 3D meshes (shirts, jackets, vests)
+8. **Lower Body Attire** — Skin-tight layers (trunks, tights) & 3D meshes (pants, shorts, skirts). *Planned:* customizable **Tights** (length, colour, graphics; Phase 3A)
+9. **Upper Body Attire** — Skin-tight layers (singlets, bras, tops) & 3D meshes (shirts, jackets, vests). *Planned:* customizable tops and shirts (Phase 3A)
 10. **Tattoo** — Select from options (multi-region transparent body/neck layers)
 11. **Gloves** — Select from options
 12. **Wrist Band** — Select from options
@@ -359,6 +361,120 @@ The [fit report](../../scripts/blender/exact_head_fits/goldberg_head_delta_analy
 
 **Checkpoint 2.5.** Keep reviewing the faces, shoulders, torsos and limbs in Clay Lit and Lit. The neutral attire and common skin isolate geometry. Retain the paired references and replace provisional targets when higher-density models become available. Goldberg is separate from training.
 
+### Phase 3A — Customizable Attire *(Planned)*
+
+Players design their own attire instead of only picking finished pieces. **Tights** come first, then tops and shirts with the same tools. **Decided:** this phase comes before the remaining 50 conversions, so simple trunks and tights can use the new garments where they match the source.
+
+#### What the player can do
+
+**Lower Body Attire → Tights**
+
+| Control | Behaviour |
+| --- | --- |
+| Length | One continuous slider, 0 to 100, with shortcut buttons: Brief (Goldberg, Steve Austin, Triple H), Mid-Thigh, Knee, Calf, Full. The short end has a high-cut leg opening, not a straight line across the thigh. |
+| Colour | Colour picker for the main fabric |
+| Trim | Waistband, side stripes and leg cuffs. Each can be turned on or off and has its own colour and width. Cuffs follow the Length slider. |
+| Graphics | A list of added images. Add, reorder, duplicate, hide or delete each one. |
+
+**Each graphic**
+
+| Control | Behaviour |
+| --- | --- |
+| Add Image | File chooser for PNG, JPEG and SVG, or reuse an image already imported |
+| Position | Drag it on the 3D model, across the front, back, hips and either leg |
+| Size and Rotation | Handles on the model and sliders in the panel |
+| Opacity | 0 to 100% |
+| Other Leg | Optionally place a copy on the opposite leg. Lettering stays readable unless Flip is on. |
+| Fill Colour (SVG) | One colour for the whole image, or a swatch for each colour found in the file. Original restores the file's colours. |
+
+**Upper Body Attire** uses the same Colour and Graphics tools, plus the shape controls that suit each garment.
+
+| Type | Garments | Shape controls |
+| --- | --- | --- |
+| Skin-tight (painted) | Tank, racerback, T-shirt, long sleeve, crop top, sports top, singlet, one-shoulder singlet | Sleeve length, hem height, neckline |
+| Loose (3D mesh) | T-shirt, cut-off shirt, long-sleeve shirt, sleeveless vest | Sleeve and hem variants where the mesh allows |
+
+A singlet covers the hips too, so it replaces Tights, or is worn above long ones.
+
+#### What the current code means for the design
+
+- **Resolution.** The body texture is 512×512, about 2.6 pixels per cm on the legs and torso. A 20 cm logo would be about 52 pixels wide. At 2048×2048 it is about 208. Customized bodies need the larger canvas, with existing 512 layers scaled up smoothly.
+- **Seams.** The torso and each leg are separate UV islands that meet at the hips and along the inner and centre lines. Moving a picture in texture space would cut or jump at those edges. Graphics must be projected onto the 3D surface and then baked into the texture.
+- **Left and right.** The legs have their own UV space, so each can carry different art without mirrored lettering.
+- **Image storage.** `src/save/imageStore.ts` already imports, resizes and stores PNG and JPEG files, but not SVG. Saving or deleting an arena calls `pruneImages()`, which keeps only images used by arenas. It would delete a wrestler's graphics, so wrestler references must be counted before any graphic can be saved. See [Saving, sharing and `.vpg` files](#saving-sharing-and-vpg-files).
+
+#### Technical approach
+
+1. **Garment records.** Add `unified.garments`: an id, template, shape values, colour, trim and ordered graphics. Existing `layers` and `meshes` stay as they are, and older saves read an empty list. Wearing Tights takes off other lower-body attire.
+2. **Length from a map.** Each skin-tight template has an authored 2048 map giving every point its place along the garment, from the brief cut to the ankle. Matching maps place the waistband, side stripes and cuffs. The length slider moves a soft cut-off through that map, so every length comes from one asset. Sleeves, hems and necklines use the same method.
+3. **Graphics on the surface.** A graphic stores a triangle and a point within it on the shared base body, plus size in cm, rotation and opacity. Every wrestler shares that topology, so placement survives body sliders and works on both bases. Projection uses the neutral rest pose, stops at surfaces facing away, and is clipped to the garment. Pixels are padded past UV edges to hide seams.
+4. **SVG.** Keep a cleaned copy of the source and rasterize it at the size needed, so it stays sharp. Strip scripts, event handlers and external references, and render it only as an image. Gradients and embedded bitmaps keep their own colours in per-colour mode.
+5. **Editing.** Reuse Body Sculpt's still T-pose, undo, Apply and Cancel. Show a light preview while dragging and bake on release. Keep keyboard and controller equivalents for every drag.
+6. **Loose shirts.** These are new meshes with room in their UVs for art. They follow the body like existing garments, and the same graphic tools target the shirt's surface.
+7. **Sharing.** GLB export includes the baked result. A `.vpg` file carries a wrestler together with its images, because a browser image id means nothing on another computer.
+
+#### Saving, sharing and `.vpg` files
+
+**Decided.** One Save button with two destinations, one shared image library, and `.vpg` files for sharing and backup.
+
+| | Local dev server (`npm run dev`) | Online version |
+| --- | --- | --- |
+| Wrestlers and arenas | The project's `data/` folder | The player's browser save |
+| Graphics | The project's textures folder | The player's image library |
+| Result | Part of the game once committed and published | Private to that player |
+
+- **Save to Game** is the default on the local dev server, with a visible switch to **Save to My Saves**. Other builds only offer the player's saves. Graphics are written to the project when the wrestler is saved, not when they are imported. The writing follows `tools/creator-parts.ts`: local requests only, checked first, then all files or none.
+- **Image library.** One library serves wrestlers and arenas. Nothing is deleted automatically. A screen shows where each image is used, refuses to delete one in use, and deletes others only when asked. If an image is missing, its graphic keeps its settings and offers a replacement.
+- **One save slot** for now. Records keep a save id so more slots can follow.
+- **Recovery.** Unfinished Creator 2 work is offered again after a reload.
+
+**The `.vpg` file** is a ZIP. It builds on the finished code and tests in VirtualProGrappler-V2 (`src/data/save/archive.ts`, `tests/save/`) and keeps its folders, which decide how each file is used.
+
+```text
+save.json                      format version, kind and list of contents
+data/settings/controls/        controller setups, P1 to P4
+data/settings/audio.json
+data/environments/arenas/      saved arenas
+data/characters/wrestlers/     saved wrestlers
+data/images/library.json       image names and details
+assets/images/                 PNG, JPEG and SVG
+state/                         progress and unlocks, later
+```
+
+- A **backup** holds the whole save. A **pack** holds only what the player picks, plus the images it needs.
+- Opening a file lists its contents with checkboxes. A name clash offers Keep Both, Replace or Skip. Controller setups apply only when ticked. On the local dev server the destination can be the game itself, which is how player content can be accepted.
+- Files hold data and images, never code. V2's limits and checks on names, sizes and hashes stay, and a failed import changes nothing.
+- V2 needs these changes: packs, SVG, and Creator 2 wrestlers. Old V2 files open here for arenas and images, and for controller setups if the two versions' bindings match. V2 wrestlers use another format and are listed as unsupported.
+
+**Save work, in order**
+
+| Step | Deliverable | Status |
+| --- | --- | --- |
+| **S1** | Permanent wrestler ids, questions before replacing or renaming, and unreadable saves kept | Built |
+| **S2** | V2's browser database and image library, existing saves moved across safely, and recovery of unfinished work. Part of 3A.0. | Next |
+| **S3** | Save to Game on the local dev server | Planned |
+| **S4** | `.vpg` packs and backups with a Save Data screen. Can follow Tights. | Planned |
+
+#### Build order
+
+| Step | Deliverable | Done when |
+| --- | --- | --- |
+| **3A.0 Foundation** | 2048 body canvas, garment records, and save steps S2 and S3 | Existing presets look the same, and old saves load |
+| **3A.1 Tights** | Length, colour and trim (waistband, side stripes, cuffs) on male and female bases | The cut is clean at every length, with no gap at the hips, on the smallest and largest bodies |
+| **3A.2 Graphics** | PNG and JPEG import, drag, size, rotation, opacity, order, other leg | Art crosses the hip and side seams unbroken, and survives save, reload and export |
+| **3A.3 SVG** | Import, cleaning, whole-image and per-colour fill | Recoloured art stays sharp, and a file with scripts or outside links is made safe |
+| **3A.4 Skin-tight tops** | The painted garments above, with sleeve, hem and neckline controls | Each works with Tights on both bases |
+| **3A.5 Loose shirts** | The 3D garments above with the same graphic tools | No body shows through in the rest pose, at slider extremes or in sampled animations |
+
+Review each step in the creator before starting the next. **Checkpoint 3A** recreates Goldberg's, Steve Austin's and Triple H's trunks, one full-length pair with leg art, and one shirt with a chest logo.
+
+**Tests.** Unit tests cover length maps, projection across seams, SVG cleaning and colours, old saves and image clean-up. Browser tests cover choosing a file, dragging, undo, saving and reloading.
+
+#### Open choices
+
+- **Fabric finish.** Matte, shiny or leather looks would need more than a colour texture.
+- **Other gear.** Boots, knee pads and entrance attire could take the same graphics later.
+
 ### Phase 3 — Scale-Out to Remaining Wrestlers
 
 #### Pilot batch
@@ -390,7 +506,7 @@ npm run test:e2e -- tests/e2e/persistence/creator2Presets.spec.ts
 
 Jeff Hardy’s removable front hair follows the fitted skull more closely at the temples and crown. The crown rises about 6.0 mm above the scalp, compared with 20.9 mm previously and 5.5 mm on the high-poly reference. The original long hair and the head fit are unchanged. To rebuild only that layer, run `/opt/blender/blender -b --factory-startup --python-exit-code 1 -P scripts/blender/build_highpoly_accessories.py -- --only front_hair`.
 
-Review the eight conversions before expanding to the remaining 50 SvR wrestlers. For each batch run data validation, typechecking, Vitest, the Vite bundle check with `copyPublicDir: false` and Playwright.
+Finish Phase 3A and review the eight conversions before expanding to the remaining 50 SvR wrestlers. For each batch run data validation, typechecking, Vitest, the Vite bundle check with `copyPublicDir: false` and Playwright.
 
 ---
 
@@ -407,4 +523,5 @@ Review the eight conversions before expanding to the remaining 50 SvR wrestlers.
 | **2A — Original pilot assets** | Headless Blender | Fit the original pilot shapes and extract modular hair, clothing, ink and entrance gear. | Per wrestler |
 | **2B — Pilot Presets & Catalog Wiring** | **Claude (Orca worker)** | Wire `roster_presets/<id>.json` loader (loading a roster wrestler populates all 75 sliders + modular parts), update `manifest.json` & `data/creator2/parts-catalog.json`. | Parallel with 2A assets |
 | **2C — Pilot Side-by-Side QA** | **Codex (Orca worker)** + **`Sculta`** + **Playwright** | Automated side-by-side renders (Original 2010 GLB vs. Pure-Slider Unified Recreation), mesh gate (`NM=0`, `0.0000 mm` collar, zero skin in clothing), cross-wrestler clothing swaps, and all 4 repo gates. | Gates Checkpoint 2 |
+| **3A — Customizable attire** | One agent for the shared texture, state and editor work; headless Blender for length maps and shirt meshes | Steps 3A.0 to 3A.5, each reviewed in the creator. | Map and mesh authoring can run beside editor work after 3A.0 |
 | **3 — Roster expansion** | Headless Blender and Playwright | Extend `build_creator2_phase3.py` with source selections and garment masks for each batch. Verify both the geometry and the dressed renders. | 8 in pilot, 50 remaining |

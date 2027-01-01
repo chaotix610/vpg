@@ -222,7 +222,7 @@
           <span class="options-meta__name">{{ state.name || "NEW CHALLENGER" }}</span>
           <span class="options-meta__sub">
             {{ billingText }}
-            <span v-if="activeSavedIndex >= 0" class="bar-tag bar-tag--new">SAVED</span>
+            <span v-if="activeSavedId" class="bar-tag bar-tag--new">SAVED</span>
           </span>
         </div>
 
@@ -566,7 +566,7 @@
           </ConfigMenuBar>
 
           <ConfigMenuBar
-            v-if="activeSavedIndex >= 0"
+            v-if="activeSavedId"
             variant="value"
             danger
             :active="!profileFocusBack && profileCursor === 8"
@@ -674,6 +674,17 @@
         </div>
       </div>
 
+      <Creator2ChoiceDialog
+        v-if="choice"
+        :title="choice.title"
+        :message="choice.message"
+        :options="choice.options.map((o) => o.label)"
+        :cursor="choiceCursor"
+        @focus="choiceCursor = $event"
+        @choose="choose"
+        @cancel="cancelChoice"
+      />
+
       <!-- Bottom N64 Controller Hint Bar -->
       <ConfigControllerBar :hints="controllerHints" />
     </template>
@@ -776,6 +787,15 @@ import {
   type Creator2ViewId,
 } from "@/content/creator2Types";
 import { Creator2Stage, type Creator2StageStats } from "@/render/character/Creator2Stage";
+import {
+  freeCreator2Name,
+  planCreator2Save,
+  readSavedCreator2,
+  removeSavedCreator2,
+  writeSavedCreator2,
+  type SavedCreator2,
+} from "@/save/creator2Saves";
+import Creator2ChoiceDialog from "@/ui/Creator2ChoiceDialog.vue";
 import Creator2SculptPanel from "@/ui/Creator2SculptPanel.vue";
 import Creator2SculptPins from "@/ui/Creator2SculptPins.vue";
 import Creator2SliderRow from "@/ui/Creator2SliderRow.vue";
@@ -932,14 +952,6 @@ const SWATCH_NAMES: Record<string, string> = {
 
 const STORAGE_PREFIX = "vpg.creator2.";
 const store = {
-  get<T>(key: string, fallback: T): T {
-    try {
-      const raw = localStorage.getItem(STORAGE_PREFIX + key);
-      return raw ? (JSON.parse(raw) as T) : fallback;
-    } catch {
-      return fallback;
-    }
-  },
   set(key: string, value: unknown): boolean {
     try {
       localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(value));
@@ -1017,8 +1029,17 @@ const profileFocusBack = ref(false);
 const sculptFocusBack = ref(false);
 
 const state = reactive<Creator2State>(newState());
-const savedList = ref<Creator2State[]>([]);
-const activeSavedIndex = ref<number>(-1);
+const savedList = shallowRef<SavedCreator2[]>([]);
+/** The saved wrestler being edited, or null for one that has not been saved. */
+const activeSavedId = ref<string | null>(null);
+/** A question over the screen. The last option is always the safe way out. */
+interface Choice {
+  title: string;
+  message: string;
+  options: { label: string; run?: () => void }[];
+}
+const choice = shallowRef<Choice | null>(null);
+const choiceCursor = ref(0);
 let disposed = false;
 
 function flash(msg: string, err = false): void {
@@ -1166,7 +1187,7 @@ interface RosterMenuItem {
   sex?: UnifiedSex;
   slot?: number;
   wrestlerId?: string;
-  savedIndex?: number;
+  saved?: SavedCreator2;
   roster?: WrestlerChoice;
 }
 
@@ -1218,15 +1239,15 @@ const rosterMenuItems = computed<RosterMenuItem[]>(() => {
       out.push({ key: "calibration", kind: "switchRoster", label: "CALIBRATION", badge: `${calibrationEntries.value.length} FITS` });
     }
   }
-  savedList.value.forEach((entry, idx) => {
+  savedList.value.forEach((entry) => {
     if (q && !entry.name.toLowerCase().includes(q)) return;
     out.push({
-      key: `saved:${idx}:${entry.name}`,
+      key: `saved:${entry.id}`,
       kind: "saved",
       label: entry.name.toUpperCase(),
-      badge: "SAVED",
-      badgeTone: "new",
-      savedIndex: idx,
+      badge: entry.state ? "SAVED" : "CAN'T OPEN",
+      badgeTone: entry.state ? "new" : "edited",
+      saved: entry,
     });
   });
   let slot = 1;
@@ -1340,7 +1361,7 @@ let queriedRow: string | null = null;
 /** Set up a roster wrestler, as a unified preset where one is installed. False if something else was shown first. */
 async function loadRosterWrestlerState(w: WrestlerChoice): Promise<boolean> {
   const { id } = w.primary;
-  activeSavedIndex.value = -1;
+  activeSavedId.value = null;
   // Unified wrestlers keep these too, to show where the unified assets are not installed
   const original: Creator2State = {
     ...newState(),
@@ -1376,14 +1397,14 @@ async function showRosterWrestler(w: WrestlerChoice): Promise<void> {
 }
 
 function loadUnifiedBase(sex: UnifiedSex): void {
-  activeSavedIndex.value = -1;
+  activeSavedId.value = null;
   const name = UNIFIED_BASES.find((b) => b.sex === sex)!.name;
   const u = newUnifiedBase(sex, unifiedManifest.value);
   applyStateObject({ ...newState(), name, unified: u });
 }
 
 function loadCalibrationFit(fit: CalibrationEntry): void {
-  activeSavedIndex.value = -1;
+  activeSavedId.value = null;
   const unified = calibrationState(fit, unifiedManifest.value!, slidersOnly.value);
   applyStateObject({
     ...newState(), name: fit.label, unified,
@@ -1451,18 +1472,12 @@ function hoverRoster(idx: number, fromMouse = true): void {
       void rebuild(true);
     } else if (item.kind === "roster" && item.roster) {
       const { id } = item.roster.primary;
-      const shown = !loadingWrestler && activeSavedIndex.value < 0 && state.body.src === id && state.head.src === id;
+      const shown = !loadingWrestler && !activeSavedId.value && state.body.src === id && state.head.src === id;
       if (!shown) void showRosterWrestler(item.roster);
-    } else if (item.kind === "saved" && item.savedIndex != null) {
-      const entry = savedList.value[item.savedIndex];
-      if (entry && catalog.value) {
-        const v = validateState(clonePlain(entry), catalog.value, unifiedManifest.value);
-        if (v) {
-          activeSavedIndex.value = item.savedIndex;
-          applyStateObject(v);
-          void rebuild(true);
-        }
-      }
+    } else if (item.saved?.state) {
+      activeSavedId.value = item.saved.id;
+      applyStateObject(item.saved.state);
+      void rebuild(true);
     }
   }, 110);
 }
@@ -1477,28 +1492,23 @@ function activateRoster(idx: number): void {
     playMenuCue("toggle");
     return switchRoster();
   }
+  if (item.saved && !item.saved.state) return askAboutUnreadable(item.saved);
   if (item.key === queriedRow) {
     queriedRow = null;
   } else if (item.fit) {
     loadCalibrationFit(item.fit);
     void rebuild(true);
   } else if (item.kind === "create") {
-    activeSavedIndex.value = -1;
+    activeSavedId.value = null;
     applyStateObject(newState());
     void rebuild(true);
   } else if (item.kind === "unified" && item.sex) {
     loadUnifiedBase(item.sex);
     void rebuild(true);
-  } else if (item.kind === "saved" && item.savedIndex != null) {
-    const entry = savedList.value[item.savedIndex];
-    if (entry && catalog.value) {
-      const v = validateState(clonePlain(entry), catalog.value, unifiedManifest.value);
-      if (v) {
-        activeSavedIndex.value = item.savedIndex;
-        applyStateObject(v);
-        void rebuild(true);
-      }
-    }
+  } else if (item.saved?.state) {
+    activeSavedId.value = item.saved.id;
+    applyStateObject(item.saved.state);
+    void rebuild(true);
   } else if (item.kind === "roster" && item.roster) {
     void showRosterWrestler(item.roster);
   }
@@ -3419,34 +3429,100 @@ function downloadBlob(data: BlobPart, filename: string, mime: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
-function onSave(): void {
+function refreshSaved(): void {
+  const cat = catalog.value;
+  if (cat) savedList.value = readSavedCreator2((raw) => validateState(raw, cat, unifiedManifest.value));
+}
+
+function ask(next: Choice): void {
+  choiceCursor.value = 0;
+  choice.value = next;
+  playMenuCue("toggle");
+}
+
+function choose(idx: number): void {
+  const option = choice.value?.options[idx];
+  choice.value = null;
+  if (option?.run) option.run();
+  else playMenuCue("back");
+}
+
+function cancelChoice(): void {
+  choice.value = null;
+  playMenuCue("back");
+}
+
+function storeWrestler(id: string | null, name = state.name): void {
+  state.name = name;
   const snap = snapshotState();
-  const next = [...savedList.value];
-  const idx = next.findIndex((m) => m.name === snap.name);
-  if (idx < 0) {
-    next.unshift(snap);
-    activeSavedIndex.value = 0;
+  const stored = writeSavedCreator2(id, snap);
+  downloadBlob(JSON.stringify(snap, null, 2), `${slugifyName(name)}.json`, "application/json");
+  if (stored) {
+    activeSavedId.value = stored;
+    refreshSaved();
+    playMenuCue("confirm");
+    flash("SAVED TO ROSTER AND JSON");
   } else {
-    next[idx] = snap;
-    activeSavedIndex.value = idx;
+    playMenuCue("deny");
+    flash("THE BROWSER COULD NOT STORE IT. ONLY THE JSON FILE WAS SAVED", true);
   }
-  savedList.value = next;
-  const ok = store.set("mine", next);
-  downloadBlob(JSON.stringify(snap, null, 2), `${slugifyName(state.name)}.json`, "application/json");
-  playMenuCue("confirm");
-  flash(ok ? "SAVED TO ROSTER AND JSON" : "SAVED AS JSON");
+}
+
+function onSave(): void {
+  // Another tab may have saved since
+  refreshSaved();
+  const plan = planCreator2Save(savedList.value, activeSavedId.value, state.name);
+  if (plan.kind === "new") return storeWrestler(null);
+  if (plan.kind === "update") return storeWrestler(plan.id);
+  const copyName = freeCreator2Name(savedList.value, state.name);
+  const copy = { label: `SAVE AS COPY: ${copyName.toUpperCase()}`, run: () => storeWrestler(null, copyName) };
+  const cancel = { label: "CANCEL" };
+  if (plan.kind === "renamed") {
+    ask({
+      title: "NAME CHANGED",
+      message: `This wrestler is saved as “${plan.from}”. Rename it, or keep both?`,
+      options: [{ label: `RENAME TO ${state.name.toUpperCase()}`, run: () => storeWrestler(plan.id) }, copy, cancel],
+    });
+  } else {
+    ask({
+      title: "NAME ALREADY SAVED",
+      message: `You already have a saved wrestler called “${plan.name}”.`,
+      options: [copy, { label: "REPLACE THE SAVED ONE", run: () => storeWrestler(plan.id) }, cancel],
+    });
+  }
+}
+
+function removeSaved(id: string): boolean {
+  const removed = removeSavedCreator2(id);
+  refreshSaved();
+  playMenuCue(removed ? "back" : "deny");
+  flash(removed ? "REMOVED SAVED WRESTLER" : "THE BROWSER COULD NOT REMOVE IT", !removed);
+  return removed;
 }
 
 function deleteCurrentSaved(): void {
-  if (activeSavedIndex.value < 0) return;
-  const next = [...savedList.value];
-  next.splice(activeSavedIndex.value, 1);
-  savedList.value = next;
-  store.set("mine", next);
-  activeSavedIndex.value = -1;
-  playMenuCue("back");
-  flash("REMOVED SAVED WRESTLER");
+  if (!activeSavedId.value || !removeSaved(activeSavedId.value)) return;
+  activeSavedId.value = null;
   screen.value = "roster";
+}
+
+/** A save this version cannot show is never dropped: the player keeps it, downloads it or deletes it. */
+function askAboutUnreadable(entry: SavedCreator2): void {
+  ask({
+    title: "CAN'T OPEN THIS WRESTLER",
+    message: `“${entry.name}” uses parts or data this version does not have. It stays saved as it is.`,
+    options: [
+      {
+        label: "DOWNLOAD ITS FILE",
+        run: () => {
+          downloadBlob(JSON.stringify(entry.raw, null, 2), `${slugifyName(entry.name)}.json`, "application/json");
+          playMenuCue("confirm");
+        },
+      },
+      { label: "DELETE IT", run: () => void removeSaved(entry.id) },
+      { label: "CANCEL" },
+    ],
+  });
 }
 
 function triggerOpenFile(): void {
@@ -3466,7 +3542,7 @@ async function onOpenFile(e: Event): Promise<void> {
       return;
     }
     applyStateObject(v);
-    activeSavedIndex.value = -1;
+    activeSavedId.value = null;
     playMenuCue("confirm");
     flash(`OPENED ${v.name.toUpperCase()}`);
     await rebuild(true);
@@ -3477,7 +3553,7 @@ async function onOpenFile(e: Event): Promise<void> {
 
 function onRandomize(): void {
   if (!catalog.value) return;
-  activeSavedIndex.value = -1;
+  activeSavedId.value = null;
   applyStateObject(randomizeState(catalog.value));
   playMenuCue("confirm");
   void rebuild(true);
@@ -3550,7 +3626,7 @@ function activateProfileCursor(idx: number): void {
     void onCapturePng();
   } else if (idx === 7) {
     void onExportGlb();
-  } else if (idx === 8 && activeSavedIndex.value >= 0) {
+  } else if (idx === 8 && activeSavedId.value) {
     deleteCurrentSaved();
   }
 }
@@ -3606,6 +3682,16 @@ function onVirtualInput(input: VirtualInput, repeat: boolean): void {
       (document.activeElement as HTMLElement | null)?.blur?.();
       typing.value = false;
     }
+    return;
+  }
+
+  if (choice.value) {
+    const n = choice.value.options.length;
+    if (input === "up" || input === "down") {
+      choiceCursor.value = (choiceCursor.value + (input === "down" ? 1 : -1) + n) % n;
+      playMenuCue("move");
+    } else if (input === "a" && !repeat) choose(choiceCursor.value);
+    else if (input === "b" && !repeat) cancelChoice();
     return;
   }
 
@@ -3780,7 +3866,7 @@ function onVirtualInput(input: VirtualInput, repeat: boolean): void {
   }
 
   if (screen.value === "profile") {
-    const n = activeSavedIndex.value >= 0 ? 9 : 8;
+    const n = activeSavedId.value ? 9 : 8;
     if (isUp) {
       ignoreHover.value = true;
       if (profileFocusBack.value) {
@@ -3869,7 +3955,7 @@ function onKeyDown(e: KeyboardEvent): void {
     return;
   }
 
-  if (e.key === "/" && screen.value === "roster" && !picker.value) {
+  if (e.key === "/" && screen.value === "roster" && !picker.value && !choice.value) {
     e.preventDefault();
     rosterSearchInput.value?.focus();
     return;
@@ -4011,10 +4097,7 @@ onMounted(async () => {
       if (!disposed) kitsLoaded.value += 1;
     });
 
-    const rawSaved = store.get<unknown[]>("mine", []);
-    savedList.value = rawSaved
-      .map((entry) => validateState(entry, cat, unifiedManifest.value))
-      .filter((entry): entry is Creator2State => Boolean(entry));
+    refreshSaved();
 
     if (dataStore.unified.problem) flash(dataStore.unified.problem.toUpperCase(), true);
 
