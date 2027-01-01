@@ -208,6 +208,7 @@ export class Creator2Stage {
   private idleClip: LoadedAsset | null = null;
   private idleClipPromise: Promise<LoadedAsset | null> | null = null;
   private idleGroup: AnimationGroup | null = null;
+  private comparing = false;
   private buildTicket = 0;
   private lastState: Creator2State | null = null;
   private unifiedManifest: UnifiedManifest | null = null;
@@ -452,19 +453,42 @@ export class Creator2Stage {
     return forward < 0 ? 1 : Math.abs(Math.cos(this.cam.alpha));
   }
 
-  private frameSculpt(): void {
+  /** Compare the two calibration shapes from the same angle in their bind pose. */
+  setComparison(active: boolean): void {
+    if (active === this.comparing) return;
+    this.comparing = active;
+    this.cam.alpha = active ? Math.PI / 2 : Math.PI / 2 - .35;
+    this.cam.beta = active ? Math.PI / 2 : 1.45;
+    this.cam.inertialAlphaOffset = this.cam.inertialBetaOffset = this.cam.inertialRadiusOffset = 0;
+    if (this.unifiedRig) {
+      this.applyRig(this.unifiedRig);
+      this.frame();
+    }
+  }
+
+  private frameRestPose(full: boolean): void {
     let [low, high] = [Infinity, -Infinity];
+    let [back, front] = [Infinity, -Infinity];
     const { positions } = this.unifiedRig!.pieces[1][0];
     for (let i = 1; i < positions.length; i += 3) {
       low = Math.min(low, positions[i]);
       high = Math.max(high, positions[i]);
+      back = Math.min(back, positions[i + 1]);
+      front = Math.max(front, positions[i + 1]);
     }
     const units = this.unifiedRig!.scale / VPG2_METRES;
     const aspect = Math.max(0.2, this.engine.getAspectRatio(this.cam));
-    const tall = Math.max((high - low) * 1.42, 0.34 / aspect) * units;
+    let tall = Math.max((high - low) * 1.42, 0.34 / aspect) * units;
+    if (full) {
+      const body = this.unifiedRig!.pieces[0][0].positions;
+      let reach = 0;
+      for (let i = 0; i < body.length; i += 3) reach = Math.max(reach, Math.abs(body[i]));
+      low = 0;
+      tall = Math.max(high * 1.34, reach * 2.18 / aspect) * units;
+    }
     // A new target would otherwise turn the camera, to keep it where it stands
     const { alpha, beta } = this.cam;
-    this.cam.target = new Vector3(0, (low + (high - low) * 0.5) * units, 0);
+    this.cam.target = new Vector3(0, (low + high) * .5 * units, this.comparing ? (front + back) * .5 * units : 0);
     [this.cam.alpha, this.cam.beta] = [alpha, beta];
     this.cam.radius = tall / 2 / Math.tan(this.cam.fov / 2) + 1;
   }
@@ -574,8 +598,8 @@ export class Creator2Stage {
 
   frame(): void {
     if (!this.lastState || !this.data.catalog) return;
-    if (this.sculpt && this.unifiedRig) {
-      this.frameSculpt();
+    if ((this.sculpt || this.comparing) && this.unifiedRig) {
+      this.frameRestPose(this.comparing && this.camMode === "body");
       return;
     }
     const s = this.lastState;
@@ -772,7 +796,7 @@ export class Creator2Stage {
   }
 
   private applyIdleAnimation(preserveTime: boolean, prevFrame: number | null = null): void {
-    if (this.disposed || !this.rig || !this.idleClip || this.sculpt) return;
+    if (this.disposed || !this.rig || !this.idleClip || this.sculpt || this.comparing) return;
     const frame = preserveTime ? (prevFrame ?? this.idleGroup?.getCurrentFrame() ?? null) : null;
     this.idleGroup?.dispose();
     this.idleGroup = null;
@@ -1165,7 +1189,7 @@ export class Creator2Stage {
     }
 
     const basis = async (target: "body" | "head"): Promise<UnifiedSliderBasis | null> => {
-      const file = manifest.sliders?.[target];
+      const file = (u.sliderProfile === "calibrated" ? manifest.calibratedSliders : manifest.sliders)?.[target];
       if (!file) return null;
       const [loaded, mesh] = await Promise.all([
         optional(store.sliderBasis(file)),

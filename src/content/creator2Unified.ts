@@ -42,6 +42,7 @@ import {
   isSliderKey,
   leftSideWeights,
   moveEyes,
+  UNIFIED_SLIDER_KEYS,
   normalizeAsymmetry,
   normalizeSliders,
   type SliderAsymmetry,
@@ -110,6 +111,10 @@ export interface CalibrationEntry {
   sex: UnifiedSex;
   morph: string;
   source: "high-poly" | "roster";
+  reconstruction?: {
+    split: "training" | "holdout";
+    sliders: Omit<UnifiedSliders, "muscleDefinition">;
+  };
 }
 
 export interface UnifiedManifest {
@@ -133,6 +138,8 @@ export interface UnifiedManifest {
   };
   /** Descriptors of the slider bases. Without them the sliders do not move the meshes. */
   sliders?: { body?: string; head?: string };
+  /** Phase 2.5. Stored separately so older saves and dressed presets keep their shapes. */
+  calibratedSliders?: { body: string; head: string };
   neckCollar: { bodyVertexIndices: number[]; headVertexIndices: number[] };
   femaleRig: { breast_l: Vec3; breast_r: Vec3 };
   bodyMorphs: UnifiedMorphEntry[];
@@ -234,6 +241,12 @@ export function parseUnifiedManifest(raw: unknown): UnifiedManifest {
   const bases = Object.fromEntries(
     (["body", "head"] as const).flatMap((k) => (sliders?.[k] != null ? [[k, path(sliders[k], `sliders.${k}`)]] : [])),
   );
+  const calibrated = raw.calibratedSliders;
+  if (calibrated != null && !isRecord(calibrated)) return fail("calibratedSliders is not an object");
+  const calibratedSliders = calibrated == null ? undefined : {
+    body: path(calibrated.body, "calibratedSliders.body"),
+    head: path(calibrated.head, "calibratedSliders.head"),
+  };
   const listed = Object.fromEntries(OPTIONAL_LISTS.flatMap((k) => (raw[k] != null ? [[k, list(k)]] : [])));
   const bodyMorphs = list<UnifiedMorphEntry>("bodyMorphs");
   const headMorphs = list<UnifiedMorphEntry>("headMorphs");
@@ -251,7 +264,21 @@ export function parseUnifiedManifest(raw: unknown): UnifiedManifest {
       if (![bodyMorphs, headMorphs].every((entries) => entries.some((e) => e.id === morph && !!e.female === (sex === "female")))) {
         return fail(`calibration entry ${id} needs matching head and body morphs`);
       }
-      calibrationRoster.push({ id, label, sex, morph, source });
+      const entry: CalibrationEntry = { id, label, sex, morph, source };
+      const fit = row.reconstruction;
+      if (fit != null) {
+        if (!calibratedSliders || !isRecord(fit) || !isRecord(fit.sliders) ||
+            (fit.split !== "training" && fit.split !== "holdout")) {
+          return fail(`invalid reconstruction for ${id}`);
+        }
+        const values = fit.sliders;
+        const geometry = UNIFIED_SLIDER_KEYS.filter((k) => k !== "muscleDefinition");
+        if (Object.keys(values).length !== geometry.length || geometry.some((k) => clampSlider(values[k]) !== values[k])) {
+          return fail(`invalid geometry sliders for ${id}`);
+        }
+        entry.reconstruction = { split: fit.split, sliders: values as Omit<UnifiedSliders, "muscleDefinition"> };
+      }
+      calibrationRoster.push(entry);
     }
   }
   for (const prop of (listed.entranceProps ?? []) as unknown as Record<string, unknown>[]) {
@@ -272,6 +299,7 @@ export function parseUnifiedManifest(raw: unknown): UnifiedManifest {
       teeth: path(tex.teeth, "textures.teeth"),
     },
     ...(sliders ? { sliders: bases } : {}),
+    ...(calibratedSliders ? { calibratedSliders } : {}),
     neckCollar: {
       bodyVertexIndices: indices(collar.bodyVertexIndices, "neckCollar.bodyVertexIndices"),
       headVertexIndices: indices(collar.headVertexIndices, "neckCollar.headVertexIndices"),
@@ -337,6 +365,8 @@ export const PAINTED_HAIR = "__painted__";
 
 export interface Creator2UnifiedState {
   sex: UnifiedSex;
+  /** Absent on legacy characters. Slider numbers are specific to their basis. */
+  sliderProfile?: "calibrated";
   /** Wrestler build and head shape; null keeps the base mesh. */
   bodyMorph: string | null;
   bodyAmount: number;
@@ -421,9 +451,22 @@ const DEFAULT_EYEBROWS = "brows_natural";
 /** A base as the creator offers it: wearing its ring attire and eyebrows, where those are installed. */
 export function newUnifiedBase(sex: UnifiedSex, manifest: UnifiedManifest | null): Creator2UnifiedState {
   const u = newUnifiedState(sex);
+  if (manifest?.calibratedSliders) u.sliderProfile = "calibrated";
   const attire = DEFAULT_ATTIRE[sex];
   if (manifest?.clothingLayers.some((e) => e.id === attire)) u.layers = [{ id: attire, color: null }];
   if (manifest?.eyebrows?.some((e) => e.id === DEFAULT_EYEBROWS)) u.eyebrows = DEFAULT_EYEBROWS;
+  return u;
+}
+
+/** Use exactly one source of shape. The female base is still applied by planUnifiedMorphs. */
+export function calibrationState(fit: CalibrationEntry, manifest: UnifiedManifest, slidersOnly: boolean): Creator2UnifiedState {
+  const u = newUnifiedBase(fit.sex, manifest);
+  if (slidersOnly) {
+    if (!fit.reconstruction || !manifest.calibratedSliders) throw new Error(`Missing reconstruction for ${fit.id}`);
+    Object.assign(u.sliders, fit.reconstruction.sliders);
+  } else {
+    u.headMorph = u.bodyMorph = fit.morph;
+  }
   return u;
 }
 
@@ -451,6 +494,7 @@ export function normalizeUnifiedState(raw: unknown): Creator2UnifiedState | null
       .map((p) => ({ id: p.id, color: HEX.test(text(p.color)) ? p.color : null }));
   return {
     sex: raw.sex === "female" ? "female" : "male",
+    ...(raw.sliderProfile === "calibrated" ? { sliderProfile: "calibrated" } : {}),
     bodyMorph: text(raw.bodyMorph) || null,
     bodyAmount: amount(raw.bodyAmount),
     headMorph: text(raw.headMorph) || null,
@@ -711,6 +755,7 @@ export interface UnifiedQuery {
   roster?: string;
   /** Neutral paired head and body for inspecting a calibration target. */
   calibration?: string;
+  slidersOnly?: boolean;
   /** Show roster wrestlers as the original SvR models even where they have a preset. */
   legacy: boolean;
   hair?: string;
@@ -771,6 +816,7 @@ export function parseUnifiedQuery(search: string): UnifiedQuery | null {
     preset,
     roster,
     calibration,
+    ...(calibration && q.get("fit") === "sliders" ? { slidersOnly: true } : {}),
     legacy: on("legacy"),
     hair: text("hair"),
     hairline: text("hairline"),

@@ -85,7 +85,11 @@
               </button>
             </div>
 
-            <div v-if="state.unified && screen !== 'sculpt'" class="c2-btn-group" role="group" aria-label="Attire preview">
+            <div v-if="screen === 'roster' && calibrating && canCompare" class="c2-btn-group" role="group" aria-label="Calibration shape">
+              <button type="button" class="c2-hud-btn" :aria-pressed="!slidersOnly" @click="compareFit(false)">REFERENCE</button>
+              <button type="button" class="c2-hud-btn" :aria-pressed="slidersOnly" @click="compareFit(true)">SLIDERS ONLY</button>
+            </div>
+            <div v-else-if="state.unified && screen !== 'sculpt'" class="c2-btn-group" role="group" aria-label="Attire preview">
               <button
                 type="button"
                 class="c2-hud-btn"
@@ -707,6 +711,7 @@ import {
 import {
   PAINTED_HAIR,
   applyUnifiedQuery,
+  calibrationState,
   clampSlider,
   femaleBaseMorph,
   findRosterEntry,
@@ -986,6 +991,11 @@ const stats = ref<Creator2StageStats | null>(null);
 const rosterSearch = ref("");
 const calibrating = ref(false);
 const calibrationEntries = computed(() => unifiedManifest.value?.calibrationRoster ?? []);
+const slidersOnly = ref(false);
+const canCompare = computed(() => calibrationEntries.value.length > 0 && calibrationEntries.value.every((e) => e.reconstruction));
+watch([stage, calibrating, screen], ([current, calibration, page]) => {
+  current?.setComparison(calibration && page === "roster");
+}, { flush: "sync" });
 const rosterCursor = ref(1);
 const rosterFocusBack = ref(false);
 const optionsCursor = ref(0);
@@ -1167,8 +1177,8 @@ const rosterMenuItems = computed<RosterMenuItem[]>(() => {
       { key: "all", kind: "switchRoster", label: "ALL WRESTLERS" },
       ...entries.map((fit) => ({
         key: `fit:${fit.id}`, kind: "fit" as const, label: fit.label.toUpperCase(), fit, wrestlerId: fit.id,
-        badge: fit.source === "high-poly" ? "HIGH POLY" : "ROSTER FIT",
-        badgeTone: fit.source === "high-poly" ? "new" as const : "edited" as const,
+        badge: slidersOnly.value ? fit.reconstruction?.split.toUpperCase() : fit.source === "high-poly" ? "HIGH POLY" : "ROSTER FIT",
+        badgeTone: (slidersOnly.value ? fit.reconstruction?.split === "holdout" : fit.source === "high-poly") ? "new" as const : "edited" as const,
       })),
     ];
   }
@@ -1347,8 +1357,7 @@ function loadUnifiedBase(sex: UnifiedSex): void {
 
 function loadCalibrationFit(fit: CalibrationEntry): void {
   activeSavedIndex.value = -1;
-  const unified = newUnifiedBase(fit.sex, unifiedManifest.value);
-  unified.bodyMorph = unified.headMorph = fit.morph;
+  const unified = calibrationState(fit, unifiedManifest.value!, slidersOnly.value);
   applyStateObject({
     ...newState(), name: fit.label, unified,
     body: { src: fit.id, layers: {} },
@@ -1356,10 +1365,22 @@ function loadCalibrationFit(fit: CalibrationEntry): void {
   });
 }
 
+function compareFit(only: boolean): void {
+  if (slidersOnly.value === only) return;
+  const fit = calibrationEntries.value.find((e) => e.id === state.body.src);
+  if (!fit) return;
+  window.clearTimeout(previewTimer);
+  slidersOnly.value = only;
+  loadCalibrationFit(fit);
+  playMenuCue("toggle");
+  void rebuild(true);
+}
+
 function switchRoster(): void {
   window.clearTimeout(previewTimer);
   rosterSearch.value = "";
   calibrating.value = !calibrating.value;
+  slidersOnly.value = false;
   rosterFocusBack.value = false;
   ignoreHover.value = true;
   if (calibrating.value) {
@@ -3883,6 +3904,7 @@ async function openQuery(q: UnifiedQuery, fallback: DeduplicatedRosterWrestler |
     const fit = findRosterEntry(calibrationEntries.value, q.calibration, (e) => [e.label, e.morph]);
     if (!fit) flash(`NO CALIBRATION FIT FOR ${q.calibration.toUpperCase()}`, true);
     calibrating.value = true;
+    slidersOnly.value = !!q.slidersOnly && canCompare.value;
     const selected = fit ?? calibrationEntries.value[0];
     loadCalibrationFit(selected);
     isRow = (item) => item.fit?.id === selected.id;

@@ -7,6 +7,7 @@ import {
   assembleUnifiedRig,
   bindMeshToSurface,
   BODY_SLIDER_KEYS,
+  calibrationState,
   computeNeckCollarMaxGap,
   deformBoundMesh,
   FACE_SLIDER_KEYS,
@@ -49,13 +50,18 @@ const morphPlans = (sex: "male" | "female", target: "body" | "head") =>
   planUnifiedMorphs(newUnifiedState(sex), manifest, target);
 const loadMorphPlan = (plan: ReturnType<typeof morphPlans>) =>
   plan.map(({ entry, amount }) => ({ delta: readMorph(entry.file), amount }));
-const loadSliderBasis = (target: "body" | "head") => {
-  const file = manifest.sliders?.[target];
+const loadSliderBasis = (target: "body" | "head", profile = manifest.sliders) => {
+  const file = profile?.[target];
   if (!file) throw new Error(`The shipped manifest is missing its ${target} slider basis`);
   const descriptor = parseSliderManifest(readJson(new URL(file, assets)));
   return readSliderBasis(descriptor, readFileSync(new URL(descriptor.binFile, assets)));
 };
 const sliderBasis = { body: loadSliderBasis("body"), head: loadSliderBasis("head") };
+const calibrated = {
+  body: loadSliderBasis("body", manifest.calibratedSliders),
+  head: loadSliderBasis("head", manifest.calibratedSliders),
+};
+const report = readJson(new URL("scripts/blender/slider_calibration.json", repo));
 const manifestFiles = [...new Set([
   manifest.baseBody, manifest.baseHead, ...Object.values(manifest.textures),
   ...[
@@ -66,6 +72,7 @@ const manifestFiles = [...new Set([
   ].flatMap((entries) => (entries ?? []).map(({ file }) => file)),
   ...(manifest.sliders ? Object.values(manifest.sliders) : []),
   sliderBasis.body.manifest.binFile, sliderBasis.head.manifest.binFile,
+  ...Object.values(manifest.calibratedSliders!), calibrated.body.manifest.binFile, calibrated.head.manifest.binFile,
 ])];
 
 function listed<T extends UnifiedFileEntry>(entries: readonly T[] | undefined, id: string): T {
@@ -115,7 +122,7 @@ function assemblePreset(state: Creator2UnifiedState): UnifiedAssembledRig {
     return { src: loadGlb(file, "part"), target };
   });
   return assembleUnifiedRig({
-    manifest, body, head, sliderBasis,
+    manifest, body, head, sliderBasis: state.sliderProfile === "calibrated" ? calibrated : sliderBasis,
     bodyMorphs: loadMorphPlan(planUnifiedMorphs(state, manifest, "body")),
     headMorphs: loadMorphPlan(planUnifiedMorphs(state, manifest, "head")),
     sliders: state.sliders,
@@ -283,6 +290,80 @@ describe("HD Character Creator 2 unified assets", () => {
     expect(() => parseUnifiedManifest({ ...rawManifest, calibrationRoster: [{ ...rows[0], sex: "female" }] }))
       .toThrow(/matching head and body/);
   });
+
+  it("keeps the split, basis version and 74 bounded geometric values together", () => {
+    const rows = manifest.calibrationRoster!;
+    expect(rows.filter((r) => r.reconstruction?.split === "holdout").map((r) => r.id).sort())
+      .toEqual(["2010_KellyKelly", "2010_Shawn"]);
+    expect(report.holdout).toEqual(["2010_KellyKelly", "2010_Shawn"]);
+    expect(newUnifiedBase("male", manifest).sliderProfile).toBe("calibrated");
+    expect(normalizeUnifiedState({ sex: "female", sliders: { height: 14 } })?.sliderProfile).toBeUndefined();
+    for (const { id } of pilots) expect(presetPaint(id).unified.sliderProfile).toBeUndefined();
+    const row = rows[0], reconstruction = row.reconstruction!;
+    const invalid = (extra: object) => parseUnifiedManifest({ ...rawManifest, calibrationRoster: [
+      { ...row, reconstruction: { ...reconstruction, sliders: { ...reconstruction.sliders, ...extra } } },
+    ] });
+    expect(() => invalid({ noseAngle: 101 })).toThrow(/geometry sliders/);
+    expect(() => invalid({ neckDepth: null })).toThrow(/geometry sliders/);
+    expect(() => invalid({ muscleDefinition: 5 })).toThrow(/geometry sliders/);
+    expect(() => parseUnifiedManifest({ ...rawManifest, calibratedSliders: undefined })).toThrow(/reconstruction/);
+    expect(() => parseUnifiedManifest({ ...rawManifest, calibratedSliders: { head: "../x" } })).toThrow();
+  });
+
+  it.each(manifest.calibrationRoster!)("reproduces the $label residuals using only the shared sliders", (row) => {
+    const target = assemblePreset(calibrationState(row, manifest, false));
+    const state = calibrationState(row, manifest, true);
+    expect(state).toMatchObject({ bodyMorph: null, headMorph: null, sliderProfile: "calibrated" });
+    expect(state.sliders.muscleDefinition).toBe(0);
+    expect(normalizeUnifiedState(state)).toEqual(state);
+    for (const part of ["head", "body"] as const) {
+      const plan = planUnifiedMorphs(state, manifest, part);
+      expect(plan.map(({ entry }) => entry.id)).toEqual(row.sex === "female" ? ["female_base"] : []);
+    }
+    const result = report.characters[row.id];
+    expect(result.split).toBe(row.reconstruction!.split);
+    const legacy = newUnifiedState(row.sex);
+    Object.assign(legacy.sliders, result.baselineSliders);
+    for (const [test, measures] of [[state, result.calibrated], [legacy, result.baseline]] as const) {
+      const rig = assemblePreset(test);
+      expectPilotRig(rig, row.sex === "female" ? 73 : 71, 0, row.label);
+      expect((rig.collarGap * 1000).toFixed(4)).toBe("0.0000");
+      expect((rig.ground * 1000).toFixed(4)).toBe("0.0000");
+      for (const [i, part] of (["body", "head"] as const).entries()) {
+        const a = rig.pieces[i][0].positions;
+        const b = target.pieces[i][0].positions;
+        let distance = 0;
+        for (let v = 0; v < a.length; v += 3) {
+          distance += Math.hypot(1000 * (a[v] - b[v]), 1000 * (a[v+1] - b[v+1]), 1000 * (a[v+2] - b[v+2]) + measures.alignZ);
+        }
+        expect(distance / (a.length / 3), part).toBeCloseTo(measures[part].mean, 2);
+        expect(result.calibrated[part].mean).toBeLessThan(result.baseline[part].mean);
+        if (test === state) {
+          for (const [j, p] of [body, head][i].prims.entries()) {
+            expectOrientation(p.positions, rig.pieces[i][j].positions, p.indices, row.label + " " + p.surface);
+          }
+        }
+      }
+    }
+  });
+
+  it.each(["male", "female"] as const)("checks all calibrated endpoints on the %s base including the carried neck", (sex) => {
+    const state = newUnifiedBase(sex, manifest);
+    for (const key of UNIFIED_SLIDER_KEYS) {
+      if (key === "muscleDefinition") continue;
+      for (const v of [-100, 100]) {
+        state.sliders[key] = v;
+        const rig = assemblePreset(state);
+        const label = key + " " + v;
+        expect((rig.collarGap * 1000).toFixed(4), label).toBe("0.0000");
+        expect(Math.abs(rig.ground), label).toBeLessThan(1e-6);
+        for (const [i, piece] of [body, head].entries()) {
+          expectOrientation(piece.prims[0].positions, rig.pieces[i][0].positions, piece.prims[0].indices, label);
+        }
+      }
+      state.sliders[key] = 0;
+    }
+  }, 30_000);
 
   it.each(manifest.calibrationRoster!)("assembles the paired $label calibration target without folds or collar drift", (row) => {
     const state = newUnifiedBase(row.sex, manifest);
