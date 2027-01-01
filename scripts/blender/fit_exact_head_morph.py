@@ -45,7 +45,11 @@ UNIFIED = REPO / "public/assets/characters/creator2/unified"
 # ---------------------------------------------------------------------------
 
 def load_glb_meshes(path: Path):
-    raw = path.read_bytes()
+    return read_glb_meshes(path.read_bytes())
+
+
+def read_glb_meshes(raw: bytes):
+    """Read a GLB in memory, including one decoded from a roster bundle."""
     jlen = struct.unpack_from("<I", raw, 12)[0]
     g = json.loads(raw[20 : 20 + jlen])
     boff = 20 + jlen + 8

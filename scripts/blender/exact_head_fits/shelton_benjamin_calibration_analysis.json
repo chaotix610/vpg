@@ -1,0 +1,50 @@
+{
+  "id": "2010_Benjamin",
+  "name": "Shelton Benjamin",
+  "sex": "male",
+  "morph": "shelton_benjamin_calibration",
+  "method": "svr_welded_landmarks_bvh_laplacian",
+  "source": {
+    "head": "r/2010_Benjamin_H.js",
+    "body": "r/2010_Benjamin_B.js",
+    "faceTriangles": 302,
+    "bodyTriangles": 506,
+    "armSpanMm": 1881.25,
+    "socketLoops": 2,
+    "measuredCrownMm": 1883.44,
+    "chinMm": 1624.64,
+    "eyesMm": 1774.11
+  },
+  "fitQuality": {
+    "eyeSeat": {
+      "lidOverEyeMm": [
+        0.444,
+        4.644
+      ],
+      "socketUnderEyeMm": [
+        -0.4,
+        -0.4
+      ]
+    },
+    "frontFace": {
+      "vertices": 1158,
+      "meanMm": 2.187,
+      "p95Mm": 6.317,
+      "maxMm": 9.108
+    },
+    "bodySurface": {
+      "vertices": 2147,
+      "meanMm": 6.043,
+      "p95Mm": 16.344,
+      "maxMm": 47.944
+    },
+    "collarGapMm": 0.0,
+    "groundMm": 0.0,
+    "bodyFlips": 0,
+    "headFlips": 0,
+    "fittedCrownMm": 1883.28,
+    "fittedChinMm": 1621.93,
+    "fittedHeadHeightMm": 261.35,
+    "fittedArmSpanMm": 1881.25
+  }
+}

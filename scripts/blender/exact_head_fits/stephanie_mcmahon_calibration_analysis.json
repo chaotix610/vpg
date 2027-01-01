@@ -1,0 +1,50 @@
+{
+  "id": "2010_Stephanie",
+  "name": "Stephanie McMahon",
+  "sex": "female",
+  "morph": "stephanie_mcmahon_calibration",
+  "method": "svr_welded_landmarks_bvh_laplacian",
+  "source": {
+    "head": "r/2010_Stephanie_H.js",
+    "body": "r/2010_Stephanie_B.js",
+    "faceTriangles": 239,
+    "bodyTriangles": 456,
+    "armSpanMm": 1858.7,
+    "socketLoops": 0,
+    "measuredCrownMm": 1818.14,
+    "chinMm": 1614.8,
+    "eyesMm": 1739.39
+  },
+  "fitQuality": {
+    "eyeSeat": {
+      "lidOverEyeMm": [
+        0.35,
+        2.934
+      ],
+      "socketUnderEyeMm": [
+        -0.4,
+        -0.4
+      ]
+    },
+    "frontFace": {
+      "vertices": 1158,
+      "meanMm": 1.491,
+      "p95Mm": 4.776,
+      "maxMm": 7.019
+    },
+    "bodySurface": {
+      "vertices": 2147,
+      "meanMm": 6.37,
+      "p95Mm": 18.605,
+      "maxMm": 36.714
+    },
+    "collarGapMm": 0.0,
+    "groundMm": 0.0,
+    "bodyFlips": 0,
+    "headFlips": 0,
+    "fittedCrownMm": 1829.42,
+    "fittedChinMm": 1613.41,
+    "fittedHeadHeightMm": 216.01,
+    "fittedArmSpanMm": 1858.7
+  }
+}

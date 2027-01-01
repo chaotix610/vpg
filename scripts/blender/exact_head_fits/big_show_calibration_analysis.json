@@ -1,0 +1,50 @@
+{
+  "id": "2010_Bigshow",
+  "name": "Big Show",
+  "sex": "male",
+  "morph": "big_show_calibration",
+  "method": "svr_welded_landmarks_bvh_laplacian",
+  "source": {
+    "head": "r/2010_Bigshow_H.js",
+    "body": "r/2010_Bigshow_B.js",
+    "faceTriangles": 312,
+    "bodyTriangles": 560,
+    "armSpanMm": 1845.13,
+    "socketLoops": 2,
+    "measuredCrownMm": 1843.32,
+    "chinMm": 1588.66,
+    "eyesMm": 1746.23
+  },
+  "fitQuality": {
+    "eyeSeat": {
+      "lidOverEyeMm": [
+        0.512,
+        3.713
+      ],
+      "socketUnderEyeMm": [
+        -0.4,
+        -0.4
+      ]
+    },
+    "frontFace": {
+      "vertices": 1158,
+      "meanMm": 2.173,
+      "p95Mm": 5.423,
+      "maxMm": 6.515
+    },
+    "bodySurface": {
+      "vertices": 2147,
+      "meanMm": 8.747,
+      "p95Mm": 25.188,
+      "maxMm": 68.895
+    },
+    "collarGapMm": 0.0,
+    "groundMm": 0.0,
+    "bodyFlips": 0,
+    "headFlips": 0,
+    "fittedCrownMm": 1843.85,
+    "fittedChinMm": 1594.65,
+    "fittedHeadHeightMm": 249.2,
+    "fittedArmSpanMm": 1845.12
+  }
+}

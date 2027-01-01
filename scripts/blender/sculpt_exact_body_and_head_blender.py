@@ -191,7 +191,7 @@ def align_ears(base, seed, face, reference):
         seed[face] += ear[:, None] * offset
 
 
-def seat_eyes(slug, rim, eyes):
+def seat_eyes(slug, rim, eyes, *, hood=None):
     """Fit each eyeball behind its lid rim, then hood the lids over it.
 
     Returns goals for the rim, middle and inner socket rings (N, 3, 3) and the
@@ -222,7 +222,7 @@ def seat_eyes(slug, rim, eyes):
     corner = np.sin(np.pi * u) ** .7
     upper = smoothstep(middle, middle + .0022, p[:, 1])
     goal = p.copy()
-    goal[:, 1] -= HOOD[slug] * corner * upper
+    goal[:, 1] -= (HOOD[slug] if hood is None else hood) * corner * upper
     # Bring the margin down onto the cornea. The corners keep their place.
     rho2 = np.sum((goal[:, :2] - c[:2]) ** 2, axis=1)
     front = c[2] + np.sqrt(np.maximum((r + SEAT) ** 2 - rho2, 0))
@@ -432,24 +432,11 @@ def export_morph(slug, part, base, fitted, bones):
     }
 
 
-def fit_anchor(slug, label, filename):
-    path = REPO / "public/assets/characters/models" / filename
-    meshes, bones = fit.load_glb_meshes(path)
-    base_meshes, rest = fit.load_glb_meshes(UNIFIED / "base_body.glb")
-    bp, bt = base_meshes["UnifiedBody"]
-    ground = np.array([0., -min(p[:, 1].min() for p, _ in meshes.values()), 0.])
-    groups = reference_groups(meshes)
-    joints = fitted_joints(rest, bones, groups, ground)
-    r = head.sculpt_head_in_blender(path, slug, label, write=False)
-    b, h, offset, quality, eye_fit = solve_joint(slug, r, (bp, bt), rest, joints, groups, ground)
-    hp, ht = r["bh_raw"], r["bh_idx"]
-    eyes = eye_fit["balls"]
-    teeth = r["bt_fitted"] + offset
-    joint_delta = {k: np.round(p - rest[k], 8).tolist() for k, p in joints.items()}
-    body_doc = export_morph(slug, "body", bp, b, joint_delta)
-    head_doc = export_morph(slug, "head", np.vstack([hp, r["be_raw"], r["bt_raw"]]),
-                            np.vstack([h, eyes, teeth]), {k: joint_delta[k] for k in ("Head", "neck_01")})
-    # Check the actual Float32 runtime arrays, including independent UV copies.
+def verify_morphs(body_doc, head_doc, body, head_skin, quality):
+    """Check the actual Float32 runtime arrays, including independent UV copies."""
+    bp, bt = body
+    hp, ht = head_skin
+    slug = body_doc["id"]
     b = bp.astype("f") + np.array(body_doc["deltas"], "f").reshape(-1, 3)
     h = hp.astype("f") + np.array(head_doc["deltas"], "f").reshape(-1, 3)[:len(hp)]
     collar = json.loads((UNIFIED / "manifest.json").read_text())["neckCollar"]
@@ -467,6 +454,28 @@ def fit_anchor(slug, label, filename):
         "collarGapMm": float(gap * 1000), "groundMm": round(float(b[:, 1].min() * 1000), 4),
         "bodyFlips": 0, "headFlips": 0,
     })
+    return b, h
+
+
+def fit_anchor(slug, label, filename):
+    path = REPO / "public/assets/characters/models" / filename
+    meshes, bones = fit.load_glb_meshes(path)
+    base_meshes, rest = fit.load_glb_meshes(UNIFIED / "base_body.glb")
+    bp, bt = base_meshes["UnifiedBody"]
+    ground = np.array([0., -min(p[:, 1].min() for p, _ in meshes.values()), 0.])
+    groups = reference_groups(meshes)
+    joints = fitted_joints(rest, bones, groups, ground)
+    r = head.sculpt_head_in_blender(path, slug, label, write=False)
+    b, h, offset, quality, eye_fit = solve_joint(slug, r, (bp, bt), rest, joints, groups, ground)
+    hp, ht = r["bh_raw"], r["bh_idx"]
+    eyes = eye_fit["balls"]
+    teeth = r["bt_fitted"] + offset
+    joint_delta = {k: np.round(p - rest[k], 8).tolist() for k, p in joints.items()}
+    body_doc = export_morph(slug, "body", bp, b, joint_delta)
+    head_doc = export_morph(slug, "head", np.vstack([hp, r["be_raw"], r["bt_raw"]]),
+                            np.vstack([h, eyes, teeth]), {k: joint_delta[k] for k in ("Head", "neck_01")})
+    b, h = verify_morphs(body_doc, head_doc, (bp, bt), (hp, ht), quality)
+    hc = h[json.loads((UNIFIED / "manifest.json").read_text())["neckCollar"]["headVertexIndices"]]
     print(slug, quality, "crown", h[:, 1].max())
     analysis = r["analysis"]
     analysis["method"] = "welded_body_neck_head_bvh_laplacian"
