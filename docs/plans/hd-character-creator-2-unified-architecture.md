@@ -401,7 +401,7 @@ A singlet covers the hips too, so it replaces Tights, or is worn above long ones
 - **Resolution.** The body texture is 512×512, about 2.6 pixels per cm on the legs and torso. A 20 cm logo would be about 52 pixels wide. At 2048×2048 it is about 208. Customized bodies need the larger canvas, with existing 512 layers scaled up smoothly.
 - **Seams.** The torso and each leg are separate UV islands that meet at the hips and along the inner and centre lines. Moving a picture in texture space would cut or jump at those edges. Graphics must be projected onto the 3D surface and then baked into the texture.
 - **Left and right.** The legs have their own UV space, so each can carry different art without mirrored lettering.
-- **Image storage.** `src/save/imageStore.ts` already imports, resizes and stores PNG and JPEG files, but not SVG. Saving or deleting an arena calls `pruneImages()`, which keeps only images used by arenas. It would delete a wrestler's graphics, so wrestler references must be counted before any graphic can be saved. See [Saving, sharing and `.vpg` files](#saving-sharing-and-vpg-files).
+- **Image storage.** `src/save/imageStore.ts` imports, resizes and stores PNG and JPEG files, but not SVG. The library is shared, and an image named by any save cannot be deleted. See [Saving, sharing and `.vpg` files](#saving-sharing-and-vpg-files).
 
 #### Technical approach
 
@@ -451,8 +451,8 @@ state/                         progress and unlocks, later
 | Step | Deliverable | Status |
 | --- | --- | --- |
 | **S1** | Permanent wrestler ids, questions before replacing or renaming, and unreadable saves kept | Built |
-| **S2** | V2's browser database and image library, existing saves moved across safely, and recovery of unfinished work. Part of 3A.0. | Next |
-| **S3** | Save to Game on the local dev server | Planned |
+| **S2** | One browser database for wrestlers, arenas, drafts and images, existing saves moved across safely, an Image Library screen, and recovery of unfinished work. Part of 3A.0. | Built |
+| **S3** | Save to Game on the local dev server | Next |
 | **S4** | `.vpg` packs and backups with a Save Data screen. Can follow Tights. | Planned |
 
 #### Build order

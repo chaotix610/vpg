@@ -1,11 +1,11 @@
 
 const MiB = 1024 * 1024;
 
-/** Storage limits for imported images. Values match VirtualProGrappler-V2's save format. */
+/** Storage limits for imported images. One image's limits match VirtualProGrappler-V2's save format. */
 export const IMAGE_LIMITS = {
   /** Library size, counting unused images. */
-  images: 64,
-  libraryBytes: 64 * MiB,
+  images: 200,
+  libraryBytes: 256 * MiB,
   /** One stored (processed) image. */
   imageBytes: 4 * MiB,
   imageSide: 2048,
@@ -50,18 +50,10 @@ export function isUserImageRef(value: string): boolean { return value.startsWith
 
 export function userImageId(value: string): string | null { return REFERENCE.exec(value)?.[1] ?? null; }
 
-type Textured = { arenaTextures?: Record<string, string>; ringTextures?: Record<string, string> };
-
-/** Every imported image the texture maps name. */
-export function referencedImages(source: Textured): Set<string> {
-  const ids = new Set<string>();
-  for (const map of [source.arenaTextures, source.ringTextures]) {
-    for (const value of Object.values(map ?? {})) {
-      const id = typeof value === "string" ? userImageId(value) : null;
-      if (id) ids.add(id);
-    }
-  }
-  return ids;
+/** Every imported image named anywhere in a saved value, whatever kind of save it is. */
+export function referencedImages(value: unknown): Set<string> {
+  const text = typeof value === "string" ? value : JSON.stringify(value) ?? "";
+  return new Set([...text.matchAll(/user-image:([a-f0-9]{64})/g)].map((match) => match[1]));
 }
 
 export interface ImageHeader { mime: ImageMime; width: number; height: number }

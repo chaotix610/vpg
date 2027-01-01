@@ -584,6 +584,20 @@
               }
             ]
           }
+        },
+        {
+          "id": "image_library",
+          "displayName": "Image Library",
+          "target": "settings.image_library",
+          "instructions": {
+            "title": "<< Image Library >>",
+            "blocks": [
+              {
+                "type": "paragraph",
+                "text": "See your imported images and what uses them, add more, and delete the ones nothing uses."
+              }
+            ]
+          }
         }
       ]
     }

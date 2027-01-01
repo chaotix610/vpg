@@ -175,7 +175,8 @@ test("animation viewer offers the jiggle setting only for characters on the fema
   await character.click();
   // The root and quarternius/base-characters copies of each superhero are identical.
   await page.getByRole("option", { name: "superhero-female", exact: true }).first().click();
-  await expect(jiggle).toContainText("Normal");
+  // A 16 MB model, drawn in software
+  await expect(jiggle).toContainText("Normal", { timeout: 30_000 });
   await jiggle.click();
   await expect(jiggle).toContainText("Strong");
 

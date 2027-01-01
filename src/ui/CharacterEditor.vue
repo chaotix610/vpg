@@ -496,6 +496,7 @@ import {
   revertBundledWrestler,
   saveWrestler,
   savedCharactersRevision,
+  takenCharacterIds,
   savedCreatedById,
 } from "@/save/characterStore";
 import { loadWrestler, rosterWithSaves } from "@/save/wrestlers";
@@ -1166,10 +1167,12 @@ function scheduleRosterPreview(idx: number): void {
   }, 110);
 }
 
-function persistCurrent(note: string): void {
+const STORE_FAILED = "The browser could not store this. Use Export VPG GLB or JSON.";
+
+async function persistCurrent(note: string): Promise<void> {
   if (!currentDoc.value) return;
-  const ok = saveWrestler(currentDoc.value, currentIsCustom.value, note);
-  if (!ok) showToast("Browser storage full — use Export VPG GLB or JSON.", true);
+  const ok = await saveWrestler(currentDoc.value, currentIsCustom.value, note);
+  if (!ok) showToast(STORE_FAILED, true);
 }
 
 // ------------------------------------------------------------------ screen transitions
@@ -1721,18 +1724,18 @@ async function activateProfileRow(idx: number): Promise<void> {
       return;
     }
     const name = doc.profile.fullName;
-    deleteCreatedWrestler(doc.id, `${name} deleted`);
     confirmingDelete.value = false;
-    playMenuCue("back");
-    showToast(`DELETED ${name}`);
+    const ok = await deleteCreatedWrestler(doc.id, `${name} deleted`);
+    playMenuCue(ok ? "back" : "deny");
+    showToast(ok ? `DELETED ${name}` : "The browser could not delete it.", !ok);
     await loadAndShowWrestler(templateId.value, 0);
     rosterCursor.value = 1;
     transitionTo("roster");
   } else if (row.key === "revert") {
     const id = doc.id;
-    revertBundledWrestler(id, `${doc.profile.fullName} reverted`);
-    playMenuCue("back");
-    showToast("REVERTED TO BUNDLED");
+    const ok = await revertBundledWrestler(id, `${doc.profile.fullName} reverted`);
+    playMenuCue(ok ? "back" : "deny");
+    showToast(ok ? "REVERTED TO BUNDLED" : "The browser could not store this.", !ok);
     await loadAndShowWrestler(id, costumeIndex.value);
   }
 }
@@ -1867,7 +1870,7 @@ function adjustAllyRow(idx: number, delta: number): void {
 // ------------------------------------------------------------------ shared helpers
 
 function nextCustomId(): string {
-  const used = new Set(allSummaries.value.map((s) => s.id));
+  const used = new Set([...allSummaries.value.map((s) => s.id), ...takenCharacterIds()]);
   let num = allSummaries.value.length + 1;
   while (used.has(`created-${num}`)) num += 1;
   return `created-${num}`;
@@ -1885,8 +1888,8 @@ async function createNewWrestler(): Promise<void> {
   doc.profile.ringName = null;
   doc.source = { game: "VPG Character Editor", rig: "VPG Rig 2.0", created: new Date().toISOString() };
   for (const c of doc.look.costumes) lookBook.value.normalise(c);
-  saveWrestler(doc, true, `${doc.profile.fullName} created`);
-  showToast(`CREATED ${doc.profile.fullName}`);
+  const ok = await saveWrestler(doc, true, `${doc.profile.fullName} created`);
+  showToast(ok ? `CREATED ${doc.profile.fullName}` : STORE_FAILED, !ok);
   await loadAndShowWrestler(doc.id, 0);
 }
 
@@ -1899,9 +1902,9 @@ async function cloneCurrentWrestler(): Promise<void> {
   doc.profile.fullName = `${currentDoc.value.profile.fullName} COPY`;
   doc.source = { game: "VPG Character Editor", rig: "VPG Rig 2.0", clonedFrom: currentDoc.value.id, created: new Date().toISOString() };
   for (const c of doc.look.costumes) lookBook.value.normalise(c);
-  saveWrestler(doc, true, `${doc.profile.fullName} cloned`);
-  playMenuCue("confirm");
-  showToast(`CLONED AS ${doc.profile.fullName}`);
+  const ok = await saveWrestler(doc, true, `${doc.profile.fullName} cloned`);
+  playMenuCue(ok ? "confirm" : "deny");
+  showToast(ok ? `CLONED AS ${doc.profile.fullName}` : STORE_FAILED, !ok);
   await loadAndShowWrestler(doc.id, costumeIndex.value);
 }
 

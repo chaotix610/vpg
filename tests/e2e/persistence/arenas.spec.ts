@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { savedRecords } from "./saves";
 
 // Arena GLBs render through software GL in headless Chromium; a full arena
 // load takes several seconds, and these tests load several.
@@ -44,7 +45,7 @@ test("arena viewer renders a bundled arena and backs out with B", async ({ page 
   await page.locator(".row", { hasText: "RAW is WAR" }).click();
   await expect(page.locator(".hud__name")).toHaveText("RAW is WAR");
   await expect(page.locator(".loading")).toHaveCount(0, { timeout: 60_000 });
-  await expect.poll(() => canvasHasContent(page, ".viewer__canvas")).toBe(true);
+  await expect.poll(() => canvasHasContent(page, ".viewer__canvas"), { timeout: 30_000 }).toBe(true);
   await expect(page.locator(".position")).toBeVisible();
 
   // The camera answers the mapped stick (D = stick right).
@@ -87,7 +88,7 @@ test("arena editor clones, saves, lists and deletes a custom arena", async ({ pa
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".panel__status")).toContainText("Created “My Test Arena”");
   await expect(page.getByLabel("Arena ID")).toBeDisabled();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("vpg-arenas")!).arenas[0])).toMatchObject({
+  expect((await savedRecords(page, "arenas"))[0].value).toMatchObject({
     stage: "royal_rumble", floor: "royal_rumble_floor", barricade: "royal_rumble_barricade", outer: "royal_rumble_outer",
   });
 
@@ -183,5 +184,32 @@ test("arena editor imports an image into a texture slot and keeps it with the sa
   await page.locator(".row", { hasText: "Imported Canvas" }).click();
   await expect(page.locator(".loading")).toHaveCount(0, { timeout: 60_000 });
   await expect(page.locator(".hud__warning")).toHaveCount(0);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+
+  // The Image Library says what uses the image and only deletes it once nothing does.
+  const openLibrary = async () => {
+    await page.goto("./");
+    for (const name of ["Settings", "Options", "Image Library"]) await page.getByRole("button", { name, exact: true }).click();
+  };
+  await openLibrary();
+  const card = page.locator("[data-image-id]");
+  await expect(card).toContainText("Used by Imported Canvas");
+  await card.click();
+  await expect(page.getByRole("button", { name: "DELETE IMAGE" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await openSettings(page, "Arena Editor");
+  await page.locator(".row", { hasText: "Imported Canvas" }).locator(".row__name").click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: "Confirm delete", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Arena Editor" })).toBeVisible();
+  await openLibrary();
+  await expect(card).toContainText("Not used");
+  await expect(card.locator("img")).toBeVisible();
+  await card.click();
+  await page.getByRole("button", { name: "DELETE IMAGE" }).click();
+  await expect(card).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Save Data", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });

@@ -356,8 +356,8 @@ import { slotSections } from "@/content/textureSlots";
 import { type PieceKind, availableStages } from "@/content/stages";
 import type { ArenaPieceData } from "@/content/arenaPieces";
 import { ArenaScene, CAMERA_INPUTS } from "@/render/arena/ArenaScene";
-import { clearDraft, deleteArena, imagesInUse, readDraft, saveArena, writeDraft } from "@/save/arenaStore";
-import { imageLibrary, importImageFile, libraryIds, loadImageLibrary, pruneImages } from "@/save/imageStore";
+import { clearDraft, deleteArena, readDraft, saveArena, writeDraft } from "@/save/arenaStore";
+import { imageLibrary, importImageFile, libraryIds, loadImageLibrary } from "@/save/imageStore";
 import { type LibraryImage, describeImage, userImageRef } from "@/save/images";
 import { acquireImageUrls, textureValues } from "@/save/imageUrls";
 import {
@@ -929,7 +929,7 @@ export default defineComponent({
 
     closeDraft() {
       playMenuCue("back");
-      clearDraft();
+      void clearDraft();
       window.clearTimeout(this.previewTimer);
       this.loadToken += 1;
       this.scene?.dispose();
@@ -942,10 +942,9 @@ export default defineComponent({
       this.fieldEditing = false;
       this.status = "";
       this.warnings = [];
-      this.pruneUnusedImages();
     },
 
-    deleteSaved() {
+    async deleteSaved() {
       const id = this.editingId;
       if (!id || this.saving) return playMenuCue("deny");
       if (!this.confirmingDelete) {
@@ -953,11 +952,14 @@ export default defineComponent({
         this.setStatus(`Press Delete again to remove “${arenaById(id)?.displayName ?? id}” from this browser.`, true);
         return playMenuCue("toggle");
       }
+      this.saving = true;
       try {
-        deleteArena(id);
+        await deleteArena(id);
       } catch (error) {
         this.setStatus(message(error), true);
         return playMenuCue("deny");
+      } finally {
+        this.saving = false;
       }
       this.closeDraft();
       this.startCursor = Math.min(this.startCursor, this.arenas.length);
@@ -1116,7 +1118,7 @@ export default defineComponent({
       }
     },
 
-    save() {
+    async save() {
       const draft = this.draft;
       // A save blocked by a bad id is silent on screen, so it says so here.
       if (!draft || this.saving) return playMenuCue("deny");
@@ -1127,12 +1129,11 @@ export default defineComponent({
 
       this.saving = true;
       try {
-        const { created } = saveArena(draftToJson(draft), libraryIds());
+        const { created } = await saveArena(draftToJson(draft), libraryIds());
         this.editingId = draft.id;
         this.persistDraft();
         this.setStatus(`${created ? "Created" : "Saved"} “${draft.displayName || draft.id}” in this browser.`, false);
         playMenuCue("confirm");
-        this.pruneUnusedImages();
       } catch (error) {
         this.setStatus(message(error), true);
         playMenuCue("deny");
@@ -1149,9 +1150,9 @@ export default defineComponent({
     /** Parks the draft so a reload or hot update does not lose it. */
     persistDraft() {
       if (!this.draft) return;
-      if (!writeDraft({ editingId: this.editingId, draft: this.draft })) {
-        this.setStatus("Draft recovery is unavailable: browser storage refused the draft.", true);
-      }
+      void writeDraft({ editingId: this.editingId, draft: this.draft }).then((stored) => {
+        if (!stored) this.setStatus("Draft recovery is unavailable: browser storage refused the draft.", true);
+      });
     },
 
     /** Picks a parked draft back up, if this mount followed a reload. */
@@ -1163,11 +1164,6 @@ export default defineComponent({
       this.setStatus("Recovered your unfinished arena draft.", false);
       this.beginEditing();
       void this.openPreview();
-    },
-
-    /** Imports nothing uses any more are deleted; failure only means they linger. */
-    pruneUnusedImages() {
-      void pruneImages(imagesInUse()).catch(() => {});
     },
   },
 });

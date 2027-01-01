@@ -1,9 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { savedRecords } from "./saves";
 
 const KEY = "vpg.creator2.mine";
-const stored = (page: Page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "[]"), KEY);
+const stored = async (page: Page) => (await savedRecords(page, "creator2")).map((r) => r.value as { id: string; name: string });
 const save = (page: Page) => page.getByRole("button", { name: /SAVE WRESTLER/ }).click();
-const names = async (page: Page) => (await stored(page)).map((e: { name: string }) => e.name);
+const names = async (page: Page) => (await stored(page)).map((e) => e.name);
 
 test("keeps unreadable wrestlers and asks before replacing or renaming one", async ({ page }) => {
   test.setTimeout(120_000);
@@ -36,7 +37,7 @@ test("keeps unreadable wrestlers and asks before replacing or renaming one", asy
   // The open wrestler is updated without a question
   await save(page);
   await expect(dialog).toHaveCount(0);
-  expect((await stored(page)).map((e: { id: string }) => e.id)).toEqual([first.id, "lost"]);
+  expect((await stored(page)).map((e) => e.id)).toEqual([first.id, "lost"]);
 
   // A fresh wrestler of the same name does not replace it. Escape backs out.
   await openBase();
@@ -60,4 +61,66 @@ test("keeps unreadable wrestlers and asks before replacing or renaming one", asy
   await expect.poll(() => names(page)).toEqual(["Champion", "Unified Base (Male)", "Hornswoggle"]);
   expect((await stored(page))[0].id).toBe(copy);
   expect((await stored(page))[2]).toEqual(lost);
+});
+
+test("offers unsaved edits again after a reload, until they are saved or discarded", async ({ page }) => {
+  test.setTimeout(120_000);
+  const canvas = page.locator("canvas.stage-canvas");
+  const row = page.getByRole("option", { name: /UNFINISHED/ });
+  const dialog = page.getByRole("alertdialog");
+  const name = page.locator("input[type=text]").first();
+  const open = async (search: string) => {
+    await page.goto(`./${search}`);
+    await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 60_000 });
+  };
+  const edit = async (text: string) => {
+    await page.getByRole("option", { name: /UNIFIED BASE \(MALE\).*BASE/ }).click();
+    await page.getByRole("button", { name: /PROFILE & EXPORT/ }).click();
+    await name.fill(text);
+    await name.press("Enter");
+  };
+
+  // Looking at a wrestler is not unfinished work
+  await open("?unified=male");
+  await page.getByRole("button", { name: "ENTRANCE", exact: true }).click();
+  await open("?unified=male");
+  await expect(row).toHaveCount(0);
+
+  await edit("Half Done");
+  await open("?unified=female");
+  await expect(row).toContainText("HALF DONE");
+  await row.click();
+  await dialog.getByRole("button", { name: "CONTINUE EDITING" }).click();
+  await page.getByRole("button", { name: /PROFILE & EXPORT/ }).click();
+  await expect(name).toHaveValue("Half Done");
+  await save(page);
+  await expect.poll(() => names(page)).toEqual(["Half Done"]);
+  await open("?unified=male");
+  await expect(row).toHaveCount(0);
+
+  await edit("Scrap");
+  await open("?unified=male");
+  await row.click();
+  await dialog.getByRole("button", { name: "DISCARD THE CHANGES" }).click();
+  await expect(row).toHaveCount(0);
+  await open("?unified=male");
+  await expect(row).toHaveCount(0);
+});
+
+test("shows another tab's save without losing either", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const other = await context.newPage();
+  for (const [tab, sex] of [[page, "male"], [other, "female"]] as const) {
+    await tab.goto(`./?unified=${sex}`);
+    await expect(tab.locator("canvas.stage-canvas")).toHaveAttribute("data-ready", "true", { timeout: 60_000 });
+    await tab.getByRole("option", { name: sex === "male" ? /UNIFIED BASE \(MALE\).*BASE/ : /UNIFIED BASE \(FEMALE\).*BASE/ }).click();
+    await tab.getByRole("button", { name: /PROFILE & EXPORT/ }).click();
+  }
+  await save(other);
+  await expect.poll(() => names(page)).toHaveLength(1);
+  await save(page);
+  await expect.poll(() => names(page)).toEqual(["Unified Base (Male)", "Unified Base (Female)"]);
+  await page.getByRole("button", { name: "BACK", exact: true }).click();
+  await page.getByRole("button", { name: "BACK", exact: true }).click();
+  await expect(page.getByRole("option", { name: /SAVED/ })).toHaveCount(2);
 });

@@ -674,7 +674,7 @@
         </div>
       </div>
 
-      <Creator2ChoiceDialog
+      <ChoiceDialog
         v-if="choice"
         :title="choice.title"
         :message="choice.message"
@@ -795,7 +795,9 @@ import {
   writeSavedCreator2,
   type SavedCreator2,
 } from "@/save/creator2Saves";
-import Creator2ChoiceDialog from "@/ui/Creator2ChoiceDialog.vue";
+import { UNFINISHED_CREATOR2_KEY } from "@/save/imageStore";
+import { onPlayerData } from "@/save/playerData";
+import ChoiceDialog from "@/ui/ChoiceDialog.vue";
 import Creator2SculptPanel from "@/ui/Creator2SculptPanel.vue";
 import Creator2SculptPins from "@/ui/Creator2SculptPins.vue";
 import Creator2SliderRow from "@/ui/Creator2SliderRow.vue";
@@ -1179,7 +1181,7 @@ const billingText = computed(() => {
 
 interface RosterMenuItem {
   key: string;
-  kind: "create" | "unified" | "saved" | "roster" | "switchRoster" | "fit";
+  kind: "create" | "unified" | "saved" | "unfinished" | "roster" | "switchRoster" | "fit";
   fit?: CalibrationEntry;
   label: string;
   badge?: string;
@@ -1239,6 +1241,10 @@ const rosterMenuItems = computed<RosterMenuItem[]>(() => {
       out.push({ key: "calibration", kind: "switchRoster", label: "CALIBRATION", badge: `${calibrationEntries.value.length} FITS` });
     }
   }
+  const open = unfinished.value;
+  if (open && (!q || open.state.name.toLowerCase().includes(q))) {
+    out.splice(1, 0, { key: "unfinished", kind: "unfinished", label: open.state.name.toUpperCase(), badge: "UNFINISHED", badgeTone: "edited" });
+  }
   savedList.value.forEach((entry) => {
     if (q && !entry.name.toLowerCase().includes(q)) return;
     out.push({
@@ -1294,6 +1300,7 @@ function snapshotState(): Creator2State {
 function applyStateObject(src: Creator2State): void {
   loadingWrestler = null;
   queriedRow = null;
+  untouched = null;
   const copy = clonePlain(src);
   state.name = copy.name;
   state.body = copy.body;
@@ -1311,7 +1318,63 @@ function applyStateObject(src: Creator2State): void {
 }
 
 function persistCurrent(): void {
-  store.set("current", snapshotState());
+  const snap = snapshotState();
+  store.set("current", snap);
+  parkUnfinished(snap);
+}
+
+/** Edits that were never saved, offered in the roster after a reload or after looking at someone else. */
+interface Unfinished {
+  /** The saved wrestler being edited, or null. */
+  id: string | null;
+  state: Creator2State;
+}
+const unfinished = shallowRef<Unfinished | null>(null);
+/** What is on screen as it was loaded; null until the first build after loading. */
+let untouched: string | null = null;
+/** The parked copy belongs to what is on screen. */
+let parked = false;
+
+function writeUnfinished(next: Unfinished | null): void {
+  unfinished.value = next;
+  try {
+    if (next) localStorage.setItem(UNFINISHED_CREATOR2_KEY, JSON.stringify(next));
+    else localStorage.removeItem(UNFINISHED_CREATOR2_KEY);
+  } catch {
+    // Recovery is a convenience; editing goes on without it
+  }
+}
+
+/** Keep edited work aside. Only looking at a wrestler, or switching Ring and Entrance, is not an edit. */
+function parkUnfinished(snap: Creator2State): void {
+  const content = JSON.stringify(snap.unified ? { ...snap, unified: { ...snap.unified, previewEntrance: false } } : snap);
+  if (untouched === null) {
+    untouched = content;
+    parked = false;
+  } else if (content !== untouched) {
+    writeUnfinished({ id: activeSavedId.value, state: snap });
+    parked = true;
+  } else if (parked) {
+    writeUnfinished(null);
+    parked = false;
+  }
+}
+
+function readUnfinished(): void {
+  if (!catalog.value) return;
+  try {
+    const raw = JSON.parse(localStorage.getItem(UNFINISHED_CREATOR2_KEY) ?? "null") as Partial<Unfinished> | null;
+    const open = raw && validateState(raw.state, catalog.value, unifiedManifest.value);
+    unfinished.value = open ? { id: typeof raw.id === "string" ? raw.id : null, state: open } : null;
+  } catch {
+    unfinished.value = null;
+  }
+}
+
+function showUnfinished(work: Unfinished): void {
+  activeSavedId.value = savedList.value.some((e) => e.id === work.id) ? work.id : null;
+  applyStateObject(work.state);
+  void rebuild(true);
 }
 
 async function rebuild(frameAfter = false): Promise<void> {
@@ -1474,6 +1537,8 @@ function hoverRoster(idx: number, fromMouse = true): void {
       const { id } = item.roster.primary;
       const shown = !loadingWrestler && !activeSavedId.value && state.body.src === id && state.head.src === id;
       if (!shown) void showRosterWrestler(item.roster);
+    } else if (item.kind === "unfinished" && unfinished.value) {
+      showUnfinished(unfinished.value);
     } else if (item.saved?.state) {
       activeSavedId.value = item.saved.id;
       applyStateObject(item.saved.state);
@@ -1493,6 +1558,7 @@ function activateRoster(idx: number): void {
     return switchRoster();
   }
   if (item.saved && !item.saved.state) return askAboutUnreadable(item.saved);
+  if (item.kind === "unfinished") return askAboutUnfinished();
   if (item.key === queriedRow) {
     queriedRow = null;
   } else if (item.fit) {
@@ -1512,6 +1578,10 @@ function activateRoster(idx: number): void {
   } else if (item.kind === "roster" && item.roster) {
     void showRosterWrestler(item.roster);
   }
+  openOptions();
+}
+
+function openOptions(): void {
   playMenuCue("confirm");
   optionsCursor.value = 0;
   optionsFocusBack.value = false;
@@ -3452,58 +3522,97 @@ function cancelChoice(): void {
   playMenuCue("back");
 }
 
-function storeWrestler(id: string | null, name = state.name): void {
+let storing = false;
+
+async function storeWrestler(id: string | null, name = state.name): Promise<void> {
+  if (storing) return;
+  storing = true;
   state.name = name;
   const snap = snapshotState();
-  const stored = writeSavedCreator2(id, snap);
+  let problem = "";
+  const stored = await writeSavedCreator2(id, snap).catch((error: Error) => {
+    problem = error.message;
+    return null;
+  });
+  storing = false;
   downloadBlob(JSON.stringify(snap, null, 2), `${slugifyName(name)}.json`, "application/json");
   if (stored) {
-    activeSavedId.value = stored;
-    refreshSaved();
+    // The player may have moved on while it was stored
+    if (JSON.stringify(snapshotState()) === JSON.stringify(snap)) {
+      activeSavedId.value = stored;
+      untouched = null;
+      parkUnfinished(snap);
+      writeUnfinished(null);
+    }
     playMenuCue("confirm");
     flash("SAVED TO ROSTER AND JSON");
   } else {
     playMenuCue("deny");
-    flash("THE BROWSER COULD NOT STORE IT. ONLY THE JSON FILE WAS SAVED", true);
+    flash(`ONLY THE JSON FILE WAS SAVED. ${problem.toUpperCase()}`, true);
   }
 }
 
 function onSave(): void {
-  // Another tab may have saved since
-  refreshSaved();
   const plan = planCreator2Save(savedList.value, activeSavedId.value, state.name);
-  if (plan.kind === "new") return storeWrestler(null);
-  if (plan.kind === "update") return storeWrestler(plan.id);
+  if (plan.kind === "new") return void storeWrestler(null);
+  if (plan.kind === "update") return void storeWrestler(plan.id);
   const copyName = freeCreator2Name(savedList.value, state.name);
-  const copy = { label: `SAVE AS COPY: ${copyName.toUpperCase()}`, run: () => storeWrestler(null, copyName) };
+  const copy = { label: `SAVE AS COPY: ${copyName.toUpperCase()}`, run: () => void storeWrestler(null, copyName) };
   const cancel = { label: "CANCEL" };
   if (plan.kind === "renamed") {
     ask({
       title: "NAME CHANGED",
       message: `This wrestler is saved as “${plan.from}”. Rename it, or keep both?`,
-      options: [{ label: `RENAME TO ${state.name.toUpperCase()}`, run: () => storeWrestler(plan.id) }, copy, cancel],
+      options: [{ label: `RENAME TO ${state.name.toUpperCase()}`, run: () => void storeWrestler(plan.id) }, copy, cancel],
     });
   } else {
     ask({
       title: "NAME ALREADY SAVED",
       message: `You already have a saved wrestler called “${plan.name}”.`,
-      options: [copy, { label: "REPLACE THE SAVED ONE", run: () => storeWrestler(plan.id) }, cancel],
+      options: [copy, { label: "REPLACE THE SAVED ONE", run: () => void storeWrestler(plan.id) }, cancel],
     });
   }
 }
 
-function removeSaved(id: string): boolean {
-  const removed = removeSavedCreator2(id);
-  refreshSaved();
+async function removeSaved(id: string): Promise<boolean> {
+  const removed = await removeSavedCreator2(id).then(() => true, () => false);
   playMenuCue(removed ? "back" : "deny");
   flash(removed ? "REMOVED SAVED WRESTLER" : "THE BROWSER COULD NOT REMOVE IT", !removed);
   return removed;
 }
 
-function deleteCurrentSaved(): void {
-  if (!activeSavedId.value || !removeSaved(activeSavedId.value)) return;
+async function deleteCurrentSaved(): Promise<void> {
+  const id = activeSavedId.value;
+  if (!id || !(await removeSaved(id))) return;
+  if (unfinished.value?.id === id) writeUnfinished(null);
   activeSavedId.value = null;
   screen.value = "roster";
+}
+
+function askAboutUnfinished(): void {
+  const work = unfinished.value;
+  if (!work) return;
+  ask({
+    title: "UNFINISHED WORK",
+    message: `“${work.state.name}” has changes that were not saved.`,
+    options: [
+      {
+        label: "CONTINUE EDITING",
+        run: () => {
+          showUnfinished(work);
+          openOptions();
+        },
+      },
+      {
+        label: "DISCARD THE CHANGES",
+        run: () => {
+          writeUnfinished(null);
+          playMenuCue("back");
+        },
+      },
+      { label: "CANCEL" },
+    ],
+  });
 }
 
 /** A save this version cannot show is never dropped: the player keeps it, downloads it or deletes it. */
@@ -3627,7 +3736,7 @@ function activateProfileCursor(idx: number): void {
   } else if (idx === 7) {
     void onExportGlb();
   } else if (idx === 8 && activeSavedId.value) {
-    deleteCurrentSaved();
+    void deleteCurrentSaved();
   }
 }
 
@@ -4060,6 +4169,7 @@ async function openQuery(q: UnifiedQuery, fallback: DeduplicatedRosterWrestler |
 }
 
 let stopGamepad: (() => void) | null = null;
+let stopWatchingSaves: (() => void) | null = null;
 
 onMounted(async () => {
   document.addEventListener("keydown", onKeyDown);
@@ -4098,6 +4208,8 @@ onMounted(async () => {
     });
 
     refreshSaved();
+    stopWatchingSaves = onPlayerData(refreshSaved, "creator2");
+    readUnfinished();
 
     if (dataStore.unified.problem) flash(dataStore.unified.problem.toUpperCase(), true);
 
@@ -4138,6 +4250,7 @@ onBeforeUnmount(() => {
   window.removeEventListener("pointerdown", onPointerDown);
   window.removeEventListener("blur", releaseCamera);
   stopGamepad?.();
+  stopWatchingSaves?.();
   cancelAnimationFrame(camRaf);
   cancelAnimationFrame(slideRaf);
   sculpt.dispose();

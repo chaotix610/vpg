@@ -1,10 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WrestlerDocument } from "@/content/characterLook";
 import {
-  CHARACTERS_KEY,
   characterChanges,
   deleteCreatedWrestler,
-  discardAllCharacterChanges,
   hasBundledEdit,
   isValidWrestlerDocument,
   loadSavedCharacters,
@@ -14,25 +12,10 @@ import {
   savedCreatedById,
   savedCreatedWrestlers,
   savedCustomCharactersForViewer,
+  takenCharacterIds,
 } from "@/save/characterStore";
-
-function makeMemoryStorage(): Storage {
-  const data = new Map<string, string>();
-  return {
-    get length() {
-      return data.size;
-    },
-    clear: () => data.clear(),
-    getItem: (k: string) => data.get(k) ?? null,
-    key: (i: number) => [...data.keys()][i] ?? null,
-    removeItem: (k: string) => {
-      data.delete(k);
-    },
-    setItem: (k: string, v: string) => {
-      data.set(k, v);
-    },
-  };
-}
+import { commit, recordsOf, startPlayerData, stopPlayerData } from "@/save/playerData";
+import { freshSaves, refuseWrites } from "./saves";
 
 function sampleWrestler(id: string, fullName: string): WrestlerDocument {
   return {
@@ -65,54 +48,63 @@ function sampleWrestler(id: string, fullName: string): WrestlerDocument {
   };
 }
 
+const start = async () => {
+  stopPlayerData();
+  await startPlayerData();
+  loadSavedCharacters();
+};
+
 describe("characterStore", () => {
-  beforeEach(() => {
-    vi.stubGlobal("localStorage", makeMemoryStorage());
-    loadSavedCharacters();
+  beforeEach(async () => {
+    freshSaves();
+    await start();
+  });
+  afterEach(() => {
+    stopPlayerData();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
-  it("saves, reloads, lists for viewer, and deletes custom wrestlers", () => {
-    const custom = sampleWrestler("created-66", "VPG HERO");
-    expect(saveWrestler(custom, true, "VPG HERO created")).toBe(true);
-    expect(savedCreatedWrestlers()).toHaveLength(1);
+  it("saves, reloads, lists for viewer, and deletes custom wrestlers", async () => {
+    expect(await saveWrestler(sampleWrestler("created-66", "VPG HERO"), true, "VPG HERO created")).toBe(true);
     expect(savedCreatedById("created-66")?.profile.fullName).toBe("VPG HERO");
-
-    // Reload from localStorage
-    loadSavedCharacters();
+    await start();
     expect(savedCreatedWrestlers()).toHaveLength(1);
-    expect(savedCustomCharactersForViewer()).toEqual([
-      { id: "created-66", name: "VPG HERO", custom: true },
-    ]);
-
-    expect(deleteCreatedWrestler("created-66")).toBe(true);
+    expect(savedCustomCharactersForViewer()).toEqual([{ id: "created-66", name: "VPG HERO", custom: true }]);
+    expect(await deleteCreatedWrestler("created-66")).toBe(true);
     expect(savedCreatedWrestlers()).toHaveLength(0);
-    expect(characterChanges().length).toBeGreaterThanOrEqual(2);
+    expect(characterChanges()).toHaveLength(2);
   });
 
-  it("stores and reverts bundled wrestler edits separately from created wrestlers", () => {
-    const rock = sampleWrestler("the-rock", "THE ROCK CUSTOM");
-    saveWrestler(rock, false, "edited the rock");
-    expect(hasBundledEdit("the-rock")).toBe(true);
+  it("stores and reverts bundled wrestler edits separately from created wrestlers", async () => {
+    await saveWrestler(sampleWrestler("the-rock", "THE ROCK CUSTOM"), false, "edited the rock");
+    await start();
     expect(savedBundledEdit("the-rock")?.profile.fullName).toBe("THE ROCK CUSTOM");
-
-    loadSavedCharacters();
-    expect(hasBundledEdit("the-rock")).toBe(true);
-
-    expect(revertBundledWrestler("the-rock")).toBe(true);
+    expect(savedCreatedWrestlers()).toHaveLength(0);
+    expect(await revertBundledWrestler("the-rock")).toBe(true);
     expect(hasBundledEdit("the-rock")).toBe(false);
   });
 
-  it("discards all saved changes and tolerates corrupt storage", () => {
-    saveWrestler(sampleWrestler("created-70", "TEMP"), true, "created temp");
-    discardAllCharacterChanges();
-    expect(localStorage.getItem(CHARACTERS_KEY)).toBeNull();
-    expect(savedCreatedWrestlers()).toHaveLength(0);
+  it("keeps wrestlers it cannot read, and their ids, through other saves", async () => {
+    const lost = { id: "created-67", profile: "from a newer version" };
+    await commit([{ collection: "characters", id: "created-67", value: lost }]);
+    await saveWrestler(sampleWrestler("created-68", "NEW"), true, "created");
+    await start();
+    expect(savedCreatedWrestlers().map((d) => d.id)).toEqual(["created-68"]);
+    expect(recordsOf("characters")[0].value).toEqual(lost);
+    expect(takenCharacterIds()).toContain("created-67");
+  });
 
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    localStorage.setItem(CHARACTERS_KEY, "{not-valid-json");
-    loadSavedCharacters();
-    expect(savedCreatedWrestlers()).toHaveLength(0);
-    warn.mockRestore();
+  it("shows quick edits at once, in order, and keeps one that could not be stored for this visit", async () => {
+    const first = saveWrestler(sampleWrestler("created-70", "ONE"), true, "one");
+    const second = saveWrestler(sampleWrestler("created-70", "TWO"), true, "two");
+    expect(savedCreatedById("created-70")?.profile.fullName).toBe("TWO");
+    expect(await Promise.all([first, second])).toEqual([true, true]);
+    expect(savedCreatedById("created-70")?.profile.fullName).toBe("TWO");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    refuseWrites();
+    expect(await saveWrestler(sampleWrestler("created-70", "THREE"), true, "three")).toBe(false);
+    expect(savedCreatedById("created-70")?.profile.fullName).toBe("THREE");
   });
 
   it("validates wrestler documents for JSON import/paste", () => {

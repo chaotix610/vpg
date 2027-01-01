@@ -14,6 +14,7 @@
     <CharacterEditor v-else-if="hdCharacterEditorOpen" hd @back="closeCharacterEditor" />
     <HdCharacterCreator2 v-else-if="hdCharacterCreator2Open" @back="closeHdCharacterCreator2" />
     <TestRoom v-else-if="testRoomOpen" @back="closeTestRoom" />
+    <ImageLibrary v-else-if="imageLibraryOpen" @back="closeImageLibrary" />
     <CreatorParts v-else-if="creatorPartsOpen" @back="closeCreatorParts" />
     <CreatorParts2 v-else-if="creatorParts2Open" @back="closeCreatorParts2" />
 
@@ -125,6 +126,12 @@ const TestRoom = defineAsyncComponent({
   delay: 0,
 });
 
+const ImageLibrary = defineAsyncComponent({
+  loader: () => import("@/ui/ImageLibrary.vue"),
+  loadingComponent: () => h(SceneLoading, { background: ARENA_BACKGROUND }),
+  delay: 0,
+});
+
 const CreatorParts = import.meta.env.DEV ? defineAsyncComponent(() => import("@/ui/CreatorParts.vue")) : null;
 const CreatorParts2 = import.meta.env.DEV ? defineAsyncComponent(() => import("@/ui/CreatorParts2.vue")) : null;
 const ROUTE_CREATOR_PARTS = "settings.creator_parts";
@@ -140,6 +147,7 @@ const ROUTE_CHARACTER_EDITOR = "settings.character_editor";
 const ROUTE_HD_CHARACTER_EDITOR = "settings.hd_character_editor";
 const ROUTE_HD_CHARACTER_CREATOR_2 = "settings.hd_character_creator_2";
 const ROUTE_TEST_ROOM = "settings.test_room";
+const ROUTE_IMAGE_LIBRARY = "settings.image_library";
 /** Sub-pages that omit the text <h1> heading and let the stacked menu stand alone. */
 const PAGES_WITHOUT_HEADING = new Set(["multiPlay", "singlePlay", "settings"]);
 
@@ -159,6 +167,7 @@ export default defineComponent({
     CharacterEditor,
     HdCharacterCreator2,
     TestRoom,
+    ImageLibrary,
     ...(CreatorParts ? { CreatorParts } : {}),
     ...(CreatorParts2 ? { CreatorParts2 } : {}),
     MainMenuShell,
@@ -198,6 +207,7 @@ export default defineComponent({
       creatorPartsOpen: false,
       creatorParts2Open: false,
       testRoomOpen: false,
+      imageLibraryOpen: false,
       ignoreHoverUntilMove: false,
       status: "",
       stopGamepadPolling: null as (() => void) | null,
@@ -217,7 +227,8 @@ export default defineComponent({
         this.hdCharacterCreator2Open ||
         this.creatorPartsOpen ||
         this.creatorParts2Open ||
-        this.testRoomOpen
+        this.testRoomOpen ||
+        this.imageLibraryOpen
       );
     },
 
@@ -409,6 +420,12 @@ export default defineComponent({
         return;
       }
 
+      if (target.id === ROUTE_IMAGE_LIBRARY) {
+        this.imageLibraryOpen = true;
+        playMenuCue("select");
+        return;
+      }
+
       if (target.id === ROUTE_TEST_ROOM) {
         this.testRoomOpen = true;
         playMenuCue("select");
@@ -455,6 +472,11 @@ export default defineComponent({
     closeArenaScreen() {
       this.arenaViewerOpen = false;
       this.arenaEditorOpen = false;
+      this.status = "";
+    },
+
+    closeImageLibrary() {
+      this.imageLibraryOpen = false;
       this.status = "";
     },
 

@@ -1,36 +1,33 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { arenaById, availableArenas, publishUserArenas } from "@/content/arenas";
 import { cloneArena } from "@/content/arenaDraft";
-import {
-  ARENAS_KEY,
-  DRAFT_KEY,
-  clearDraft,
-  deleteArena,
-  imagesInUse,
-  loadSavedArenas,
-  readDraft,
-  saveArena,
-  savedArenas,
-  writeDraft,
-} from "@/save/arenaStore";
+import { clearDraft, deleteArena, loadSavedArenas, readDraft, saveArena, savedArenas, writeDraft } from "@/save/arenaStore";
+import { commit, recordsOf, startPlayerData, stopPlayerData } from "@/save/playerData";
+import { freshSaves, refuseWrites } from "./saves";
 
-let store: Map<string, string>;
-
-beforeEach(() => {
-  store = new Map();
-  vi.stubGlobal("localStorage", {
-    getItem: (key: string) => store.get(key) ?? null,
-    setItem: (key: string, value: string) => void store.set(key, value),
-    removeItem: (key: string) => void store.delete(key),
-  });
-  loadSavedArenas();
+beforeEach(async () => {
+  freshSaves();
+  await start();
 });
 
 afterEach(() => {
+  stopPlayerData();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   publishUserArenas([]);
 });
+
+const start = async () => {
+  stopPlayerData();
+  publishUserArenas([]);
+  await startPlayerData();
+  await loadSavedArenas();
+};
+/** Put arenas in storage as an earlier version might have left them. */
+const put = (arenas: unknown[]) => commit(arenas.map((value, i) => ({
+  collection: "arenas" as const, id: (value as { id?: string } | null)?.id ?? `saved-${i}`, value,
+})));
+const stored = () => recordsOf("arenas").map((r) => r.value);
 
 const mine = (id = "mine") => ({ id, displayName: "Mine", stage: "raw_is_war" });
 const IMAGE = "b".repeat(64);
@@ -42,149 +39,96 @@ const legacy = () => ({
 });
 const namedPieces = { floor: "standard_floor", barricade: "standard_barricade", outer: "nitro_outer" };
 
-it("saves, lists and reloads an arena", () => {
-  expect(saveArena(mine(), new Set())).toEqual({ created: true });
-  expect(saveArena({ ...mine(), displayName: "Renamed" }, new Set())).toEqual({ created: false });
+it("saves, lists and reloads an arena", async () => {
+  expect(await saveArena(mine(), new Set())).toEqual({ created: true });
+  expect(await saveArena({ ...mine(), displayName: "Renamed" }, new Set())).toEqual({ created: false });
   expect(arenaById("mine")?.displayName).toBe("Renamed");
   expect(availableArenas().find((arena) => arena.id === "mine")?.custom).toBe(true);
-
-  publishUserArenas([]);
-  loadSavedArenas();
+  await start();
   expect(savedArenas().map((arena) => arena.id)).toEqual(["mine"]);
 });
 
-it("migrates old saved paths to ids on startup without changing other arena settings", () => {
-  const arena = { ...legacy(), hidden: true, ringTextures: { ropeColor: "#f00", mat_canvas: `user-image:${IMAGE}` } };
-  const write = vi.spyOn(localStorage, "setItem");
-  store.set(ARENAS_KEY, JSON.stringify({ version: 1, arenas: [arena, mine("other")] }));
-  loadSavedArenas();
-  expect(savedArenas()[0]).toEqual({ ...arena, ...namedPieces });
-  expect(JSON.parse(store.get(ARENAS_KEY)!)).toEqual({
-    version: 1, arenas: [{ ...arena, ...namedPieces }, mine("other")],
-  });
-  loadSavedArenas();
-  expect(arenaById("mine")?.outer).toBe("nitro_outer");
-  expect(write).toHaveBeenCalledTimes(1);
-});
-
-it("moves textures saved under the old ring folder to its current location", () => {
-  const arena = {
-    ...mine(),
-    ringTextures: {
-      mat_canvas: "assets/environments/arenas/shared/ring/textures/canvas/canvas_raw.png",
-      mat_apron: `user-image:${IMAGE}`,
-      canvasColor: "#fff",
-    },
-  };
-  const current = { ...arena, ringTextures: { ...arena.ringTextures, mat_canvas: "assets/environments/ring/textures/canvas/canvas_raw.png" } };
-  const write = vi.spyOn(localStorage, "setItem");
-  store.set(ARENAS_KEY, JSON.stringify({ version: 1, arenas: [arena] }));
-  loadSavedArenas();
-  expect(savedArenas()).toEqual([current]);
-  expect(JSON.parse(store.get(ARENAS_KEY)!).arenas).toEqual([current]);
-  loadSavedArenas();
-  expect(write).toHaveBeenCalledTimes(1);
-});
-
-it("normalizes references on save without mutating the supplied arena", () => {
-  const arena = legacy();
-  saveArena(arena, new Set());
-  expect(JSON.parse(store.get(ARENAS_KEY)!).arenas[0]).toEqual({ ...arena, ...namedPieces });
-  expect(arena.outer).toBe("assets/environments/arenas/shared/models/outer/nitro_outer.glb");
-  expect(arenaById("mine")?.outer).toBe("nitro_outer");
-});
-
-it("does not rewrite saves that already use ids or omit optional pieces", () => {
-  const write = vi.spyOn(localStorage, "setItem");
-  const stored = JSON.stringify({ version: 1, arenas: [{ ...legacy(), ...namedPieces }, mine("other")] });
-  store.set(ARENAS_KEY, stored);
-  loadSavedArenas();
-  expect(write).not.toHaveBeenCalled();
-  expect(store.get(ARENAS_KEY)).toBe(stored);
-  expect(savedArenas()[1]).not.toHaveProperty("floor");
-});
-
-it("preserves skipped records in storage while migrating valid arenas", () => {
+it("stores old paths as ids on startup, once, and keeps skipped records", async () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
-  const invalid = { ...legacy(), id: "broken", floor: "missing_floor" };
-  store.set(ARENAS_KEY, JSON.stringify({ version: 1, arenas: [legacy(), invalid, null] }));
-  loadSavedArenas();
-  expect(savedArenas()).toEqual([{ ...legacy(), ...namedPieces }]);
-  expect(JSON.parse(store.get(ARENAS_KEY)!).arenas).toEqual([{ ...legacy(), ...namedPieces }, invalid, null]);
+  const textures = {
+    mat_canvas: "assets/environments/arenas/shared/ring/textures/canvas/canvas_raw.png",
+    mat_apron: `user-image:${IMAGE}`, ropeColor: "#f00",
+  };
+  const broken = { ...legacy(), id: "broken", floor: "missing_floor" };
+  await put([{ ...legacy(), hidden: true, ringTextures: textures }, mine("other"), broken, null]);
+  await start();
+  const now = {
+    ...legacy(), ...namedPieces, hidden: true,
+    ringTextures: { ...textures, mat_canvas: "assets/environments/ring/textures/canvas/canvas_raw.png" },
+  };
+  expect(savedArenas()).toEqual([now, mine("other")]);
+  expect(stored()).toEqual([now, mine("other"), broken, null]);
+  const write = refuseWrites();
+  await start();
+  expect(arenaById("mine")?.outer).toBe("nitro_outer");
+  expect(write).not.toHaveBeenCalled();
 });
 
-it("keeps arenas usable if migration cannot write and retries on the next load", () => {
+it("keeps arenas usable if old paths cannot be rewritten, and retries", async () => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-  const stored = JSON.stringify({ version: 1, arenas: [legacy()] });
-  store.set(ARENAS_KEY, stored);
-  const write = vi.spyOn(localStorage, "setItem").mockImplementationOnce(() => {
-    throw new DOMException("full", "QuotaExceededError");
-  });
-  expect(() => loadSavedArenas()).not.toThrow();
+  await put([legacy()]);
+  const write = refuseWrites();
+  await start();
   expect(arenaById("mine")).toEqual({ ...legacy(), ...namedPieces });
-  expect(store.get(ARENAS_KEY)).toBe(stored);
+  expect(stored()).toEqual([legacy()]);
   expect(warn).toHaveBeenCalledWith(expect.stringContaining("Could not store migrated arena references"));
-
-  loadSavedArenas();
-  expect(JSON.parse(store.get(ARENAS_KEY)!).arenas[0]).toEqual({ ...legacy(), ...namedPieces });
-  expect(write).toHaveBeenCalledTimes(2);
+  write.mockRestore();
+  await start();
+  expect(stored()).toEqual([{ ...legacy(), ...namedPieces }]);
 });
 
-it("refuses bundled ids and invalid arenas without writing", () => {
-  expect(() => saveArena({ ...mine(), id: "raw" }, new Set())).toThrow(/bundled/);
-  expect(() => saveArena({ ...mine(), stage: "nowhere" }, new Set())).toThrow(/Unknown stage/);
-  expect(store.has(ARENAS_KEY)).toBe(false);
+it("normalizes references on save without mutating the supplied arena", async () => {
+  const arena = legacy();
+  await saveArena(arena, new Set());
+  expect(stored()).toEqual([{ ...arena, ...namedPieces }]);
+  expect(arena).toEqual(legacy());
 });
 
-it("reports a failed write instead of losing the arena silently", () => {
-  vi.stubGlobal("localStorage", {
-    getItem: () => null,
-    setItem: () => {
-      throw new DOMException("full", "QuotaExceededError");
-    },
-    removeItem: () => {},
-  });
-  expect(() => saveArena(mine(), new Set())).toThrow(/storage is full/);
+it("refuses bundled ids, invalid arenas and ids of arenas it cannot open", async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  await expect(saveArena({ ...mine(), id: "raw" }, new Set())).rejects.toThrow(/bundled/);
+  await expect(saveArena({ ...mine(), stage: "nowhere" }, new Set())).rejects.toThrow(/Unknown stage/);
+  expect(stored()).toEqual([]);
+  await put([{ ...mine("old"), stage: "gone" }]);
+  await expect(saveArena(mine("old"), new Set())).rejects.toThrow(/cannot open/);
+});
+
+it("reports a failed write instead of losing the arena silently", async () => {
+  refuseWrites();
+  await expect(saveArena(mine(), new Set())).rejects.toThrow(/storage is full/);
   expect(arenaById("mine")).toBeNull();
 });
 
-it("skips stored arenas that no longer validate or collide", () => {
-  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-  store.set(ARENAS_KEY, JSON.stringify({ version: 1, arenas: [mine("good"), mine("good"), { ...mine("raw") }, { ...mine("bad"), stage: "gone" }] }));
-  loadSavedArenas();
-  expect(savedArenas().map((arena) => arena.id)).toEqual(["good"]);
-  expect(warn).toHaveBeenCalledTimes(3);
-});
-
-it("accepts saved imported-image references before the library loads", () => {
+it("checks imported images on save but not on load", async () => {
   const arena = { ...mine(), ringTextures: { mat_canvas: `user-image:${IMAGE}` } };
-  expect(() => saveArena(arena, new Set())).toThrow(/no longer stored/);
-  saveArena(arena, new Set([IMAGE]));
-  loadSavedArenas();
+  await expect(saveArena(arena, new Set())).rejects.toThrow(/no longer stored/);
+  await saveArena(arena, new Set([IMAGE]));
+  await start();
   expect(savedArenas()).toHaveLength(1);
-  expect(imagesInUse()).toEqual(new Set([IMAGE]));
 });
 
-it("deletes an arena", () => {
-  saveArena(mine(), new Set());
-  deleteArena("mine");
+it("deletes an arena", async () => {
+  await saveArena(mine(), new Set());
+  await deleteArena("mine");
   expect(arenaById("mine")).toBeNull();
-  expect(() => deleteArena("mine")).toThrow(/No saved arena/);
+  await expect(deleteArena("mine")).rejects.toThrow(/No saved arena/);
 });
 
-it("parks and recovers a draft, resuming a deleted arena's draft as a new one", () => {
+it("parks and recovers a draft, resuming a deleted arena's draft as a new one", async () => {
   const draft = cloneArena(arenaById("raw")!, "mine", "Mine");
   draft.arenaTextures.mat_floor_ringside = `user-image:${IMAGE}`;
-  expect(writeDraft({ editingId: null, draft })).toBe(true);
+  expect(await writeDraft({ editingId: null, draft })).toBe(true);
+  await start();
   expect(readDraft()).toEqual({ editingId: null, draft });
-  expect(imagesInUse()).toEqual(new Set([IMAGE]));
-
-  writeDraft({ editingId: "mine", draft });
+  await writeDraft({ editingId: "mine", draft });
   expect(readDraft()?.editingId).toBeNull();
-  saveArena(mine(), new Set());
+  await saveArena(mine(), new Set());
   expect(readDraft()?.editingId).toBe("mine");
-
-  clearDraft();
-  expect(store.has(DRAFT_KEY)).toBe(false);
+  await clearDraft();
   expect(readDraft()).toBeNull();
 });
