@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  BODY_SCULPT_KEYS,
+  BODY_SCULPT_REGIONS,
   SCULPT_KEYS,
   SCULPT_REGIONS,
   SculptSession,
@@ -7,9 +9,11 @@ import {
   dragSliders,
   isHidden,
   sculptRegion,
+  spaceBodyPins,
   type SculptShape,
 } from "@/content/creator2Sculpt";
 import {
+  BODY_SLIDER_KEYS,
   UNIFIED_SLIDER_KEYS,
   defaultSliders,
   evaluateSliders,
@@ -109,6 +113,29 @@ describe("sculpt regions", () => {
     }
   });
 
+  it("maps each geometry control to one body gesture in the rest pose", () => {
+    expect([...BODY_SCULPT_KEYS].sort()).toEqual(BODY_SLIDER_KEYS.filter((k) => k !== "muscleDefinition").sort());
+    for (const r of BODY_SCULPT_REGIONS) {
+      expect(r.pins.every((p) => p.on === "body")).toBe(true);
+      expect(r.main.map((s) => s.key)).toEqual([r.drag.across.key, r.drag.up.key, r.drag.depth.key]);
+      expect(r.main.some((s) => isPairedSlider(s.key))).toBe(r.split);
+    }
+    expect(dragSliders(sculptRegion("arms"), 0).across.key).toBe("armsHeight");
+    expect(dragSliders(sculptRegion("hands"), 1).across.key).toBe("handsWidth");
+    expect(dragSliders(sculptRegion("waist"), 0).up.key).toBe("height");
+    expect(isPairedSlider("legsHeight")).toBe(false);
+  });
+
+  it("separates foreshortened handles without moving their anchors", () => {
+    const points = [10, 12, 12, 90].map((y) => ({ x: 4, y, visible: true }));
+    const placed = spaceBodyPins(points);
+    expect(placed.map((p) => p.anchorY)).toEqual([10, 12, 12, 90]);
+    expect(placed[3].y).toBe(90);
+    for (const [i, a] of placed.entries()) for (const b of placed.slice(i + 1)) {
+      expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(26);
+    }
+  });
+
   it("drag the width from the front and the depth from the side", () => {
     const nose = sculptRegion("nose");
     expect(dragSliders(nose, 0).across.key).toBe("noseWidth");
@@ -175,6 +202,25 @@ describe("sculpt session", () => {
     expect(s.value("jawWidth", "right")).toBe(90);
     s.reset();
     expect(s.dirty).toBe(false);
+  });
+
+  it("resets body edits to the starting shape without disturbing the face or muscle texture", () => {
+    const to = shape();
+    to.sliders.height = 14.25;
+    to.asymmetry.legsWidth = 15;
+    to.sliders.muscleDefinition = 50;
+    to.sliders.jawWidth = 20;
+    const s = new SculptSession(to);
+    s.begin("drag");
+    s.set("legsWidth", 40, "right", false);
+    s.set("height", 35, "left", true);
+    s.end();
+    s.reset(BODY_SCULPT_KEYS);
+    expect(to).toEqual(s.start);
+    s.undo();
+    expect(s.value("legsWidth", "right")).toBe(40);
+    expect(s.value("legsWidth", "left")).toBe(15);
+    expect(to.sliders).toMatchObject({ height: 35, muscleDefinition: 50, jawWidth: 20 });
   });
 
   it("cancels to exactly what there was", () => {

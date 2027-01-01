@@ -1,8 +1,14 @@
-<!-- The pins of Face Sculpt over the 3D stage. `Creator2Stage` says where they are on the head. -->
+<!-- The pins of Face and Body Sculpt over the 3D stage. `Creator2Stage` says where they are on the model. -->
 <template>
   <div v-if="sculpt.pinsShown && !sculpt.original" class="sculpt-pins" :style="box">
+    <svg v-if="leaders.length" class="sculpt-links" width="100%" height="100%" aria-hidden="true">
+      <g v-for="s in leaders" :key="s.pin.id">
+        <line :x1="s.anchorX" :y1="s.anchorY" :x2="s.x" :y2="s.y" />
+        <circle :cx="s.anchorX" :cy="s.anchorY" r="2" />
+      </g>
+    </svg>
     <button
-      v-for="{ pin, x, y } in visible"
+      v-for="{ pin, x, y, anchorX } in visible"
       :key="pin.id"
       type="button"
       tabindex="-1"
@@ -14,6 +20,7 @@
       }"
       :style="{ transform: `translate(${x}px, ${y}px)` }"
       :data-pin="pin.id"
+      :data-anchor-x="anchorX"
       :aria-label="pinLabel(pin)"
       :title="pinLabel(pin)"
       @pointerdown.prevent="press($event, pin)"
@@ -32,12 +39,22 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { sculptRegion, type SculptPin } from "@/content/creator2Sculpt";
-import type { FaceSculpt } from "@/ui/useFaceSculpt";
+import { sculptRegion, spaceBodyPins, type SculptPin } from "@/content/creator2Sculpt";
+import type { Creator2Sculpt } from "@/ui/useCreator2Sculpt";
 
-const props = defineProps<{ sculpt: FaceSculpt; canvas: HTMLCanvasElement | null }>();
+const props = defineProps<{ sculpt: Creator2Sculpt; canvas: HTMLCanvasElement | null }>();
 
-const visible = computed(() => props.sculpt.spots.filter((s) => s.visible || s.pin.id === props.sculpt.dragging));
+const visible = computed(() => {
+  const points = props.sculpt.spots.filter((s) => s.visible || s.pin.id === props.sculpt.dragging);
+  if (props.sculpt.mode === "body") return spaceBodyPins(points);
+  return points.map((s) => {
+    // A filled handle on the iris hides the very opening being edited.
+    // Place the grip over the brow and stop its guide above the upper lid.
+    const lift = props.sculpt.opening && s.pin.region === "eyes" ? 26 : 0;
+    return { ...s, y: s.y - lift, anchorX: s.x, anchorY: s.y - lift * .4 };
+  });
+});
+const leaders = computed(() => visible.value.filter((s) => Math.hypot(s.anchorX - s.x, s.anchorY - s.y) > 8));
 /** The canvas does not fill the booth. Read again whenever the pins move, as they do when it is resized. */
 const box = computed(() => {
   void props.sculpt.spots;
@@ -69,6 +86,13 @@ function press(event: PointerEvent, pin: SculptPin): void {
   z-index: 2;
 }
 
+.sculpt-links {
+  stroke: white;
+  stroke-width: 1.5px;
+  fill: #402c80;
+  filter: drop-shadow(0 1px 2px #07051d);
+}
+
 .sculpt-pin {
   position: absolute;
   left: -15px;
@@ -83,6 +107,10 @@ function press(event: PointerEvent, pin: SculptPin): void {
   cursor: grab;
   pointer-events: auto;
   touch-action: none;
+}
+
+.sculpt-pin--chosen {
+  z-index: 1;
 }
 
 .sculpt-pin--dragging {

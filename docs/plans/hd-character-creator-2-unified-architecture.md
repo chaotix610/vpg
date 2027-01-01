@@ -1,6 +1,6 @@
 # HD Character Creator 2 — Unified Base Mesh, Pure-Slider Metrics & Modular Parts Plan
 
-> **Status** — The editor includes Face Sculpt and a ten-character calibration roster. Undertaker and Jeff Hardy have high-poly reference fits. The remaining eight use provisional fits to lower-resolution 2010 roster geometry. Steps 3 and 4 now include a calibrated slider profile, eight training fits and two holdouts. Checkpoint 2.5 awaits visual review. Keep the reference morphs and dressed presets in place.
+> **Status** — The editor includes Face Sculpt, Body Sculpt and a ten-character calibration roster. Undertaker and Jeff Hardy have high-poly reference fits. The remaining eight use provisional fits to lower-resolution 2010 roster geometry. Steps 3 and 4 include a refined slider profile with eight training fits and two holdouts. Checkpoint 2.5 awaits visual review. Keep the reference morphs and dressed presets in place.
 >
 > **Unified Base Mesh:** Quaternius-derived watertight anatomy (`base_body.glb` 9,682 tris + `base_head.glb` 3,843 post-export skin verts / 3,656 welded, 7,174 total skin tris / 5,600 Island 0 face tris + separate 3D `UnifiedEyes` 420 verts & `UnifiedTeeth` 104 verts, open loops `[30, 32, 32, 48]`, `0` inverted normals; 71-bone Male / 73-bone Female VPG Rig 2.0, 5 individually skinned fingers/hand, `0.0000 mm` welded neck collar)
 
@@ -233,7 +233,26 @@ The means above are one-way closest-surface distances for 1,158 frontal and 2,14
 
 **Appearance → Head or Face → Face Sculpt** opens a still view of the assembled unified mesh. Select Skull, Forehead, Eyes, Cheeks, Nose, Mouth, Jaw, Ears or Neck. Drag a pin in Front or ¾ view, drag horizontally in Profile for depth, or scroll on a pin for depth. Shift slows a drag. The region sliders and extra controls expose the same underlying values. Hide pins and hair for inspection. Original temporarily shows the starting face. Undo reverses one gesture, Reset restores the region, Reset All restores the starting sculpt, and Cancel discards this session. Apply keeps the shape for the normal save workflow.
 
+In **Eyes**, choose **Lid Opening** to drag width horizontally and opening height vertically. In Profile the horizontal axis still adjusts socket depth. **Eye Position** returns to spacing and height. The two modes have separate slider values and share the mirror and undo controls.
+
 The existing slider value is the midpoint of the left and right settings. For eyes, cheeks, mouth, jaw and ears, `unified.asymmetry` stores only nonzero half-differences. Mirror starts on and moves both sides together. Turning it back on preserves existing differences. The middle of the face blends across a 30 mm strip. Both eyes follow their own side. Loading an older save yields an empty map. The tool uses the same 75 base controls and preserves the fitted identity morphs. Photo capture and additional skin layers are outside this prototype.
+
+##### Body Sculpt
+
+Use **Appearance → Body → Body Sculpt** or the **Body Sculpt** button above the preview on any unified character. The editor holds the character in the rest pose. The 18 pins are attached to the assembled skin. When several project to the same spot the controls spread apart and short lines mark the original anchors. Profile looks slightly down the extended arm to separate the shoulder, elbow and hand. **3D Gear** temporarily hides mesh attachments. Painted clothing remains visible.
+
+| Region | Front or ¾ horizontal | Vertical | Profile horizontal or wheel |
+| --- | --- | --- | --- |
+| Neck, shoulders, chest, abdomen | Width | Height | Depth |
+| Waist | Width | Overall height | Depth |
+| Arms | Length | Girth | Depth |
+| Hands | Length | Thickness | Palm width |
+| Legs | Width | Length of both legs | Depth |
+| Feet | Width | Height | Heel-to-toe length |
+
+Shift provides fine motion. Mirroring starts on. Turn it off to edit shoulders, arms, hands, leg width or depth and feet independently. Body sides blend across a 110 mm centre strip. Paired joints and hand sockets follow their own side, and the head follows the moved collar. Leg length carries the pelvis, so both legs share that setting. Neck settings are shared with Face Sculpt. Muscle Definition stays in Body → Shape because it changes the skin texture and normal strength.
+
+One drag makes one undo step. Reset restores the region's starting values on both sides. Reset All restores the 27 geometry values from entry. Original, Apply and Cancel follow Face Sculpt's workflow. Apply keeps the changes in the editor. Use Save Wrestler to keep a reusable copy.
 
 **Calibration and sculpt verification.** Blender reproduced all 20 morph files and ten fit reports. None of the ten neutral fits had inverted triangles. All 30 full-body, face and wireframe captures reported a 0.0000 mm collar gap and ground offset with no console or page errors. The full run passed 618 Vitest tests (4 skipped) and 41 Playwright tests (1 skipped, 3 workers, no retries). Data validation, typechecking and a Vite bundle check with `copyPublicDir: false` passed. The separate Animation Viewer teardown warning described above still appeared.
 
@@ -243,36 +262,51 @@ The existing slider value is the midpoint of the left and right settings. For ey
 
 **What is fitted.** The reference uses its paired head and body morphs. A reconstruction starts from the neutral male or female base, clears both identity morphs, and applies the 47 head/face and 27 geometric body values in `calibrationRoster[].reconstruction.sliders`. The normal female base supplies its geometry and two extra pivots. No character-specific correction mesh or residual is loaded. Muscle Definition starts at zero.
 
-New bases and calibration rows store `unified.sliderProfile = "calibrated"`. The manifest's `calibratedSliders` points to the two shared descriptor/binary pairs. The original `sliders` files remain the source for characters without this flag, including existing saves and all four dressed pilots. Changing those files or applying new endpoints to old values would change previously saved shapes.
+New bases and calibration rows use `unified.sliderProfile = "refined"` and `manifest.refinedSliders`. This is a separate pair of descriptors and binaries. The first calibration's `"calibrated"` saves still use `manifest.calibratedSliders`. Unmarked saves and the four dressed pilots use `manifest.sliders`. Only the requested profile is downloaded.
 
 **Method.** The ten subjects already have vertex correspondence. The solver fits the positive and negative sides of each bounded control jointly across the head and body. It carries the head from the moving collar, accounts for neck reach, and weights the crown, fingertips and collar to preserve proportions. It removes one shared Z translation per comparison to account for the original models' differing depth origins. There is no separate head registration, rotation, rescaling or height adjustment.
 
 Eight subjects train the shared endpoints. The solver alternates signed, bounded least squares for the values with local ridge regression on each control's displacement field. It smooths the corrections on the welded graph, mirrors them, locks the head ring, and tests the quantized endpoints on both bases. The female chest fields train separately. Body changes settle first, then head refinement continues on the fixed body basis. A final local affine fit smooths overlapping masks above the brows and across the torso. Eye position and scale follow the socket and visible lids. Teeth follow the lip opening. Joints follow local changes in their skin. For combined shapes the signed-area constraints adjust slider values before export.
 
+Four additional passes fit local corrections around the eye sockets, lower jaw, shoulder caps, chest and upper arms. The female torso and legs learn separate corrections to preserve waist, hip and leg proportions. The solver weights both visible eyelid rims and adds a penalty for the vertical gap and depth difference between the central upper and lower lids. This separates aperture from socket placement. Each update is mirrored, smoothed, bounded to its region and checked again after quantization. No endpoint moves the head ring independently of the body.
+
 Shawn Michaels and Kelly Kelly are held out of every basis update. Once the endpoints are frozen, the solver fits their slider values to their target vertices. This measures how well the shared controls can express unseen shapes. It does not test predicting values without a target. Both held-out references are provisional.
 
-**Results in millimetres.** Each pair below compares the same bounded solver using the original basis and the calibrated basis. The means cover all 3,843 head skin vertices or all 5,604 body vertices, including UV duplicates. Eyes and teeth are separate primitives. Crown and span are signed slider-minus-reference differences. The targets here are the paired fits from Step 2. These measurements differ from the source-surface distances in that step.
+**Results in millimetres.** Each pair compares the first calibrated profile with the refined profile. The means cover all 3,843 head skin vertices or all 5,604 body vertices, including UV duplicates. Eyes and teeth are separate primitives. Crown and span are signed slider-minus-reference differences after refinement. The targets here are the paired fits from Step 2. These measurements differ from the source-surface distances in that step.
 
 | Character | Split | Head before → after | Body before → after | Crown | Arm span |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Undertaker | Training | 4.19 → 2.36 | 21.63 → 7.21 | +0.77 | -0.30 |
-| Jeff Hardy | Training | 6.40 → 2.51 | 18.73 → 5.46 | +2.76 | +0.00 |
-| Hornswoggle | Training | 2.85 → 0.98 | 17.15 → 4.39 | -0.78 | +0.25 |
-| Big Show | Training | 5.21 → 2.52 | 18.30 → 5.39 | +0.49 | +0.27 |
-| Triple H | Training | 3.87 → 1.32 | 12.52 → 5.44 | -0.20 | +0.26 |
-| Shawn Michaels | Holdout | 3.02 → 1.39 | 12.18 → 5.08 | -0.93 | -0.91 |
-| Shelton Benjamin | Training | 4.04 → 1.85 | 14.00 → 5.28 | +2.41 | +0.06 |
-| Eve | Training | 3.97 → 1.94 | 15.18 → 7.87 | +0.12 | -0.43 |
-| Stephanie McMahon | Training | 3.22 → 1.61 | 12.43 → 6.89 | +5.95 | -4.00 |
-| Kelly Kelly | Holdout | 3.14 → 1.60 | 13.40 → 9.56 | -1.15 | +9.46 |
+| Undertaker | Training | 2.36 → 2.34 | 7.21 → 6.52 | +0.91 | -0.56 |
+| Jeff Hardy | Training | 2.51 → 2.33 | 5.46 → 5.03 | +3.01 | -0.12 |
+| Hornswoggle | Training | 0.98 → 0.92 | 4.39 → 3.67 | -0.72 | +0.29 |
+| Big Show | Training | 2.52 → 2.14 | 5.39 → 4.54 | -0.28 | +0.52 |
+| Triple H | Training | 1.32 → 1.21 | 5.44 → 4.66 | -0.19 | +0.06 |
+| Shawn Michaels | Holdout | 1.39 → 1.33 | 5.08 → 5.00 | -0.73 | -0.91 |
+| Shelton Benjamin | Training | 1.85 → 1.75 | 5.28 → 4.78 | +2.14 | -0.06 |
+| Eve | Training | 1.94 → 1.63 | 7.87 → 4.29 | -0.61 | +0.27 |
+| Stephanie McMahon | Training | 1.61 → 1.48 | 6.89 → 3.71 | +6.62 | -2.60 |
+| Kelly Kelly | Holdout | 1.60 → 1.45 | 9.56 → 8.60 | -0.86 | +6.61 |
 
-Across the ten characters, mean head error fell from 3.99 to 1.81 mm and body error from 15.55 to 6.26 mm. The frontal subset (base Z above 35 mm and Y above 1,520 mm) improved from 2.23 to 1.16 mm. Holdout means fell from 3.08 to 1.49 mm on heads and 12.79 to 7.32 mm on bodies. See [the full report](../../scripts/blender/slider_calibration.json) for registration offsets, per-subject percentiles, maxima, saturated controls and baseline values.
+Across all ten, mean head error fell from 1.81 to 1.66 mm and body error from 6.26 to 5.08 mm. The frontal subset improved from 1.16 to 1.05 mm. Holdout means fell from 1.49 to 1.39 mm on heads and 7.32 to 6.80 mm on bodies. Each of the ten improved on both whole-part means. The original Phase 1.5 basis measured 3.99 mm on heads and 15.55 mm on bodies. In the [full report](../../scripts/blender/slider_calibration.json), `baseline` is the original, `previous` is the first calibration and `calibrated` is the current refined result. The report also records registration offsets, percentiles, maxima and saturated controls.
+
+| Area | Subjects | Previous mean (mm) | Refined mean (mm) |
+| --- | ---: | ---: | ---: |
+| Visible eyelid rims | 10 | 2.09 | 1.39 |
+| Central opening height error | 10 | 0.93 | 0.38 |
+| Jaw | 10 | 1.78 | 1.40 |
+| Shoulders | 10 | 10.16 | 6.63 |
+| Female waist | 3 | 11.16 | 4.86 |
+| Female hips | 3 | 9.63 | 4.56 |
+| Female legs | 3 | 11.72 | 5.67 |
+| Female whole body | 3 | 8.11 | 5.53 |
+
+The rim measure covers 32 visible vertices per eye. The opening measure is the absolute error in the mean vertical separation of the central lids on the positive-X side of the symmetric head. The other regions use fixed masks on the neutral topology in `Skin.regions()`. A region's mean can improve even when some individual vertices move farther from their targets.
 
 #### Step 4 — Body topology, proportions and 28 controls
 
 **Density audit.** [The Blender audit](../../scripts/blender/audit_creator2_body.py) assigns each reference triangle to the nearest fitted zone. It estimates lost detail at triangle centres by comparing the directly projected centre to interpolated corner projections along the reference normal. Samples with a corner or centre over 12 mm from the reference, or with inconsistent normals, are excluded. [The ten-zone results](../../scripts/blender/body_density_audit.json) include counts and coverage. The 566 upper-arm triangles compare with 1,413 and 1,552 in the references. Median centre discrepancies were 0.92 and 0.83 mm there. The chest and shoulders measured 0.77 and 0.79 mm. All sampled zones had medians below 1 mm, although some 95th percentiles exceed 3 mm. Jeff's loose trouser legs left no reliable shin samples and only 22 thigh samples. His lower legs need a better source to judge skin detail.
 
-The audit did not establish a need to change the 9,682-triangle body for this pass. Retaining the topology preserves all ten targets, UVs, attachments and welds. Watch the shoulder, arm and hip silhouettes in close-up. The 27 geometry controls use the shared fit above. The 28th control, Muscle Definition, affects skin and normal strength only. Compare `?calibration=2010_Eve&fit=sliders&view=texlit&sliders=muscleDefinition:100` with values 0 and -100. The same check applies to `2010_Taker`.
+The audit did not establish a need to change the 9,682-triangle body for this pass. Retaining the topology preserves all ten targets, UVs, attachments and welds. Watch the shoulder, arm and hip silhouettes in close-up. All 27 geometry controls are available in Body Sculpt and use the shared fit above. The 28th control, Muscle Definition, affects skin and normal strength only. Compare `?calibration=2010_Eve&fit=sliders&view=texlit&sliders=muscleDefinition:100` with values 0 and -100. The same check applies to `2010_Taker`.
 
 **Reproduce from the repository root.** Use Blender for the density audit and Python with NumPy for the solver. The solver reads the original Phase 1.5 endpoints each time. The `--check` option verifies the generated files without writing them.
 
@@ -280,16 +314,18 @@ The audit did not establish a need to change the 9,682-triangle body for this pa
 /opt/blender/blender -b --factory-startup --python-exit-code 1 -P scripts/blender/audit_creator2_body.py
 OPENBLAS_NUM_THREADS=1 python3 scripts/blender/calibrate_creator2_sliders.py
 OPENBLAS_NUM_THREADS=1 python3 scripts/blender/calibrate_creator2_sliders.py --check
-npx vitest run tests/unit/content/creator2UnifiedAssets.test.ts
-npm run test:e2e -- tests/e2e/persistence/creator2Calibration.spec.ts
+npx vitest run tests/unit/content/creator2UnifiedAssets.test.ts tests/unit/content/creator2Sculpt.test.ts
+npm run test:e2e -- tests/e2e/persistence/creator2Calibration.spec.ts tests/e2e/persistence/creator2Sculpt.spec.ts
 ```
 
-**Verification.** The generator reproduced the four basis files, manifest and report byte for byte. The TypeScript tests compared the assembled meshes with the reported errors for both slider profiles. All ten reconstructions and the 296 individual positive and negative endpoints across the two bases passed the orientation, seam and grounding checks. All 86 browser captures reported 0.0000 mm for the collar gap and ground offset with no console or page errors. The full browser run passed 43 tests with one skipped. After the final smoothing pass all 17 Creator 2 browser tests passed again, along with 631 unit tests (4 skipped), data validation, typechecking and a temporary Vite bundle check with `copyPublicDir: false`.
+**Verification.** The generator reproduced the four refined basis files, manifest and report byte for byte. The TypeScript tests compared assembled meshes with the reported errors for all three slider profiles. All ten reconstructions and the 296 individual positive and negative endpoints across the two bases passed the orientation, seam and grounding checks. A separate check of one-sided and opposite-endpoint body edits found no inversions in 112 cases per profile. These tests do not cover every possible combination of controls.
 
-**Checkpoint 2.5 remains open.** All ten slider reconstructions improve on the old basis, but the largest local errors reach roughly 21 mm on the head and 65 mm on the body. Kelly Kelly has the largest mean body error (9.56 mm). Compare eyelids, jaw and skull shapes, shoulders, torso and limb proportions in Clay Lit and Lit before approving parity. The neutral attire and common skin isolate geometry. This comparison does not establish likeness with character-specific textures. Retain both high-poly morphs, replace provisional targets as better sources become available, and wait for review before Phase 3.
+All 86 calibration captures reported 0.0000 mm for the collar gap and ground offset with no console or page errors. The full run passed 49 Playwright tests (one skipped) and 637 Vitest tests (four skipped), data validation, typechecking and a temporary Vite bundle check with `copyPublicDir: false`. The browser tests include direct eyelid editing, mirrored and one-sided body changes, profile depth, undo, discard, save and reload.
+
+**Checkpoint 2.5 remains open.** All ten slider reconstructions improve on the old basis, but the largest local errors reach roughly 22 mm on the head and 59 mm on the body. Kelly Kelly has the largest mean body error (8.60 mm). Compare eyelids, jaw and skull shapes, shoulders, torso and limb proportions in Clay Lit and Lit before approving parity. The neutral attire and common skin isolate geometry. This comparison does not establish likeness with character-specific textures. Retain both high-poly morphs, replace provisional targets as better sources become available, and wait for review before Phase 3.
 
 ### Phase 3 — Scale-Out to Remaining Wrestlers
-- Adapt the legacy GLB fitter (`fit_wrestler_sliders.py`) to the calibrated profile before batch fitting the remaining unique characters (newest version only). Extract faces, tattoos and clothing, then harvest modular parts including the 2008/2009 clothing items.
+- Adapt the legacy GLB fitter (`fit_wrestler_sliders.py`) to the refined profile before batch fitting the remaining unique characters (newest version only). Extract faces, tattoos and clothing, then harvest modular parts including the 2008/2009 clothing items.
 - Full verification (`npm run validate:data`, `npm run typecheck`, `npm test`, Vite bundle check with `copyPublicDir: false`, Playwright visual verification).
 
 ---

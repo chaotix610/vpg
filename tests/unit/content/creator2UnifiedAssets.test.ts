@@ -31,6 +31,7 @@ import {
   type UnifiedSex,
   type UnifiedSliders,
 } from "@/content/creator2Unified";
+import { setSliderSides } from "@/content/creator2Sliders";
 import type { PixelImage } from "@/content/creator2UnifiedStore";
 import { composeUnifiedLayers, planUnifiedLayers, UNIFIED_CANVAS, type UnifiedPaintState } from "@/content/creator2UnifiedTexture";
 
@@ -61,6 +62,10 @@ const calibrated = {
   body: loadSliderBasis("body", manifest.calibratedSliders),
   head: loadSliderBasis("head", manifest.calibratedSliders),
 };
+const refined = {
+  body: loadSliderBasis("body", manifest.refinedSliders),
+  head: loadSliderBasis("head", manifest.refinedSliders),
+};
 const report = readJson(new URL("scripts/blender/slider_calibration.json", repo));
 const manifestFiles = [...new Set([
   manifest.baseBody, manifest.baseHead, ...Object.values(manifest.textures),
@@ -72,6 +77,7 @@ const manifestFiles = [...new Set([
   ].flatMap((entries) => (entries ?? []).map(({ file }) => file)),
   ...(manifest.sliders ? Object.values(manifest.sliders) : []),
   sliderBasis.body.manifest.binFile, sliderBasis.head.manifest.binFile,
+  ...Object.values(manifest.refinedSliders!), refined.body.manifest.binFile, refined.head.manifest.binFile,
   ...Object.values(manifest.calibratedSliders!), calibrated.body.manifest.binFile, calibrated.head.manifest.binFile,
 ])];
 
@@ -122,7 +128,9 @@ function assemblePreset(state: Creator2UnifiedState): UnifiedAssembledRig {
     return { src: loadGlb(file, "part"), target };
   });
   return assembleUnifiedRig({
-    manifest, body, head, sliderBasis: state.sliderProfile === "calibrated" ? calibrated : sliderBasis,
+    manifest, body, head,
+    sliderBasis: state.sliderProfile === "refined" ? refined : state.sliderProfile === "calibrated" ? calibrated : sliderBasis,
+    asymmetry: state.asymmetry,
     bodyMorphs: loadMorphPlan(planUnifiedMorphs(state, manifest, "body")),
     headMorphs: loadMorphPlan(planUnifiedMorphs(state, manifest, "head")),
     sliders: state.sliders,
@@ -296,7 +304,8 @@ describe("HD Character Creator 2 unified assets", () => {
     expect(rows.filter((r) => r.reconstruction?.split === "holdout").map((r) => r.id).sort())
       .toEqual(["2010_KellyKelly", "2010_Shawn"]);
     expect(report.holdout).toEqual(["2010_KellyKelly", "2010_Shawn"]);
-    expect(newUnifiedBase("male", manifest).sliderProfile).toBe("calibrated");
+    expect(newUnifiedBase("male", manifest).sliderProfile).toBe("refined");
+    expect(normalizeUnifiedState({ sex: "male", sliderProfile: "calibrated" })?.sliderProfile).toBe("calibrated");
     expect(normalizeUnifiedState({ sex: "female", sliders: { height: 14 } })?.sliderProfile).toBeUndefined();
     for (const { id } of pilots) expect(presetPaint(id).unified.sliderProfile).toBeUndefined();
     const row = rows[0], reconstruction = row.reconstruction!;
@@ -306,14 +315,14 @@ describe("HD Character Creator 2 unified assets", () => {
     expect(() => invalid({ noseAngle: 101 })).toThrow(/geometry sliders/);
     expect(() => invalid({ neckDepth: null })).toThrow(/geometry sliders/);
     expect(() => invalid({ muscleDefinition: 5 })).toThrow(/geometry sliders/);
-    expect(() => parseUnifiedManifest({ ...rawManifest, calibratedSliders: undefined })).toThrow(/reconstruction/);
+    expect(() => parseUnifiedManifest({ ...rawManifest, refinedSliders: undefined })).toThrow(/reconstruction/);
     expect(() => parseUnifiedManifest({ ...rawManifest, calibratedSliders: { head: "../x" } })).toThrow();
   });
 
   it.each(manifest.calibrationRoster!)("reproduces the $label residuals using only the shared sliders", (row) => {
     const target = assemblePreset(calibrationState(row, manifest, false));
     const state = calibrationState(row, manifest, true);
-    expect(state).toMatchObject({ bodyMorph: null, headMorph: null, sliderProfile: "calibrated" });
+    expect(state).toMatchObject({ bodyMorph: null, headMorph: null, sliderProfile: "refined" });
     expect(state.sliders.muscleDefinition).toBe(0);
     expect(normalizeUnifiedState(state)).toEqual(state);
     for (const part of ["head", "body"] as const) {
@@ -324,7 +333,10 @@ describe("HD Character Creator 2 unified assets", () => {
     expect(result.split).toBe(row.reconstruction!.split);
     const legacy = newUnifiedState(row.sex);
     Object.assign(legacy.sliders, result.baselineSliders);
-    for (const [test, measures] of [[state, result.calibrated], [legacy, result.baseline]] as const) {
+    const previous = newUnifiedState(row.sex);
+    previous.sliderProfile = "calibrated";
+    Object.assign(previous.sliders, result.previousSliders);
+    for (const [test, measures] of [[state, result.calibrated], [previous, result.previous], [legacy, result.baseline]] as const) {
       const rig = assemblePreset(test);
       expectPilotRig(rig, row.sex === "female" ? 73 : 71, 0, row.label);
       expect((rig.collarGap * 1000).toFixed(4)).toBe("0.0000");
@@ -337,7 +349,8 @@ describe("HD Character Creator 2 unified assets", () => {
           distance += Math.hypot(1000 * (a[v] - b[v]), 1000 * (a[v+1] - b[v+1]), 1000 * (a[v+2] - b[v+2]) + measures.alignZ);
         }
         expect(distance / (a.length / 3), part).toBeCloseTo(measures[part].mean, 2);
-        expect(result.calibrated[part].mean).toBeLessThan(result.baseline[part].mean);
+        expect(result.calibrated[part].mean).toBeLessThan(result.previous[part].mean);
+        expect(result.previous[part].mean).toBeLessThan(result.baseline[part].mean);
         if (test === state) {
           for (const [j, p] of [body, head][i].prims.entries()) {
             expectOrientation(p.positions, rig.pieces[i][j].positions, p.indices, row.label + " " + p.surface);
@@ -345,6 +358,46 @@ describe("HD Character Creator 2 unified assets", () => {
         }
       }
     }
+  });
+
+  it("reduces the eyelid, opening, jaw, shoulder and female proportion errors on both splits", () => {
+    for (const split of ["training", "holdout"]) {
+      const rows = manifest.calibrationRoster!.filter((r) => r.reconstruction!.split === split);
+      for (const zone of ["eyelids", "opening", "jaw", "shoulders", "waist", "hips", "legs"]) {
+        const subjects = rows.filter((r) => !["waist", "hips", "legs"].includes(zone) || r.sex === "female");
+        const total = (profile: string) => subjects.reduce((sum, row) => {
+          const m = report.characters[row.id][profile];
+          return sum + (zone === "opening" ? m.openingError : m.regions[zone].mean);
+        }, 0);
+        expect(total("calibrated"), split + " " + zone).toBeLessThan(total("previous"));
+      }
+    }
+  });
+
+  it.each(["male", "female"] as const)("moves the %s arm, fingers and joints on the selected side", (sex) => {
+    const state = newUnifiedBase(sex, manifest);
+    const rest = assemblePreset(state);
+    setSliderSides(state, "armsHeight", 45, 0);
+    const left = assemblePreset(state);
+    expectPilotRig(left, sex === "female" ? 73 : 71, 0, sex);
+    for (const part of ["hand", "ik_hand", "index_01"]) {
+      const l = VPG2_INDEX[part + "_l"], r = VPG2_INDEX[part + "_r"];
+      expect(left.bones[l].head[0] - rest.bones[l].head[0]).toBeGreaterThan(.03);
+      // The first slider also grounds the imported base by a fraction of a micron.
+      left.bones[r].head.forEach((v, i) => expect(v).toBeCloseTo(rest.bones[r].head[i], 6));
+    }
+    const a = rest.pieces[0][0].positions, b = left.pieces[0][0].positions;
+    for (let v = 0; v < a.length; v += 3) {
+      if (a[v] < -.65) expect(b[v]).toBe(a[v]);
+      if (a[v] > .72) expect(b[v]).toBeGreaterThan(a[v] + .03);
+    }
+    setSliderSides(state, "shouldersHeight", 20, -15);
+    setSliderSides(state, "legsWidth", 0, 25);
+    setSliderSides(state, "feetWidth", -25, 0);
+    const edited = assemblePreset(normalizeUnifiedState(state)!);
+    expect((edited.collarGap * 1000).toFixed(4)).toBe("0.0000");
+    expect(Math.abs(edited.ground)).toBeLessThan(1e-6);
+    expectOrientation(body.prims[0].positions, edited.pieces[0][0].positions, body.prims[0].indices, sex);
   });
 
   it.each(["male", "female"] as const)("checks all calibrated endpoints on the %s base including the carried neck", (sex) => {

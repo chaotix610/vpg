@@ -1,7 +1,7 @@
 /**
- * Face Sculpt of HD Character Creator 2: the regions and pins on the head, and an editing
- * session over the face sliders. Pure TypeScript; `Creator2Stage` draws the result and says
- * where the pins are, `src/ui/useFaceSculpt.ts` connects the two.
+ * Face and Body Sculpt of HD Character Creator 2: mesh pins and an editing
+ * session over the unified sliders. Pure TypeScript; `Creator2Stage` draws the result and says
+ * where the pins are, `src/ui/useCreator2Sculpt.ts` connects the two.
  */
 
 import type { Vec3 } from "./creator2Rig";
@@ -15,6 +15,7 @@ import {
   type UnifiedSliders,
 } from "./creator2Sliders";
 
+export type SculptMode = "face" | "body";
 export type SculptView = "front" | "three" | "profile";
 /** The wrestler's own left (x > 0) or right. */
 export type SculptSide = "left" | "right";
@@ -112,12 +113,74 @@ export const SCULPT_REGIONS: readonly SculptRegion[] = [
   region("neck", "NECK", { on: "body" }, [0.0593, 1.4734, 0.0024], [["neckWidth", "WIDTH"], ["neckHeight", "HEIGHT"], ["neckDepth", "DEPTH"]]),
 ];
 
-export const SCULPT_PINS: readonly SculptPin[] = SCULPT_REGIONS.flatMap((r) => r.pins);
+// A T-pose turns the arm and hand length axes sideways. Palm breadth runs
+// front to back, while the vertical axis controls the thickness of the hand.
+const limb = { on: "body", split: true } as const;
+const torso = { on: "body" } as const;
+export const BODY_SCULPT_REGIONS: readonly SculptRegion[] = [
+  SCULPT_REGIONS.find((r) => r.id === "neck")!,
+  region("shoulders", "SHOULDERS", limb, [.20816, 1.45617, -.01162], [
+    ["shouldersWidth", "WIDTH"], ["shouldersHeight", "HEIGHT"], ["shouldersDepth", "DEPTH"],
+  ]),
+  region("chest", "CHEST", torso, [.0686, 1.3005, .1087], [
+    ["chestWidth", "WIDTH"], ["chestHeight", "HEIGHT"], ["chestDepth", "DEPTH"],
+  ]),
+  region("arms", "ARMS", limb, [.376, 1.417, -.0131], [
+    ["armsHeight", "LENGTH"], ["armsWidth", "GIRTH"], ["armsDepth", "DEPTH"],
+  ]),
+  region("abdomen", "ABDOMEN", torso, [.1158, 1.0984, .0661], [
+    ["abdomenWidth", "WIDTH"], ["abdomenHeight", "HEIGHT"], ["abdomenDepth", "DEPTH"],
+  ]),
+  region("hands", "HANDS", limb, [.7837, 1.409, -.0162], [
+    ["handsHeight", "LENGTH"], ["handsDepth", "THICKNESS"], ["handsWidth", "PALM WIDTH"],
+  ]),
+  region("waist", "WAIST", torso, [.1531, .9472, .0454], [
+    ["waistWidth", "WIDTH"], ["height", "STATURE"], ["waistDepth", "DEPTH"],
+  ]),
+  region("legs", "LEGS", limb, [.1566, .6724, .0443], [
+    ["legsWidth", "WIDTH"], ["legsHeight", "LENGTH"], ["legsDepth", "DEPTH"],
+  ]),
+  region("feet", "FEET", limb, [.1336, .0415, .073], [
+    ["feetWidth", "WIDTH"], ["feetHeight", "HEIGHT"], ["feetDepth", "LENGTH"],
+  ]),
+];
+
 /** Every slider Face Sculpt can change. */
 export const SCULPT_KEYS: readonly UnifiedSliderKey[] = SCULPT_REGIONS.flatMap((r) => [...r.main, ...r.more].map((s) => s.key));
 
+export const BODY_SCULPT_KEYS = BODY_SCULPT_REGIONS.flatMap((r) => r.main.map((s) => s.key));
+
 export function sculptRegion(id: string): SculptRegion {
-  return SCULPT_REGIONS.find((r) => r.id === id) ?? SCULPT_REGIONS[0];
+  return SCULPT_REGIONS.find((r) => r.id === id) ?? BODY_SCULPT_REGIONS.find((r) => r.id === id) ?? SCULPT_REGIONS[0];
+}
+
+/** Separate overlapping handles in screen space. Keep their actual mesh
+ * anchors for the short leader lines, particularly along a foreshortened arm. */
+export function spaceBodyPins<T extends SculptPinSpot>(points: readonly T[]) {
+  const placed = points.map((p) => ({ ...p, anchorX: p.x, anchorY: p.y }));
+  const gap = 27;
+  for (let pass = 0; pass < 12; pass++) {
+    let moved = false;
+    for (let i = 0; i < placed.length; i++) {
+      const a = placed[i];
+      for (let j = i + 1; j < placed.length; j++) {
+        const b = placed[j];
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const d = Math.hypot(dx, dy);
+        if (d >= gap - .1) continue;
+        const shift = (gap - d) / 2;
+        const x = d ? dx * shift / d : shift;
+        const y = d ? dy * shift / d : 0;
+        a.x -= x;
+        a.y -= y;
+        b.x += x;
+        b.y += y;
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  return placed;
 }
 
 /** The vertex closest to a point. */
@@ -162,8 +225,11 @@ export function isHidden(
 }
 
 /** From the front a sideways drag changes the width, from the side the depth. */
-export function dragSliders(r: SculptRegion, turn: number): { across: SculptSlider; up: SculptSlider } {
-  return { across: turn > 0.85 ? r.drag.depth : r.drag.across, up: r.drag.up };
+export function dragSliders(r: SculptRegion, turn: number, opening = false): { across: SculptSlider; up: SculptSlider } {
+  const lids = opening && r.id === "eyes";
+  const across = lids ? r.more.find((s) => s.key === "eyeWidth")! : r.drag.across;
+  const up = lids ? r.more.find((s) => s.key === "eyeHeight")! : r.drag.up;
+  return { across: turn > 0.85 ? r.drag.depth : across, up };
 }
 
 const FINE = 0.2;
@@ -201,7 +267,7 @@ const HISTORY = 80;
 
 /** Edits `target` in place, and can take every step of it back. */
 export class SculptSession {
-  /** The face as it was when the session began. */
+  /** The shape as it was when the session began. */
   readonly start: SculptShape;
   private history: SculptShape[] = [];
   private gesture: { tag: string; from: SculptShape } | null = null;

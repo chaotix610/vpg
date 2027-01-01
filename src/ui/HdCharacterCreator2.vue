@@ -63,7 +63,7 @@
               </div>
               <div class="c2-btn-group" role="group" aria-label="Show">
                 <button type="button" class="c2-hud-btn" :aria-pressed="sculpt.pinsShown" @click="sculpt.togglePins()">PINS</button>
-                <button type="button" class="c2-hud-btn" :aria-pressed="!sculpt.hairHidden" @click="sculpt.toggleHair()">HAIR</button>
+                <button type="button" class="c2-hud-btn" :aria-pressed="!sculpt.gearHidden" @click="sculpt.toggleGear()">{{ sculpt.mode === "body" ? "3D GEAR" : "HAIR" }}</button>
               </div>
             </template>
             <div v-else class="c2-btn-group" role="group" aria-label="Camera">
@@ -126,9 +126,18 @@
               type="button"
               class="c2-hud-btn c2-hud-btn--sculpt"
               data-open-sculpt
-              @click="openSculpt"
+              @click="openSculpt('face')"
             >
               FACE SCULPT
+            </button>
+            <button
+              v-if="canSculpt"
+              type="button"
+              class="c2-hud-btn c2-hud-btn--sculpt"
+              data-open-body-sculpt
+              @click="openSculpt('body')"
+            >
+              BODY SCULPT
             </button>
           </div>
         </template>
@@ -441,7 +450,7 @@
         </div>
       </section>
 
-      <!-- ========================================================= SCREEN 2C: FACE SCULPT -->
+      <!-- ========================================================= SCREEN 2C: FACE AND BODY SCULPT -->
       <Creator2SculptPanel
         v-else-if="screen === 'sculpt'"
         class="layer-left-rail"
@@ -771,7 +780,8 @@ import { Creator2Stage, type Creator2StageStats } from "@/render/character/Creat
 import Creator2SculptPanel from "@/ui/Creator2SculptPanel.vue";
 import Creator2SculptPins from "@/ui/Creator2SculptPins.vue";
 import Creator2SliderRow from "@/ui/Creator2SliderRow.vue";
-import { SCULPT_VIEWS, useFaceSculpt } from "@/ui/useFaceSculpt";
+import type { SculptMode } from "@/content/creator2Sculpt";
+import { SCULPT_VIEWS, useCreator2Sculpt } from "@/ui/useCreator2Sculpt";
 import type { ControllerHintItem } from "@/ui/controllerIcons";
 import {
   ConfigBreadcrumbHeader,
@@ -1066,7 +1076,7 @@ const secondBreadcrumb = computed(() => {
 });
 
 const thirdBreadcrumb = computed(() => {
-  if (screen.value === "sculpt") return "FACE SCULPT";
+  if (screen.value === "sculpt") return `${sculpt.title.toUpperCase()} SCULPT`;
   if (screen.value !== "appearanceDetail") return "";
   const u = state.unified;
   return u ? openMenus.value.map((m) => menuLabel(m, u.sex)).join(" / ") : activeCategory.value?.label ?? "";
@@ -2441,7 +2451,7 @@ function flushSliders(): void {
   if (paintPending) void stage.value.repaintBody(snap);
   if (framePending) stage.value.frame();
   fitPending = paintPending = framePending = false;
-  // Face Sculpt's edits are kept once they are applied
+  // Sculpt edits are kept once they are applied
   if (!sculpt.isOpen) persistCurrent();
 }
 
@@ -2485,9 +2495,9 @@ function isSliderSet(key: UnifiedSliderKey): boolean {
   return Boolean(u && (u.sliders[key] || (isPairedSlider(key) && u.asymmetry[key])));
 }
 
-// ------------------------------------------------------------------ Face Sculpt
+// ------------------------------------------------------------------ Face and Body Sculpt
 
-const sculpt = useFaceSculpt({
+const sculpt = useCreator2Sculpt({
   stage,
   shape: () => state.unified,
   refit: () => {
@@ -2499,7 +2509,7 @@ const sculpt = useFaceSculpt({
   close: (applied) => {
     setView(viewBeforeSculpt);
     screen.value = screenBeforeSculpt;
-    if (applied) flash("FACE SCULPT APPLIED");
+    if (applied) flash(`${sculpt.title.toUpperCase()} SCULPT APPLIED`);
   },
 });
 let viewBeforeSculpt: Creator2ViewId = "tex";
@@ -2508,15 +2518,15 @@ const canSculpt = computed(
   () => Boolean(state.unified) && !loadingParts.value && (screen.value === "appearance" || screen.value === "appearanceDetail"),
 );
 
-function openSculpt(): void {
+function openSculpt(mode: SculptMode): void {
   if (loadingParts.value) return;
-  // Changes that are still waiting for their frame belong to the face before the session
+  // Changes that are still waiting for their frame belong to the shape before the session
   if (slideRaf) {
     cancelAnimationFrame(slideRaf);
     flushSliders();
   }
-  if (!sculpt.open()) {
-    flash("FACE SCULPT NEEDS THE UNIFIED HEAD AND ITS SLIDERS", true);
+  if (!sculpt.open(mode)) {
+    flash(`${mode.toUpperCase()} SCULPT NEEDS THE UNIFIED MODEL AND ITS SLIDERS`, true);
     return;
   }
   viewBeforeSculpt = view.value;
@@ -2709,7 +2719,9 @@ function unifiedOptionRows(option: UnifiedMenuOption, categoryId: string): Detai
 
   switch (option) {
     case "sculpt":
-      return [{ key: "unified_sculpt", label: "FACE SCULPT", display: "DRAG PINS", enter: openSculpt }];
+      return [{ key: "unified_sculpt", label: "FACE SCULPT", display: "DRAG PINS", enter: () => openSculpt("face") }];
+    case "bodySculpt":
+      return [{ key: "unified_body_sculpt", label: "BODY SCULPT", display: "DRAG PINS", enter: () => openSculpt("body") }];
     case "base": {
       const toggle = () => {
         const defaultName = (sex: UnifiedSex) => UNIFIED_BASES.find((b) => b.sex === sex)!.name;

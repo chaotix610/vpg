@@ -16,6 +16,7 @@ export type UnifiedMenuOption =
   | "build"
   | "skinColor"
   | "sculpt"
+  | "bodySculpt"
   | "headMorph"
   | "faceSkin"
   | "hair"
@@ -83,6 +84,7 @@ const LEFT: ReadonlyArray<Omit<UnifiedCategory, "column">> = [
     items: [
       option("base"),
       option("build"),
+      option("bodySculpt"),
       slider("height", "HEIGHT"),
       menu("shape", "SHAPE", [
         slider("muscleDefinition", "MUSCLE DEFINITION"),

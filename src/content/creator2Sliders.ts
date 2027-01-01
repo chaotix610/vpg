@@ -68,11 +68,13 @@ export function normalizeSliders(raw: unknown): UnifiedSliders {
 // Left and right
 // ---------------------------------------------------------------------------
 
-/** Face parts that come in pairs, or whose halves can differ: these sliders may have another value on each side. */
-export const PAIRED_SLIDER_KEYS = FACE_SLIDER_KEYS.filter(
-  (k): k is PairedSliderKey => /^(eye|cheeks|mouth|jaw|ears)/.test(k),
+/** The length of the legs carries the whole pelvis, so it stays shared. */
+export type PairedSliderKey = Extract<UnifiedSliderKey,
+  `${"eye" | "cheeks" | "mouth" | "jaw" | "ears" | "shoulders" | "arms" | "hands" | "feet"}${string}`
+  | "legsWidth" | "legsDepth">;
+export const PAIRED_SLIDER_KEYS = UNIFIED_SLIDER_KEYS.filter(
+  (k): k is PairedSliderKey => /^(eye|cheeks|mouth|jaw|ears|shoulders|arms|hands|feet|legsWidth|legsDepth)/.test(k),
 );
-export type PairedSliderKey = Extract<UnifiedSliderKey, `${"eye" | "cheeks" | "mouth" | "jaw" | "ears"}${string}`>;
 
 /**
  * Half of how far the wrestler's left side (x > 0) is ahead of the right one; the slider itself is
@@ -112,13 +114,10 @@ export function setSliderSides(
   else to.asymmetry[key] = (l - r) / 2;
 }
 
-/** Half the width in metres of the strip down the middle of the face where one side turns into the other. */
-const SIDE_BLEND = 0.015;
-
 /** How much each vertex belongs to the wrestler's left side, 0 to 1. */
-export function leftSideWeights(positions: Float32Array, vertexCount: number): Float32Array {
+export function leftSideWeights(positions: Float32Array, vertexCount: number, halfWidth = 0.015): Float32Array {
   return Float32Array.from({ length: vertexCount }, (_, v) => {
-    const t = Math.min(1, Math.max(0, 0.5 + positions[v * 3] / (2 * SIDE_BLEND)));
+    const t = Math.min(1, Math.max(0, 0.5 + positions[v * 3] / (2 * halfWidth)));
     return t * t * (3 - 2 * t);
   });
 }
@@ -286,8 +285,8 @@ const BREAST_JOINTS = ["breast_l", "breast_r"] as const;
 /**
  * Add up all sliders of one basis; null when none of them is moved. `ring` lists one vertex
  * per point of the body's neck ring, which the head and its joints follow where the basis
- * does not place them itself. `asymmetry` needs `leftWeights`, one per skin vertex; what has no
- * sides (joints, teeth) then follows the middle of the two.
+ * does not place them itself. `asymmetry` needs `leftWeights`, one per skin vertex.
+ * Limb joints follow their own side. Teeth and spine follow the mean.
  */
 export function evaluateSliders(
   basis: UnifiedSliderBasis,
@@ -316,16 +315,36 @@ export function evaluateSliders(
   const addSides = (ch: SliderBasisChannel, left: number, right: number, weights: Float32Array) => {
     const side = (up: boolean) => pick(up, female, ch.posOffset, ch.negOffset, ch.femalePosOffset, ch.femaleNegOffset)!;
     const [up, down] = [side(true), side(false)];
-    for (let p = 0; p < vertexCount; p += 1) {
+    const deltaAt = (p: number, dest: Vec3 | Float32Array, offset: number, amount: number) => {
       const v = right + (left - right) * weights[p];
       const shape = v > 0 ? up : down;
-      const k = (shape.sign * Math.abs(v) * scale) / SLIDER_LIMIT;
+      const k = (shape.sign * Math.abs(v) * scale * amount) / SLIDER_LIMIT;
       const at = shape.value / 2 + p * 3;
-      for (let a = 0; a < 3; a += 1) out.deltas[p * 3 + a] += basis.data[at + a] * k;
-    }
+      for (let a = 0; a < 3; a += 1) dest[offset + a] += basis.data[at + a] * k;
+    };
+    for (let p = 0; p < vertexCount; p += 1) deltaAt(p, out.deltas, p * 3, 1);
+    // The shoulder masks can reach the collar. Transport the head by the
+    // actual ring movement, even when one half is stationary.
+    const lift: Vec3 = [0, 0, 0];
+    for (const p of ring) deltaAt(p, lift, 0, 1 / ring.length);
+    add(out.headShift, lift, 1);
     for (const [v, isLeft] of [[left, true], [right, false]] as const) {
       if (!v) continue;
       const t = Math.abs(v) / SLIDER_LIMIT;
+      const bones = pick(v > 0, female, ch.bonePos, ch.boneNeg, ch.femaleBonePos, ch.femaleBoneNeg);
+      if (bones) {
+        for (const [name, d] of Object.entries(bones.value)) {
+          if (ring.length && (name === "Head" || name === "neck_01")) continue;
+          const onLeft = name.endsWith("_l") || name === "socket_offhand_grip";
+          const onRight = name.endsWith("_r");
+          if ((onLeft && !isLeft) || (onRight && isLeft)) continue;
+          add((out.bones[name] ??= [0, 0, 0]), d, bones.sign * t * (onLeft || onRight ? 1 : .5));
+        }
+        const breast = isLeft ? "breast_l" : "breast_r";
+        if (bones.value.spine_03 && !bones.value[breast]) {
+          add((out.bones[breast] ??= [0, 0, 0]), bones.value.spine_03, bones.sign * t);
+        }
+      }
       const eye = pick(v > 0, false, ch.eyePos, ch.eyeNeg);
       if (eye) {
         const by = eye.sign * t;
@@ -337,6 +356,7 @@ export function evaluateSliders(
       const teeth = pick(v > 0, false, ch.teethPos, ch.teethNeg);
       if (teeth) add(out.teeth, teeth.value, (teeth.sign * t) / 2);
     }
+    if (ring.length) for (const name of NECK_JOINTS) add((out.bones[name] ??= [0, 0, 0]), lift, 1);
   };
 
   for (const [key, ch] of Object.entries(basis.manifest.sliders)) {

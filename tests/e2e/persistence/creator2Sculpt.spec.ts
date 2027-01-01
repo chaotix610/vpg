@@ -98,6 +98,26 @@ test.describe("Creator 2 Face Sculpt", () => {
     });
   }
 
+  test("drags the lid opening without moving the eye centre controls", async ({ page }) => {
+    await openSculpt(page, "?unified=female&sliders=eyeYAxis:12,eyeXAxis:8");
+    await region(page, "eyes").click();
+    await page.getByRole("button", { name: "LID OPENING" }).click();
+    await tool(page, "mirror").click();
+    await drag(page, "eyes-left", 12, -10);
+    const width = await number(page, "eyeWidth");
+    const height = await number(page, "eyeHeight");
+    expect(width).toBeGreaterThan(0);
+    expect(height).toBeGreaterThan(0);
+    await page.locator("[data-side=right]").click();
+    await expect(slider(page, "eyeWidth")).toHaveValue("0");
+    await expect(slider(page, "eyeHeight")).toHaveValue("0");
+    await page.getByRole("button", { name: "EYE POSITION" }).click();
+    await expect(slider(page, "eyeYAxis")).toHaveValue("12");
+    await expect(slider(page, "eyeXAxis")).toHaveValue("8");
+    await tool(page, "apply").click();
+    await expect.poll(async () => (await saved(page)).asymmetry).toEqual({ eyeWidth: width / 2, eyeHeight: height / 2 });
+  });
+
   test("keeps different sides through apply, save and reload", async ({ page }) => {
     await openSculpt(page, "?unified=female");
     await region(page, "eyes").click();
@@ -229,5 +249,119 @@ test.describe("Creator 2 Face Sculpt", () => {
     await expect(page.locator("[data-field-row^=menu_]", { hasText: "MOUTH" })).toContainText("1 SET");
     await page.locator("[data-field-row=reset_group]").click();
     await expect.poll(async () => (await saved(page)).asymmetry).toEqual({});
+  });
+});
+
+test.describe("Creator 2 Body Sculpt", () => {
+  test.setTimeout(90_000);
+  const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+  async function openBody(page: Page, search: string, fromHud = false) {
+    await page.goto(`./${search}`);
+    await expect(stage(page)).toHaveAttribute("data-ready", "true", { timeout: 60_000 });
+    await page.keyboard.press("Enter");
+    await button(page, "APPEARANCE").click();
+    if (fromHud) await page.locator("[data-open-body-sculpt]").click();
+    else {
+      await page.locator("[data-appearance-cat=body]").click();
+      await page.locator("[data-field-row=unified_body_sculpt]").click();
+    }
+    await expect(pin(page, "shoulders-left")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Body Sculpt" })).toBeVisible();
+    await expect(pin(page, "nose")).toHaveCount(0);
+  }
+
+  for (const search of ["?unified=female", "?unified=male", "?preset=2010_Hornswoggle", "?preset=2010_Eve"]) {
+    test(`edits width, length and depth from the body pins on ${search}`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (err) => errors.push(err.message));
+      page.on("console", (msg) => { if (msg.type() === "error") errors.push(msg.text()); });
+      await openBody(page, search);
+      const original = await saved(page);
+      await expect(page.locator("[data-pin]")).toHaveCount(18);
+      await expect(tool(page, "mirror")).toHaveAttribute("aria-pressed", "true");
+      // The visible handle can move aside for a neighbour. Check the
+      // projected skin point itself to verify the other shoulder moved.
+      const anchor = async () => Number(await pin(page, "shoulders-right").getAttribute("data-anchor-x"));
+      const right = await anchor();
+      await drag(page, "shoulders-left", 14, -10);
+      expect(await number(page, "shouldersWidth")).toBeGreaterThan(original.sliders.shouldersWidth);
+      expect(await number(page, "shouldersHeight")).toBeGreaterThan(original.sliders.shouldersHeight);
+      await expect.poll(anchor).toBeLessThan(right - 1);
+      await drag(page, "arms-right", -12, 0);
+      expect(await number(page, "armsHeight")).toBeGreaterThan(original.sliders.armsHeight);
+      await button(page, "3/4").click();
+      await drag(page, "waist-left", 10, -8);
+      expect(await number(page, "waistWidth")).toBeGreaterThan(original.sliders.waistWidth);
+      expect(await number(page, "height")).toBeGreaterThan(original.sliders.height);
+      await button(page, "PROFILE").click();
+      await expect(pin(page, "legs-right")).toHaveCount(0);
+      await drag(page, "legs-left", -12, 0);
+      expect(await number(page, "legsDepth")).toBeGreaterThan(original.sliders.legsDepth);
+      const chest = await centre(page, "chest-left");
+      await page.mouse.move(chest.x, chest.y);
+      await page.mouse.wheel(0, -80);
+      await expect.poll(() => number(page, "chestDepth")).toBe(original.sliders.chestDepth + 4);
+      await button(page, "3D GEAR").click();
+      await expect(button(page, "3D GEAR")).toHaveAttribute("aria-pressed", "false");
+      await tool(page, "apply").click();
+      await expect.poll(async () => (await saved(page)).sliders.chestDepth).toBe(original.sliders.chestDepth + 4);
+      expect(await saved(page)).toMatchObject({
+        bodyMorph: original.bodyMorph, headMorph: original.headMorph, meshes: original.meshes, asymmetry: {},
+      });
+      await expect(stage(page)).toHaveAttribute("data-collar-gap-mm", "0.0000");
+      await expect(stage(page)).toHaveAttribute("data-ground-mm", "0.0000");
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test("keeps body edits separate from face edits through undo, reset, discard and save", async ({ page }) => {
+    await openBody(page, "?unified=female&sliders=jawWidth:22,waistDepth:-18", true);
+    await tool(page, "mirror").click();
+    await drag(page, "hands-right", -12, 0);
+    const length = await number(page, "handsHeight");
+    expect(length).toBeGreaterThan(0);
+    await page.locator("[data-side=left]").click();
+    await expect(slider(page, "handsHeight")).toHaveValue("0");
+    await region(page, "legs").click();
+    await slider(page, "legsHeight").fill("15");
+    await slider(page, "legsWidth").fill("18");
+    await page.locator("[data-side=right]").click();
+    await expect(slider(page, "legsHeight")).toHaveValue("15");
+    await expect(slider(page, "legsWidth")).toHaveValue("0");
+    await tool(page, "original").click();
+    await expect(page.locator("[data-pin]")).toHaveCount(0);
+    await tool(page, "original").click();
+    await tool(page, "resetAll").click();
+    await expect(slider(page, "legsHeight")).toHaveValue("0");
+    await page.keyboard.press("Control+z");
+    await expect(slider(page, "legsHeight")).toHaveValue("15");
+    expect((await saved(page)).asymmetry).toEqual({});
+    await tool(page, "apply").click();
+    const asymmetric = { handsHeight: -length / 2, legsWidth: 9 };
+    await expect.poll(async () => (await saved(page)).asymmetry).toEqual(asymmetric);
+    await page.locator("[data-open-body-sculpt]").click();
+    await page.keyboard.press("ArrowRight");
+    await expect(region(page, "chest")).toHaveAttribute("aria-pressed", "true");
+    await drag(page, "feet-left", 15, 0);
+    await button(page, "BACK").click();
+    await expect(page.getByRole("alertdialog", { name: "Unsaved body changes" })).toBeVisible();
+    await tool(page, "cancel").click();
+    await expect.poll(async () => (await saved(page)).sliders).toMatchObject({ feetWidth: 0, waistDepth: -18, jawWidth: 22 });
+    await button(page, "BACK").click();
+    await page.getByRole("button", { name: /PROFILE & EXPORT/ }).click();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: /SAVE WRESTLER/ }).click();
+    await download;
+    await page.reload();
+    await expect(stage(page)).toHaveAttribute("data-ready", "true");
+    await page.locator('[role=option], .game-bar--roster', { hasText: "SAVED" }).first().click();
+    await expect.poll(async () => (await saved(page)).asymmetry).toEqual(asymmetric);
+    await button(page, "APPEARANCE").click();
+    await page.locator("[data-open-body-sculpt]").click();
+    await region(page, "hands").click();
+    await tool(page, "mirror").click();
+    await page.locator("[data-side=right]").click();
+    await expect(slider(page, "handsHeight")).toHaveValue(String(length));
   });
 });

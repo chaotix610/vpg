@@ -52,11 +52,11 @@ test.describe("Creator 2 calibration roster", () => {
     await expect(page.getByRole("option", { name: /HOLDOUT/ })).toHaveCount(2);
     await expect(page.getByRole("option", { name: /TRAINING/ })).toHaveCount(8);
     const shawn = await current(page);
-    expect(shawn).toMatchObject({ sliderProfile: "calibrated", bodyMorph: null, headMorph: null, sex: "male" });
+    expect(shawn).toMatchObject({ sliderProfile: "refined", bodyMorph: null, headMorph: null, sex: "male" });
     expect(shawn.sliders.height).not.toBe(0);
     expect(shawn.sliders.headWidth).not.toBe(0);
     expect(fetched.some((path) => path.includes("shawn_michaels_calibration.json"))).toBe(false);
-    for (const part of ["head", "body"]) expect(fetched.some((path) => path.endsWith(part + "_calibrated.bin"))).toBe(true);
+    for (const part of ["head", "body"]) expect(fetched.some((path) => path.endsWith(part + "_refined.bin"))).toBe(true);
     await reference.click();
     await expectFit(page, "2010_Shawn", "shawn_michaels_calibration", "male");
     expect(Object.values((await current(page)).sliders).every((n) => n === 0)).toBe(true);
@@ -70,7 +70,7 @@ test.describe("Creator 2 calibration roster", () => {
     await expect(canvas).toHaveAttribute("data-ready", "true");
     await expect(canvas).toHaveAttribute("data-bones", "73");
     const before = await current(page);
-    expect(before).toMatchObject({ sliderProfile: "calibrated", bodyMorph: null, headMorph: null, sex: "female" });
+    expect(before).toMatchObject({ sliderProfile: "refined", bodyMorph: null, headMorph: null, sex: "female" });
     expect(before.sliders).not.toEqual(shawn.sliders);
     await kelly.click();
     await page.locator("[data-option-id=appearance]").click();
@@ -86,7 +86,7 @@ test.describe("Creator 2 calibration roster", () => {
     await page.locator("[data-sculpt=apply]").click();
     await expect.poll(async () => (await current(page)).sliders.noseWidth).not.toEqual(before.sliders.noseWidth);
     expect(await current(page)).toMatchObject({
-      headMorph: null, bodyMorph: null, sliderProfile: "calibrated", sliders: { height: before.sliders.height },
+      headMorph: null, bodyMorph: null, sliderProfile: "refined", sliders: { height: before.sliders.height },
     });
     await expect(canvas).toHaveAttribute("data-collar-gap-mm", "0.0000");
     await expect(canvas).toHaveAttribute("data-ground-mm", "0.0000");

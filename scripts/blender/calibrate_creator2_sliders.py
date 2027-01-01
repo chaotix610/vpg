@@ -18,7 +18,7 @@ HOLDOUT = {"2010_Shawn", "2010_KellyKelly"}
 PARTS = ("body", "head")
 REPORT = Path(__file__).with_name("slider_calibration.json")
 MANIFEST = UNIFIED / "manifest.json"
-OUTPUT = {k: f"morphs/sliders/{k}_calibrated.json" for k in PARTS}
+OUTPUT = {k: f"morphs/sliders/{k}_refined.json" for k in PARTS}
 
 
 def morph(part, name):
@@ -58,6 +58,7 @@ class Skin:
             return np.array(data, dtype=float) * self.step
 
         self.authored = [read(False), read(True)]
+        self.local = np.zeros_like(self.authored)
         self.change = np.zeros_like(self.authored[0])
         self.override = np.repeat([k.startswith("chest") for k in self.keys], 2)
         self.bust = np.zeros_like(self.change[self.override])
@@ -75,7 +76,7 @@ class Skin:
         result = self.authored[female] + np.rint(self.change / self.step) * self.step
         if female:
             result[self.override] = self.authored[1][self.override] + np.rint(self.bust / self.step) * self.step
-        return result
+        return result + self.local[female]
 
     def smooth(self, fields, passes):
         d = fields[:, self.first].copy()
@@ -182,6 +183,118 @@ class Skin:
                 continue
             self.change[j] += q
 
+    def openings(self):
+        """The inner socket, visible eyelid (two rings out) and mouth boundary."""
+        edges = self.index[self.tris[:, [[0, 1], [1, 2], [2, 0]]]].reshape(-1, 2)
+        edge, count = np.unique(np.sort(edges, axis=1), axis=0, return_counts=True)
+        rim = self.first[np.unique(edge[count == 1])]
+        x, y, _ = self.base[rim].T
+        socket = rim[(x > 0) & (y > 1610)]
+        mouth = rim[(y > 1530) & (y < 1610)]
+
+        def adjacent(ids):
+            return np.unique(self.j[np.isin(self.i, ids)])
+        inner = self.index[socket]
+        middle = np.setdiff1d(adjacent(inner), inner)
+        visible = self.first[np.setdiff1d(adjacent(middle), np.r_[inner, middle])]
+        assert len(visible) == len(socket) == 32 and len(mouth) == 48
+        return socket, visible, mouth
+
+    def aperture(self):
+        """Contrast the central upper and lower eyelids independently of socket position."""
+        lid = self.openings()[1]
+        x, y, _ = self.base[lid].T
+        central = (x > 25) & (x < 42)
+        return lid[central & (y > 1637)], lid[central & (y < 1637)]
+
+    def regions(self):
+        x, y, z = self.base.T
+        x = abs(x)
+        if self.part == "head":
+            lid = self.openings()[1]
+            return {
+                "eyelids": np.r_[lid, self.first[self.mirror[self.index[lid]]]],
+                "jaw": (y > 1515) & (y < 1575) & (z > 5) & ((x > 28) | (y < 1558)),
+            }
+        return {
+            "shoulders": (x > 100) & (x < 290) & (y > 1270),
+            "chest": (x < 175) & (y >= 1180) & (y <= 1380),
+            "waist": (y >= 990) & (y < 1180),
+            "hips": (y >= 820) & (y < 990),
+            "legs": (y >= 105) & (y < 820),
+        }
+
+    def local_masks(self):
+        """Support for a second, anatomically local residual fit, in rest mm."""
+        x, y, z = self.base.T
+        x = abs(x)
+        def ramp(t):
+            u = np.clip(t, 0, 1)
+            return u*u*(3-2*u)
+        def bell(a, centre, sigma):
+            return np.exp(-.5 * ((a-centre)/sigma)**2)
+        if self.part == "head":
+            return {
+                "eye": bell(x, 33, 18)*bell(y, 1638, 11)*ramp((z-40)/22),
+                "jaw": ramp((y-1490)/38)*ramp((1600-y)/42)*ramp((z+32)/42),
+            }
+        torso = ramp((246-x)/100)
+        return {
+            "shoulders": ramp((y-1200)/155)*bell(x, 193, 94)*ramp((x-45)/75),
+            "chest": torso*bell(y, 1290, 96)*ramp((1450-y)/75),
+            "abdomen": torso*bell(y, 1140, 128),
+            "waist": torso*bell(y, 951, 119),
+            "legs": ramp((y-60)/110)*ramp((1050-y)/205),
+            "arms": ramp((y-1200)/110)*ramp((x-195)/129)*ramp((735-x)/100),
+        }
+
+    def refine_regions(self, weights, errors, female):
+        """Fit residuals only inside the selected controls' anatomical masks.
+
+        Shoulders carry the whole arm, but here only the deltoid transition
+        should learn a correction. The female torso and legs use independent
+        fields. Keep the original direction and travel outside each mask.
+        """
+        body = self.part == "body"
+        masks = self.local_masks()
+        for sex in ((0, 1) if body else (0,)):
+            rows = female == sex if body else np.ones(len(female), dtype=bool)
+            columns, support = [], []
+            for k, key in enumerate(self.keys):
+                for name, mask in masks.items():
+                    if not key.startswith(name) or (body and not sex and name not in ("shoulders", "chest", "arms")):
+                        continue
+                    if name in ("legs", "arms") and key.endswith("Height"):
+                        continue
+                    for j in (2*k, 2*k+1):
+                        columns.append(j)
+                        support.append(mask)
+            support = np.array(support)
+            w = weights[rows][:, columns]
+            cov = (support.T ** 2)[:, :, None] * w.T
+            gram = w @ cov + .42 * np.eye(len(w))
+            alpha = np.linalg.solve(gram, self.smooth(errors[rows], 2 if body else 1).transpose(1, 0, 2))
+            delta = self.smooth((cov @ alpha).transpose(1, 0, 2), 4 if body else 2)
+            fields = self.endpoints(sex)
+            for i, j in enumerate(columns):
+                prev = self.local[sex][j]
+                seed = fields[j] - prev
+                proposal = prev + .78 * delta[i]
+                limit = support[i] * (14 if body else 2.8)
+                proposal *= np.minimum(1, limit / np.maximum(1.e-9, np.linalg.norm(proposal, axis=1)))[:, None]
+                proposal = self.smooth(proposal[None], 2)[0]
+                proposal[self.ring] = 0
+                if body:
+                    proposal[self.base[:, 1] < 2] = 0
+                for _ in range(10):
+                    q = np.rint(proposal / self.step) * self.step
+                    if self.safe(self.base + sex*self.female, seed + q) and (body or self.safe(self.base + self.female, seed + q)):
+                        prev[:] = q
+                        if not body:
+                            self.local[1][j] = q
+                        break
+                    proposal = (prev + proposal)*.5
+
     def safe(self, rest, delta):
         a, b = normals(rest, self.tris), normals(rest + delta, self.tris)
         return np.all((a * b).sum(1) > 0) and np.all((normals(self.base, self.tris) * b).sum(1) > 0)
@@ -192,6 +305,7 @@ class Model:
     def __init__(self, manifest):
         b, h = self.body, self.head = [Skin(k, manifest) for k in PARTS]
         self.calibrated = False
+        self.refined = False
         self.keys = b.keys + h.keys
         # Change neck reach relative to the collar (same mm on both bases).
         # These are travel bounds. Each subject solves for its own signed
@@ -301,11 +415,27 @@ class Problem:
         self.w[self.cut + np.argmax(h.base[:, 1])] = 700
         self.w[np.argmax(b.base[:, 0])] = 400
         self.w[np.argmin(b.base[:, 0])] = 400
+        if model.refined:
+            zones = h.regions()
+            self.w[self.cut:][zones["eyelids"]] *= 5
+            self.w[self.cut:][zones["jaw"]] *= 2.25
+            for key, mask in b.regions().items():
+                self.w[:self.cut][mask] *= 2.0 if key == "shoulders" else (1.4 if female else 1.)
+            upper, lower = h.aperture()
+            upper, lower = upper + self.cut, lower + self.cut
         self.w /= self.w.sum()
         centered = self.matrix.copy()
         centered[:, :, 2] -= (self.matrix[:, :, 2] @ self.w)[:, None]
         self.at = (centered * self.w[None, :, None]).reshape(len(centered), -1)
         self.gram = self.at @ centered.reshape(len(centered), -1).T
+        if model.refined:
+            # Translation cancels between the two rims. Weight opening and
+            # hood depth explicitly, so a good socket fit cannot mask a squint.
+            diff = self.matrix[:, upper, 1:].mean(1) - self.matrix[:, lower, 1:].mean(1)
+            penalty = diff * [.18, .035]
+            self.gram += penalty @ diff.T
+            for ids, sign in ((upper, 1), (lower, -1)):
+                self.at.reshape(self.matrix.shape)[:, ids, 1:] += (sign / len(ids))*penalty[:, None, :]
         self.gram += np.diag([.48] * self.n + [.12] * len(dh))
 
     def solve(self, target):
@@ -356,20 +486,7 @@ def metres(delta):
 def calibrate_followers(model, skin, meta, fields):
     """Make joints and face parts follow their local change of shape."""
     if skin.part == "head":
-        edges = skin.index[skin.tris[:, [[0, 1], [1, 2], [2, 0]]]].reshape(-1, 2)
-        edge, count = np.unique(np.sort(edges, axis=1), axis=0, return_counts=True)
-        rim = skin.first[np.unique(edge[count == 1])]
-        x, y, _ = skin.base[rim].T
-        socket = rim[(x > 0) & (y > 1610)]
-        mouth = rim[(y > 1530) & (y < 1610)]
-        assert len(socket) == 32 and len(mouth) == 48
-        # The visible rim lies two edge rings beyond the inner socket.
-        def adjacent(ids):
-            return np.unique(skin.j[np.isin(skin.i, ids)])
-        inner = skin.index[socket]
-        middle = np.setdiff1d(adjacent(inner), inner)
-        visible = skin.first[np.setdiff1d(adjacent(middle), np.r_[inner, middle])]
-        assert len(visible) == 32
+        socket, visible, mouth = skin.openings()
         socket_points = skin.base[socket]
         for i, entry in enumerate(meta["sliders"].values()):
             for side, j in (("Pos", i*2), ("Neg", i*2+1)):
@@ -432,6 +549,10 @@ def encode(model, skin):
         if skin.part == "head" and field[:, skin.ring].any():
             raise ValueError("Head field moved a collar vertex")
     for i, ch in enumerate(meta["sliders"].values()):
+        if "femalePosOffset" not in ch and not np.array_equal(fields[0][2*i:2*i+2], fields[1][2*i:2*i+2]):
+            ch["femalePosOffset"] = 0
+            for side in ("Pos", "Neg"):
+                ch["femaleBone"+side] = copy.deepcopy(ch.get("bone"+side, {}))
         for f, prefix in enumerate(("", "female")):
             if f and "femalePosOffset" not in ch:
                 continue
@@ -453,7 +574,11 @@ def measure(model, solution):
     cut = len(model.body.base)
     b, h = error[:cut], error[cut:]
     front = (model.head.base[:, 2] > 35) & (model.head.base[:, 1] > 1520)
+    upper, lower = model.head.aperture()
     return {
+        "openingError": round(float(abs(h[upper, 1].mean() - h[lower, 1].mean())), 4),
+        "regions": {name: metrics(err[mask]) for skin, err in ((model.body, b), (model.head, h))
+                    for name, mask in skin.regions().items()},
         "alignZ": round(float(shift), 5),
         "head": metrics(h), "face": metrics(h[front]), "body": metrics(b),
         "crownError": round(float(posed[cut:, 1].max() - (posed[cut:, 1] + h[:, 1]).max()), 4),
@@ -502,15 +627,26 @@ def run(check):
 
     model.body.blend_masks()
     model.head.blend_masks()
+    previous = evaluate(model, rows)
+    model.refined = True
+    for step in range(4):
+        print(f"Local refinement {step+1}/4", flush=True)
+        fitted = evaluate(model, training)
+        weights = np.array([result[0] for result in fitted.values()])
+        errors = np.array([result[1] for result in fitted.values()])
+        model.body.refine_regions(weights[:, :n], errors[:, :cut], female)
+        model.head.refine_regions(weights[:, n:], errors[:, cut:], female)
     solutions = evaluate(model, rows)
-    manifest["calibratedSliders"] = OUTPUT
+    manifest["refinedSliders"] = OUTPUT
     report = {"units": "mm", "holdout": sorted(HOLDOUT), "characters": {}}
     for row in rows:
         key = row["id"]
         split = "holdout" if key in HOLDOUT else "training"
-        row["reconstruction"] = {"split": split, "sliders": sliders(model, solutions[key])}
+        row["reconstruction"] = {"profile": "refined", "split": split, "sliders": sliders(model, solutions[key])}
         before, after = measure(model, baseline[key]), measure(model, solutions[key])
         report["characters"][key] = {"split": split, "baseline": before, "calibrated": after,
+                                     "previous": measure(model, previous[key]),
+                                     "previousSliders": sliders(model, previous[key]),
                                      "baselineSliders": sliders(model, baseline[key])}
         print(key, split, *(f"{part} {before[part]['mean']} -> {after[part]['mean']}" for part in PARTS))
     assets = {MANIFEST: (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode(),

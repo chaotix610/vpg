@@ -1,16 +1,16 @@
-<!-- The menu rail of Face Sculpt: regions, sides, sliders and the edits as a whole. -->
+<!-- The menu rail of Face and Body Sculpt: regions, sides, sliders and the edits as a whole. -->
 <template>
-  <section class="sculpt-panel" aria-label="Face Sculpt">
+  <section class="sculpt-panel" :aria-label="`${sculpt.title} Sculpt`">
     <div ref="scroller" class="sculpt-panel__scroll">
       <div
         class="sculpt-regions"
         role="group"
-        aria-label="Face region"
+        :aria-label="`${sculpt.title} region`"
         :class="{ 'sculpt-regions--active': at('region') }"
         :data-row-active="at('region')"
       >
         <button
-          v-for="r in SCULPT_REGIONS"
+          v-for="r in sculpt.regions"
           :key="r.id"
           type="button"
           class="sculpt-btn"
@@ -19,6 +19,26 @@
           @click="choose('region', () => sculpt.setRegion(r.id))"
         >
           {{ r.label }}
+        </button>
+      </div>
+
+      <div
+        v-if="sculpt.region.id === 'eyes'"
+        class="sculpt-pair sculpt-pair--eye"
+        role="group"
+        aria-label="Eye pin controls"
+        :class="{ 'sculpt-regions--active': at('opening') }"
+        :data-row-active="at('opening')"
+      >
+        <button
+          v-for="opening in [false, true]"
+          :key="String(opening)"
+          type="button"
+          class="sculpt-btn"
+          :aria-pressed="sculpt.opening === opening"
+          @click="choose('opening', () => { if (sculpt.opening !== opening) sculpt.toggleOpening(); })"
+        >
+          {{ opening ? "LID OPENING" : "EYE POSITION" }}
         </button>
       </div>
 
@@ -35,7 +55,7 @@
         >
           MIRROR {{ sculpt.mirror ? "ON" : "OFF" }}
         </button>
-        <span v-else class="sculpt-note">CENTERED: BOTH SIDES MOVE</span>
+        <span v-else class="sculpt-note">BOTH SIDES MOVE TOGETHER</span>
         <div
           v-if="sculpt.oneSide"
           class="sculpt-pair"
@@ -62,7 +82,7 @@
         v-for="s in sculpt.sliders"
         :key="s.key"
         :slider-key="s.key"
-        :label="`${sculpt.region.label} ${s.label}`"
+        :label="s.key === 'height' ? 'OVERALL HEIGHT' : `${sculpt.region.label} ${s.label}${sculpt.oneSide && !sculpt.paired(s.key) ? ' (BOTH)' : ''}`"
         :value="sculpt.value(s.key)"
         :active="at(s.key)"
         :data-row-active="at(s.key)"
@@ -73,7 +93,7 @@
         @reset="sculpt.zero(s.key)"
       />
       <button
-        v-if="sculpt.region.more.length"
+        v-if="sculpt.extraCount"
         type="button"
         class="sculpt-btn"
         :class="{ 'sculpt-btn--active': at('more') }"
@@ -82,12 +102,12 @@
         data-sculpt="more"
         @click="choose('more', () => (sculpt.more = !sculpt.more))"
       >
-        {{ sculpt.more ? "FEWER SLIDERS" : `${sculpt.region.more.length} MORE SLIDERS` }}
+        {{ sculpt.more ? "FEWER SLIDERS" : `${sculpt.extraCount} MORE SLIDERS` }}
       </button>
     </div>
 
-    <div v-if="sculpt.confirming" class="sculpt-foot" role="alertdialog" aria-label="Unsaved face changes">
-      <p class="sculpt-ask">KEEP THE CHANGES TO THIS FACE?</p>
+    <div v-if="sculpt.confirming" class="sculpt-foot" role="alertdialog" :aria-label="`Unsaved ${sculpt.mode} changes`">
+      <p class="sculpt-ask">KEEP THE CHANGES TO THIS {{ sculpt.title.toUpperCase() }}?</p>
       <div class="sculpt-foot__row">
         <ConfigMenuBar variant="category" :active="at('apply')" data-sculpt="apply" @click="sculpt.apply()">APPLY</ConfigMenuBar>
         <ConfigMenuBar variant="category" danger :active="at('cancel')" data-sculpt="cancel" @click="sculpt.cancel()">DISCARD</ConfigMenuBar>
@@ -125,12 +145,12 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
-import { SCULPT_REGIONS, type SculptSide } from "@/content/creator2Sculpt";
+import type { SculptSide } from "@/content/creator2Sculpt";
 import Creator2SliderRow from "@/ui/Creator2SliderRow.vue";
-import type { FaceSculpt } from "@/ui/useFaceSculpt";
+import type { Creator2Sculpt } from "@/ui/useCreator2Sculpt";
 import { ConfigMenuBar } from "@/ui/configuration-menus";
 
-const props = defineProps<{ sculpt: FaceSculpt; backFocused: boolean; ignoreHover: boolean }>();
+const props = defineProps<{ sculpt: Creator2Sculpt; backFocused: boolean; ignoreHover: boolean }>();
 const emit = defineEmits<{ focusRow: [] }>();
 
 const SIDES: ReadonlyArray<{ id: SculptSide; label: string }> = [
@@ -144,10 +164,10 @@ const at = (row: string) => !props.backFocused && props.sculpt.cursor === row;
 const tools = computed(() => {
   const s = props.sculpt;
   return [
-    { id: "original", label: s.original ? "SHOW EDITS" : "ORIGINAL", pressed: s.original, disabled: false, title: "Compare with the face as it was", act: s.toggleOriginal },
+    { id: "original", label: s.original ? "SHOW EDITS" : "ORIGINAL", pressed: s.original, disabled: false, title: "Compare with the original shape", act: s.toggleOriginal },
     { id: "undo", label: "UNDO", pressed: undefined, disabled: !s.canUndo, title: "Undo the last change (Ctrl+Z)", act: s.undo },
     { id: "reset", label: "RESET", pressed: undefined, disabled: !s.dirty, title: `Put back the ${s.region.label.toLowerCase()}`, act: () => s.reset(false) },
-    { id: "resetAll", label: "RESET ALL", pressed: undefined, disabled: !s.dirty, title: "Put back the whole face", act: () => s.reset(true) },
+    { id: "resetAll", label: "RESET ALL", pressed: undefined, disabled: !s.dirty, title: `Put back the whole ${s.mode}`, act: () => s.reset(true) },
   ];
 });
 
@@ -211,6 +231,10 @@ watch(
   display: flex;
   flex: 1;
   gap: 3px;
+}
+
+.sculpt-pair--eye {
+  flex: none;
 }
 
 .sculpt-pair .sculpt-btn {
