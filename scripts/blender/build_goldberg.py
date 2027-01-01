@@ -1,4 +1,4 @@
-"""Build an editable Creator 2 wrestler from the unrigged, textured goldberg.glb.
+"""Build an editable Creator 2 wrestler from the original unrigged Goldberg GLB.
 
   /opt/blender/blender -b --factory-startup --python-exit-code 1 -P scripts/blender/build_goldberg.py
 
@@ -24,7 +24,7 @@ from fit_exact_head_morph import REPO, UNIFIED, smoothstep
 import build_highpoly_accessories as gear
 from build_highpoly_accessories import FITS
 
-SOURCE = REPO / "public/assets/characters/models/goldberg.glb"
+SOURCE = REPO / "scripts/blender/references/goldberg_unrigged.glb"
 SCALE = 1.93 / 2.5
 
 

@@ -345,7 +345,7 @@ Only Kelly’s reconstruction opts in. The other nine fits and existing saves re
 
 Open `?preset=goldberg&view=texlit` or choose Goldberg in Select Wrestler. The preset uses the 71-bone male rig, paired head and body morphs, a bald face, removable goatee, independent body skin and left arm ink, black trunks, gloves, elbow pads, knee pads and boots. Body Skin is selectable under Appearance → Body. The preset has no SvR pieces or year and stays out of legacy pickers. Its id is valid on an imported or saved unified wrestler only when both sources match an installed preset.
 
-Rebuild from the unrigged `public/assets/characters/models/goldberg.glb` with the following command. Append `-- --textures-only` to project the image layers again without changing geometry.
+The builder uses the original `scripts/blender/references/goldberg_unrigged.glb` for its numbered meshes and UVs. The rigged model in `public/assets/characters/models/goldberg.glb` has different transforms and mesh names. Rebuild the preset with the following command. Append `-- --textures-only` to project the image layers again without changing geometry.
 
 ```sh
 /opt/blender/blender -b --factory-startup --python-exit-code 1 -P scripts/blender/build_goldberg.py

@@ -1,6 +1,6 @@
 {
   "character": "goldberg",
-  "targetGlb": "public/assets/characters/models/goldberg.glb",
+  "targetGlb": "scripts/blender/references/goldberg_unrigged.glb",
   "scale": 0.772,
   "alignmentShiftMeters": [
     0,
