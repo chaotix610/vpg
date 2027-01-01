@@ -1,6 +1,6 @@
 # HD Character Creator 2 — Unified Base Mesh, Pure-Slider Metrics & Modular Parts Plan
 
-> **Status** — Phase 2.5, Step 2 Part A is complete for Undertaker and Jeff Hardy. Step 2 Part B adds the other eight reference characters. The 47 head and 28 body controls will be calibrated after those fits are available.
+> **Status** — The editor includes Face Sculpt and a ten-character calibration roster. Undertaker and Jeff Hardy have high-poly reference fits. The remaining eight use provisional fits to lower-resolution 2010 roster geometry. Reference review and slider calibration are still open.
 >
 > **Unified Base Mesh:** Quaternius-derived watertight anatomy (`base_body.glb` 9,682 tris + `base_head.glb` 3,843 post-export skin verts / 3,656 welded, 7,174 total skin tris / 5,600 Island 0 face tris + separate 3D `UnifiedEyes` 420 verts & `UnifiedTeeth` 104 verts, open loops `[30, 32, 32, 48]`, `0` inverted normals; 71-bone Male / 73-bone Female VPG Rig 2.0, 5 individually skinned fingers/hand, `0.0000 mm` welded neck collar)
 
@@ -135,7 +135,7 @@ Visual Clay/Wireframe inspection against `Undertaker-highpoly.glb` revealed a co
 
 ---
 
-### Phase 2.5 — High-Density Topology Upgrade & 10-Character Slider Calibration (**Step 2 Part B next**)
+### Phase 2.5 — High-Density Topology Upgrade & 10-Character Slider Calibration (**10 editable calibration fits, 8 provisional**)
 
 Before scaling out to the full roster, upgrade base topology where needed and calibrate the facial and body sliders against **10 exact 1:1 Clay/Wireframe ground-truth character fits**.
 
@@ -147,7 +147,7 @@ Upgraded via idempotent headless Blender script `scripts/blender/upgrade_base_he
 4. **Neck handling — Option A (Locked):** Runtime neck column and `31` `neckCollar.headVertexIndices` (`0.000000 mm` Male and JSON-rounded Female collar gap) remain intact. Detach neck *strictly inside Blender* during Shrinkwrap/sculpting in Step 2, then re-weld to the collar ring on export.
 5. **Morph & slider transfer verified:** Transferred `morphs/head/female_base.json` (`3,843` verts, `0` flipped tris), `morphs/head/undertaker_exact.json` (`4,367` verts, `0` flipped tris), and rebuilt all `47` head/face sliders (`morphs/sliders/head_sliders.json/.bin`, `0` flipped tris with smooth midline fades on `w_eye`, `w_chk`, `w_gonial`, `w_upper_jaw`). Visually verified clean in Clay Lit, Wireframe, and Lit views (`male`, `female`, `2010_Taker`, `2010_Jeff`).
 
-#### Step 2 — 10-Character Exact Head/Face Fits & Proportion Locking *(Part A done — Part B next: 3 + 7 Tiered Workflow)*
+#### Step 2 — 10-Character Exact Head/Face Fits & Proportion Locking *(Part A complete, Part B provisional)*
 Build exact 1:1 Clay & Wireframe ground-truth head fits (plus head-to-body proportion locks) across **10 geometrically diverse characters (7 Male + 3 Female)** using `scripts/blender/sculpt_exact_body_and_head_blender.py`, exporting each character's exact vertex-delta dataset from the upgraded `base_head.glb`:
 - **First 3 Anchors (high-touch — harden the Blender pipeline across extremes):**
   1. **Undertaker** (`Undertaker-highpoly.glb` — in repo): Exact Clay & Wireframe face/head match + lock head-to-body proportions against `Undertaker-highpoly.glb`.
@@ -198,9 +198,44 @@ blender_script build_highpoly_accessories
 
 For a quick head iteration, rerun the joint solve, the three projection and face commands, the hair rebuild and the accessories. The orthographic projection uses front and ±55° views of the source, together with floating-point position and normal maps of the evaluated head. Hair and accessories are inverse-warped into neutral mesh space so they can follow the selected morph at runtime.
 
-**Verification.** The final unit and browser suites passed with 592 Vitest tests and 31 Playwright tests, with four and one skipped respectively. Data validation, typechecking and a Vite bundle check with `copyPublicDir: false` passed. The browser suite used three workers and zero retries. The separate Animation Viewer Back to Menu test can log a Babylon.js `bindSamplers` rejection during teardown despite passing. Both Creator 2 presets were also checked in 24 editor captures covering ring, entrance, face, clay and rotated views, with no console or page errors.
+**Part A verification.** The unit and browser suites passed with 592 Vitest tests and 31 Playwright tests, with four and one skipped respectively. Data validation, typechecking and a Vite bundle check with `copyPublicDir: false` passed. The browser suite used three workers and zero retries. The separate Animation Viewer Back to Menu test can log a Babylon.js `bindSamplers` rejection during teardown despite passing. Both Creator 2 presets were also checked in 24 editor captures covering ring, entrance, face, clay and rotated views, with no console or page errors.
 
-**Part B.** Select a contrasting third anchor and seven further high-poly references. Recheck the other pilots' proportions before using them for calibration. The fitted morphs remain temporary targets until the training and holdout checks in Steps 3 and 4 succeed.
+##### Part B — Reviewing the calibration roster
+
+Open **Select Wrestler → Calibration**. This list shows all ten shapes in the same base attire, without a fitted hairstyle or identity-specific face texture. Choose a row, then Appearance → Face → Face Sculpt to edit it. **All Wrestlers** returns to the ordinary catalog. A calibration fit never replaces the dressed Eve or Hornswoggle pilot. The other six additions also retain their original SvR entries.
+
+Use `?calibration=2010_HHH&view=claylit&cam=face` to inspect a fit by ID. Compare it with `?roster=2010_HHH&legacy=1&view=claylit&cam=face`. The URL also accepts a name such as `?calibration=big_show`. A neutral fit starts with paired morphs at full strength and all 75 sliders at zero. `manifest.calibrationRoster` records the ID, label, sex, morph and source type. Older manifests omit this optional list.
+
+The first two entries retain the high-poly references and measurements above. The following eight use the paired GLBs already encoded in `creator2/r/2010_*_{B,H}.js`. The fitted topology has more detail than the sources, especially around eyes and lips. These provisional targets are useful for checking proportions, editing and range coverage. Keep them distinct from independently authored high-poly ground truth when assessing accuracy.
+
+| Target | ID | Source face triangles | Fitted crown (mm) | Mean face distance (mm) | Mean body distance (mm) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Hornswoggle | `2010_Hornswoggle` | 342 | 1262.5 | 1.920 | 10.826 |
+| Big Show | `2010_Bigshow` | 312 | 1843.8 | 2.173 | 8.747 |
+| Triple H | `2010_HHH` | 294 | 1861.2 | 2.355 | 5.529 |
+| Shawn Michaels | `2010_Shawn` | 321 | 1875.5 | 1.918 | 7.385 |
+| Shelton Benjamin | `2010_Benjamin` | 302 | 1883.3 | 2.187 | 6.043 |
+| Eve | `2010_Eve` | 250 | 1841.3 | 1.606 | 5.908 |
+| Stephanie McMahon | `2010_Stephanie` | 239 | 1829.4 | 1.491 | 6.370 |
+| Kelly Kelly | `2010_KellyKelly` | 258 | 1844.8 | 1.183 | 5.462 |
+
+Rebuild all eight pairs and their measurement reports from the repository root with
+
+```bash
+OPENBLAS_NUM_THREADS=1 /opt/blender/blender -b --factory-startup --python-exit-code 1 --python scripts/blender/fit_calibration_roster.py
+```
+
+The script reads the original source units, rest pivots, body sections and facial landmarks. It fits one welded base across both parts, smooths the displacement field, seats the eyeballs inside the lids and checks triangle orientation, collar and floor after Float32 conversion. Each body includes joint deltas. Female fits also move the two breast pivots. The inputs are independent of the slider basis that Steps 3 and 4 will evaluate.
+
+The means above are one-way closest-surface distances for 1,158 frontal and 2,147 body samples per fit. The face mask excludes the eye and lip openings. The body mask excludes hands and feet but can still see clothing or holes. Worst body distances reach about 69 mm. Hornswoggle's jacket and trousers obscure much of the torso and legs. Stephanie's eye height is estimated from the nose because the face lacks paired socket openings. The crown is completed above cut scalp surfaces. Height and span are those of the grounded source models in the project's units, independent of real-world billed heights. See `scripts/blender/exact_head_fits/*_calibration_analysis.json` for sample counts, percentiles, maxima and proportions. Replace provisional references with higher-detail sources as available before claiming the Phase 2.5 accuracy target.
+
+##### Face Sculpt
+
+**Appearance → Head or Face → Face Sculpt** opens a still view of the assembled unified mesh. Select Skull, Forehead, Eyes, Cheeks, Nose, Mouth, Jaw, Ears or Neck. Drag a pin in Front or ¾ view, drag horizontally in Profile for depth, or scroll on a pin for depth. Shift slows a drag. The region sliders and extra controls expose the same underlying values. Hide pins and hair for inspection. Original temporarily shows the starting face. Undo reverses one gesture, Reset restores the region, Reset All restores the starting sculpt, and Cancel discards this session. Apply keeps the shape for the normal save workflow.
+
+The existing slider value is the midpoint of the left and right settings. For eyes, cheeks, mouth, jaw and ears, `unified.asymmetry` stores only nonzero half-differences. Mirror starts on and moves both sides together. Turning it back on preserves existing differences. The middle of the face blends across a 30 mm strip. Both eyes follow their own side. Loading an older save yields an empty map. The tool uses the same 75 base controls and preserves the fitted identity morphs. Photo capture and additional skin layers are outside this prototype.
+
+**Calibration and sculpt verification.** Blender reproduced all 20 morph files and ten fit reports. None of the ten neutral fits had inverted triangles. All 30 full-body, face and wireframe captures reported a 0.0000 mm collar gap and ground offset with no console or page errors. The full run passed 618 Vitest tests (4 skipped) and 41 Playwright tests (1 skipped, 3 workers, no retries). Data validation, typechecking and a Vite bundle check with `copyPublicDir: false` passed. The separate Animation Viewer teardown warning described above still appeared.
 
 #### Step 3 — Facial & Head Slider Calibration (`47` Sliders: `7` Head + `40` Face)
 1. Author/refine clean, symmetric, anatomically isolated semantic slider basis vectors on the upgraded `base_head.glb` topology.

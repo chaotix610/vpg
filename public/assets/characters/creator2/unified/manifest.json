@@ -115,6 +115,54 @@
       "id": "jeff_hardy_exact",
       "label": "Jeff Hardy (Exact High-Poly Fit)",
       "file": "morphs/body/jeff_hardy_exact.json"
+    },
+    {
+      "id": "hornswoggle_calibration",
+      "label": "Hornswoggle (Calibration)",
+      "file": "morphs/body/hornswoggle_calibration.json",
+      "female": false
+    },
+    {
+      "id": "big_show_calibration",
+      "label": "Big Show (Calibration)",
+      "file": "morphs/body/big_show_calibration.json",
+      "female": false
+    },
+    {
+      "id": "triple_h_calibration",
+      "label": "Triple H (Calibration)",
+      "file": "morphs/body/triple_h_calibration.json",
+      "female": false
+    },
+    {
+      "id": "shawn_michaels_calibration",
+      "label": "Shawn Michaels (Calibration)",
+      "file": "morphs/body/shawn_michaels_calibration.json",
+      "female": false
+    },
+    {
+      "id": "shelton_benjamin_calibration",
+      "label": "Shelton Benjamin (Calibration)",
+      "file": "morphs/body/shelton_benjamin_calibration.json",
+      "female": false
+    },
+    {
+      "id": "eve_calibration",
+      "label": "Eve (Calibration)",
+      "file": "morphs/body/eve_calibration.json",
+      "female": true
+    },
+    {
+      "id": "stephanie_mcmahon_calibration",
+      "label": "Stephanie McMahon (Calibration)",
+      "file": "morphs/body/stephanie_mcmahon_calibration.json",
+      "female": true
+    },
+    {
+      "id": "kelly_kelly_calibration",
+      "label": "Kelly Kelly (Calibration)",
+      "file": "morphs/body/kelly_kelly_calibration.json",
+      "female": true
     }
   ],
   "headMorphs": [
@@ -133,6 +181,54 @@
       "id": "jeff_hardy_exact",
       "label": "Jeff Hardy (Exact High-Poly Fit)",
       "file": "morphs/head/jeff_hardy_exact.json"
+    },
+    {
+      "id": "hornswoggle_calibration",
+      "label": "Hornswoggle (Calibration)",
+      "file": "morphs/head/hornswoggle_calibration.json",
+      "female": false
+    },
+    {
+      "id": "big_show_calibration",
+      "label": "Big Show (Calibration)",
+      "file": "morphs/head/big_show_calibration.json",
+      "female": false
+    },
+    {
+      "id": "triple_h_calibration",
+      "label": "Triple H (Calibration)",
+      "file": "morphs/head/triple_h_calibration.json",
+      "female": false
+    },
+    {
+      "id": "shawn_michaels_calibration",
+      "label": "Shawn Michaels (Calibration)",
+      "file": "morphs/head/shawn_michaels_calibration.json",
+      "female": false
+    },
+    {
+      "id": "shelton_benjamin_calibration",
+      "label": "Shelton Benjamin (Calibration)",
+      "file": "morphs/head/shelton_benjamin_calibration.json",
+      "female": false
+    },
+    {
+      "id": "eve_calibration",
+      "label": "Eve (Calibration)",
+      "file": "morphs/head/eve_calibration.json",
+      "female": true
+    },
+    {
+      "id": "stephanie_mcmahon_calibration",
+      "label": "Stephanie McMahon (Calibration)",
+      "file": "morphs/head/stephanie_mcmahon_calibration.json",
+      "female": true
+    },
+    {
+      "id": "kelly_kelly_calibration",
+      "label": "Kelly Kelly (Calibration)",
+      "file": "morphs/head/kelly_kelly_calibration.json",
+      "female": true
     }
   ],
   "hairMeshes": [
@@ -647,6 +743,78 @@
       "id": "2010_Eve",
       "label": "Eve",
       "file": "roster_presets/eve.json"
+    }
+  ],
+  "calibrationRoster": [
+    {
+      "id": "2010_Taker",
+      "label": "Undertaker",
+      "morph": "undertaker_exact",
+      "sex": "male",
+      "source": "high-poly"
+    },
+    {
+      "id": "2010_Jeff",
+      "label": "Jeff Hardy",
+      "morph": "jeff_hardy_exact",
+      "sex": "male",
+      "source": "high-poly"
+    },
+    {
+      "id": "2010_Hornswoggle",
+      "label": "Hornswoggle",
+      "morph": "hornswoggle_calibration",
+      "sex": "male",
+      "source": "roster"
+    },
+    {
+      "id": "2010_Bigshow",
+      "label": "Big Show",
+      "morph": "big_show_calibration",
+      "sex": "male",
+      "source": "roster"
+    },
+    {
+      "id": "2010_HHH",
+      "label": "Triple H",
+      "morph": "triple_h_calibration",
+      "sex": "male",
+      "source": "roster"
+    },
+    {
+      "id": "2010_Shawn",
+      "label": "Shawn Michaels",
+      "morph": "shawn_michaels_calibration",
+      "sex": "male",
+      "source": "roster"
+    },
+    {
+      "id": "2010_Benjamin",
+      "label": "Shelton Benjamin",
+      "morph": "shelton_benjamin_calibration",
+      "sex": "male",
+      "source": "roster"
+    },
+    {
+      "id": "2010_Eve",
+      "label": "Eve",
+      "morph": "eve_calibration",
+      "sex": "female",
+      "source": "roster"
+    },
+    {
+      "id": "2010_Stephanie",
+      "label": "Stephanie McMahon",
+      "morph": "stephanie_mcmahon_calibration",
+      "sex": "female",
+      "source": "roster"
+    },
+    {
+      "id": "2010_KellyKelly",
+      "label": "Kelly Kelly",
+      "morph": "kelly_kelly_calibration",
+      "sex": "female",
+      "source": "roster"
     }
   ]
 }

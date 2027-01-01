@@ -44,10 +44,29 @@
           :data-entrance="state.unified ? state.unified.previewEntrance : undefined"
           aria-label="3D Wrestler preview. Drag to orbit, scroll to zoom."
         />
+        <Creator2SculptPins v-if="screen === 'sculpt'" :sculpt="sculpt" :canvas="stageCanvas" />
 
         <template #hud-controls>
           <div class="c2-stage-controls" @mousedown.prevent>
-            <div class="c2-btn-group" role="group" aria-label="Camera">
+            <template v-if="screen === 'sculpt'">
+              <div class="c2-btn-group" role="group" aria-label="Camera">
+                <button
+                  v-for="v in SCULPT_VIEWS"
+                  :key="v.id"
+                  type="button"
+                  class="c2-hud-btn"
+                  :aria-pressed="sculpt.view === v.id"
+                  @click="sculpt.setView(v.id)"
+                >
+                  {{ v.label }}
+                </button>
+              </div>
+              <div class="c2-btn-group" role="group" aria-label="Show">
+                <button type="button" class="c2-hud-btn" :aria-pressed="sculpt.pinsShown" @click="sculpt.togglePins()">PINS</button>
+                <button type="button" class="c2-hud-btn" :aria-pressed="!sculpt.hairHidden" @click="sculpt.toggleHair()">HAIR</button>
+              </div>
+            </template>
+            <div v-else class="c2-btn-group" role="group" aria-label="Camera">
               <button
                 type="button"
                 class="c2-hud-btn"
@@ -66,7 +85,7 @@
               </button>
             </div>
 
-            <div v-if="state.unified" class="c2-btn-group" role="group" aria-label="Attire preview">
+            <div v-if="state.unified && screen !== 'sculpt'" class="c2-btn-group" role="group" aria-label="Attire preview">
               <button
                 type="button"
                 class="c2-hud-btn"
@@ -97,14 +116,35 @@
                 {{ v.label }}
               </button>
             </div>
+
+            <button
+              v-if="canSculpt"
+              type="button"
+              class="c2-hud-btn c2-hud-btn--sculpt"
+              data-open-sculpt
+              @click="openSculpt"
+            >
+              FACE SCULPT
+            </button>
           </div>
         </template>
 
         <template #hud-bottom>
-          <span v-if="stats" class="booth-pill">VPG RIG 2.0 &middot; {{ stats.bones }} BONES</span>
-          <span class="booth-pill booth-pill--name">{{ state.name || "WRESTLER" }}</span>
-          <span class="booth-pill booth-pill--dim">{{ billingText }}</span>
-          <span v-if="stats" class="booth-pill booth-pill--dim">{{ stats.meshes }}M &middot; {{ stats.triangles }}T</span>
+          <template v-if="screen === 'sculpt'">
+            <span class="booth-pill booth-pill--name">{{ sculpt.original ? "ORIGINAL" : sculpt.region.label }}</span>
+            <template v-if="!sculpt.original">
+              <span class="booth-pill">DRAG &harr; {{ sculpt.drag.across.label }}</span>
+              <span class="booth-pill">DRAG &varr; {{ sculpt.drag.up.label }}</span>
+              <span class="booth-pill">WHEEL ON PIN: {{ sculpt.region.drag.depth.label }}</span>
+              <span class="booth-pill booth-pill--dim">SHIFT: FINE</span>
+            </template>
+          </template>
+          <template v-else>
+            <span v-if="stats" class="booth-pill">VPG RIG 2.0 &middot; {{ stats.bones }} BONES</span>
+            <span class="booth-pill booth-pill--name">{{ state.name || "WRESTLER" }}</span>
+            <span class="booth-pill booth-pill--dim">{{ billingText }}</span>
+            <span v-if="stats" class="booth-pill booth-pill--dim">{{ stats.meshes }}M &middot; {{ stats.triangles }}T</span>
+          </template>
         </template>
       </ConfigPreviewBooth>
 
@@ -136,7 +176,7 @@
               @blur="typing = false"
             />
           </label>
-          <span class="roster-count">{{ deduplicatedRoster.length }} WRESTLERS</span>
+          <span class="roster-count">{{ calibrating ? calibrationEntries.length + ' FITS' : deduplicatedRoster.length + ' WRESTLERS' }}</span>
         </div>
 
         <div ref="rosterListEl" class="menu-stack menu-stack--scroll" role="listbox" aria-label="Wrestlers">
@@ -149,6 +189,7 @@
             :accent-left="item.kind === 'create'"
             :aria-selected="!rosterFocusBack && rosterCursor === idx"
             :data-wrestler-id="item.wrestlerId"
+            :data-calibration-id="item.fit?.id"
             @mouseenter="hoverRoster(idx)"
             @click="activateRoster(idx)"
           >
@@ -395,6 +436,16 @@
           </div>
         </div>
       </section>
+
+      <!-- ========================================================= SCREEN 2C: FACE SCULPT -->
+      <Creator2SculptPanel
+        v-else-if="screen === 'sculpt'"
+        class="layer-left-rail"
+        :sculpt="sculpt"
+        :back-focused="sculptFocusBack"
+        :ignore-hover="ignoreHover"
+        @focus-row="sculptFocusBack = false"
+      />
 
       <!-- ========================================================= SCREEN 3: PROFILE & EXPORT -->
       <section v-else-if="screen === 'profile'" class="layer-left-rail" aria-label="Wrestler profile and export">
@@ -663,6 +714,7 @@ import {
   parseUnifiedQuery,
   switchUnifiedSex,
   unifiedStateFromPreset,
+  type CalibrationEntry,
   type UnifiedManifest,
   type UnifiedPick,
   type UnifiedQuery,
@@ -670,6 +722,7 @@ import {
   type UnifiedSex,
   type UnifiedSliderKey,
 } from "@/content/creator2Unified";
+import { isPairedSlider } from "@/content/creator2Sliders";
 import { Creator2DataStore } from "@/content/creator2Data";
 import {
   BODY_PRESETS,
@@ -710,7 +763,10 @@ import {
   type Creator2ViewId,
 } from "@/content/creator2Types";
 import { Creator2Stage, type Creator2StageStats } from "@/render/character/Creator2Stage";
+import Creator2SculptPanel from "@/ui/Creator2SculptPanel.vue";
+import Creator2SculptPins from "@/ui/Creator2SculptPins.vue";
 import Creator2SliderRow from "@/ui/Creator2SliderRow.vue";
+import { SCULPT_VIEWS, useFaceSculpt } from "@/ui/useFaceSculpt";
 import type { ControllerHintItem } from "@/ui/controllerIcons";
 import {
   ConfigBreadcrumbHeader,
@@ -723,7 +779,7 @@ import {
 
 const emit = defineEmits<{ back: [] }>();
 
-type ScreenId = "roster" | "options" | "appearance" | "appearanceDetail" | "profile";
+type ScreenId = "roster" | "options" | "appearance" | "appearanceDetail" | "sculpt" | "profile";
 
 interface DetailRow {
   key: string;
@@ -928,6 +984,8 @@ const view = ref<Creator2ViewId>("tex");
 const stats = ref<Creator2StageStats | null>(null);
 
 const rosterSearch = ref("");
+const calibrating = ref(false);
+const calibrationEntries = computed(() => unifiedManifest.value?.calibrationRoster ?? []);
 const rosterCursor = ref(1);
 const rosterFocusBack = ref(false);
 const optionsCursor = ref(0);
@@ -937,6 +995,7 @@ const detailCursor = ref(0);
 const detailFocusBack = ref(false);
 const profileCursor = ref(0);
 const profileFocusBack = ref(false);
+const sculptFocusBack = ref(false);
 
 const state = reactive<Creator2State>(newState());
 const savedList = ref<Creator2State[]>([]);
@@ -984,11 +1043,12 @@ const topBreadcrumb = computed(() =>
 const secondBreadcrumb = computed(() => {
   switch (screen.value) {
     case "roster":
-      return "SELECT WRESTLER";
+      return calibrating.value ? "CALIBRATION" : "SELECT WRESTLER";
     case "options":
       return "";
     case "appearance":
     case "appearanceDetail":
+    case "sculpt":
       return "APPEARANCE";
     case "profile":
       return "PROFILE";
@@ -996,6 +1056,7 @@ const secondBreadcrumb = computed(() => {
 });
 
 const thirdBreadcrumb = computed(() => {
+  if (screen.value === "sculpt") return "FACE SCULPT";
   if (screen.value !== "appearanceDetail") return "";
   const u = state.unified;
   return u ? openMenus.value.map((m) => menuLabel(m, u.sex)).join(" / ") : activeCategory.value?.label ?? "";
@@ -1006,6 +1067,7 @@ const isBackFocused = computed(() => {
   if (screen.value === "options") return optionsFocusBack.value;
   if (screen.value === "appearance") return appearanceFocus.value.zone === "back";
   if (screen.value === "appearanceDetail") return detailFocusBack.value;
+  if (screen.value === "sculpt") return sculptFocusBack.value;
   return profileFocusBack.value;
 });
 
@@ -1018,6 +1080,16 @@ const controllerHints = computed<ControllerHintItem[]>(() => {
     ];
     if (picker.value.tabs.length > 1) hints.unshift({ icons: ["l", "r"], label: "TABS" });
     return hints;
+  }
+  if (screen.value === "sculpt") {
+    return [
+      { icons: ["dPad"], label: "MOVE / ADJUST" },
+      { icons: ["a"], label: "SELECT / RESET TO 0" },
+      { icons: ["b"], label: "BACK" },
+      { icons: ["z"], label: "VIEW" },
+      { icons: ["l", "r"], label: "REGION" },
+      { icons: ["c"], label: "ORBIT / ZOOM" },
+    ];
   }
   if (screen.value === "appearanceDetail" && !detailFocusBack.value && detailRows.value[detailCursor.value]?.slider) {
     return [
@@ -1065,7 +1137,8 @@ const billingText = computed(() => {
 
 interface RosterMenuItem {
   key: string;
-  kind: "create" | "unified" | "saved" | "roster";
+  kind: "create" | "unified" | "saved" | "roster" | "switchRoster" | "fit";
+  fit?: CalibrationEntry;
   label: string;
   badge?: string;
   badgeTone?: "new" | "edited";
@@ -1088,6 +1161,17 @@ const unifiedPresetIds = computed(() => new Set(legacyRoster ? [] : unifiedManif
 
 const rosterMenuItems = computed<RosterMenuItem[]>(() => {
   const q = rosterSearch.value.trim().toLowerCase();
+  if (calibrating.value) {
+    const entries = calibrationEntries.value.filter((e) => e.label.toLowerCase().includes(q));
+    return [
+      { key: "all", kind: "switchRoster", label: "ALL WRESTLERS" },
+      ...entries.map((fit) => ({
+        key: `fit:${fit.id}`, kind: "fit" as const, label: fit.label.toUpperCase(), fit, wrestlerId: fit.id,
+        badge: fit.source === "high-poly" ? "HIGH POLY" : "ROSTER FIT",
+        badgeTone: fit.source === "high-poly" ? "new" as const : "edited" as const,
+      })),
+    ];
+  }
   const out: RosterMenuItem[] = [
     { key: "__create__", kind: "create", label: "+ NEW WRESTLER", badge: "NEW", badgeTone: "new" },
   ];
@@ -1095,6 +1179,9 @@ const rosterMenuItems = computed<RosterMenuItem[]>(() => {
     for (const { sex, name } of UNIFIED_BASES) {
       if (q && !name.toLowerCase().includes(q)) continue;
       out.push({ key: `unified:${sex}`, kind: "unified", label: name.toUpperCase(), badge: "BASE", badgeTone: "new", sex });
+    }
+    if (calibrationEntries.value.length && !legacyRoster && "calibration".includes(q)) {
+      out.push({ key: "calibration", kind: "switchRoster", label: "CALIBRATION", badge: `${calibrationEntries.value.length} FITS` });
     }
   }
   savedList.value.forEach((entry, idx) => {
@@ -1258,6 +1345,46 @@ function loadUnifiedBase(sex: UnifiedSex): void {
   applyStateObject({ ...newState(), name, unified: u });
 }
 
+function loadCalibrationFit(fit: CalibrationEntry): void {
+  activeSavedIndex.value = -1;
+  const unified = newUnifiedBase(fit.sex, unifiedManifest.value);
+  unified.bodyMorph = unified.headMorph = fit.morph;
+  applyStateObject({
+    ...newState(), name: fit.label, unified,
+    body: { src: fit.id, layers: {} },
+    head: { src: fit.id, hair: "orig", special: "", layers: {} },
+  });
+}
+
+function switchRoster(): void {
+  window.clearTimeout(previewTimer);
+  rosterSearch.value = "";
+  calibrating.value = !calibrating.value;
+  rosterFocusBack.value = false;
+  ignoreHover.value = true;
+  if (calibrating.value) {
+    rosterCursor.value = 1;
+    loadCalibrationFit(calibrationEntries.value[0]);
+    void rebuild(true);
+  } else {
+    const row = rosterMenuItems.value.findIndex((item) => item.wrestlerId === state.body.src);
+    rosterCursor.value = Math.max(0, row);
+    const w = rosterMenuItems.value[row]?.roster;
+    if (w) void showRosterWrestler(w);
+  }
+  scrollActiveRosterIntoView();
+}
+
+watch(rosterSearch, () => {
+  if (!calibrating.value || screen.value !== "roster") return;
+  // Filtering can remove the selected row while the keyboard still targets it.
+  window.clearTimeout(previewTimer);
+  const shown = rosterMenuItems.value.findIndex((item) => item.fit?.id === state.body.src);
+  rosterCursor.value = shown >= 0 ? shown : Math.min(1, rosterMenuItems.value.length - 1);
+  if (shown < 0 && rosterCursor.value > 0) hoverRoster(rosterCursor.value, false);
+  scrollActiveRosterIntoView();
+});
+
 function hoverRoster(idx: number, fromMouse = true): void {
   if (fromMouse && ignoreHover.value) return;
   rosterFocusBack.value = false;
@@ -1268,7 +1395,10 @@ function hoverRoster(idx: number, fromMouse = true): void {
   previewTimer = window.setTimeout(() => {
     if (disposed || screen.value !== "roster") return;
     if (item.key === queriedRow) return;
-    if (item.kind === "unified" && item.sex) {
+    if (item.fit) {
+      loadCalibrationFit(item.fit);
+      void rebuild(true);
+    } else if (item.kind === "unified" && item.sex) {
       loadUnifiedBase(item.sex);
       void rebuild(true);
     } else if (item.kind === "roster" && item.roster) {
@@ -1295,8 +1425,15 @@ function activateRoster(idx: number): void {
   if (!item) return;
   rosterFocusBack.value = false;
   rosterCursor.value = idx;
+  if (item.kind === "switchRoster") {
+    playMenuCue("toggle");
+    return switchRoster();
+  }
   if (item.key === queriedRow) {
     queriedRow = null;
+  } else if (item.fit) {
+    loadCalibrationFit(item.fit);
+    void rebuild(true);
   } else if (item.kind === "create") {
     activeSavedIndex.value = -1;
     applyStateObject(newState());
@@ -1370,6 +1507,11 @@ function handleBackAction(): void {
     closePicker();
     return;
   }
+  if (screen.value === "sculpt") {
+    sculptFocusBack.value = false;
+    sculpt.back();
+    return;
+  }
   playMenuCue("back");
   if (screen.value === "appearanceDetail" && menuPath.value.length) {
     menuPath.value = menuPath.value.slice(0, -1);
@@ -1384,6 +1526,8 @@ function handleBackAction(): void {
   } else if (screen.value === "options") {
     screen.value = "roster";
     setCamMode("body");
+  } else if (calibrating.value) {
+    switchRoster();
   } else {
     exitCreator();
   }
@@ -2267,6 +2411,8 @@ function flushSliders(): void {
   slideRaf = 0;
   if (disposed || !stage.value) return;
   const snap = snapshotState();
+  const compared = sculpt.shown();
+  if (compared && snap.unified) Object.assign(snap.unified, clonePlain(compared));
   if (fitPending) {
     stage.value.fitRig(snap);
     stats.value = stage.value.getStats() ?? stats.value;
@@ -2274,7 +2420,8 @@ function flushSliders(): void {
   if (paintPending) void stage.value.repaintBody(snap);
   if (framePending) stage.value.frame();
   fitPending = paintPending = framePending = false;
-  persistCurrent();
+  // Face Sculpt's edits are kept once they are applied
+  if (!sculpt.isOpen) persistCurrent();
 }
 
 function setSlider(key: UnifiedSliderKey, value: number): void {
@@ -2303,11 +2450,61 @@ function stepSlider(key: UnifiedSliderKey, delta: number): void {
 
 function resetSliders(keys: readonly UnifiedSliderKey[]): void {
   for (const key of keys) {
-    if (!state.unified?.sliders[key]) continue;
+    if (!state.unified || !isSliderSet(key)) continue;
+    if (isPairedSlider(key)) delete state.unified.asymmetry[key];
     setSlider(key, 0);
     commitSlider(key);
   }
   playMenuCue("toggle");
+}
+
+/** Moved from 0, on at least one side. */
+function isSliderSet(key: UnifiedSliderKey): boolean {
+  const u = state.unified;
+  return Boolean(u && (u.sliders[key] || (isPairedSlider(key) && u.asymmetry[key])));
+}
+
+// ------------------------------------------------------------------ Face Sculpt
+
+const sculpt = useFaceSculpt({
+  stage,
+  shape: () => state.unified,
+  refit: () => {
+    fitPending = true;
+    slideRaf ||= requestAnimationFrame(flushSliders);
+  },
+  commit: commitSlider,
+  cue: playMenuCue,
+  close: (applied) => {
+    setView(viewBeforeSculpt);
+    screen.value = screenBeforeSculpt;
+    if (applied) flash("FACE SCULPT APPLIED");
+  },
+});
+let viewBeforeSculpt: Creator2ViewId = "tex";
+let screenBeforeSculpt: ScreenId = "appearance";
+const canSculpt = computed(
+  () => Boolean(state.unified) && !loadingParts.value && (screen.value === "appearance" || screen.value === "appearanceDetail"),
+);
+
+function openSculpt(): void {
+  if (loadingParts.value) return;
+  // Changes that are still waiting for their frame belong to the face before the session
+  if (slideRaf) {
+    cancelAnimationFrame(slideRaf);
+    flushSliders();
+  }
+  if (!sculpt.open()) {
+    flash("FACE SCULPT NEEDS THE UNIFIED HEAD AND ITS SLIDERS", true);
+    return;
+  }
+  viewBeforeSculpt = view.value;
+  screenBeforeSculpt = screen.value;
+  sculptFocusBack.value = false;
+  // Without light the shape can hardly be seen
+  if (view.value === "tex" || view.value === "wire") setView("texlit");
+  screen.value = "sculpt";
+  playMenuCue("confirm");
 }
 
 function setEntrancePreview(on: boolean): void {
@@ -2490,6 +2687,8 @@ function unifiedOptionRows(option: UnifiedMenuOption, categoryId: string): Detai
   });
 
   switch (option) {
+    case "sculpt":
+      return [{ key: "unified_sculpt", label: "FACE SCULPT", display: "DRAG PINS", enter: openSculpt }];
     case "base": {
       const toggle = () => {
         const defaultName = (sex: UnifiedSex) => UNIFIED_BASES.find((b) => b.sex === sex)!.name;
@@ -2633,7 +2832,7 @@ function unifiedDetailRows(): DetailRow[] {
     if ("option" in item) return unifiedOptionRows(item.option, categoryId);
     if ("menu" in item) {
       const { id } = item.menu;
-      const changed = menuSliders(item.menu).filter((k) => u.sliders[k]).length;
+      const changed = menuSliders(item.menu).filter(isSliderSet).length;
       return [
         {
           key: `menu_${id}`,
@@ -3267,6 +3466,7 @@ function focusBackByMouse(): void {
   else if (screen.value === "options") optionsFocusBack.value = true;
   else if (screen.value === "appearance") appearanceFocus.value = { zone: "back" };
   else if (screen.value === "appearanceDetail") detailFocusBack.value = true;
+  else if (screen.value === "sculpt") sculptFocusBack.value = true;
   else if (screen.value === "profile") profileFocusBack.value = true;
 }
 
@@ -3360,6 +3560,11 @@ function onVirtualInput(input: VirtualInput, repeat: boolean): void {
 
   if (input === "b" && !repeat) {
     handleBackAction();
+    return;
+  }
+
+  if (screen.value === "sculpt") {
+    handleSculptInput(input, repeat);
     return;
   }
 
@@ -3569,7 +3774,33 @@ function onVirtualInput(input: VirtualInput, repeat: boolean): void {
   }
 }
 
+function handleSculptInput(input: VirtualInput, repeat: boolean): void {
+  ignoreHover.value = true;
+  if (input === "up" || input === "down") {
+    if (sculptFocusBack.value) sculptFocusBack.value = false;
+    else if (input === "up" && sculpt.cursor === sculpt.rows[0].id) sculptFocusBack.value = true;
+    else sculpt.moveCursor(input === "up" ? -1 : 1);
+    playMenuCue("move");
+  } else if (input === "left" || input === "right") {
+    if (!sculptFocusBack.value) sculpt.currentRow()?.step?.(input === "right" ? 1 : -1, repeat);
+  } else if (repeat) {
+    return;
+  } else if (input === "a") {
+    if (sculptFocusBack.value) handleBackAction();
+    else sculpt.currentRow()?.act?.();
+  } else if (input === "z") {
+    sculpt.cycleView();
+  } else if ((input === "l" || input === "r") && !sculpt.confirming) {
+    sculpt.stepRegion(input === "r" ? 1 : -1);
+  }
+}
+
 function onKeyDown(e: KeyboardEvent): void {
+  if (screen.value === "sculpt" && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "z") {
+    e.preventDefault();
+    if (!sculpt.confirming) sculpt.undo();
+    return;
+  }
   if (e.altKey || e.ctrlKey || e.metaKey) return;
 
   if (typing.value) {
@@ -3592,7 +3823,7 @@ function onKeyDown(e: KeyboardEvent): void {
   if (
     (e.key === "Enter" || e.key === " ") &&
     e.target instanceof Element &&
-    e.target.closest(".c2-stage-controls, .morph-panel, .slider-row__reset, .picker-tabs, .picker-close")
+    e.target.closest(".c2-stage-controls, .sculpt-panel .sculpt-btn, .morph-panel, .slider-row__reset, .picker-tabs, .picker-close")
   ) {
     return;
   }
@@ -3648,11 +3879,19 @@ async function openQuery(q: UnifiedQuery, fallback: DeduplicatedRosterWrestler |
   const manifest = unifiedManifest.value;
   let isRow: (item: RosterMenuItem) => boolean;
   let found = true;
-  if (q.sex) {
+  if (q.calibration && !legacyRoster && calibrationEntries.value.length) {
+    const fit = findRosterEntry(calibrationEntries.value, q.calibration, (e) => [e.label, e.morph]);
+    if (!fit) flash(`NO CALIBRATION FIT FOR ${q.calibration.toUpperCase()}`, true);
+    calibrating.value = true;
+    const selected = fit ?? calibrationEntries.value[0];
+    loadCalibrationFit(selected);
+    isRow = (item) => item.fit?.id === selected.id;
+    found = Boolean(fit);
+  } else if (q.sex) {
     loadUnifiedBase(q.sex);
     isRow = (item) => item.sex === q.sex;
   } else {
-    const wanted = q.preset ?? q.roster ?? "";
+    const wanted = q.preset ?? q.roster ?? q.calibration ?? "";
     const names = (id: string) => catalog.value!.roster.filter((r) => r.id === id).map((r) => r.name);
     const presets = manifest?.rosterPresets?.filter((p) => unifiedPresetIds.value.has(p.id)) ?? [];
     const preset = findRosterEntry(presets, wanted, (p) => [p.label, ...names(p.id)]);
@@ -3761,6 +4000,7 @@ onBeforeUnmount(() => {
   stopGamepad?.();
   cancelAnimationFrame(camRaf);
   cancelAnimationFrame(slideRaf);
+  sculpt.dispose();
   stage.value?.dispose();
   stage.value = null;
 });
@@ -3813,6 +4053,12 @@ onBeforeUnmount(() => {
 .c2-hud-btn[aria-pressed="true"] {
   background: var(--vpg-cfg-accent-lime);
   color: var(--vpg-cfg-text-active);
+}
+
+.c2-hud-btn.c2-hud-btn--sculpt {
+  border: 1px solid var(--vpg-cfg-accent-lime);
+  background: rgba(12, 8, 30, 0.84);
+  color: #c2ff7e;
 }
 
 .booth-pill {

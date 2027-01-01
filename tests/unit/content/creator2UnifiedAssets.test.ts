@@ -267,6 +267,70 @@ describe("HD Character Creator 2 unified assets", () => {
     }
   });
 
+  it("keeps ten distinct calibration targets separate from the four dressed presets", () => {
+    const rows = manifest.calibrationRoster!;
+    expect(rows.map((row) => row.id)).toEqual([
+      "2010_Taker", "2010_Jeff", "2010_Hornswoggle", "2010_Bigshow", "2010_HHH",
+      "2010_Shawn", "2010_Benjamin", "2010_Eve", "2010_Stephanie", "2010_KellyKelly",
+    ]);
+    expect(rows.filter((row) => row.sex === "female")).toHaveLength(3);
+    expect(rows.filter((row) => row.source === "high-poly").map((r) => r.morph))
+      .toEqual(["undertaker_exact", "jeff_hardy_exact"]);
+    expect(new Set(rows.map((r) => r.morph)).size).toBe(10);
+    expect(() => parseUnifiedManifest({ ...rawManifest, calibrationRoster: [rows[0], rows[0]] })).toThrow(/duplicate/);
+    expect(() => parseUnifiedManifest({ ...rawManifest, calibrationRoster: [{ ...rows[0], morph: "missing" }] }))
+      .toThrow(/matching head and body/);
+    expect(() => parseUnifiedManifest({ ...rawManifest, calibrationRoster: [{ ...rows[0], sex: "female" }] }))
+      .toThrow(/matching head and body/);
+  });
+
+  it.each(manifest.calibrationRoster!)("assembles the paired $label calibration target without folds or collar drift", (row) => {
+    const state = newUnifiedBase(row.sex, manifest);
+    state.headMorph = state.bodyMorph = row.morph;
+    const [bd, hd] = (["body", "head"] as const).map((part) => {
+      const plan = planUnifiedMorphs(state, manifest, part);
+      expect(plan).toHaveLength(1);
+      const delta = readMorph(plan[0].entry.file);
+      expect(delta).toMatchObject({ id: row.morph, target: part, female: row.sex === "female" });
+      return delta;
+    });
+    const { bodyVertexIndices: bi, headVertexIndices: hi } = manifest.neckCollar;
+    const b = applyVertexDeltaMorph(body.prims[0].positions, bd.deltas, 1);
+    const h = applyVertexDeltaMorph(head.prims[0].positions, Float32Array.from(hd.deltas).subarray(0, head.prims[0].positions.length), 1);
+    expect(computeNeckCollarMaxGap(b, bi, h, hi)).toBeLessThan(5e-8);
+    expect(bd.boneHeadDeltas?.Head).toEqual(hd.boneHeadDeltas?.Head);
+    expect(bd.boneHeadDeltas?.neck_01).toEqual(hd.boneHeadDeltas?.neck_01);
+    if (row.sex === "female") expect(bd.breastHeads?.breast_l[1]).toBeGreaterThan(1.2);
+    const rig = assemblePreset(state);
+    expectPilotRig(rig, row.sex === "female" ? 73 : 71, 0, row.label);
+    expect(rig.collarGap).toBeLessThan(5e-8);
+    expect(Math.abs(rig.ground)).toBeLessThan(5e-8);
+    for (const [i, part] of [body, head].entries()) {
+      for (const [j, p] of part.prims.entries()) {
+        expectOrientation(p.positions, rig.pieces[i][j].positions, p.indices, row.label + " " + p.surface);
+      }
+    }
+    if (row.source === "roster") {
+      const report = readJson(new URL(`scripts/blender/exact_head_fits/${row.morph}_analysis.json`, repo));
+      expect(report).toMatchObject({ id: row.id, morph: row.morph, sex: row.sex });
+      for (const path of [report.source.head, report.source.body]) {
+        expect(statSync(new URL("../" + path, assets)).isFile()).toBe(true);
+      }
+      const crown = h.reduce((top, n, j) => j % 3 === 1 ? Math.max(top, n) : top, -Infinity) * 1000;
+      expect(crown).toBeCloseTo(report.fitQuality.fittedCrownMm, 1);
+      expect(Math.abs(crown - report.source.measuredCrownMm)).toBeLessThan(20);
+      expect(Math.abs(report.fitQuality.fittedChinMm - report.source.chinMm)).toBeLessThan(10);
+      expect(Math.abs(report.fitQuality.fittedArmSpanMm - report.source.armSpanMm)).toBeLessThan(1);
+      expect(report.fitQuality.eyeSeat.socketUnderEyeMm[1]).toBeLessThan(0);
+      expect(report.fitQuality.eyeSeat.lidOverEyeMm[0]).toBeGreaterThan(0);
+    }
+    Object.assign(state.sliders, { neckWidth: 25, neckDepth: -8, jawWidth: -20, eyeYAxis: 7 });
+    const edited = assemblePreset(state);
+    expect(edited.collarGap).toBeLessThan(5e-8);
+    expect(Math.abs(edited.ground)).toBeLessThan(5e-8);
+    expect(edited.pieces[1][0].positions.some((v, i) => Math.abs(v - rig.pieces[1][0].positions[i]) > .0001)).toBe(true);
+  });
+
   it("fits the removable high-poly gear to its wearer, and to someone else", () => {
     const gear = {
       "2010_Taker": ["undertaker_gloves_3d", "undertaker_elbow_pad_3d"],
