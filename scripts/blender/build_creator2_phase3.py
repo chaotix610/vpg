@@ -46,12 +46,66 @@ LOOKS = {
     "Shawn": ([1, 2], "d8a27f", "92734f", "4e7182", 25, "Stubble"),
     "Bigshow": ([], "d7a585", "38251f", "627369", -47, "Goatee"),
     "Jericho": (["head_hair_middle", "head_hair_top", "head_hair_front", "head_hair_back"], "d49b75", "b59961", "587a8a", 23, ""),
-    "Christian": (["head_Material11"], "d7a27e", "b79a72", "556e79", 31, "Stubble"),
-    "Edge": (["head__Ahair1", "head__Bhair1"], "d79f80", "ab844e", "56818b", 18, "Beard"),
+    "Christian": (["head_Material11"], "c89472", "b79a72", "556e79", 31, "Stubble"),
+    "Edge": (["head__Ahair1", "head__Bhair1"], "cc9578", "ab844e", "56818b", 18, "Beard"),
     "Matt": (["head_Material5", "head_Material1"], "cd9269", "352a26", "5c4832", 6, "Chin Strap"),
-    "Stephanie": (["head__hair", "head__hair8"], "dfad91", "553628", "4d675b", 0, ""),
+    "Stephanie": (["head__hair", "head__hair8"], "ca9078", "553628", "4d675b", 0, ""),
     "JBL": (["_hair"], "d99f7d", "60432b", "5c7581", -25, ""),
 }
+BEARD_COLORS = {
+    "HHH": "#543c28",
+    "Shawn": "#6b533b",
+    "Bigshow": "#261c17",
+    "Christian": "#947b5a",
+    "Edge": "#8c6d46",
+    "Matt": "#2a211d",
+}
+# Rest-head distance from crown (m) at the center forehead hairline.
+HAIRLINE_TOP = {
+    "HHH": .026,
+    "Shawn": .028,
+    "Jericho": .033,
+    "Christian": .025,
+    "Edge": .031,
+    "Matt": .032,
+    "Stephanie": .026,
+    "JBL": .036,
+}
+
+
+def normalize_hair_tile(tile, target_p90=195.0):
+    """Normalize visible hair pixels per tile so runtime dyePixels() dyes every card evenly."""
+    out = tile.astype(float, copy=True)
+    vis = out[..., 3] >= 80
+    if not vis.any():
+        vis = out[..., 3] > 0
+    if vis.any():
+        p90 = float(np.percentile(out[vis, :3].max(axis=1), 90))
+        if p90 > 4.0:
+            out[..., :3] = np.clip(out[..., :3] * (target_p90 / p90), 0.0, 255.0)
+    return out
+
+
+def exterior_face(part, reference):
+    """Strip interior mouth-bag and socket triangles hidden behind exterior face skin."""
+    fp, ft, fuv, fim = part
+    fc = fp[ft].mean(1)
+    fn = np.cross(fp[ft[:, 1]] - fp[ft[:, 0]], fp[ft[:, 2]] - fp[ft[:, 0]])
+    fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
+    hc = np.array([0., reference[:, 1].mean(), reference[:, 2].mean() - .02])
+    out = fc - hc
+    out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-12)
+    front_zone = (abs(fc[:, 0]) < .065) & (fc[:, 2] > -.02)
+    tree = gear.tree_of(fp, ft)
+    keep = np.ones(len(ft), dtype=bool)
+    for i in np.flatnonzero(front_zone):
+        if float(fn[i] @ out[i]) < -.15:
+            keep[i] = False
+            continue
+        hit, _, _, dist = tree.ray_cast(tuple(fc[i] + .3 * out[i]), tuple(-out[i]), .35)
+        if hit is not None and dist < .3 - .0025:
+            keep[i] = False
+    return (fp, ft[keep], fuv, fim)
 
 
 def read_parts(path):
@@ -172,9 +226,12 @@ class Pilot:
         values, self.metrics, pose = fit_registered_wrestler(model, problem, docs, self.id)
         if values != row["reconstruction"]["sliders"]:
             raise ValueError(f"Stale calibration for {self.id}")
-        self.preset = dict(version=1, id=self.id, name=self.name, sex=row["sex"], sliderProfile="refined",
+        self.preset = dict(version=1, id=self.id, name=self.name, sex=row["sex"], sliderProfile="highpoly",
                            skin="#"+skin, eyeColor="#"+eyes, hairColor="#"+hair, face=self.slug,
                            eyeType="eye_hooded", eyebrows="", tattoos=[], layers=[], meshes=[], sliders=dict(values, muscleDefinition=muscle))
+        if key == "Stephanie":
+            self.preset["eyelashes"] = "lashes_natural"
+            self.preset["eyelashesColor"] = "#1a1311"
         self.base, self.tris, self.pos, self.delta = {}, {}, {}, {}
         for skin, points in zip((model.body, model.head), np.split(pose, [problem.cut])):
             k = skin.part
@@ -212,80 +269,78 @@ class Pilot:
     def face_layers(self):
         surface = self.reference if self.key in SOURCES else self.pos["head"]
         mask, p = texels(self, "head", surface=surface)
+        _, rest = texels(self, "head", rest=True)
         x, y, z = p.T
+        rx, ry, rz = rest.T
         a = abs(x)
-        crown = y.max()
-        # The painted lip line on the source often sits 10–30 mm above
-        # the opening in the reconstructed face. Register it locally so the
-        # mouth cavity is never projected onto the skin above the upper lip.
+        ra = abs(rx)
+        rtop = rest[:, 1].max() - ry
+        # The painted lip line on legacy low-poly sources often sits 10-30 mm above
+        # the opening in the reconstructed face. High-poly sources are already
+        # registered to the exact head; read mouth_center from exact_head_fits.
         base_head = self.base["head"]
         lips = (abs(base_head[:, 1]-1.567)<.005) & (base_head[:, 2]>.065) & (abs(base_head[:, 0])<.021)
         lip = surface[lips, 1].mean()
         dy = y-lip
-        mouth_y = {"HHH": 1.684, "Shawn": 1.676, "Bigshow": 1.677, "Jericho": 1.691,
-                   "Christian": 1.692, "Edge": 1.672, "Matt": 1.663, "JBL": 1.665, "Stephanie": 1.679}[self.key]
+        if self.key in SOURCES:
+            analysis_path = Path(__file__).with_name("exact_head_fits") / f"{self.slug}_head_delta_analysis.json"
+            analysis = json.loads(analysis_path.read_text())
+            mouth_y = analysis["landmarkDeltasMm"]["mouth_center"]["targetMm"][1] / 1000
+        else:
+            mouth_y = {"Shawn": 1.676, "Bigshow": 1.677}[self.key]
         q = p.copy()
         mouth = (1-ramp(.023, .066, a))*ramp(.024, .058, z)
         q[:, 1] += (mouth_y-lip)*mouth*(1-ramp(.005, .069, abs(dy)))
-        raw, dist = sample(q, self.head, [self.face])
+        face_parts = {self.face: exterior_face(self.head[self.face], surface)} if self.key in SOURCES else self.head
+        raw, dist = sample(q, face_parts, [self.face])
         texture = "headSkinFemale" if self.preset["sex"] == "female" else "headSkin"
         base = read_pixels(UNIFIED / self.manifest["textures"][texture])[mask, :3]
-        top = crown-y
-        # Normalise each source by its cheek colour. Do not paint the scan's
-        # mouth cavity or the missing backs of cut-open crania onto the nape.
-        cheek = (a > .034) & (a < .056) & (top > .125) & (top < .150) & (z > .043)
+        # Normalise each source by its cheek colour in canonical rest-head space
+        # so tall/short skulls never sample eye sockets or brow shadow as cheek skin.
+        cheek = (ra > .034) & (ra < .056) & (rtop > .125) & (rtop < .150) & (rz > .043)
         rgb = raw[:, :3] * np.median(base[cheek], 0)/np.median(raw[cheek, :3], 0)
         rgb = rgb.clip(6, 249)
         front = ramp(-.055, .035, z)
         blend = front*(1-ramp(.012, .043, dist))*collar_fade(self, p)
-        # Leave the shared closed lips and nostril rims undisturbed. The
-        # reference models have separate teeth cards and open mouth cuts.
-        blend *= .87*(1-mouth*(1-ramp(.011, .027, abs(dy))))
         if self.key in SOURCES:
-            # Use anatomical regions in neutral UV space. A source face can
-            # have an open mouth, painted socket, or an entire black chin cap.
-            _, rest = texels(self, "head", rest=True)
-            rx, ry = rest[:, :2].T
-            oral = np.hypot(rx/.042, (ry-1.566)/.023)
-            blend *= ramp(.80, 1.28, oral)
-            blend *= ramp(1.513, 1.541, ry)
-            if self.key == "Stephanie":
-                blend *= ramp(1.534, 1.559, ry)
-                blend *= .80
-            else:
-                blend *= .96
+            # High-poly sources have clean painted lips and chins with no dark
+            # mouth interior. Guard only the tight center lip seam if dark pixels
+            # appear, keeping painted lips, philtrum, chin and jaw shading intact.
+            raw_lum = raw[:, :3] @ np.array([0.299, 0.587, 0.114])
+            slit = (1-ramp(.003, .007, abs(dy)))*(1-ramp(.018, .028, a))*ramp(.045, .065, z)
+            dark_slit = slit*(1-ramp(45., 85., raw_lum))
+            blend *= (.94 if self.key == "Stephanie" else .96)*(1-.85*dark_slit)
+            blend *= ramp(1.498, 1.522, ry)
+        else:
+            # Leave the shared closed lips undisturbed on legacy low-poly scans.
+            blend *= .87*(1-mouth*(1-ramp(.011, .027, abs(dy))))
         nostril = (1-ramp(.014, .026, a))*(1-ramp(.007, .021, abs(dy-.037)))*ramp(.064, .083, z)
-        blend *= 1-.72*nostril
+        blend *= 1-.35*nostril
         if self.hair:
-            # The low-poly references paint the hair over the same image as
-            # the brows. Use a feathered hairline and keep bare skin beneath.
-            line = .042 + .008*ramp(.028, .054, a) + .038*ramp(.055, .086, a)
-            line += .062*(1-ramp(.012, .065, z)) + .037*(1-ramp(-.055, -.004, z))
-            line -= .017*ramp(.082, .099, a)*(1-ramp(.0, .026, z))
-            if self.key == "Shawn":
-                line -= .014
-            if self.key == "Matt":
-                line += .006
-            # Strand mottling continues over the crown where there is no
-            # reference UV. Let real source detail show through at the temples.
-            line += .005*np.cos(x*86)*ramp(.032, .071, z)
+            # Evaluate the hairline in canonical rest-head space so it sits cleanly
+            # at the forehead hair boundary without encroaching on bare forehead or brows.
+            line = HAIRLINE_TOP[self.key] + .008*ramp(.028, .054, ra) + .038*ramp(.055, .086, ra)
+            line += .062*(1-ramp(.012, .065, rz)) + .037*(1-ramp(-.055, -.004, rz))
+            line -= .017*ramp(.082, .099, ra)*(1-ramp(.0, .026, rz))
+            line += .005*np.cos(rx*86)*ramp(.032, .071, rz)
             noise = np.random.default_rng(723).normal(0, 1, len(x))
-            wave = 3*np.sin(1050*x+230*z+2*np.sin(103*y))+10*noise
-            hair = 1-ramp(line-.006, line+.005, top+noise*.0018)
+            wave = 3*np.sin(1050*rx+230*rz+2*np.sin(103*ry))+10*noise
+            hair = 1-ramp(line-.006, line+.005, rtop+noise*.0018)
             # Keep the ears skin-coloured even on short, swept-back styles.
-            if self.key not in SOURCES:
-                _, rest = texels(self, "head", rest=True)
-            ear = ramp(.065, .073, abs(rest[:, 0]))*(1-ramp(.036, .048, abs(rest[:, 1]-1.622)))
-            ear *= 1-ramp(.013, .033, rest[:, 2])
+            ear = ramp(.065, .073, ra)*(1-ramp(.036, .048, abs(ry-1.622)))
+            ear *= 1-ramp(.013, .033, rz)
             hair *= 1-ear
-            luminance = raw[:, :3].mean(1)
-            tone = 99 + wave + (luminance-90)*.26*(1-ramp(.004, .016, dist))
+            lum = raw[:, :3] @ np.array([0.299, 0.587, 0.114])
+            hair_vis = (hair > .5) & (dist < .016)
+            lum_med = float(np.median(lum[hair_vis])) if hair_vis.any() else 90.
+            detail = np.clip((lum-lum_med)*.18, -22., 22.)*(1-ramp(.004, .016, dist))
+            tone = np.clip(198. + wave*.65 + detail, 145., 235.)
             hair_id = self.slug+"_hairline"
             file = f"hairlines/{hair_id}.png"
-            paint(file, mask, np.maximum(tone, 20)[:, None], hair)
+            paint(file, mask, tone[:, None], hair)
             self.preset["hairline"] = self.add("hairlines", hair_id, "Hairline", file)
-            blend *= ramp(line-.001, line+.024, top)
-            blend *= ramp(.012, .048, z)
+            blend *= ramp(line-.008, line+.010, rtop)
+            blend *= ramp(.000, .038, rz)
             self.hair_mesh()
         if self.beard:
             # Find the beard along the jaw and above the upper lip, with the
@@ -299,22 +354,37 @@ class Pilot:
                 limit -= .020
             beard = (1-ramp(limit-.010, limit+.007, dy))*(1-ramp(width-.007, width+.007, a))
             beard *= ramp(.74, 1.27, np.hypot(x/.033, dy/.009))*ramp(-.006, .045, z)
-            main = beard*(1-ramp(94, 179, rgb[:, 0]))*(1-ramp(.012, .026, dist))
+            cheek_r = max(float(np.median(base[cheek, 0])), 80.)
+            rel_r = rgb[:, 0] / cheek_r
+            if self.key == "Christian":
+                darkness = 1 - ramp(.70, .96, rel_r)
+            elif self.beard == "Stubble":
+                darkness = 1 - ramp(.55, .93, rel_r)
+            else:
+                darkness = 1 - ramp(.50, .93, rel_r)
+            main = beard*darkness*(1-ramp(.012, .026, dist))
             main *= ramp(.007, .013, abs(dy)) + (1-ramp(.007, .013, abs(dy)))*ramp(.023, .035, a)
             if self.beard == "Stubble":
-                main *= .48*ramp(.021, .035, abs(dy)+.18*a)
+                strength = .65 if self.key == "Christian" else .55
+                main *= strength*ramp(.021, .035, abs(dy)+.18*a)
             elif self.beard == "Goatee":
                 # Fill gaps where the cut mouth left no source texels.
                 sides = ramp(.021, .031, a)*(1-ramp(.035, .045, a))*(1-ramp(.006, .017, dy))
                 moustache = ramp(.007, .012, dy)*(1-ramp(.016, .026, dy+.25*a))*(1-ramp(.026, .038, a))
                 chin = (1-ramp(-.024, -.011, dy))*(1-ramp(.022, .04, a))
                 main = np.maximum(main, .92*np.maximum.reduce([sides, moustache, chin])*ramp(.052, .079, z))
+            beard_rgb = rgb.copy()
+            vis_b = main > .15
+            if vis_b.any():
+                p90_b = float(np.percentile(beard_rgb[vis_b].max(axis=1), 90))
+                if p90_b > 4.:
+                    beard_rgb = np.clip(beard_rgb * (195. / p90_b), 0., 255.)
             key = self.slug+"_"+self.beard.lower().replace(" ", "_")
             file = f"facial_hair/{key}.png"
-            paint(file, mask, rgb, main)
+            paint(file, mask, beard_rgb, main)
             self.preset["facialHair"] = self.add("facialHair", key, self.beard, file, dyeable=True)
-            self.preset["facialHairColor"] = "#493322" if self.key != "Bigshow" else "#261c17"
-            blend *= 1 - .95*beard
+            self.preset["facialHairColor"] = BEARD_COLORS[self.key]
+            blend *= 1 - .95*np.clip(main*2.2, 0., 1.)
         rgb = base + (rgb-base)*blend[:, None]
         file = f"faces/{self.slug}.png"
         paint(file, mask, rgb)
@@ -344,7 +414,7 @@ class Pilot:
         # The remaining quarter of the atlas holds tapered root-to-tip locks.
         texture = gear.front_hair_texture(512)[::2, :256].copy()
         texture[:, :, :3] = (texture[:, :, :3]*.72+37).clip(0, 255)
-        image[256:, 256:] = texture
+        image[256:, 256:] = normalize_hair_tile(texture, 195.0)
         mesh.grid(points, np.stack([.75+.24*u, .505+.49*v], 2))
 
     def hair_mesh(self):
@@ -355,37 +425,39 @@ class Pilot:
         for i, index in enumerate(self.hair):
             p, t, uv, image = self.head[index]
             q = p.copy()
-            # Drop solid back-of-skull patches from the source. They were
-            # part of the old head and would float above the new scalp.
-            # Seat the roots of hanging strands just inside the fitted skin,
+            if self.key in SOURCES:
+                # Transport hair cards from the exact reference head onto the
+                # slider head before seating roots, preserving the 3D silhouette.
+                q += gear.nearest4_delta(q, self.reference, self.pos["head"] - self.reference)
+            # Seat the roots of hanging strands just outside the fitted skin,
             # leaving the loose ends at their original lengths.
             distance, normals = gear.signed_distance(self.tree, q)
-            touch = (distance < .0025) & (distance > -.024) & (p[:, 1] > 1.64)
+            touch = (distance < .0025) & (distance > -.024) & (q[:, 1] > 1.64)
             q[touch] += (.0025-distance[touch, None])*normals[touch]
             if self.key in ("HHH", "Shawn", "Matt"):
                 start = {"HHH": 1.775, "Shawn": 1.764, "Matt": 1.679}[self.key]
-                for at in np.flatnonzero(p[:, 1] > start-.030):
-                    hit, n, _, _ = self.tree.find_nearest(tuple(p[at]))
+                for at in np.flatnonzero(q[:, 1] > start-.030):
+                    hit, n, _, _ = self.tree.find_nearest(tuple(q[at]))
                     root = np.array(hit)-.002*np.array(n)
-                    q[at] += (root-q[at])*ramp(start-.030, start, p[at, 1])
+                    q[at] += (root-q[at])*ramp(start-.030, start, q[at, 1])
             elif self.key in ("JBL", "Christian", "Jericho"):
-                # Short styles follow the local skull depth while retaining
-                # the raised tips of the forelock.
-                for at in np.flatnonzero(distance > .006):
+                # Preserve short spiky/lifted volume; only gently pull extreme outliers.
+                for at in np.flatnonzero(distance > .022):
                     hit = np.array(self.tree.find_nearest(tuple(q[at]))[0])
-                    q[at] += (hit-q[at])*.58*(1-.006/distance[at])
+                    q[at] += (hit-q[at])*.25*(1-.022/distance[at])
             tile = np.array([i % 2, i // 2])
             col, row = tile*256
             ix = np.arange(256)
             image = image[(ix*image.shape[0]//256)[:, None], ix*image.shape[1]//256]
-            atlas_image[row:row+256, col:col+256] = image
+            atlas_image[row:row+256, col:col+256] = normalize_hair_tile(image, 195.0)
             mesh.add(q, (tile+uv.clip(.003, .997))*.5, t)
         if len(self.hair) < 4:
             self.swept_roots(mesh, atlas_image)
         q = mesh.arrays()[0]
         key = self.slug+"_hair"
         file = f"hair/{key}.glb"
-        gear.write_glb(UNIFIED/file, key, mesh, self.to_rest(q, "head", key, .009), atlas_image, q, cutoff=.32)
+        cutoff = .22 if self.key == "JBL" else (.25 if self.key in ("Christian", "Jericho") else .32)
+        gear.write_glb(UNIFIED/file, key, mesh, self.to_rest(q, "head", key, .009), atlas_image, q, cutoff=cutoff)
         self.preset["hair"] = self.add("hairMeshes", key, "Hair", file, category="hair")
 
     def layer(self, mask, color, alpha, title, category):
@@ -510,12 +582,23 @@ class Pilot:
             band_color[wrist_zone] = tex[:, :3]
             self.layer(mask, band_color, ramp(low,low+.005,a)*(1-ramp(.725,.730,a)), "Wrist Tape", "wristband")
         if tattoo:
-            zone = (y>1.36)&(a>.155)
-            if self.key=="Bigshow":
-                zone |= (y>.35)&(y<.55)
+            if self.key == "Christian":
+                zone = (x > .17) & (x < .34) & (y > 1.48)
+            elif self.key == "Edge":
+                zone = (y > 1.38) & (a > .16) & (a < .56)
+            else:
+                zone = (y>1.36)&(a>.155)
+                if self.key=="Bigshow":
+                    zone |= (y>.35)&(y<.55)
             ink, dist = sample(p[zone], self.body, tattoo)
             alpha = np.zeros(len(p))
-            alpha[zone] = (1-ramp(84, 155, ink[:,0]))*(1-ramp(.008,.021,dist))*ink[:,3]/255
+            if self.key in SOURCES:
+                near = dist < .015
+                skin_r = float(np.percentile(ink[near, 0], 82)) if near.any() else 160.
+                rel = ink[:, 0] / max(skin_r, 80.)
+                alpha[zone] = (1-ramp(.55, .86, rel))*(1-ramp(.008, .021, dist))*ink[:, 3]/255
+            else:
+                alpha[zone] = (1-ramp(84, 155, ink[:,0]))*(1-ramp(.008,.021,dist))*ink[:,3]/255
             color = np.zeros_like(p)
             color[zone] = ink[:, :3]
             key = self.slug+"_ink"
@@ -537,7 +620,7 @@ def main():
         raise ValueError(f"Unknown pilot ids: {sorted(set(only) - valid)}")
     md = UNIFIED / "manifest.json"
     manifest = json.loads(md.read_text())
-    model = load_profile(manifest)
+    model = load_profile(manifest, "highpolySliders")
     problems = [Problem(model, sex) for sex in (0, 1)]
     report = Path(__file__).with_name("phase3_pilot_fits.json")
     metrics = json.loads(report.read_text()) if only and report.exists() else {}

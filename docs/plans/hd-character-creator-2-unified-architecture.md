@@ -157,22 +157,22 @@ Each `*-highpoly.glb` in `public/assets/characters/models/` supplies one exact r
 
 Open `?preset=2010_HHH&fit=reference&view=texlit` and change `reference` to `sliders` to compare the dressed versions. This replaces all geometric controls at once and preserves Muscle Definition, complexion, face, hair and attire. Omit `fit` to load the ordinary preset. For bare geometry use `?calibration=2010_HHH&view=claylit` and switch between **Reference** and **Sliders Only**.
 
-The two **surface** columns give mean distances in millimetres from selected fitted vertices to the source surface. The two **slider** columns give mean distances between corresponding skin vertices on the reconstruction and the fitted reference after a common depth alignment. The vertex sets and distance measures differ. The word *exact* identifies the reference morph pair. A common topology cannot reproduce every source triangle.
+The two **surface** columns give mean distances in millimetres from selected fitted vertices to the source surface. The **Refined** and **Highpoly** columns give mean distances (`head / face / body` in mm) between corresponding skin vertices on the slider reconstruction and the fitted reference after a common depth alignment. The vertex sets and distance measures differ. The word *exact* identifies the reference morph pair. A common topology cannot reproduce every source triangle.
 
-| Wrestler | ID | Source | Face surface | Body surface | Slider head | Slider body |
+| Wrestler | ID | Source | Face surface | Body surface | Refined head / face / body | Highpoly head / face / body |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
-| Undertaker | `2010_Taker` | `Undertaker-highpoly.glb` | 0.141 | 0.814 | 2.34 | 6.52 |
-| Jeff Hardy | `2010_Jeff` | `jeff-hardy-highpoly.glb` | 0.412 | 0.561 | 2.33 | 5.03 |
-| Edge | `2010_Edge` | `edge-highpoly.glb` | 1.287 | 5.892 | 3.41 | 6.91 |
-| Triple H | `2010_HHH` | `hhh-highpoly.glb` | 0.973 | 10.559 | 3.38 | 8.37 |
-| Stephanie McMahon | `2010_Stephanie` | `stephanie-mcmahon-highpoly.glb` | 0.997 | 1.434 | 5.05 | 9.40 |
-| Chris Jericho | `2010_Jericho` | `chris-jericho-highpoly.glb` | 0.939 | 0.944 | 4.37 | 7.01 |
-| Christian | `2010_Christian` | `christian-highpoly.glb` | 1.878 | 3.453 | 4.93 | 7.42 |
-| Matt Hardy | `2010_Matt` | `matt-hardy-highpoly.glb` | 0.916 | 0.654 | 4.34 | 5.85 |
-| JBL | `2009_JBL` | `jbl-highpoly.glb` | 0.992 | 6.364 | 4.41 | 8.38 |
-| Goldberg | `goldberg` | `goldberg-highpoly.glb` | 0.621 | 5.492 | 5.06 | 14.97 |
+| Undertaker | `2010_Taker` | `Undertaker-highpoly.glb` | 0.141 | 0.814 | 2.34 / 1.44 / 6.52 | 1.35 / 0.64 / 3.18 |
+| Jeff Hardy | `2010_Jeff` | `jeff-hardy-highpoly.glb` | 0.412 | 0.561 | 2.33 / 1.25 / 5.03 | 1.56 / 0.80 / 2.70 |
+| Edge | `2010_Edge` | `edge-highpoly.glb` | 1.282 | 6.588 | 3.73 / 2.65 / 6.86 | 3.17 / 2.26 / 5.11 |
+| Triple H | `2010_HHH` | `hhh-highpoly.glb` | 0.095 | 12.118 | 3.81 / 2.99 / 7.76 | 1.47 / 0.92 / 3.00 |
+| Stephanie McMahon | `2010_Stephanie` | `stephanie-mcmahon-highpoly.glb` | 1.046 | 1.645 | 4.61 / 3.06 / 9.39 | 1.77 / 0.85 / 1.59 |
+| Chris Jericho | `2010_Jericho` | `chris-jericho-highpoly.glb` | 0.999 | 0.933 | 3.97 / 2.18 / 7.02 | 1.69 / 0.73 / 2.57 |
+| Christian | `2010_Christian` | `christian-highpoly.glb` | 0.662 | 3.679 | 5.31 / 3.93 / 7.85 | 2.07 / 1.22 / 3.51 |
+| Matt Hardy | `2010_Matt` | `matt-hardy-highpoly.glb` | 0.060 | 0.479 | 4.24 / 2.66 / 5.80 | 3.12 / 2.12 / 3.80 |
+| JBL | `2009_JBL` | `jbl-highpoly.glb` | 0.137 | 7.098 | 4.57 / 3.23 / 7.88 | 1.80 / 0.95 / 2.76 |
+| Goldberg | `goldberg` | `goldberg-highpoly.glb` | 0.622 | 6.712 | 5.00 / 2.82 / 14.52 | 1.62 / 0.80 / 2.59 |
 
-All ten pairs have zero inverted triangles and 0.0000 mm collar and floor gaps. The [individual reports](../../scripts/blender/exact_head_fits/) distinguish measured eyelid rims from fitted ones on painted sockets. The solver uses the measured lip centre and width to span mouth openings. The body scores include gaps under pads, which explains much of Triple H’s 10.559 mm mean. His samples outside pad bounds average 1.975 mm. Stephanie’s source wears a suit, so its torso measurements include fabric. Some high-poly meshes subdivide the existing roster geometry and retain its missing surfaces.
+All ten pairs have zero inverted triangles and 0.0000 mm collar and floor gaps. The [individual reports](../../scripts/blender/exact_head_fits/) distinguish measured eyelid rims from fitted ones on painted sockets. Exact fitting now includes real skull-cap meshes (`HHH_head_Top`, `Christian_head_Material1`, `Matt_Hardy_head_Top`, `JBL_atama2`, `Chris_Jericho_head_hair_back`), drops the ear-wide upper-head dome ellipsoid on newer targets, rejects boundary edges and per-side pad gaps, fixes Christian’s interior-mouth `subnasale`, and applies `fit_lip_surface()` only on open-mouth or deep-mouth-pocket targets (`edge`, `chris_jericho`, `stephanie_mcmahon`). The body scores include gaps under pads, which explains Triple H’s 12.118 mm mean (samples outside pad bounds average 1.906 mm; JBL 1.046 mm, Goldberg 1.340 mm, Christian 1.419 mm, Edge 1.791 mm, Chris Jericho 0.559 mm). Stephanie’s source wears a suit, so its torso measurements include fabric. Some high-poly meshes subdivide the existing roster geometry and retain its missing surfaces.
 
 Run the following commands from the repository root with the shipped controls frozen. The first two anchors have [separate texture and gear commands](#rebuilding-the-first-two-anchors).
 
@@ -189,9 +189,9 @@ blender_script audit_creator2_body
 python3 scripts/blender/calibrate_creator2_sliders.py --check
 ```
 
-The joint solver accepts `--only triple_h,edge` after the script name in the helper above. The wardrobe builder takes roster IDs such as `--only 2010_HHH,2010_Edge`. The [slider report](../../scripts/blender/slider_calibration.json) covers all 15 targets. The refined benchmark holds out Edge, Shawn Michaels, Kelly Kelly, Chris Jericho, Christian, Matt Hardy, JBL and Goldberg. The proportions profile includes Kelly, leaving seven production holdouts. Training labels reflect the historical subjects. Triple H and Stephanie originally used the lower-resolution bundles.
+The joint solver accepts `--only triple_h,edge` after the script name in the helper above. The wardrobe builder takes roster IDs such as `--only 2010_HHH,2010_Edge`. The [slider report](../../scripts/blender/slider_calibration.json) covers all 15 targets. All 15 calibration reconstructions and all 9 Phase 3 dressed presets now use the `"highpoly"` slider profile (`manifest.highpolySliders`, `morphs/sliders/{body,head}_highpoly.{json,bin}`), which holds out Edge, Matt Hardy and Shawn Michaels (`HIGHPOLY_HOLDOUT`, 3 holdout, 12 training) while keeping the four legacy profiles (`sliders`, `calibratedSliders`, `refinedSliders`, `proportionSliders`) frozen. The earlier refined benchmark held out Edge, Shawn Michaels, Kelly Kelly, Chris Jericho, Christian, Matt Hardy, JBL and Goldberg (7 production holdouts).
 
-The refined reconstruction beats the original base on every head and body. Compared with the intermediate calibrated profile, Christian’s head mean increases by 0.09 mm, Matt Hardy’s body by 0.09 mm and Goldberg’s head by 0.34 mm. Christian and Goldberg both have smaller eyelid and eye-opening errors on the refined profile. Goldberg has the largest remaining body discrepancy. See [Phase 3B](#phase-3b--sliders-and-pins-that-reach-high-poly-likeness-planned) for the remaining control work.
+The `"highpoly"` reconstruction strictly beats `"refined"` on both head and body across all 15 characters with `0` flips across all 296 endpoints and all 15 reconstructions (`0.0000 mm` collar gap and ground offset). Across all 15 targets, mean error drops from `3.21 → 1.63 mm` on heads, `2.11 → 0.94 mm` on faces, and `7.06 → 2.91 mm` on bodies (3-target holdout: `3.10 → 2.54 mm` head, `2.09 → 1.73 mm` face, `5.89 → 4.54 mm` body). See [Phase 3B](#phase-3b--sliders-and-pins-that-reach-high-poly-likeness-planned) for the remaining control work.
 
 ##### Original ten-character brief
 
@@ -309,7 +309,7 @@ One drag makes one undo step. Reset restores the region's starting values on bot
 
 **What is fitted.** The reference uses its paired head and body morphs. A reconstruction starts from the neutral male or female base, clears both identity morphs, and applies the 47 head/face and 27 geometric body values in `calibrationRoster[].reconstruction.sliders`. The normal female base supplies its geometry and two extra pivots. No character-specific correction mesh or residual is loaded. Muscle Definition starts at zero.
 
-New bases and fourteen calibration rows use `unified.sliderProfile = "refined"` and `manifest.refinedSliders`. This is a separate pair of descriptors and binaries. The first calibration's `"calibrated"` saves still use `manifest.calibratedSliders`. Unmarked saves and the four earlier presets use `manifest.sliders`. The eight Phase 3 pilots and Stephanie explicitly select the refined profile. Kelly Kelly’s updated reconstruction uses the proportions profile described in Step 4. Only the requested profile is downloaded.
+New bases, all 15 calibration rows, and all nine Phase 3 dressed presets now use `unified.sliderProfile = "highpoly"` and `manifest.highpolySliders` (`morphs/sliders/{body,head}_highpoly.{json,bin}`), trained with 12 training targets and 3 holdouts (`2010_Edge`, `2010_Matt`, `2010_Shawn`). The four legacy profiles stay frozen for existing saves: `"refined"` (`manifest.refinedSliders`), `"proportions"` (`manifest.proportionSliders`), `"calibrated"` (`manifest.calibratedSliders`), and the original `"sliders"` (`manifest.sliders`). Only the requested profile is downloaded.
 
 **Method.** All subjects already have vertex correspondence. The solver fits the positive and negative sides of each bounded control jointly across the head and body. It carries the head from the moving collar, accounts for neck reach, and weights the crown, fingertips and collar to preserve proportions. It removes one shared Z translation per comparison to account for the original models' differing depth origins. There is no separate head registration, rotation, rescaling or height adjustment.
 
@@ -400,7 +400,7 @@ The active pair is `goldberg_rigged_exact`, fitted to `public/assets/characters/
 
 The wardrobe builder uses the named GLB meshes for the head, torso, arm tattoo, trunks, boots and pads. It rebuilds the closed gloves around articulated fingers and lines the gaps under the pads with fitted skin.
 
-The [rigged fit report](../../scripts/blender/exact_head_fits/goldberg_rigged_head_delta_analysis.json) puts the crown at 1.87266 m against the source’s 1.873 m. The measured face mean is 0.621 mm over 2,491 samples. The 5.492 mm mean over 2,775 body and neck samples includes missing skin beneath gear.
+The [rigged fit report](../../scripts/blender/exact_head_fits/goldberg_rigged_head_delta_analysis.json) puts the crown at 1.87266 m against the source’s 1.873 m. The measured face mean is 0.622 mm over 2,491 samples. The 6.712 mm mean over 2,775 body and neck samples includes missing skin beneath gear (`1.340 mm` over 2,219 samples outside pad bounds).
 
 **Historical verification for Kelly and unrigged Goldberg.** The calibration rebuild matched byte for byte and the proportions profile passed 112 separate one-sided and opposite-endpoint checks. Creator 2’s GLB exports reopened in headless Blender with complete vertex weights and embedded textures. Kelly’s export had 73 bones, two meshes and four textures. Goldberg’s had 71 bones, six meshes and eight textures. The boot check measures the lowest point of the fitted soles separately from the body. The full suites passed 645 Vitest tests (four skipped) and 50 Playwright tests (one skipped, no retries). Data validation, typechecking and the temporary Vite bundle check with `copyPublicDir: false` passed.
 
@@ -645,9 +645,9 @@ Six of the eight pilots use the registered high-poly GLBs. Shawn Michaels and Bi
 | Matt Hardy | `2010_Matt` | Pants, tape, elbow pads and boots |
 | JBL | `2009_JBL` | Trunks, knee pads and boots |
 
-The builder reads each paired target from the current calibration roster and checks the solution against the manifest. All nine dressed presets store 74 geometric values plus Muscle Definition on the refined basis. They load without identity morphs by default. The [fit report](../../scripts/blender/phase3_pilot_fits.json) includes region residuals. Stephanie’s jacket, pants, boots and hair are separate parts.
+The builder reads each paired target from the current calibration roster and checks the solution against the manifest. All nine dressed presets store 74 geometric values plus Muscle Definition on the `"highpoly"` basis. They load without identity morphs by default. The [fit report](../../scripts/blender/phase3_pilot_fits.json) includes region residuals (`0` flips across all nine). Stephanie’s jacket, pants, boots, natural eyelashes and hair are separate parts.
 
-The builder transfers the original art by triangle UV coordinates. It separates the face, hairline, facial hair, tattoo and clothing layers, binds the source hair to the fitted scalp and clips boots and pads from the shared body. Hair and gear can be removed or swapped. Check the hair roots and bends in the pads on new poses. This batch covers ring attire. Entrance outfits and alternate-year gear remain separate work.
+The builder transfers the original art by triangle UV coordinates with rest-space cheek normalization, tuned skin hexes (Stephanie `#ca9078`, Christian `#c89472`, Edge `#cc9578`), exact `mouth_center` alignment with an exterior face cavity filter and tight slit guard (preserving painted lips and chins), rest-space hairline heights with a neutral light hairline tone, per-tile hair atlas luminance normalization (`p90 -> 195`) with relaxed short-hair silhouette preservation, and relative-R beard and tattoo extraction with per-wrestler beard colors. It separates the face, hairline, facial hair, tattoo and clothing layers, binds the source hair to the fitted scalp and clips boots and pads from the shared body. Hair and gear can be removed or swapped. Check the hair roots and bends in the pads on new poses. This batch covers ring attire. Entrance outfits and alternate-year gear remain separate work.
 
 Run from the repository root after the calibration solve. Append `-- --only 2010_HHH,2009_JBL` to rebuild a subset.
 

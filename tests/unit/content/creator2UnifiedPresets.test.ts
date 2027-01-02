@@ -134,6 +134,10 @@ describe("unifiedStateFromPreset", () => {
       .toThrow(/Missing refined slider basis/);
     expect(stateOf({ sliderProfile: "refined" }, { ...manifest, refinedSliders: { body: "body.json", head: "head.json" } })
       .unified.sliderProfile).toBe("refined");
+    expect(() => stateOf({ sliderProfile: "highpoly" }, { ...manifest, highpolySliders: undefined }))
+      .toThrow(/Missing highpoly slider basis/);
+    expect(stateOf({ sliderProfile: "highpoly" }, { ...manifest, highpolySliders: { body: "body.json", head: "head.json" } })
+      .unified.sliderProfile).toBe("highpoly");
   });
 
   it("leaves off parts that are not installed", () => {

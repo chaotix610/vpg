@@ -112,7 +112,7 @@ export interface CalibrationEntry {
   morph: string;
   source: "high-poly" | "roster";
   reconstruction?: {
-    profile?: "refined" | "proportions";
+    profile?: "refined" | "proportions" | "highpoly";
     split: "training" | "holdout";
     sliders: Omit<UnifiedSliders, "muscleDefinition">;
   };
@@ -143,6 +143,7 @@ export interface UnifiedManifest {
   calibratedSliders?: { body: string; head: string };
   refinedSliders?: { body: string; head: string };
   proportionSliders?: { body: string; head: string };
+  highpolySliders?: { body: string; head: string };
   neckCollar: { bodyVertexIndices: number[]; headVertexIndices: number[] };
   femaleRig: { breast_l: Vec3; breast_r: Vec3 };
   bodyMorphs: UnifiedMorphEntry[];
@@ -246,7 +247,7 @@ export function parseUnifiedManifest(raw: unknown): UnifiedManifest {
   const bases = Object.fromEntries(
     (["body", "head"] as const).flatMap((k) => (sliders?.[k] != null ? [[k, path(sliders[k], `sliders.${k}`)]] : [])),
   );
-  const profile = (key: "calibratedSliders" | "refinedSliders" | "proportionSliders") => {
+  const profile = (key: "calibratedSliders" | "refinedSliders" | "proportionSliders" | "highpolySliders") => {
     const pair = raw[key];
     if (pair == null) return undefined;
     if (!isRecord(pair)) return fail(`${key} is not an object`);
@@ -255,6 +256,7 @@ export function parseUnifiedManifest(raw: unknown): UnifiedManifest {
   const calibratedSliders = profile("calibratedSliders");
   const refinedSliders = profile("refinedSliders");
   const proportionSliders = profile("proportionSliders");
+  const highpolySliders = profile("highpolySliders");
   const listed = Object.fromEntries(OPTIONAL_LISTS.flatMap((k) => (raw[k] != null ? [[k, list(k)]] : [])));
   const bodyMorphs = list<UnifiedMorphEntry>("bodyMorphs");
   const headMorphs = list<UnifiedMorphEntry>("headMorphs");
@@ -276,7 +278,8 @@ export function parseUnifiedManifest(raw: unknown): UnifiedManifest {
       const fit = row.reconstruction;
       if (fit != null) {
         if (!isRecord(fit) || !isRecord(fit.sliders) ||
-            (fit.profile === "proportions" ? !proportionSliders :
+            (fit.profile === "highpoly" ? !highpolySliders :
+              fit.profile === "proportions" ? !proportionSliders :
               fit.profile === "refined" ? !refinedSliders : fit.profile !== undefined || !calibratedSliders) ||
             (fit.split !== "training" && fit.split !== "holdout")) {
           return fail(`invalid reconstruction for ${id}`);
@@ -287,7 +290,9 @@ export function parseUnifiedManifest(raw: unknown): UnifiedManifest {
           return fail(`invalid geometry sliders for ${id}`);
         }
         entry.reconstruction = { split: fit.split, sliders: values as Omit<UnifiedSliders, "muscleDefinition"> };
-        if (fit.profile === "refined" || fit.profile === "proportions") entry.reconstruction.profile = fit.profile;
+        if (fit.profile === "refined" || fit.profile === "proportions" || fit.profile === "highpoly") {
+          entry.reconstruction.profile = fit.profile;
+        }
       }
       calibrationRoster.push(entry);
     }
@@ -313,6 +318,7 @@ export function parseUnifiedManifest(raw: unknown): UnifiedManifest {
     ...(calibratedSliders ? { calibratedSliders } : {}),
     ...(refinedSliders ? { refinedSliders } : {}),
     ...(proportionSliders ? { proportionSliders } : {}),
+    ...(highpolySliders ? { highpolySliders } : {}),
     neckCollar: {
       bodyVertexIndices: indices(collar.bodyVertexIndices, "neckCollar.bodyVertexIndices"),
       headVertexIndices: indices(collar.headVertexIndices, "neckCollar.headVertexIndices"),
@@ -379,7 +385,7 @@ export const PAINTED_HAIR = "__painted__";
 export interface Creator2UnifiedState {
   sex: UnifiedSex;
   /** Absent on legacy characters. Slider numbers are specific to their basis. */
-  sliderProfile?: "calibrated" | "refined" | "proportions";
+  sliderProfile?: "calibrated" | "refined" | "proportions" | "highpoly";
   /** Wrestler build and head shape; null keeps the base mesh. */
   bodyMorph: string | null;
   bodyAmount: number;
@@ -466,7 +472,8 @@ const DEFAULT_EYEBROWS = "brows_natural";
 /** A base as the creator offers it: wearing its ring attire and eyebrows, where those are installed. */
 export function newUnifiedBase(sex: UnifiedSex, manifest: UnifiedManifest | null): Creator2UnifiedState {
   const u = newUnifiedState(sex);
-  if (manifest?.refinedSliders) u.sliderProfile = "refined";
+  if (manifest?.highpolySliders) u.sliderProfile = "highpoly";
+  else if (manifest?.refinedSliders) u.sliderProfile = "refined";
   else if (manifest?.calibratedSliders) u.sliderProfile = "calibrated";
   const attire = DEFAULT_ATTIRE[sex];
   if (manifest?.clothingLayers.some((e) => e.id === attire)) u.layers = [{ id: attire, color: null }];
@@ -476,6 +483,7 @@ export function newUnifiedBase(sex: UnifiedSex, manifest: UnifiedManifest | null
 
 export function sliderFiles(manifest: UnifiedManifest, profile: Creator2UnifiedState["sliderProfile"]) {
   switch (profile) {
+    case "highpoly": return manifest.highpolySliders;
     case "proportions": return manifest.proportionSliders;
     case "refined": return manifest.refinedSliders;
     case "calibrated": return manifest.calibratedSliders;
@@ -523,7 +531,7 @@ export function normalizeUnifiedState(raw: unknown): Creator2UnifiedState | null
       .map((p) => ({ id: p.id, color: HEX.test(text(p.color)) ? p.color : null }));
   return {
     sex: raw.sex === "female" ? "female" : "male",
-    ...(raw.sliderProfile === "calibrated" || raw.sliderProfile === "refined" || raw.sliderProfile === "proportions" ? { sliderProfile: raw.sliderProfile } : {}),
+    ...(raw.sliderProfile === "calibrated" || raw.sliderProfile === "refined" || raw.sliderProfile === "proportions" || raw.sliderProfile === "highpoly" ? { sliderProfile: raw.sliderProfile } : {}),
     bodyMorph: text(raw.bodyMorph) || null,
     bodyAmount: amount(raw.bodyAmount),
     headMorph: text(raw.headMorph) || null,
@@ -647,7 +655,7 @@ export function parseUnifiedRosterPreset(raw: unknown): UnifiedRosterPreset {
     sliders,
   };
   if (raw.sliderProfile !== undefined) {
-    if (raw.sliderProfile !== "calibrated" && raw.sliderProfile !== "refined" && raw.sliderProfile !== "proportions") {
+    if (raw.sliderProfile !== "calibrated" && raw.sliderProfile !== "refined" && raw.sliderProfile !== "proportions" && raw.sliderProfile !== "highpoly") {
       return fail("unknown slider profile");
     }
     out.sliderProfile = raw.sliderProfile;

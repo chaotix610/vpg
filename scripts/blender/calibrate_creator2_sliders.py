@@ -20,10 +20,13 @@ from build_creator2_slider_basis import UNIFIED, pack_int16, read_glb_data
 PHASE_2_FITS = {"2010_Taker", "2010_Jeff", "2010_Bigshow", "2010_HHH", "2010_Shawn",
                 "2010_Benjamin", "2010_Eve", "2010_Stephanie", "2010_KellyKelly"}
 HOLDOUT = {"2010_Shawn", "2010_KellyKelly"} | {s.id for s in TARGETS.values() if s.id not in PHASE_2_FITS}
+HIGHPOLY_HOLDOUT = {"2010_Edge", "2010_Matt", "2010_Shawn"}
 PARTS = ("body", "head")
 REPORT = Path(__file__).with_name("slider_calibration.json")
 MANIFEST = UNIFIED / "manifest.json"
 OUTPUT = {k: f"morphs/sliders/{k}_refined.json" for k in PARTS}
+HIGHPOLY_OUTPUT = {k: f"morphs/sliders/{k}_highpoly.json" for k in PARTS}
+HIGHPOLY_SHIFT = (("neckDepth", [0, 0, 38]), ("neckHeight", [0, 24, 0]))
 
 
 def morph(part, name):
@@ -36,6 +39,19 @@ def morph(part, name):
 def normals(pos, tris):
     a, b, c = pos[tris].transpose(1, 0, 2)
     return np.cross(b - a, c - a)
+
+
+def batch_normals(pos, tris):
+    return np.cross(pos[:, tris[:, 1]] - pos[:, tris[:, 0]], pos[:, tris[:, 2]] - pos[:, tris[:, 0]])
+
+
+def ramp(t):
+    u = np.clip(t, 0.0, 1.0)
+    return u * u * (3.0 - 2.0 * u)
+
+
+def bell(a, centre, sigma):
+    return np.exp(-0.5 * ((a - centre) / sigma) ** 2)
 
 
 class Skin:
@@ -382,6 +398,7 @@ class Model:
         b, h = self.body, self.head = [Skin(k, manifest) for k in PARTS]
         self.calibrated = False
         self.refined = False
+        self.highpoly = False
         self.keys = b.keys + h.keys
         # Change neck reach relative to the collar (same mm on both bases).
         # These are travel bounds. Each subject solves for its own signed
@@ -404,6 +421,12 @@ class Model:
         self.bind = np.zeros_like(dist)
         np.put_along_axis(self.bind, ix, w / w.sum(1, keepdims=True) * (1 - t*t*(3-2*t))[:, None], axis=1)
         self.bind[h.ring] = np.eye(len(ring))[self.weld]
+
+    def set_highpoly_shift(self):
+        self.shift[:] = 0
+        for key, direction in HIGHPOLY_SHIFT:
+            i = 2 * self.body.keys.index(key)
+            self.shift[i:i+2] = [direction, -np.array(direction)]
 
     def transported(self, female):
         b, h = self.body, self.head
@@ -520,7 +543,10 @@ class Problem:
             self.gram += penalty @ diff.T
             for ids, sign in ((upper, 1), (lower, -1)):
                 self.at.reshape(self.matrix.shape)[:, ids, 1:] += (sign / len(ids))*penalty[:, None, :]
-        self.gram += np.diag([.48] * self.n + [.12] * len(dh))
+        if model.highpoly:
+            self.gram += np.diag([.25] * self.n + [.03] * len(dh))
+        else:
+            self.gram += np.diag([.48] * self.n + [.12] * len(dh))
 
     def solve(self, target):
         weights = fit(self.gram, self.at @ (target - self.rest).ravel())
@@ -626,6 +652,8 @@ def encode(model, skin, output=OUTPUT):
     binary = bytearray()
     fields = [skin.endpoints(f) for f in (0, 1)]
     for field in fields:
+        if np.abs(field).max() >= 32767 * skin.step:
+            raise ValueError(f"Int16 overflow in {skin.part} endpoints")
         if not np.array_equal(field, field[:, skin.first[skin.index]]):
             raise ValueError(f"Open UV seam in {skin.part} endpoints")
         if not np.array_equal(field[:, skin.first], field[:, skin.first[skin.mirror]] * [-1, 1, 1]):
@@ -678,7 +706,7 @@ def sliders(model, solution):
 
 def solve_registered(model, problem, target, key, female=0):
     first = problem.solve(target)
-    if not model.refined or key in PHASE_2_FITS:
+    if model.highpoly or not model.refined or key in PHASE_2_FITS:
         return first
     return Problem(model, female, residual=first[1]).solve(target)
 
@@ -698,7 +726,366 @@ def load_profile(manifest, name="refinedSliders"):
     model = Model(dict(manifest, sliders=manifest[name]))
     model.calibrated = True
     model.refined = name != "calibratedSliders"
+    if name == "highpolySliders":
+        model.highpoly = True
+        model.set_highpoly_shift()
     return model
+
+
+def _highpoly_body_masks(skin):
+    x, y, _ = skin.base.T
+    ax = np.abs(x)
+    torso = ramp((255 - ax) / 95)
+    ring_dist = np.linalg.norm(skin.base[:, None] - skin.base[skin.ring], axis=2).min(1)
+    collar_fade = ramp((ring_dist - 6) / 48)
+    floor_fade = ramp(y / 35)
+    return {
+        "height": ramp((y - 20) / 80),
+        "neck": ramp((y - 1260) / 100) * ramp((190 - ax) / 95),
+        "shoulders": ramp((y - 1190) / 120) * bell(ax, 193, 125) * ramp((ax - 35) / 75),
+        "chest": torso * bell(y, 1295, 125) * ramp((1490 - y) / 65),
+        "abdomen": torso * bell(y, 1130, 145) * ramp((1420 - y) / 90),
+        "waist": torso * bell(y, 960, 145) * ramp((y - 710) / 110),
+        "legs": ramp((y - 15) / 105) * ramp((1100 - y) / 205),
+        "arms": ramp((y - 1190) / 110) * ramp((ax - 150) / 105) * ramp((800 - ax) / 135),
+        "hands": ramp((ax - 585) / 110) * ramp((y - 1200) / 100),
+        "feet": ramp((330 - y) / 215) * floor_fade,
+    }, collar_fade, floor_fade
+
+
+def _highpoly_head_masks(skin):
+    x, y, z = skin.base.T
+    ax = np.abs(x)
+    ring_dist = np.linalg.norm(skin.base[:, None] - skin.base[skin.ring], axis=2).min(1)
+    collar_fade = ramp((ring_dist - 4) / 36)
+    return {
+        "head": collar_fade,
+        "forehead": ramp((y - 1628) / 26) * ramp((z + 45) / 70) * collar_fade,
+        "face": ramp((y - 1495) / 40) * ramp((1715 - y) / 40) * ramp((z + 30) / 65) * collar_fade,
+        "eye": bell(ax, 34, 21) * bell(y, 1638, 15) * ramp((z - 32) / 26),
+        "nose": ramp((38 - ax) / 16) * bell(y, 1602, 26) * ramp((z - 48) / 26),
+        "nostril": ramp((34 - ax) / 15) * bell(y, 1594, 20) * ramp((z - 54) / 22),
+        "cheeks": bell(ax, 46, 26) * bell(y, 1602, 30) * ramp((z + 10) / 44),
+        "mouth": ramp((48 - ax) / 20) * bell(y, 1570, 22) * ramp((z - 32) / 30),
+        "jaw": ramp((y - 1485) / 35) * ramp((1610 - y) / 40) * ramp((z + 48) / 55) * collar_fade,
+        "ears": ramp((ax - 52) / 22) * bell(y, 1628, 44) * ramp((30 - z) / 38) * collar_fade,
+    }, collar_fade
+
+
+def _safe_update(skin, model, cols, sexes_ep, proposal, prev, fields_base, sex_weights=None):
+    """Per-channel graph backoff for endpoints + matched-sex training-sum backoff after Int16 quantization."""
+    rest_m, rest_f = skin.base, skin.base + skin.female
+    ref_m = normals(rest_m, skin.tris)
+    ref_m /= (ref_m * ref_m).sum(1)[:, None]
+    ref_f = normals(rest_f, skin.tris)
+    ref_f /= (ref_f * ref_f).sum(1)[:, None]
+
+    q = np.rint(proposal / skin.step) * skin.step
+    cand = fields_base + q
+    bad_ch = np.zeros(len(cols), dtype=bool)
+    for sx in sexes_ep:
+        rest = rest_f if sx else rest_m
+        refs = (ref_m, ref_f) if sx else (ref_m,)
+        nrm = batch_normals(rest[None] + cand, skin.tris)
+        for ref in refs:
+            bad_ch |= ((nrm * ref[None]).sum(2) <= 0).any(1)
+
+    for idx_l in np.flatnonzero(bad_ch):
+        frac = np.ones(len(skin.first))
+        for attempt in range(24):
+            qi = np.rint((prev[idx_l] + (proposal[idx_l] - prev[idx_l]) * frac[skin.index, None]) / skin.step) * skin.step
+            ci = fields_base[idx_l] + qi
+            bad_t = np.zeros(len(skin.tris), dtype=bool)
+            for sx in sexes_ep:
+                rest = rest_f if sx else rest_m
+                refs = (ref_m, ref_f) if sx else (ref_m,)
+                nrm = normals(rest + ci, skin.tris)
+                for ref in refs:
+                    bad_t |= (nrm * ref).sum(1) <= 0
+            if not bad_t.any():
+                q[idx_l] = qi
+                break
+            aff = np.zeros_like(frac)
+            aff[skin.index[skin.tris[bad_t]]] = 1.0
+            for _ in range(3):
+                np.maximum.at(aff, skin.i, aff[skin.j] * 0.7)
+            aff = np.maximum(aff, aff[skin.mirror])
+            frac *= 1.0 - (0.6 if attempt < 12 else 1.0) * aff
+        else:
+            q[idx_l] = prev[idx_l]
+
+    if sex_weights:
+        frac = np.ones(len(skin.first))
+        for attempt in range(24):
+            q_cur = np.rint((prev + (q - prev) * frac[skin.index, None]) / skin.step) * skin.step
+            cand = fields_base + q_cur
+            bad_t = np.zeros(len(skin.tris), dtype=bool)
+            for sx, w_sx, full_base in sex_weights:
+                if len(w_sx) == 0:
+                    continue
+                rest = rest_f if sx else rest_m
+                refs = (ref_m, ref_f) if sx else (ref_m,)
+                sums = full_base + np.einsum("ij,jkl->ikl", w_sx, q_cur - prev)
+                nrm = batch_normals(rest[None] + sums, skin.tris)
+                for ref in refs:
+                    bad_t |= ((nrm * ref[None]).sum(2) <= 0.01).any(0)
+            if not bad_t.any():
+                if attempt > 0:
+                    for sx in sexes_ep:
+                        rest = rest_f if sx else rest_m
+                        refs = (ref_m, ref_f) if sx else (ref_m,)
+                        nrm_e = batch_normals(rest[None] + cand, skin.tris)
+                        for ref in refs:
+                            bad_t |= ((nrm_e * ref[None]).sum(2) <= 0).any(0)
+                if not bad_t.any():
+                    return q_cur
+            aff = np.zeros_like(frac)
+            aff[skin.index[skin.tris[bad_t]]] = 1.0
+            for _ in range(3):
+                np.maximum.at(aff, skin.i, aff[skin.j] * 0.7)
+            aff = np.maximum(aff, aff[skin.mirror])
+            frac *= 1.0 - (0.6 if attempt < 12 else 1.0) * aff
+        return prev
+    return q
+
+
+def verify_endpoints(model):
+    """Verify every endpoint at -100/+100 on both sexes has 0 flips (including carried neck) and exact collar/ground."""
+    b, h = model.body, model.head
+    b_ref = [normals(b.base, b.tris), normals(b.base + b.female, b.tris)]
+    h_ref = [normals(h.base, h.tris), normals(h.base + h.female, h.tris)]
+    # Verify headShift channels share identical collar movement between male and female.
+    db_m, db_f = b.endpoints(0), b.endpoints(1)
+    for key, _ in HIGHPOLY_SHIFT:
+        i = 2 * b.keys.index(key)
+        if not np.allclose(db_m[i:i+2, model.ring], db_f[i:i+2, model.ring], atol=1e-6):
+            raise ValueError(f"{key} collar ring differs between male and female")
+    for f in (0, 1):
+        db, dh, carry = model.transported(f)
+        b_rest = b.base + f * b.female
+        h_rest = h.base + f * h.female
+        nb = batch_normals(b_rest[None] + db, b.tris)
+        nh_c = batch_normals(h_rest[None] + carry, h.tris)
+        fb = ((nb * b_ref[0][None]).sum(2) <= 0).sum(1) + ((nb * b_ref[f][None]).sum(2) <= 0).sum(1)
+        fh_c = ((nh_c * h_ref[0][None]).sum(2) <= 0).sum(1) + ((nh_c * h_ref[f][None]).sum(2) <= 0).sum(1)
+        for j in range(len(db)):
+            if fb[j] or fh_c[j]:
+                raise ValueError(f"Body endpoint sex={f} {b.keys[j//2]} {'+' if j%2==0 else '-'} flips: body={fb[j]} neck={fh_c[j]}")
+            # Verify collar closure and ground level on every body endpoint.
+            gap = np.linalg.norm((b_rest[model.ring] + db[j, model.ring])[model.weld]
+                                 - (h_rest[h.ring] + carry[j, h.ring]), axis=1).max()
+            if gap > 1e-3:
+                raise ValueError(f"Body endpoint sex={f} {b.keys[j//2]} collar gap {gap:.4f} mm")
+            ground = abs((b_rest[:, 1] + db[j, :, 1]).min())
+            if ground > 0.05:
+                raise ValueError(f"Body endpoint sex={f} {b.keys[j//2]} ground {ground:.4f} mm")
+        nh = batch_normals(h_rest[None] + dh, h.tris)
+        fh = ((nh * h_ref[0][None]).sum(2) <= 0).sum(1) + ((nh * h_ref[f][None]).sum(2) <= 0).sum(1)
+        for j in range(len(dh)):
+            if fh[j]:
+                raise ValueError(f"Head endpoint sex={f} {h.keys[j//2]} {'+' if j%2==0 else '-'} flips: {fh[j]}")
+
+
+def train_highpoly(model, rows):
+    """Train the high-accuracy highpoly profile on all anatomical body and facial regions."""
+    training = [r for r in rows if r["id"] not in HIGHPOLY_HOLDOUT]
+    model.calibrated = True
+    model.refined = True
+    model.highpoly = True
+    model.set_highpoly_shift()
+    b, h = model.body, model.head
+    female = np.array([r["sex"] == "female" for r in training])
+    cut, nb = len(b.base), len(b.change)
+
+    b_masks, b_cfade, b_ffade = _highpoly_body_masks(b)
+    h_masks, _ = _highpoly_head_masks(h)
+
+    def build_support(skin, masks, is_body):
+        sup, lim = [], []
+        amp = np.linalg.norm(skin.authored[0], axis=2)
+        for k, key in enumerate(skin.keys):
+            m = next((v for pfx, v in masks.items() if key.startswith(pfx)), np.ones(len(skin.base)))
+            if is_body:
+                if key == "height":
+                    rad = 18.0
+                elif key.startswith(("chest", "abdomen", "waist")):
+                    rad = 46.0
+                elif key.startswith(("shoulders", "legs")):
+                    rad = 38.0
+                elif key.startswith("arms"):
+                    rad = 28.0
+                elif key.startswith(("neck", "feet")):
+                    rad = 26.0
+                else:
+                    rad = 18.0
+            else:
+                if key.startswith("head"):
+                    rad = 14.0
+                elif key.startswith(("forehead", "face", "jaw", "cheeks", "ears")):
+                    rad = 13.0
+                elif key.startswith(("mouth", "nose", "nostril")):
+                    rad = 10.0
+                else:
+                    rad = 6.5
+            for j in (2 * k, 2 * k + 1):
+                peak = max(amp[j].max(), 1e-6)
+                a_sup = np.minimum(amp[j] / (0.35 * peak), 1.0)
+                if is_body:
+                    if key.startswith(("chest", "abdomen", "waist", "shoulders", "legs", "neck")):
+                        s = np.maximum(m, 0.5 * a_sup)
+                    elif key.endswith("Height") and key not in ("height", "chestHeight", "abdomenHeight", "shouldersHeight", "neckHeight"):
+                        s = m * a_sup
+                    else:
+                        s = m
+                    s = s * b_ffade
+                else:
+                    s = m.copy()
+                    s[skin.ring] = 0.0
+                sup.append(s)
+                lim.append(s * rad)
+        return np.array(sup), np.array(lim)
+
+    b_sup, b_lim = build_support(b, b_masks, True)
+    h_sup, h_lim = build_support(h, h_masks, False)
+
+    # Global multi-pass refinement: body torso/limb contours + head cranium/face basis.
+    for step in range(5):
+        print(f"Highpoly global pass {step + 1}/5", flush=True)
+        fitted = evaluate(model, training)
+        weights = np.array([res[0] for res in fitted.values()])
+        errors = np.array([res[1] for res in fitted.values()])
+
+        if step < 4:
+            wb = weights[:, :nb]
+            w_ext = np.hstack((wb, wb[:, b.override] * female[:, None]))
+            w_ext[np.ix_(female, np.where(b.override)[0])] = 0
+            sup_ext = np.vstack((b_sup, b_sup[b.override]))
+            lim_ext = np.vstack((b_lim, b_lim[b.override]))
+            scale_sup = sup_ext * np.sqrt(lim_ext.max(axis=1, keepdims=True) / 24.0)
+            cov = (scale_sup.T ** 2)[:, :, None] * w_ext.T
+            gram = w_ext @ cov + 0.40 * np.eye(len(w_ext))
+            alpha = np.linalg.solve(gram, b.smooth(errors[:, :cut], 2).transpose(1, 0, 2))
+            delta = b.smooth((cov @ alpha).transpose(1, 0, 2), 4)
+            prop = np.concatenate((b.change, b.bust)) + 0.8 * delta
+            mag = np.maximum(1e-9, np.linalg.norm(prop, axis=2))
+            prop *= np.minimum(1.0, lim_ext / mag)[:, :, None]
+            prop = b.smooth(prop, 2)
+            prop[:, b.base[:, 1] < 2, 1] = 0
+            for nk, _ in HIGHPOLY_SHIFT:
+                ni = 2 * b.keys.index(nk)
+                prop[ni:ni + 2, b.ring] = 0
+            for i, d in enumerate(prop):
+                if i >= len(b.change):
+                    j = i - len(b.change)
+                    dest, sexes, k = b.bust[j], (1,), np.where(b.override)[0][j]
+                else:
+                    dest, sexes, k = b.change[i], ((0,) if b.override[i] else (0, 1)), i
+                for _ in range(12):
+                    q = np.rint(d / b.step) * b.step
+                    ok = True
+                    for sx in sexes:
+                        if not b.safe(b.base + b.female * sx, b.authored[sx][k] + q):
+                            ok = False
+                            break
+                        ring = (b.authored[sx][k] + q)[model.ring]
+                        lift = ring.mean(0) + model.shift[k]
+                        carry = lift[None, :] + model.bind @ (ring - lift[None, :])
+                        if not h.safe(h.base + h.female * sx, carry):
+                            ok = False
+                            break
+                    if ok:
+                        dest[:] = d
+                        break
+                    d = 0.5 * (dest + d)
+
+        wh = weights[:, nb:]
+        scale_h = h_sup * np.where(np.arange(len(h_sup)) < 6, 0.40, 1.0)[:, None]
+        cov_h = (scale_h.T ** 2)[:, :, None] * wh.T
+        gram_h = wh @ cov_h + 0.55 * np.eye(len(wh))
+        alpha_h = np.linalg.solve(gram_h, h.smooth(errors[:, cut:], 2).transpose(1, 0, 2))
+        delta_h = h.smooth((cov_h @ alpha_h).transpose(1, 0, 2), 4)
+        prop_h = h.change + 0.8 * delta_h
+        mag_h = np.maximum(1e-9, np.linalg.norm(prop_h, axis=2))
+        prop_h *= np.minimum(1.0, h_lim / mag_h)[:, :, None]
+        prop_h = h.smooth(prop_h, 2)
+        prop_h[:, h.ring] = 0
+        sex_w_h = []
+        for sx in (0, 1):
+            idx_sx = np.where(female == sx)[0]
+            if len(idx_sx):
+                _, dh_cur, carry_cur = model.transported(sx)
+                full_h = (np.einsum("ij,jkl->ikl", weights[idx_sx, :nb], carry_cur)
+                          + np.einsum("ij,jkl->ikl", weights[idx_sx, nb:], dh_cur))
+                sex_w_h.append((sx, wh[idx_sx], full_h))
+        prev_h = h.change.copy()
+        h.change[:] = _safe_update(h, model, list(range(len(h.change))), (0, 1),
+                                   prop_h, prev_h, h.authored[0], sex_weights=sex_w_h)
+
+    # Local anatomical refinement across ALL body regions (both sexes) and ALL facial regions.
+    for step in range(4):
+        print(f"Highpoly local pass {step + 1}/4", flush=True)
+        fitted = evaluate(model, training)
+        weights = np.array([res[0] for res in fitted.values()])
+        errors = np.array([res[1] for res in fitted.values()])
+
+        for sx in (0, 1):
+            rows_sx = female == sx
+            cols = [j for k, key in enumerate(b.keys) if key != "height" for j in (2 * k, 2 * k + 1)]
+            sup = b_sup[cols] * b_cfade[None, :]
+            lim = b_lim[cols] * b_cfade[None, :] * (1.0 if sx == 1 else 0.85)
+            w = weights[rows_sx][:, cols]
+            cov = (sup.T ** 2)[:, :, None] * w.T
+            gram = w @ cov + (0.30 if sx == 0 else 0.015) * np.eye(len(w))
+            alpha = np.linalg.solve(gram, b.smooth(errors[rows_sx, :cut], 1).transpose(1, 0, 2))
+            delta = b.smooth((cov @ alpha).transpose(1, 0, 2), 3)
+            prev = b.local[sx, cols].copy()
+            fields_base = b.endpoints(sx)[cols] - prev
+            prop = prev + 0.85 * delta
+            mag = np.maximum(1e-9, np.linalg.norm(prop, axis=2))
+            prop *= np.minimum(1.0, lim / mag)[:, :, None]
+            prop = b.smooth(prop, 1)
+            prop *= b_cfade[None, :, None]
+            prop[:, b.ring] = 0
+            prop[:, b.base[:, 1] < 2] = 0
+            full_b = np.einsum("ij,jkl->ikl", weights[rows_sx, :nb], b.endpoints(sx))
+            b.local[sx, cols] = _safe_update(b, model, cols, (sx,), prop, prev, fields_base,
+                                             sex_weights=[(sx, w, full_b)])
+
+        h_cols = list(range(6, len(h.change)))
+        sup_h = h_sup[h_cols]
+        lim_h = h_lim[h_cols] * 0.85
+        wh = weights[:, nb:][:, h_cols]
+        cov_h = (sup_h.T ** 2)[:, :, None] * wh.T
+        gram_h = wh @ cov_h + 0.40 * np.eye(len(wh))
+        alpha_h = np.linalg.solve(gram_h, h.smooth(errors[:, cut:], 1).transpose(1, 0, 2))
+        delta_h = h.smooth((cov_h @ alpha_h).transpose(1, 0, 2), 2)
+        prev_h = h.local[0, h_cols].copy()
+        fields_h_base = h.endpoints(0)[h_cols] - prev_h
+        prop_h = prev_h + 0.80 * delta_h
+        mag_h = np.maximum(1e-9, np.linalg.norm(prop_h, axis=2))
+        prop_h *= np.minimum(1.0, lim_h / mag_h)[:, :, None]
+        prop_h = h.smooth(prop_h, 1)
+        prop_h[:, h.ring] = 0
+        sex_w_h = []
+        for sx in (0, 1):
+            idx_sx = np.where(female == sx)[0]
+            if len(idx_sx):
+                _, dh_cur, carry_cur = model.transported(sx)
+                full_h = (np.einsum("ij,jkl->ikl", weights[idx_sx, :nb], carry_cur)
+                          + np.einsum("ij,jkl->ikl", weights[idx_sx, nb:], dh_cur))
+                sex_w_h.append((sx, wh[idx_sx], full_h))
+        updated_h = _safe_update(h, model, h_cols, (0, 1), prop_h, prev_h, fields_h_base,
+                                 sex_weights=sex_w_h)
+        h.local[0, h_cols] = updated_h
+        h.local[1, h_cols] = updated_h
+
+    # Final female proportions polish (all 3 female targets are in training).
+    fitted = evaluate(model, training)
+    women_rows = [r for r in training if r["sex"] == "female"]
+    w_f = np.array([fitted[r["id"]][0][:nb] for r in women_rows])
+    e_f = np.array([fitted[r["id"]][1][:cut] for r in women_rows])
+    b.fit_proportions(w_f, e_f)
+    verify_endpoints(model)
 
 
 def train(model, rows):
@@ -759,6 +1146,7 @@ def run(check, retrain=False):
         row["reconstruction"] = {"profile": "refined", "split": split, "sliders": sliders(model, solutions[key])}
         before, after = measure(model, baseline[key]), measure(model, solutions[key])
         report["characters"][key] = {"split": split, "baseline": before, "calibrated": after,
+                                     "calibratedSliders": sliders(model, solutions[key]),
                                      "previous": measure(model, previous[key]),
                                      "previousSliders": sliders(model, previous[key]),
                                      "baselineSliders": sliders(model, baseline[key])}
@@ -803,6 +1191,37 @@ def run(check, retrain=False):
         if key == "2010_KellyKelly":
             row["reconstruction"].update(profile="proportions", split="training")
         print(key, "proportions profile", result["calibrated"]["body"]["mean"], "->", after["body"]["mean"])
+
+    # Train and publish the highpoly profile while leaving the 4 legacy profiles frozen.
+    hp_model = load_profile(manifest, "refinedSliders")
+    train_highpoly(hp_model, rows)
+    manifest["highpolySliders"] = HIGHPOLY_OUTPUT
+    for skin in (hp_model.body, hp_model.head):
+        assets.update(encode(hp_model, skin, HIGHPOLY_OUTPUT))
+    hp_solutions = evaluate(hp_model, rows)
+    report["highpolyHoldout"] = sorted(HIGHPOLY_HOLDOUT)
+    for row in rows:
+        key = row["id"]
+        hp_split = "holdout" if key in HIGHPOLY_HOLDOUT else "training"
+        hp_after = measure(hp_model, hp_solutions[key])
+        if hp_after["flips"]:
+            raise ValueError(f"{key}: {hp_after['flips']} inverted or degenerate triangles in highpoly fit")
+        result = report["characters"][key]
+        for part in PARTS:
+            tol = 0.05 if (row["source"] == "roster" and hp_split == "holdout") else 0.0
+            if hp_after[part]["mean"] >= result["calibrated"][part]["mean"] + tol:
+                raise ValueError(f"{key} {part}: highpoly {hp_after[part]['mean']} did not beat refined {result['calibrated'][part]['mean']}")
+        result["highpolySplit"] = hp_split
+        result["highpoly"] = hp_after
+        result["highpolySliders"] = sliders(hp_model, hp_solutions[key])
+        use_hp = True
+        if key == "2010_KellyKelly" and hp_after["body"]["mean"] >= result["proportions"]["body"]["mean"]:
+            use_hp = False
+        if use_hp:
+            row["reconstruction"] = {"profile": "highpoly", "split": hp_split, "sliders": result["highpolySliders"]}
+        print(key, hp_split, "highpoly",
+              *(f"{part} {result['calibrated'][part]['mean']} -> {hp_after[part]['mean']}" for part in PARTS))
+
     assets[MANIFEST] = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode()
     assets[REPORT] = (json.dumps(report, indent=2) + "\n").encode()
     for path, data in assets.items():

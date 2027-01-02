@@ -72,7 +72,7 @@ test.describe("Creator 2 roster presets", () => {
       await expect(stage(page)).toHaveAttribute("data-collar-gap-mm", "0.0000");
       await expect(stage(page)).toHaveAttribute("data-ground-mm", "0.0000");
       const { unified } = await saved(page);
-      expect(unified).toMatchObject({ face, sliderProfile: "refined", bodyMorph: null, headMorph: null });
+      expect(unified).toMatchObject({ face, sliderProfile: "highpoly", bodyMorph: null, headMorph: null });
       expect(Object.keys(unified.sliders)).toHaveLength(75);
       expect(unified.layers.length).toBeGreaterThan(0);
       expect(unified.meshes.length).toBeGreaterThan(0);
@@ -93,7 +93,7 @@ test.describe("Creator 2 roster presets", () => {
     expect(sliders.sliders.height).not.toBe(0);
     await open(page, "?preset=goldberg&fit=sliders");
     expect((await saved(page)).unified).toMatchObject({
-      headMorph: null, bodyMorph: null, sliderProfile: "refined", face: "goldberg", bodySkin: "goldberg",
+      headMorph: null, bodyMorph: null, sliderProfile: "highpoly", face: "goldberg", bodySkin: "goldberg",
     });
   });
 

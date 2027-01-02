@@ -22,6 +22,7 @@ class Target:
     neck: str = ""
     legs: str = ""
     pads: str = ""
+    scalp: str = ""
     female: bool = False
 
     def torso_node(self, meshes):
@@ -36,7 +37,7 @@ class Target:
         def get(names):
             return [meshes[self.prefix + name] for name in names.split()]
 
-        groups = {name: get(getattr(self, name)) for name in ("torso", "hips", "arms", "neck", "legs", "pads")
+        groups = {name: get(getattr(self, name)) for name in ("torso", "hips", "arms", "neck", "legs", "pads", "scalp")
                   if getattr(self, name)}
         face, = get(self.face)
         eyes = get(self.eyes)
@@ -64,21 +65,21 @@ TARGETS = {
     "jeff_hardy": Target("2010_Jeff", "Jeff Hardy", "jeff-hardy-highpoly.glb"),
     "triple_h": Target("2010_HHH", "Triple H", "hhh-highpoly.glb", "HHH_",
                        "head_Face", "head_Eye", "head_tooth", "body_Body", "body_Pants",
-                       "body_Arm body_tape", "head_Neck", "body_Momo", "body_elbow body_Knee"),
+                       "body_Arm body_tape", "head_Neck", "body_Momo", "body_elbow body_Knee", "head_Top"),
     "chris_jericho": Target("2010_Jericho", "Chris Jericho", "chris-jericho-highpoly.glb", "Chris_Jericho_",
                             "head_face", "head_eye", "", "body_body", "body_pants",
-                            "body_arm body_wrist", "head_neck", "body_momo", "body_knee"),
+                            "body_arm body_wrist", "head_neck", "body_momo", "body_knee", "head_hair_back"),
     "christian": Target("2010_Christian", "Christian", "christian-highpoly.glb", "Christian_",
                         "head_Material", "head_Material10", "head_ha2", "body_body", "body_Material16",
-                        "body_arm body_shorts2", "head_Material3", "body_Material17", "body_Material5"),
+                        "body_arm body_shorts2", "head_Material3", "body_Material17", "body_Material5", "head_Material1"),
     "edge": Target("2010_Edge", "Edge", "edge-highpoly.glb", "Edge_",
                    "head_face5", "head_eye4", "head_Ha3", "body_Body1", "body_leg1",
                    "body_Arm3", "head_neck3", "body_leg_L1", "body_Hiji3"),
     "matt_hardy": Target("2010_Matt", "Matt Hardy", "matt-hardy-highpoly.glb", "Matt_Hardy_",
                          "head_Face", "head_Eye", "head_Ha", "body_Material4", "body_Zubon_01",
-                         "body_Arm_01 body_Arm_03", "head_Neck"),
+                         "body_Arm_01 body_Arm_03", "head_Neck", "", "", "head_Top"),
     "jbl": Target("2009_JBL", "JBL", "jbl-highpoly.glb", "JBL_",
-                  "Face", "eye", "Ha", "Body", "Material", "Arm", "atama1", "momo sune", "hiza2"),
+                  "Face", "eye", "Ha", "Body", "Material", "Arm", "atama1", "momo sune", "hiza2", "atama2"),
     "stephanie_mcmahon": Target("2010_Stephanie", "Stephanie McMahon", "stephanie-mcmahon-highpoly.glb",
                                 "Stephanie_McMahon_", "head_face3", "head_eye", "", "body_chest2 body_uwagi2",
                                 "body_leg2", "body_arm2", "head_neck", "body_leg2", female=True),

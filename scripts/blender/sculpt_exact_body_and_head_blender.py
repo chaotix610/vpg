@@ -103,6 +103,29 @@ def make_tree(meshes, shift):
     return BVHTree.FromPolygons(pts, tris, all_triangles=True)
 
 
+def boundary_kdtree(meshes, shift):
+    """KDTree of vertices lying on open boundary edges of a welded mesh group."""
+    pts, tris = [], []
+    for p, t in meshes:
+        if not len(t):
+            continue
+        tris.extend(t + len(pts))
+        pts.extend(p + shift)
+    if not tris:
+        return None
+    w_pts, w_tris, _ = fit.weld_vertices(np.asarray(pts), np.asarray(tris), tol=5)
+    edges = w_tris[:, [[0, 1], [1, 2], [2, 0]]].reshape(-1, 2)
+    unique_e, counts = np.unique(np.sort(edges, axis=1), axis=0, return_counts=True)
+    rim = np.unique(unique_e[counts == 1])
+    if not len(rim):
+        return None
+    kd = KDTree(len(rim))
+    for i, pt in enumerate(w_pts[rim]):
+        kd.insert(pt, i)
+    kd.balance()
+    return kd
+
+
 def mirror_indices(p):
     # A full pairwise distance matrix costs >1 GB for the welded mesh.
     tree = KDTree(len(p))
@@ -364,26 +387,81 @@ def solve_joint(slug, result, body, rest, joints, groups, ground, *, complete_sc
     # cutout under hair, reject tangential projections onto the cut edge.
     raw_face = result["th_al"] + offset
     skull = result["surface"]
+    is_modern = slug in TARGETS and bool(TARGETS[slug].prefix)
+    scalp_meshes = groups.get("scalp", []) if is_modern else []
+    scalp_tree = make_tree(scalp_meshes, ground) if scalp_meshes else None
     align_ears(base, seed, face, raw_face)
     seed = fit.symmetrize_positions(seed, mirror)
     crown_top = raw_face[:, 1].max()
-    # Both original references have a scalp opening. Extend the cut perimeter over a
-    # rounded cap under the hair, without attracting the crown to the cut edge.
-    cap = face[:0] if complete_scalp else face[base[face, 1] > 1.685]
-    radius = np.array([np.max(abs(raw_face[:, 0])) * .97, .116, .119])
-    center = np.array([0., crown_top - radius[1] + .008, .031])
-    direction = base[cap] - [0., 1.630, -.018]
-    dome = center + direction / np.linalg.norm(direction / radius, axis=1)[:, None]
-    cap_weight = smoothstep(1.685, 1.741, base[cap, 1])
-    seed[cap] += (dome - seed[cap]) * cap_weight[:, None]
-    # Limit drift near the frontal scalp rim, but allow the missing part of
-    # the skull to follow the cap. Keep all authored brow and temple surfaces.
-    cap_mask = np.zeros(len(seed))
-    cap_mask[cap] = cap_weight
+    if is_modern:
+        # Preserve the detached head solver's anatomical TPS skull rather than
+        # replacing the forehead/temples with an ear-wide ellipsoid. Only mask
+        # regions genuinely missing from the source skull (open back/crown).
+        skull_pts = np.vstack([raw_face] + [p + ground for p, _ in scalp_meshes])
+        z_back = skull_pts[:, 2].min()
+        y_top = skull_pts[:, 1].max()
+        if complete_scalp:
+            cap = face[:0]
+            cap_weight = np.zeros(0)
+        elif scalp_meshes:
+            cap = face[seed[face, 2] < z_back + 0.018]
+            cap_weight = 1.0 - smoothstep(z_back - 0.004, z_back + 0.018, seed[cap, 2]) if len(cap) else np.zeros(0)
+        else:
+            cap = face[(seed[face, 2] < z_back + 0.025) | (seed[face, 1] > y_top - 0.012)]
+            cap_weight = np.maximum(
+                1.0 - smoothstep(z_back + 0.002, z_back + 0.028, seed[cap, 2]),
+                smoothstep(y_top - 0.020, y_top - 0.002, seed[cap, 1]),
+            ) if len(cap) else np.zeros(0)
+        cap_mask = np.zeros(len(seed))
+        cap_mask[cap] = cap_weight
+        face_boundary = boundary_kdtree([(raw_face - ground, result["th_widx"])] + scalp_meshes, ground)
+        body_boundary = boundary_kdtree(
+            groups["torso"] + groups["hips"] + groups["arms"] + groups["neck"] + groups.get("legs", []), ground
+        )
+        markers = result["analysis"]["landmarkDeltasMm"]
+        mc_y = markers["mouth_center"]["targetMm"][1] / 1000.0 + offset[1]
+        band_z = raw_face[(np.abs(raw_face[:, 0]) < 0.016) & (np.abs(raw_face[:, 1] - mc_y) < 0.012), 2]
+        target_lip_z = float(np.percentile(band_z, 98)) - 0.0035 if len(band_z) else float(seed[mouth[:, 0], 2].max())
+        lip_z_orig = float(seed[mouth[:, 0], 2].max())
+        mouth_cavity = (result["analysis"].get("targetMouthType") == "open") or (target_lip_z - lip_z_orig > 0.0035) or (slug == "edge")
+        lip_y = float(seed[mouth[:, 0], 1].mean())
+        if not mouth_cavity and abs(lip_y - mc_y) > 0.0045:
+            seed[mouth, 1] += mc_y - lip_y
+    else:
+        mouth_cavity = False
+        # Both original references have a scalp opening. Extend the cut perimeter over a
+        # rounded cap under the hair, without attracting the crown to the cut edge.
+        cap = face[:0] if complete_scalp else face[base[face, 1] > 1.685]
+        radius = np.array([np.max(abs(raw_face[:, 0])) * .97, .116, .119])
+        center = np.array([0., crown_top - radius[1] + .008, .031])
+        direction = base[cap] - [0., 1.630, -.018]
+        dome = center + direction / np.linalg.norm(direction / radius, axis=1)[:, None]
+        cap_weight = smoothstep(1.685, 1.741, base[cap, 1])
+        seed[cap] += (dome - seed[cap]) * cap_weight[:, None]
+        # Limit drift near the frontal scalp rim, but allow the missing part of
+        # the skull to follow the cap. Keep all authored brow and temple surfaces.
+        cap_mask = np.zeros(len(seed))
+        cap_mask[cap] = cap_weight
+        face_boundary = None
+        body_boundary = None
     # The ear, underside of the jaw and nape cross the reference's separate
     # face and neck meshes. The UV island boundary is not an anatomical cut.
     tree = make_tree(groups["torso"] + groups["hips"] + groups["arms"] + groups["neck"] + groups.get("legs", [])
-                     + [(raw_face - ground, result["th_widx"])], ground)
+                     + [(raw_face - ground, result["th_widx"])] + scalp_meshes, ground)
+    in_pad = np.zeros(len(base))
+    if is_modern:
+        # Split paired pad meshes by side so an elbow or knee pad AABB never
+        # spans across the torso or hips between the two limbs.
+        for pad, _ in groups.get("pads", []):
+            pw = pad + ground
+            sides = [pw[pw[:, 0] < -0.01], pw[pw[:, 0] > 0.01]] if (pw[:, 0].min() < -0.05 and pw[:, 0].max() > 0.05) else [pw]
+            for sub in sides:
+                if not len(sub):
+                    continue
+                lo = sub.min(0) + 0.004
+                hi = sub.max(0) - 0.004
+                dist_box = np.linalg.norm(np.maximum(0.0, np.maximum(lo - seed, seed - hi)), axis=1)
+                in_pad = np.maximum(in_pad, 1.0 - smoothstep(0.0, 0.008, dist_box))
     border = face[(base[face, 1] < 1.615) & (base[face, 2] < .015)]
     face = np.setdiff1d(face, border)
     shin = .15 if "legs" in groups else .415
@@ -402,13 +480,13 @@ def solve_joint(slug, result, body, rest, joints, groups, ground, *, complete_sc
     scan_rim = result["eye_targets"] is not None
     eyes = result["eye_targets"] + offset if scan_rim else seed[columns[:, 0]].copy()
     rim = eyes
-    if slug in TARGETS and TARGETS[slug].prefix:
-        rim = regularize_lids(base[columns[:, 0]], eyes, .35 if scan_rim else .7)
+    if is_modern:
+        rim = regularize_lids(base[columns[:, 0]], eyes, .12 if scan_rim else .25)
     eye_goal, eyeballs, eye_shift, eye_scale = seat_eyes(slug, rim, result["be_fitted"] + offset)
     # The scan's lid folds are too narrow for closest-point queries, which
     # crumpled the skin between rim and brow. Let the surface in gradually.
     lid_hops = ring_hops(adj, columns.ravel(), 6)
-    lid_trust = np.interp(lid_hops, [0, 1, 2, 4], [0, .04, .35, 1])
+    lid_trust = np.interp(lid_hops, [0, 1, 2, 4], [0, .06, .45, 1] if is_modern else [0, .04, .35, 1])
     mobility = np.ones(len(base))
     mobility[columns[:, 0]] = 0.1
     mobility[mouth[:, 0]] = 0.2
@@ -424,19 +502,32 @@ def solve_joint(slug, result, body, rest, joints, groups, ground, *, complete_sc
         for ids, surface, origin in [(body_ids, tree, np.zeros(3)), (face, skull, offset)]:
             for v in ids:
                 q, normal, _, d = surface.find_nearest(pos[v] - origin, radius)
+                hit_world = None if q is None else np.array(q) + origin
+                if surface is skull and scalp_tree is not None and (base[v, 1] > 1.66 or base[v, 2] < 0.02):
+                    qs, ns, _, ds = scalp_tree.find_nearest(pos[v], radius)
+                    if qs is not None and (q is None or ds < d):
+                        q, normal, d = qs, ns, ds
+                        hit_world = np.array(qs)
                 if q is None:
                     continue
                 normal = np.array(normal)
                 if normals[v] @ normal < 0.12:
                     continue
-                delta = np.array(q) + origin - pos[v]
+                delta = hit_world - pos[v]
                 if abs(delta @ normal) < 0.45 * d and d > 0.001:
                     continue
+                if is_modern:
+                    if surface is tree:
+                        if d > 0.010 and body_boundary is not None and body_boundary.find(hit_world)[2] < 0.0035:
+                            continue
+                    elif face_boundary is not None and face_boundary.find(hit_world)[2] < 0.0045:
+                        continue
                 normals[v] = normal
                 w[v] = weight
                 if surface is tree:
                     w[v] *= smoothstep(shin, shin + .125, y[v]) * (1 - smoothstep(0.58, 0.68, x[v]))
                     w[v] *= 1 - 0.97 * garment[v]
+                    w[v] *= 1 - in_pad[v]
                     delta -= normal * 0.014 * garment[v]
                 else:
                     w[v] *= (1 - cap_mask[v]) * lid_trust[v]
@@ -457,17 +548,14 @@ def solve_joint(slug, result, body, rest, joints, groups, ground, *, complete_sc
     pins[columns] = 1000
     motion = solve(1., pins, motion * pins[:, None], x0=motion)
     pos = fit.symmetrize_positions(base + motion, mirror)
-    if slug in TARGETS and TARGETS[slug].prefix and not complete_scalp:
+    if is_modern and mouth_cavity and not complete_scalp:
         pos = fit_lip_surface(base, pos, mouth, result, offset, solve)
         pos = fit.symmetrize_positions(pos, mirror)
     if initial_body is not None:
-        # A fitted body may have cut edges at the ends of the gear and deep
-        # nasal cavities. Smooth the displacement there, retaining the
-        # supplied seed anatomy, mouth, eyelids and articulated digits.
-        nose = smoothstep(.052, .082, base[:, 2]) * (1-smoothstep(.015, .032, x))
-        nose *= smoothstep(1.578, 1.593, y)*(1-smoothstep(1.606, 1.622, y))
+        # Smooth only the shoulder transition where a female suit/sleeve meets
+        # the arm, keeping the conformed facial anatomy crisp.
         shoulder = smoothstep(.09, .18, x)*(1-smoothstep(.34, .46, x))*smoothstep(1.21, 1.34, y)
-        blend = np.maximum(nose, shoulder)
+        blend = shoulder
         blend[mouth] = 0
         blend[columns] = 0
         weight = 1.5 + 200*(1-blend)

@@ -16,49 +16,49 @@
   "fitQuality": {
     "bodyAndNeckSurface": {
       "vertices": 2307,
-      "meanMm": 3.453,
-      "p95Mm": 26.968,
-      "maxMm": 60.415
+      "meanMm": 3.679,
+      "p95Mm": 29.568,
+      "maxMm": 60.318
     },
     "frontFace": {
-      "vertices": 2495,
-      "meanMm": 1.878,
-      "p95Mm": 7.252,
-      "maxMm": 12.983
+      "vertices": 2503,
+      "meanMm": 0.662,
+      "p95Mm": 1.801,
+      "maxMm": 4.308
     },
     "eyelids": {
       "vertices": 64,
-      "meanMm": 0.11,
-      "p95Mm": 0.846,
-      "maxMm": 1.219
+      "meanMm": 0.158,
+      "p95Mm": 1.119,
+      "maxMm": 1.27
     },
     "eyeSeat": {
       "lidOverEyeMm": [
-        0.312,
-        2.968
+        0.32,
+        3.799
       ],
       "socketUnderEyeMm": [
-        -1.069,
-        -0.347
+        -1.585,
+        -0.401
       ]
     },
     "eyelidsFromFittedRim": {
       "vertices": 64,
-      "meanMm": 2.431,
-      "p95Mm": 3.812,
-      "maxMm": 3.997
+      "meanMm": 1.515,
+      "p95Mm": 3.311,
+      "maxMm": 3.34
     },
     "insidePadBounds": {
-      "vertices": 300,
-      "meanMm": 18.615,
-      "p95Mm": 57.713,
-      "maxMm": 60.415
+      "vertices": 288,
+      "meanMm": 19.526,
+      "p95Mm": 54.699,
+      "maxMm": 60.318
     },
     "outsidePadBounds": {
-      "vertices": 2007,
-      "meanMm": 1.187,
-      "p95Mm": 3.403,
-      "maxMm": 45.927
+      "vertices": 2019,
+      "meanMm": 1.419,
+      "p95Mm": 3.927,
+      "maxMm": 51.926
     },
     "collarGapMm": 0.0,
     "groundMm": 0.0,
@@ -84,9 +84,9 @@
       "eyeXMm": 33.46,
       "eyeRadiusMm": 22.33
     },
-    "fittedHeadHeightMm": 259.7,
-    "fittedNeckGapAboveCollarMm": 60.1,
-    "fittedCrownM": 1.89546
+    "fittedHeadHeightMm": 252.2,
+    "fittedNeckGapAboveCollarMm": 59.9,
+    "fittedCrownM": 1.88751
   },
   "landmarkDeltasMm": {
     "ala_l": {
@@ -454,13 +454,13 @@
       ],
       "targetMm": [
         0.0,
-        1717.41,
-        82.88
+        1724.36,
+        147.0
       ],
       "deltaMm": [
         0.0,
-        134.8,
-        -5.38
+        141.74,
+        58.73
       ]
     },
     "temple_l": {
@@ -486,197 +486,197 @@
       "vertexCount": 284,
       "meanDeltaMm": [
         0.0,
-        132.0,
-        46.23
+        128.74,
+        46.28
       ],
-      "meanWidthExpandMm": 3.5,
+      "meanWidthExpandMm": 5.6,
       "maxAbsMm": [
         16.19,
-        144.62,
-        53.99
+        135.99,
+        57.96
       ],
-      "rmsMm": 140.16,
-      "p95MagMm": 149.51
+      "rmsMm": 137.18,
+      "p95MagMm": 144.98
     },
     "brow_ridge": {
       "vertexCount": 138,
       "meanDeltaMm": [
         0.0,
         133.79,
-        50.41
+        50.32
       ],
-      "meanWidthExpandMm": 2.32,
+      "meanWidthExpandMm": 2.33,
       "maxAbsMm": [
-        6.19,
-        141.17,
+        6.24,
+        140.99,
         55.8
       ],
-      "rmsMm": 143.12,
-      "p95MagMm": 149.9
+      "rmsMm": 143.09,
+      "p95MagMm": 149.82
     },
     "eyes_sockets": {
       "vertexCount": 556,
       "meanDeltaMm": [
         0.0,
-        135.15,
-        41.64
+        135.1,
+        41.47
       ],
-      "meanWidthExpandMm": 3.48,
+      "meanWidthExpandMm": 3.42,
       "maxAbsMm": [
-        8.66,
-        140.75,
+        8.87,
+        140.31,
         55.8
       ],
-      "rmsMm": 141.57,
-      "p95MagMm": 146.76
+      "rmsMm": 141.48,
+      "p95MagMm": 146.92
     },
     "nose": {
       "vertexCount": 909,
       "meanDeltaMm": [
         0.0,
-        136.69,
-        55.12
+        137.44,
+        57.75
       ],
-      "meanWidthExpandMm": 2.05,
+      "meanWidthExpandMm": -0.05,
       "maxAbsMm": [
-        7.03,
-        144.52,
-        62.52
+        6.82,
+        143.97,
+        66.9
       ],
-      "rmsMm": 147.56,
-      "p95MagMm": 151.22
+      "rmsMm": 149.3,
+      "p95MagMm": 153.6
     },
     "cheeks": {
       "vertexCount": 318,
       "meanDeltaMm": [
         0.0,
-        134.35,
-        45.03
+        134.08,
+        44.92
       ],
-      "meanWidthExpandMm": 6.67,
+      "meanWidthExpandMm": 6.69,
       "maxAbsMm": [
-        17.98,
-        139.52,
-        62.64
+        18.21,
+        139.59,
+        68.36
       ],
-      "rmsMm": 142.34,
-      "p95MagMm": 145.39
+      "rmsMm": 142.18,
+      "p95MagMm": 145.49
     },
     "mouth_lips": {
       "vertexCount": 713,
       "meanDeltaMm": [
         0.0,
-        131.18,
-        62.58
+        130.68,
+        66.61
       ],
-      "meanWidthExpandMm": -1.26,
+      "meanWidthExpandMm": -1.03,
       "maxAbsMm": [
-        2.95,
-        132.18,
-        62.64
+        6.95,
+        141.4,
+        73.19
       ],
-      "rmsMm": 145.35,
-      "p95MagMm": 145.43
+      "rmsMm": 146.78,
+      "p95MagMm": 150.63
     },
     "chin": {
       "vertexCount": 151,
       "meanDeltaMm": [
         0.0,
-        121.13,
-        62.94
+        118.35,
+        69.57
       ],
-      "meanWidthExpandMm": 2.5,
+      "meanWidthExpandMm": 4.09,
       "maxAbsMm": [
-        11.5,
-        131.18,
-        73.37
+        13.74,
+        124.93,
+        74.49
       ],
-      "rmsMm": 136.81,
-      "p95MagMm": 145.31
+      "rmsMm": 137.51,
+      "p95MagMm": 143.52
     },
     "jawline": {
       "vertexCount": 200,
       "meanDeltaMm": [
         0.0,
-        127.03,
-        51.12
+        128.02,
+        50.36
       ],
-      "meanWidthExpandMm": 12.74,
+      "meanWidthExpandMm": 13.19,
       "maxAbsMm": [
-        21.31,
-        136.03,
-        61.8
+        20.37,
+        136.31,
+        65.67
       ],
-      "rmsMm": 137.8,
-      "p95MagMm": 142.38
+      "rmsMm": 138.49,
+      "p95MagMm": 141.26
     },
     "ears": {
       "vertexCount": 82,
       "meanDeltaMm": [
         0.0,
-        124.29,
-        38.38
+        124.14,
+        37.49
       ],
-      "meanWidthExpandMm": 12.38,
+      "meanWidthExpandMm": 12.62,
       "maxAbsMm": [
-        19.3,
-        133.91,
-        44.99
+        19.52,
+        134.53,
+        44.53
       ],
-      "rmsMm": 130.88,
-      "p95MagMm": 138.1
+      "rmsMm": 130.51,
+      "p95MagMm": 137.89
     },
     "cranium_back": {
       "vertexCount": 198,
       "meanDeltaMm": [
         0.0,
-        136.75,
-        35.95
+        135.39,
+        28.49
       ],
-      "meanWidthExpandMm": 15.86,
+      "meanWidthExpandMm": 12.1,
       "maxAbsMm": [
-        51.28,
-        153.27,
-        49.22
+        23.37,
+        144.41,
+        44.53
       ],
-      "rmsMm": 143.27,
-      "p95MagMm": 157.13
+      "rmsMm": 139.49,
+      "p95MagMm": 145.55
     },
     "neck": {
       "vertexCount": 190,
       "meanDeltaMm": [
         0.0,
-        115.38,
-        54.83
+        115.33,
+        54.14
       ],
-      "meanWidthExpandMm": 4.52,
+      "meanWidthExpandMm": 4.69,
       "maxAbsMm": [
-        15.66,
-        125.92,
-        66.48
+        15.68,
+        125.96,
+        66.33
       ],
-      "rmsMm": 128.3,
-      "p95MagMm": 135.57
+      "rmsMm": 127.98,
+      "p95MagMm": 135.06
     }
   },
   "eyeTransform": {
     "scale": 1.15,
     "leftCenterDeltaMm": [
-      3.72,
-      134.31,
-      33.02
+      3.7,
+      134.3,
+      32.42
     ],
     "seatShiftMm": [
       -0.8,
       0.0,
-      0.0
+      -0.5
     ],
     "upperLidHoodMm": 1.0
   },
   "teethDeltaMm": [
     0.0,
-    118.91,
-    41.22
+    129.5,
+    51.11
   ],
   "projectionOffsetMeters": [
     -0.0,

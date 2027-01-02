@@ -457,7 +457,7 @@ def extract_landmarks(face_pos: np.ndarray, face_idx: np.ndarray, eye_pos: np.nd
     forehead_mid = safe_pick(fh_band, lambda a: np.argmax(a[:, 2]), glabella + np.array([0.0, 0.032, -0.005]))
     forehead_mid[0] = 0.0
 
-    sub_band = mid[(mid[:, 1] >= nose_tip[1] - 0.022) & (mid[:, 1] <= nose_tip[1] - 0.004)]
+    sub_band = mid[(mid[:, 1] >= nose_tip[1] - 0.022) & (mid[:, 1] <= nose_tip[1] - 0.004) & (mid[:, 2] >= nose_tip[2] - 0.036)]
     subnasale = safe_pick(sub_band, lambda a: np.argmin(a[:, 2]), nose_tip + np.array([0.0, -0.012, -0.018]))
     subnasale[0] = 0.0
 
