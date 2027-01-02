@@ -6,18 +6,18 @@ import { VPG_RIG_TEMPLATE } from "@/content/vpgRigTemplate";
 
 const DIR = "public/assets/characters/models/";
 const MALES = [
-  "HD_Characters/Chris_Jericho.glb",
-  "HD_Characters/Christian.glb",
-  "HD_Characters/Edge.glb",
-  "HD_Characters/HHH.glb",
-  "HD_Characters/JBL.glb",
-  "HD_Characters/Jeff_Hardy.glb",
-  "HD_Characters/Matt_Hardy.glb",
+  "chris-jericho.glb",
+  "christian.glb",
+  "edge.glb",
+  "hhh.glb",
+  "jbl.glb",
+  "Jeff-hardy.glb",
+  "matt-hardy.glb",
   "Undertaker.glb",
   "Undertaker-highpoly.glb",
   "jeff-hardy-highpoly.glb",
 ];
-const FEMALE = "HD_Characters/Stephanie_McMahon.glb";
+const FEMALE = "stephanie-mcmahon.glb";
 
 interface Node {
   name: string;
@@ -118,7 +118,7 @@ describe("HD_Characters on VPG Rig 2.0", () => {
     checkCommon(file, VPG_RIG_TEMPLATE.map((b) => b.name));
   });
 
-  it("Stephanie_McMahon.glb uses the 73-bone Female VPG Rig with breast weights", () => {
+  it("stephanie-mcmahon.glb uses the 73-bone Female VPG Rig with breast weights", () => {
     const { heads, meshes, parentOf } = checkCommon(FEMALE, [
       ...VPG_RIG_TEMPLATE.map((b) => b.name),
       ...BREAST_BONES,

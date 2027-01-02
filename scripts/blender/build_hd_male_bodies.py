@@ -2,9 +2,9 @@
 
 Fits each male HD body set's high-poly surface (meshes-hd/bodies/set-00, set-01, set-02)
 onto the anatomical proportions of the corresponding HD_Characters wrestler:
-  - hd-edge           (set 0, pack 0 / Skinny 1) -> Edge.glb
-  - hd-hhh            (set 1, pack 2 / Medium 1) -> HHH.glb
-  - hd-chris-jericho  (set 1, pack 3 / Medium 2) -> Chris_Jericho.glb
+  - hd-edge           (set 0, pack 0 / Skinny 1) -> edge.glb
+  - hd-hhh            (set 1, pack 2 / Medium 1) -> hhh.glb
+  - hd-chris-jericho  (set 1, pack 3 / Medium 2) -> chris-jericho.glb
   - hd-undertaker     (set 2, pack 5 / Thick 2)  -> Undertaker.glb
 
 Keeps the HD body's high polygon count, five-finger hands, five-toe bare feet, fixed collar
@@ -36,42 +36,42 @@ CHIN = 1.505  # HD male head chin height
 
 MALE_SOURCES = {
     "hd-edge": {
-        "file": "HD_Characters/Edge.glb",
+        "file": "edge.glb",
         "set": 0,
         "packs": [0],
         "chin": 1.5895,
         "shift": 0.0,
     },
     "hd-hhh": {
-        "file": "HD_Characters/HHH.glb",
+        "file": "hhh.glb",
         "set": 1,
         "packs": [2],
         "chin": 1.6155,
         "shift": 0.0,
     },
     "hd-chris-jericho": {
-        "file": "HD_Characters/Chris_Jericho.glb",
+        "file": "chris-jericho.glb",
         "set": 1,
         "packs": [3],
         "chin": 1.6194,
         "shift": 0.0,
     },
     "hd-undertaker": {
-        "file": "HD_Characters/Undertaker.glb",
+        "file": "Undertaker.glb",
         "set": 2,
         "packs": [5],
         "chin": 1.6166,
         "shift": 0.0,
     },
     "hd-christian": {
-        "file": "HD_Characters/Christian.glb",
+        "file": "christian.glb",
         "set": 0,
         "packs": [],
         "chin": 1.6357,
         "shift": 0.0,
     },
     "hd-jbl": {
-        "file": "HD_Characters/JBL.glb",
+        "file": "jbl.glb",
         "set": 2,
         "packs": [],
         "chin": 1.6000,
@@ -79,7 +79,7 @@ MALE_SOURCES = {
         "nodes": ["JBL_Body", "JBL_Arm", "JBL_Hand", "JBL_Material", "JBL_momo", "JBL_sune", "JBL_hiza2", "JBL_shoes"],
     },
     "hd-jeff-hardy": {
-        "file": "HD_Characters/Jeff_Hardy.glb",
+        "file": "Jeff-hardy.glb",
         "set": 0,
         "packs": [],
         "chin": 1.6056,
@@ -87,7 +87,7 @@ MALE_SOURCES = {
         "exclude": ("acce1", "Zubon_pocket1"),
     },
     "hd-matt-hardy": {
-        "file": "HD_Characters/Matt_Hardy.glb",
+        "file": "matt-hardy.glb",
         "set": 0,
         "packs": [],
         "chin": 1.6232,
@@ -97,7 +97,7 @@ MALE_SOURCES = {
 
 FEMALE_SOURCES = {
     "hd-stephanie-mcmahon": {
-        "file": "HD_Characters/Stephanie_McMahon.glb",
+        "file": "stephanie-mcmahon.glb",
         "chin": 1.6295,
         "shift": 0.0,
         "exclude": ("Material11",),

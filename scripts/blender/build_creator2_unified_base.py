@@ -30,7 +30,7 @@ from mathutils.kdtree import KDTree
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SRC_MALE = REPO_ROOT / "public/assets/characters/models/quarternius/base-characters/superhero-male.glb"
 SRC_FEMALE = REPO_ROOT / "public/assets/characters/models/quarternius/base-characters/superhero-female.glb"
-SRC_HHH = REPO_ROOT / "public/assets/characters/models/HD_Characters/HHH.glb"
+SRC_HHH = REPO_ROOT / "public/assets/characters/models/hhh.glb"
 SRC_AUSTIN = REPO_ROOT / "public/assets/characters/models/steve-austin.glb"
 SRC_HAIR_SHORT = REPO_ROOT / "public/assets/characters/models/quarternius/hairstyles/hair-simple-parted.glb"
 SRC_HAIR_LONG = REPO_ROOT / "public/assets/characters/models/quarternius/hairstyles/hair-long.glb"
@@ -420,7 +420,7 @@ def bake_position_map(obj, tex_size=512):
 
 def bake_hhh_muscle_reference(body_obj, pos_map, dz, tex_size=512):
     """
-    Import Triple H (`HHH.glb`), strip dark cloth stripes (trunks bottom band on Body,
+    Import Triple H (`hhh.glb`), strip dark cloth stripes (trunks bottom band on Body,
     black elbow stripe on Arm), align HHH's torso & upper arms cleanly to UnifiedBody,
     and bake Triple H's authentic photographic muscle shading onto UnifiedBody's 512x512 UVMap!
     Returns (hhh_rgb_srgb, hhh_weight_mask) where hhh_weight_mask is in [0, 1].

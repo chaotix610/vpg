@@ -4,7 +4,7 @@ True Anatomically-Guided 3D Silhouette + Surface ICP Fitter for HD Character Cre
 
 Fits all 74 pure geometric sliders [-100..+100] to match the exact 3D vertex shapes of:
   - Undertaker  -> Undertaker-highpoly.glb (exact high-poly vertex target!)
-  - Jeff Hardy  -> HD_Characters/Jeff_Hardy.glb + 2010_Jeff_{B,H}.glb
+  - Jeff Hardy  -> Jeff-hardy.glb + 2010_Jeff_{B,H}.glb
   - Eve         -> 2010_Eve_{B,H}.glb (front-face ICP + slender feminine silhouette + calibrated Breasts)
 
 Guarantees:

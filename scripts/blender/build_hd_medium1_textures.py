@@ -1,8 +1,8 @@
-"""Bake HHH.glb's muscular bare-skin textures onto Medium 1 (build-02, body set 1) HD UV tiles.
+"""Bake hhh.glb's muscular bare-skin textures onto Medium 1 (build-02, body set 1) HD UV tiles.
 
 Uses the fitted `sculpted/body-hd-hhh.glb` (`from` -> `to`) surface to map every texel of
 Medium 1's bare skin slots (`upper_body`, `upper_body_2`, `lower_abdomen`, `lower_abdomen_2`,
-`left/right_upper_arm`, `left/right_upper_leg`) onto `HHH.glb`'s 3D body surface, samples
+`left/right_upper_arm`, `left/right_upper_leg`) onto `hhh.glb`'s 3D body surface, samples
 HHH's bare torso (`Body`), upper arm (`Arm`, with the black armband stripe cleanly removed),
 and thigh (`Momo`) textures, and builds calibrated 16-shade skin-recolour masks & palettes so
 Medium 1 shifts smoothly across all 8 skin tones.
@@ -30,7 +30,7 @@ from mathutils.kdtree import KDTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_hd_creator_parts import CREATOR, REPO, glb_meshes, read_accessor  # noqa: E402
 
-HHH_GLB = os.path.join(REPO, "public/assets/characters/models/HD_Characters/HHH.glb")
+HHH_GLB = os.path.join(REPO, "public/assets/characters/models/hhh.glb")
 SET01_GLB = os.path.join(CREATOR, "meshes-hd/bodies/set-01.glb")
 BODY_HHH_GLB = os.path.join(CREATOR, "sculpted/body-hd-hhh.glb")
 OUT_DIR = os.path.join(CREATOR, "custom/bodies")
@@ -432,7 +432,7 @@ def main():
         from_kd.insert(Vector(p), i)
     from_kd.balance()
 
-    # Load HHH.glb body parts and clean gear edges off bare skin textures
+    # Load hhh.glb body parts and clean gear edges off bare skin textures
     hhh_meshes = load_glb_images(HHH_GLB)
     body_p, body_uv, body_f, body_img = hhh_meshes["HHH_body_Body"]
     body_img = clean_hhh_body_texture(body_img)

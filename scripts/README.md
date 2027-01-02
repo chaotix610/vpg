@@ -11,6 +11,7 @@ blender --background --factory-startup --python scripts/blender/convert_n64_to_v
 blender --background --factory-startup --python scripts/blender/convert_quaternius_to_vpg.py
 blender --background --factory-startup --python scripts/blender/replace_hands.py -- [FILE.glb ...]
 blender --background --factory-startup --python scripts/blender/build_hd_creator_parts.py [-- --jobs N --only PATTERN ...]
+blender --background --factory-startup --python-exit-code 1 --python scripts/blender/build_highpoly_characters.py -- [NAME ...] [--out-dir DIR]
 ```
 
 ```sh
@@ -26,10 +27,10 @@ python3 scripts/convert-autorig-to-vpg.py SOURCE.glb OUT.glb
 `convert-autorig-to-vpg.py` (Python 3 with numpy) converts the generic female bodies, which come on an Auto-Rig Pro export rig in an A-pose, to VPG Rig 2.0. It wrote `generic/base-characters/vpg-female-01.glb` and `vpg-female-02.glb` from `generic-female-01.glb` and `generic-female-02.glb`; both then went through `add-breast-bones.mjs`. The script's docstring describes the method.
 
 ```sh
-python3 scripts/convert-hd-characters-to-vpg.py --dir local/characters/HD_Characters --out-dir public/assets/characters/models/HD_Characters
+python3 scripts/convert-hd-characters-to-vpg.py --dir local/characters/HD_Characters --out-dir local/characters/hd-converted
 ```
 
-`convert-hd-characters-to-vpg.py` (Python 3 with numpy) converts the Yukes-rigged `HD_Characters` GLBs to game scale and VPG Rig 2.0 (71 joints), stripping FBX2glTF unlit/emissive artifacts and compacting shared primitive buffers. Run `add-breast-bones.mjs` on `Stephanie_McMahon.glb` afterwards to put her on the 73-bone female rig.
+`convert-hd-characters-to-vpg.py` (Python 3 with numpy) converts the Yukes-rigged `HD_Characters` GLBs to game scale and VPG Rig 2.0 (71 joints), stripping FBX2glTF unlit/emissive artifacts and compacting shared primitive buffers. Run `add-breast-bones.mjs` on `Stephanie_McMahon.glb` afterwards to put her on the 73-bone female rig. The script names the nodes inside each GLB after the output file, and the HD body and head scripts below look nodes up by those names (`Edge_head_eye4`, for example). So convert under the original file names, then copy each result into `public/assets/characters/models/` under its name there: `Edge.glb` to `edge.glb`, `Chris_Jericho.glb` to `chris-jericho.glb`, `Jeff_Hardy.glb` to `Jeff-hardy.glb`, and so on.
 
 `build-hd-character-faces.py` (Python 3 with numpy and Pillow) warps frontal renders of the 9 `HD_Characters` heads onto the `128x256` HD Character Creator face UV layout, builds 12-shade skin recolour masks and calibrated palettes in `public/assets/characters/creator/custom/faces/`, and updates `data/creator/parts/faces.json` and `data/creator/part-folders.json` (with `--write-catalog`).
 
@@ -49,11 +50,13 @@ With `--clip` it converts the animation in the source to an ordinary 71-bone VPG
 
 `build_sculpted_bodies.py` writes the HD Character Editor's additional women's bodies (`sculpted/bodies.json` and `sculpted/body-*.glb`) from the same three female models and the HD parts of the default women's build. Rerun it after changing any of those. It imports `build_hd_creator_parts.py`, and its docstring describes the method.
 
-`build_hd_male_bodies.py` writes the HD Character Editor's `HD_Characters` body shapes (`sculpted/body-hd-*.glb`, the `"variants"` map for the 8 male bodies on the 71-bone VPG Rig 2.0, and `hd-stephanie-mcmahon` in `"bodies"` on the 73-bone female rig) in `sculpted/bodies.json` by tightly conforming the high-poly HD body sets to each `HD_Characters/*.glb`.
+`build_hd_male_bodies.py` writes the HD Character Editor's `HD_Characters` body shapes (`sculpted/body-hd-*.glb`, the `"variants"` map for the 8 male bodies on the 71-bone VPG Rig 2.0, and `hd-stephanie-mcmahon` in `"bodies"` on the 73-bone female rig) in `sculpted/bodies.json` by tightly conforming the high-poly HD body sets to each `HD_Characters` model in `public/assets/characters/models/`.
 
-`build-hd-character-sculpted-heads.py` (Python 3 with numpy and Pillow) extracts the sculpted 3D heads and sculpted 3D hairstyles from all 9 `HD_Characters/*.glb` models, stitches their necks point-for-point onto the matching male or female HD body collar, grafts smooth craniums over open crowns, fits every hairstyle to every sculpted and original head, and updates `public/assets/characters/creator/sculpted/heads.json`.
+`build-hd-character-sculpted-heads.py` (Python 3 with numpy and Pillow) extracts the sculpted 3D heads and sculpted 3D hairstyles from all 9 `HD_Characters` models in `public/assets/characters/models/`, stitches their necks point-for-point onto the matching male or female HD body collar, grafts smooth craniums over open crowns, fits every hairstyle to every sculpted and original head, and updates `public/assets/characters/creator/sculpted/heads.json`.
 
-`build_hd_medium1_textures.py` bakes `HHH.glb`'s bare torso, arm, and thigh textures onto Medium 1 (`build-02`)'s 4× HD UV tiles in `public/assets/characters/creator/custom/bodies/medium-1-*.png` (with 16-shade skin-recolour masks) and attaches them to `build-02` in `data/creator/parts/builds.json`.
+`build_hd_medium1_textures.py` bakes `hhh.glb`'s bare torso, arm, and thigh textures onto Medium 1 (`build-02`)'s 4× HD UV tiles in `public/assets/characters/creator/custom/bodies/medium-1-*.png` (with 16-shade skin-recolour masks) and attaches them to `build-02` in `data/creator/parts/builds.json`.
+
+`build_highpoly_characters.py` writes the `*-highpoly.glb` versions of Chris Jericho, Christian, Edge, HHH, JBL, Matt Hardy and Stephanie McMahon next to their low-poly models in `public/assets/characters/models/`: two subdivisions (16 times the triangles) and a light smoothing, on the same skeleton and textures. Rerun it after changing any of those sources; it replaces existing output. `Undertaker-highpoly.glb` and `jeff-hardy-highpoly.glb` were made by hand in Blender and the script leaves them alone. Its docstring describes the method and how to add a character.
 
 `python3 scripts/turn-limb-pictures.py` (Python 3 with numpy) corrects the extracted creator meshes in `public/assets/characters/creator/meshes/`, whose lower legs and bare forearms showed their pictures half a turn off. Run it after extracting the meshes again, then rebuild the HD parts. Running it again changes nothing.
 

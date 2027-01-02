@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Build sculpted HD heads and sculpted 3D hairstyles from public/assets/characters/models/HD_Characters/.
+"""Build sculpted HD heads and sculpted 3D hairstyles from the HD_Characters wrestlers in
+public/assets/characters/models/.
 
 Reuses the exact pipeline and invariants of scripts/build-sculpted-heads.py so every
 HD_Characters wrestler can be built in the HD Character Creator with their actual 3D sculpted
@@ -52,7 +53,7 @@ UNDERTAKER_CLEAN_FACE_GLB = pathlib.Path("/home/chris/Downloads/undertaker-face.
 
 # Source definitions for all 9 HD_Characters GLBs.
 # Each entry lists:
-#   file: GLB under models/HD_Characters/
+#   file: GLB under public/assets/characters/models/
 #   sex: "male" or "female"
 #   skin_nodes: face + skull + neck meshes (welded together before neck cut)
 #   eye_nodes: eyeball meshes (non-skin recolour)
@@ -85,7 +86,7 @@ CHARACTER_SPECS = {
         "hair_power": 0.9,
     },
     "hd-edge": {
-        "file": "Edge.glb",
+        "file": "edge.glb",
         "sex": "male",
         "label": "Edge",
         "head_id": "head-hd-edge",
@@ -102,7 +103,7 @@ CHARACTER_SPECS = {
         "hair_power": 0.9,
     },
     "hd-christian": {
-        "file": "Christian.glb",
+        "file": "christian.glb",
         "sex": "male",
         "label": "Christian",
         "head_id": "head-hd-christian",
@@ -119,7 +120,7 @@ CHARACTER_SPECS = {
         "hair_power": 0.9,
     },
     "hd-chris-jericho": {
-        "file": "Chris_Jericho.glb",
+        "file": "chris-jericho.glb",
         "sex": "male",
         "label": "Chris Jericho",
         "head_id": "head-hd-chris-jericho",
@@ -141,7 +142,7 @@ CHARACTER_SPECS = {
         "hair_power": 0.9,
     },
     "hd-hhh": {
-        "file": "HHH.glb",
+        "file": "hhh.glb",
         "sex": "male",
         "label": "Triple H",
         "head_id": "head-hd-hhh",
@@ -158,7 +159,7 @@ CHARACTER_SPECS = {
         "hair_power": 0.9,
     },
     "hd-jbl": {
-        "file": "JBL.glb",
+        "file": "jbl.glb",
         "sex": "male",
         "label": "JBL",
         "head_id": "head-hd-jbl",
@@ -175,7 +176,7 @@ CHARACTER_SPECS = {
         "hair_power": 0.9,
     },
     "hd-jeff-hardy": {
-        "file": "Jeff_Hardy.glb",
+        "file": "Jeff-hardy.glb",
         "sex": "male",
         "label": "Jeff Hardy",
         "head_id": "head-hd-jeff-hardy",
@@ -192,7 +193,7 @@ CHARACTER_SPECS = {
         "hair_power": 0.85,
     },
     "hd-matt-hardy": {
-        "file": "Matt_Hardy.glb",
+        "file": "matt-hardy.glb",
         "sex": "male",
         "label": "Matt Hardy",
         "head_id": "head-hd-matt-hardy",
@@ -209,7 +210,7 @@ CHARACTER_SPECS = {
         "hair_power": 0.9,
     },
     "hd-stephanie-mcmahon": {
-        "file": "Stephanie_McMahon.glb",
+        "file": "stephanie-mcmahon.glb",
         "sex": "female",
         "label": "Stephanie McMahon",
         "head_id": "head-hd-stephanie-mcmahon",
@@ -396,7 +397,7 @@ def build_character_head_and_hair(
     donor_female_skull: bsh.Surface,
 ):
     spec = CHARACTER_SPECS[key]
-    glb = bsh.Glb(MODELS / "HD_Characters" / spec["file"])
+    glb = bsh.Glb(MODELS / spec["file"])
     joints = collar.joints
 
     # Measure chin and eye height from the face & eye nodes in source coordinates

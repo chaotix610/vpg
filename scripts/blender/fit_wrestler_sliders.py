@@ -9,7 +9,7 @@ nearest-surface correspondence + regularized bounded least squares (active-set p
 
 Usage:
   python3 scripts/blender/fit_wrestler_sliders.py \
-      --glb public/assets/characters/models/HD_Characters/HHH.glb \
+      --glb public/assets/characters/models/hhh.glb \
       --id triple_h --sex male \
       --out /tmp/fit_triple_h.json
 """

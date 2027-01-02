@@ -20,6 +20,10 @@ properties are stripped so characters respond to scene lighting.
 For female characters (e.g. `Stephanie_McMahon.glb`), run `scripts/add-breast-bones.mjs` on the
 converted output to promote it to the 73-bone Female VPG Rig.
 
+The nodes inside each output are named after the output file, and other scripts look them up by
+those names (`Edge_head_eye4`, `HHH_body_Body`). Convert under the original file names and rename
+afterwards: the models in `public/assets/characters/models/` are `edge.glb`, `hhh.glb` and so on.
+
 Usage:
   python3 scripts/convert-hd-characters-to-vpg.py SOURCE.glb OUT.glb
   python3 scripts/convert-hd-characters-to-vpg.py --dir SRC_DIR --out-dir OUT_DIR
