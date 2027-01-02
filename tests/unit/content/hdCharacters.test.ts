@@ -16,8 +16,19 @@ const MALES = [
   "Undertaker.glb",
   "Undertaker-highpoly.glb",
   "jeff-hardy-highpoly.glb",
+  "chris-jericho-highpoly.glb",
+  "christian-highpoly.glb",
+  "edge-highpoly.glb",
+  "hhh-highpoly.glb",
+  "jbl-highpoly.glb",
+  "matt-hardy-highpoly.glb",
 ];
-const FEMALE = "stephanie-mcmahon.glb";
+// `slack` widens the area, in metres, where vertices may follow the breast bones. Subdividing puts
+// vertices inside the triangles around that area, and they carry the weights in between.
+const FEMALES = [
+  { file: "stephanie-mcmahon.glb", slack: 0 },
+  { file: "stephanie-mcmahon-highpoly.glb", slack: 0.02 },
+];
 
 interface Node {
   name: string;
@@ -118,8 +129,8 @@ describe("HD_Characters on VPG Rig 2.0", () => {
     checkCommon(file, VPG_RIG_TEMPLATE.map((b) => b.name));
   });
 
-  it("stephanie-mcmahon.glb uses the 73-bone Female VPG Rig with breast weights", () => {
-    const { heads, meshes, parentOf } = checkCommon(FEMALE, [
+  it.each(FEMALES)("$file uses the 73-bone Female VPG Rig with breast weights", ({ file, slack }) => {
+    const { heads, meshes, parentOf } = checkCommon(file, [
       ...VPG_RIG_TEMPLATE.map((b) => b.name),
       ...BREAST_BONES,
     ]);
@@ -135,9 +146,9 @@ describe("HD_Characters on VPG Rig 2.0", () => {
         weights.forEach((weight, c) => {
           const side = mesh.joints![v * 4 + c] - first;
           if (side < 0 || weight === 0) return;
-          if (weight > 0.05) expect(side === 0 ? x : -x).toBeGreaterThan(-0.005);
-          expect(z).toBeGreaterThan(z0 - 0.045);
-          expect(Math.abs(y - y0)).toBeLessThan(0.155);
+          if (weight > 0.05) expect(side === 0 ? x : -x).toBeGreaterThan(-0.005 - slack);
+          expect(z).toBeGreaterThan(z0 - 0.045 - slack);
+          expect(Math.abs(y - y0)).toBeLessThan(0.155 + slack);
           strongest[side] = Math.max(strongest[side], weight);
         });
       }
