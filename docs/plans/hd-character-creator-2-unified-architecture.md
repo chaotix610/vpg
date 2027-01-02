@@ -2,7 +2,7 @@
 
 > **Status** — Phase 3 has an eight-wrestler pilot. Creator 2 now offers 12 dressed presets, including standalone Goldberg. The ten neutral calibration targets include two high-poly fits and eight provisional 2010 fits. Edge and Shawn Michaels remain outside production training. Keep the published slider profiles stable for existing saves.
 >
-> **Next** — [Phase 3A, customizable attire](#phase-3a--customizable-attire-planned), starting with Tights. Planned, not built.
+> **Next** — [Phase 3A, customizable attire](#phase-3a--customizable-attire-in-progress). Save steps S1 and S2 are built. Save to Game comes next, then the 2048 canvas, then Tights. **Taking over? Go to [Start here](#start-here).**
 >
 > **Unified Base Mesh:** Quaternius-derived watertight anatomy (`base_body.glb` 9,682 tris + `base_head.glb` 3,843 post-export skin verts / 3,656 welded, 7,174 total skin tris / 5,600 Island 0 face tris + separate 3D `UnifiedEyes` 420 verts & `UnifiedTeeth` 104 verts, open loops `[30, 32, 32, 48]`, `0` inverted normals; 71-bone Male / 73-bone Female VPG Rig 2.0, 5 individually skinned fingers/hand, `0.0000 mm` welded neck collar)
 
@@ -361,7 +361,7 @@ The [fit report](../../scripts/blender/exact_head_fits/goldberg_head_delta_analy
 
 **Checkpoint 2.5.** Keep reviewing the faces, shoulders, torsos and limbs in Clay Lit and Lit. The neutral attire and common skin isolate geometry. Retain the paired references and replace provisional targets when higher-density models become available. Goldberg is separate from training.
 
-### Phase 3A — Customizable Attire *(Planned)*
+### Phase 3A — Customizable Attire *(In Progress)*
 
 Players design their own attire instead of only picking finished pieces. **Tights** come first, then tops and shirts with the same tools. **Decided:** this phase comes before the remaining 50 conversions, so simple trunks and tights can use the new garments where they match the source.
 
@@ -470,10 +470,118 @@ Review each step in the creator before starting the next. **Checkpoint 3A** recr
 
 **Tests.** Unit tests cover length maps, projection across seams, SVG cleaning and colours, old saves and image clean-up. Browser tests cover choosing a file, dragging, undo, saving and reloading.
 
+#### Start here
+
+Written against `main` at `3ae40811`. **S1 and S2 are on `main`. Nothing below has been started.** Work in this order, and stop for the user's review after each item:
+
+1. **S3, Save to Game**
+2. **2048 body canvas and garment records** (the rest of 3A.0)
+3. **3A.1, Tights**
+
+Items marked *Proposed* are recommendations the user has not confirmed.
+
+##### 1. Save to Game (S3)
+
+Today `onSave()` in `HdCharacterCreator2.vue` and `save()` in `ArenaEditor.vue` write only to the browser database. Creator 2 also downloads a JSON file on every save. No project folder holds player-made Creator 2 wrestlers.
+
+| What | Where it goes |
+| --- | --- |
+| Creator 2 wrestler | `data/creator2/characters/<id>.json`, holding the same `Creator2State` as a browser save |
+| Arena | `data/environments/arenas/<id>.json`, as written by `draftToJson()` |
+| Graphics | `public/assets/textures/custom/<sha256>.png` or `.jpg`. |
+
+- **Do not write wrestlers to `roster_presets/`.** Blender scripts generate those files and edit the unified `manifest.json` that lists them. The preset format also differs from a save.
+- **Keep image references as they are.** *Proposed:* a saved file still says `user-image:<sha256>`. `acquireImageUrls()` looks in the project's folder first, then the player's library. One reference then works in both places, and arena slots need no new folder rule.
+- **Server side.** Add a serve-only Vite plugin beside `tools/creator2-parts.ts`, using the same localhost, origin and revision checks. Use `tools/creator-parts.ts` for writing several files with rollback. Recheck each image's bytes, size and hash on the server, and accept only ids that are safe filenames. Let the plugin take its root folder as an option.
+- **Client side.** Offer Save to Game only when the endpoint answers, not because the address is localhost: `vite preview` is also local and has no endpoint. Remember the player's choice between the two destinations.
+- **Identity.** Saved entries need to record whether they came from the game or the browser. The rename and clash questions in `planCreator2Save()` must cover both. An online player who edits a game wrestler or arena gets their own copy.
+- **Shipped arenas can be overwritten.** On the local dev server, Save to Game may replace an arena that came with the game. Today the editor copies a bundled arena under a new id before editing, so it needs a way to keep the original id. Ask Replace or Save as Copy, like the other name clashes.
+- **Loading.** Builds bundle `data/creator2/characters/*.json`. The dev server should read a fresh list from the endpoint when the screen opens, as Creator Parts does.
+
+**Traps**
+
+- `tools/asset-manifest.ts` reloads the whole page when a file is added under `public/assets/`, and a new arena file changes the `import.meta.glob` in `src/content/arenas.ts`. Either can throw the player out of the editor in the middle of a save. Leave these writes out of both, refresh the lists directly, and prove it in a browser test.
+- `npm run validate:data` must learn the new folder: a schema for the wrestlers, and a check that every `user-image:` reference in `data/` has its file.
+- Tests must never write into the real project folders. Use a temporary root, or a mocked route in Playwright.
+
+**Done when** a wrestler and an arena with an imported image save to the project, survive a restart of the dev server, and appear in a bundle opened in a browser with no saved data. A failed write leaves no partial files, a file changed on disk is not overwritten silently, and the page does not reload during a save.
+
+##### 2. 2048 body canvas and garment records
+
+| Change | Where |
+| --- | --- |
+| Canvas size and stacking | `composeUnifiedLayers()` and `UNIFIED_CANVAS` in `src/content/creator2UnifiedTexture.ts` |
+| Choosing the size, and painting | `paintUnifiedPiece()` and `repaintBody()` in `src/render/character/Creator2Stage.ts` |
+| `garments` field | `Creator2UnifiedState`, `newUnifiedState()`, `normalizeUnifiedState()` and `switchUnifiedSex()` in `src/content/creator2Unified.ts` |
+| Garments in presets | `parseUnifiedRosterPreset()` and `unifiedStateFromPreset()` in the same file |
+| Drawing order | `planUnifiedLayers()`. Garments sort with painted clothing of the same category and respect `inkOver` for tattoos. |
+
+- **Use 2048 only when a garment is worn.** Everyone else keeps 512, so the existing presets cannot change.
+- **Scaling is currently nearest-pixel.** Old layers need smooth scaling at 2048, blended with premultiplied alpha so cut-out edges do not gain a fringe.
+- **Cost.** 2048 has 16 times the pixels, and stacking is a per-pixel JavaScript loop that also runs while Muscle Definition is dragged. Cache the unchanged layers below and above the garment, or use a lower resolution while dragging. Measure before choosing.
+- **Fields are listed by hand.** `normalizeUnifiedState()` drops any field it does not name. Add `garments` there first, with a save and reload test. Older builds will drop garments if they re-save such a wrestler.
+
+*Proposed* record, kept small so graphics and tops can extend it:
+
+```ts
+interface UnifiedGarment {
+  id: string;                          // unique within this wrestler
+  template: string;                    // "tights"
+  shape: { length: number };           // 0 to 100
+  color: string;
+  trim: Partial<Record<"waistband" | "stripes" | "cuffs", { color: string; width: number }>>;
+  graphics: UnifiedGraphic[];          // empty until 3A.2
+}
+```
+
+**Done when** the 12 presets and both bases draw exactly as before, old saves load, and a plain test garment survives save, reload and GLB export at 2048.
+
+##### 3. Tights (3A.1)
+
+- **Author the maps** with a headless Blender script from `base_body.glb`. They hold length, waistband, side stripe and cuff positions. Record the command here.
+- **Menu.** Lower Body Attire is the `ring_attire` case in `HdCharacterCreator2.vue`; its categories are in `src/content/creator2Menu.ts`.
+- **Women's default attire is one picture.** `female_base_attire` holds the top and the briefs, and is filed under `ring_attire`. Taking it off for Tights would leave her without a top. Split off a top-only layer under `upper_body` first, and keep the original id working for old saves.
+- **`ring_attire` is broader than bottoms.** It also holds Big Show's singlet, Eve's dress and the belt and strap pickers. Choose by garment what Tights replaces, not by clearing the category.
+
+##### Checks for every item
+
+Run `npm run validate:data`, `npm run typecheck`, `npm test`, `npm run test:e2e` and a bundle with `copyPublicDir: false` into a temporary folder. Playwright at 4 or 5 workers is steadier than 8, because software rendering is slow to load the large models. Update the status tables here and in [HANDOFF.md](../HANDOFF.md) as each item lands.
+
+##### Decided by the user (2027-01-01)
+
+- Save to Game may overwrite arenas that shipped with the game.
+- Save keeps downloading a JSON file each time for now. Revisit it when `.vpg` export exists.
+- High-poly characters must be reproducible from sliders and pins alone. See [Phase 3B](#phase-3b--sliders-and-pins-that-reach-high-poly-likeness-planned).
+- Saved graphics go in `public/assets/textures/custom/`, and wrestlers in `data/creator2/characters/`.
+
+**Still waiting:** a visual review of the eight Phase 3 pilots.
+
 #### Open choices
 
 - **Fabric finish.** Matte, shiny or leather looks would need more than a colour texture.
 - **Other gear.** Boots, knee pads and entrance attire could take the same graphics later.
+
+### Phase 3B — Sliders and Pins That Reach High-Poly Likeness *(Planned)*
+
+**Decided (2027-01-01).** High-poly characters must be reproducible from the sliders and draggable pins alone, with no hidden per-character morph. The controls will change to make that possible. *Proposed order:* after Phase 3A and before the remaining 50 conversions, so those wrestlers are fitted once to the final controls.
+
+**Where it stands.** Jeff Hardy, Undertaker and Goldberg still load an exact head morph and body morph, with their sliders near zero. The other nine dressed presets use sliders only. The refined profile averages the needs of several references, so it smooths away what makes one face or body distinctive.
+
+**Work, in order**
+
+1. **Measure the gap.** Fit Jeff, Undertaker and Goldberg with the current sliders, left and right differences included, and map what remains by region. Goldberg is outside training today and needs a slider fit of his own. Keep the exact morphs as the targets.
+2. **Add the missing controls.** Use those maps to choose new sliders and wider ranges, and to split existing sliders that move too much at once. Every shape must be a general control that any player can use. A slider that only blends in one wrestler's exact shape does not count.
+3. **Extend the pins.** Face Sculpt and Body Sculpt (`src/content/creator2Sculpt.ts`, `src/ui/useCreator2Sculpt.ts`) need finer pins for the new controls, for example in an Advanced view so the simple one stays usable. Every pin still drives named slider values, so undo, mirror, controller input and saves keep working.
+4. **Refit and compare.** Rebuild the three presets without their morphs and review each beside its original in Clay Lit and Lit. Then refit the eight pilots and Eve if the new controls improve them.
+
+**Rules**
+
+- Publish the new controls as a **new slider profile**. The original, calibrated, refined and proportions profiles stay frozen, and old saves keep their shape. Keep the exact morph files while any save can name them.
+- The slider count will pass 75. `src/content/creator2Sliders.ts`, the menu, the Blender fitting scripts and the tests all assume today's list, so find those uses before adding to it.
+- At every extreme, keep zero inverted triangles, a 0.0000 mm collar gap and feet on the floor. Check garments, hair and attire graphics at the new extremes too.
+- Hold some characters out of training, to show the controls work for faces they were not made from.
+
+**Checkpoint 3B.** Jeff, Undertaker and Goldberg open with no head or body morph, and the user accepts each likeness beside the original. Agree the error limits per region with the user after step 1.
 
 ### Phase 3 — Scale-Out to Remaining Wrestlers
 
@@ -506,7 +614,7 @@ npm run test:e2e -- tests/e2e/persistence/creator2Presets.spec.ts
 
 Jeff Hardy’s removable front hair follows the fitted skull more closely at the temples and crown. The crown rises about 6.0 mm above the scalp, compared with 20.9 mm previously and 5.5 mm on the high-poly reference. The original long hair and the head fit are unchanged. To rebuild only that layer, run `/opt/blender/blender -b --factory-startup --python-exit-code 1 -P scripts/blender/build_highpoly_accessories.py -- --only front_hair`.
 
-Finish Phase 3A and review the eight conversions before expanding to the remaining 50 SvR wrestlers. For each batch run data validation, typechecking, Vitest, the Vite bundle check with `copyPublicDir: false` and Playwright.
+Finish Phases 3A and 3B and review the eight conversions before expanding to the remaining 50 SvR wrestlers. For each batch run data validation, typechecking, Vitest, the Vite bundle check with `copyPublicDir: false` and Playwright.
 
 ---
 
@@ -524,4 +632,5 @@ Finish Phase 3A and review the eight conversions before expanding to the remaini
 | **2B — Pilot Presets & Catalog Wiring** | **Claude (Orca worker)** | Wire `roster_presets/<id>.json` loader (loading a roster wrestler populates all 75 sliders + modular parts), update `manifest.json` & `data/creator2/parts-catalog.json`. | Parallel with 2A assets |
 | **2C — Pilot Side-by-Side QA** | **Codex (Orca worker)** + **`Sculta`** + **Playwright** | Automated side-by-side renders (Original 2010 GLB vs. Pure-Slider Unified Recreation), mesh gate (`NM=0`, `0.0000 mm` collar, zero skin in clothing), cross-wrestler clothing swaps, and all 4 repo gates. | Gates Checkpoint 2 |
 | **3A — Customizable attire** | One agent for the shared texture, state and editor work; headless Blender for length maps and shirt meshes | Steps 3A.0 to 3A.5, each reviewed in the creator. | Map and mesh authoring can run beside editor work after 3A.0 |
+| **3B — High-poly sliders and pins** | Headless Blender for fitting and new slider shapes; one agent for the sliders, pins and menu | Steps 1 to 4 of Phase 3B, with Jeff, Undertaker and Goldberg rebuilt without morphs. | Measuring can run beside Phase 3A |
 | **3 — Roster expansion** | Headless Blender and Playwright | Extend `build_creator2_phase3.py` with source selections and garment masks for each batch. Verify both the geometry and the dressed renders. | 8 in pilot, 50 remaining |
