@@ -237,13 +237,16 @@ def textures(w, parts):
     torso = (abs(x) < .28) & (y > 1.08)
     chest, distance = sample(p[torso], parts, "torso")
     reference = torso & (abs(x) > .08) & (abs(x) < .17) & (y > 1.26) & (y < 1.49) & (z > .035)
-    # The baked source photos have different white balances. Transfer only
-    # the chest detail relative to nearby bare skin, retaining the base tone.
+    # Match the body base skin tone to the head skin reference so face and body
+    # tint uniformly under Goldberg's deep bronze preset complexion.
+    base_med = np.median(base[reference], axis=0)
+    base = np.clip(base * (skin / np.maximum(base_med, 1.0)), 0.0, 255.0)
+    # Transfer chest hair, sternum and abdominal detail relative to nearby bare skin.
     lum = chest @ [.299, .587, .114]
     lum /= np.percentile(lum[reference[torso]], 78)
     factor = (1-smoothstep(.14, .25, abs(x)))*smoothstep(1.09, 1.20, y)
     blend = factor[torso]*(1-smoothstep(.008, .025, distance))
-    base[torso] *= 1 + .62*(np.clip(lum, .35, 1.055)-1)[:, None]*blend[:, None]
+    base[torso] *= 1 + .80*(np.clip(lum, .35, 1.06)-1)[:, None]*blend[:, None]
     base = skin+(base-skin)*collar_fade(w, p)[:, None]
     paint("textures/goldberg_body.png", mask, base)
     arm = (x > .145) & (x < .47) & (y > 1.39)

@@ -316,7 +316,7 @@ def fit_lip_surface(base, pos, mouth, result, offset, solve):
     front = result["th_al"] + offset
     band = front[(abs(front[:, 0]) < .014) & (abs(front[:, 1] - center[1]) < .010), 2]
     if len(band):
-        center[2] = np.percentile(band, 98) - .004
+        center[2] = np.percentile(band, 98) - .0035
     width = markers["mouth_corner_l"]["targetMm"][0]/1000
     seam = base[mouth[:, 0]]
     origin = np.array([0., seam[:, 1].mean(), seam[:, 2].max()])
@@ -423,7 +423,7 @@ def solve_joint(slug, result, body, rest, joints, groups, ground, *, complete_sc
         band_z = raw_face[(np.abs(raw_face[:, 0]) < 0.016) & (np.abs(raw_face[:, 1] - mc_y) < 0.012), 2]
         target_lip_z = float(np.percentile(band_z, 98)) - 0.0035 if len(band_z) else float(seed[mouth[:, 0], 2].max())
         lip_z_orig = float(seed[mouth[:, 0], 2].max())
-        mouth_cavity = (result["analysis"].get("targetMouthType") == "open") or (target_lip_z - lip_z_orig > 0.0035) or (slug == "edge")
+        mouth_cavity = (result["analysis"].get("targetMouthType") == "open") or (slug == "edge")
         lip_y = float(seed[mouth[:, 0], 1].mean())
         if not mouth_cavity and abs(lip_y - mc_y) > 0.0045:
             seed[mouth, 1] += mc_y - lip_y
@@ -503,11 +503,13 @@ def solve_joint(slug, result, body, rest, joints, groups, ground, *, complete_sc
             for v in ids:
                 q, normal, _, d = surface.find_nearest(pos[v] - origin, radius)
                 hit_world = None if q is None else np.array(q) + origin
-                if surface is skull and scalp_tree is not None and (base[v, 1] > 1.66 or base[v, 2] < 0.02):
+                used_scalp = False
+                if surface is skull and scalp_tree is not None and (base[v, 1] > 1.695 or base[v, 2] < 0.015):
                     qs, ns, _, ds = scalp_tree.find_nearest(pos[v], radius)
-                    if qs is not None and (q is None or ds < d):
+                    if qs is not None and (q is None or ds + 0.002 < d):
                         q, normal, d = qs, ns, ds
                         hit_world = np.array(qs)
+                        used_scalp = True
                 if q is None:
                     continue
                 normal = np.array(normal)
@@ -521,7 +523,9 @@ def solve_joint(slug, result, body, rest, joints, groups, ground, *, complete_sc
                         if d > 0.010 and body_boundary is not None and body_boundary.find(hit_world)[2] < 0.0035:
                             continue
                     elif face_boundary is not None and face_boundary.find(hit_world)[2] < 0.0045:
-                        continue
+                        # Allow stitched face/scalp seams where the complementary scalp surface meets the rim.
+                        if not (scalp_tree is not None and not used_scalp and base[v, 1] > 1.66 and scalp_tree.find_nearest(hit_world, 0.008)[0] is not None):
+                            continue
                 normals[v] = normal
                 w[v] = weight
                 if surface is tree:
@@ -550,6 +554,16 @@ def solve_joint(slug, result, body, rest, joints, groups, ground, *, complete_sc
     pos = fit.symmetrize_positions(base + motion, mirror)
     if is_modern and mouth_cavity and not complete_scalp:
         pos = fit_lip_surface(base, pos, mouth, result, offset, solve)
+        pos = fit.symmetrize_positions(pos, mirror)
+    if is_modern and slug == "jbl":
+        # Smooth the upper-forehead hair-fringe seam on JBL_Face/atama2 without
+        # disturbing the brow ridge, eyes, or facial anatomy below.
+        fh_blend = smoothstep(1.672, 1.698, base[:, 1]) * smoothstep(0.010, 0.045, base[:, 2])
+        fh_blend[columns] = 0
+        fh_w = 2.0 + 250.0 * (1.0 - fh_blend)
+        fh_res = pos - seed
+        fh_filt = solve(3.5, fh_w, fh_w[:, None] * fh_res, x0=fh_res)
+        pos += fh_blend[:, None] * (fh_filt - fh_res)
         pos = fit.symmetrize_positions(pos, mirror)
     if initial_body is not None:
         # Smooth only the shoulder transition where a female suit/sleeve meets

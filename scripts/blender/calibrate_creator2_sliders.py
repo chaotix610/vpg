@@ -92,6 +92,7 @@ class Skin:
         self.i, self.j = np.unique(np.vstack([edges, edges[:, ::-1]]), axis=0).T
         self.degree = np.bincount(self.i)
         self.ring = np.array(manifest["neckCollar"][part + "VertexIndices"])
+        self._geo_kernel = {}
 
     def endpoints(self, female):
         result = self.authored[female] + np.rint(self.change / self.step) * self.step
@@ -107,6 +108,51 @@ class Skin:
                     axis += .5 * (np.bincount(self.i, axis[self.j]) / self.degree - axis)
         d = .5 * (d + d[:, self.mirror] * [-1, 1, 1])
         return d[:, self.index]
+
+    def spatial_smooth(self, fields, sigma_mm, hops=5):
+        """Metric-uniform Gaussian smooth over topological k-hop neighborhoods (no cross-slit bleed)."""
+        key = (sigma_mm, hops)
+        if key not in self._geo_kernel:
+            n = len(self.first)
+            adj = [[] for _ in range(n)]
+            for u, v in zip(self.i.tolist(), self.j.tolist()):
+                adj[u].append(v)
+            pts = self.base[self.first]
+            rows, cols, vals = [], [], []
+            inv2 = 0.5 / (sigma_mm * sigma_mm)
+            lim2 = (2.6 * sigma_mm) ** 2
+            for s in range(n):
+                visited = {s}
+                frontier = [s]
+                p0 = pts[s]
+                for _ in range(hops):
+                    nxt = []
+                    for u in frontier:
+                        for v in adj[u]:
+                            if v not in visited:
+                                d2 = float(((pts[v] - p0) ** 2).sum())
+                                if d2 <= lim2:
+                                    visited.add(v)
+                                    nxt.append(v)
+                    frontier = nxt
+                    if not frontier:
+                        break
+                nb = np.fromiter(visited, dtype=np.int32)
+                d2 = ((pts[nb] - p0) ** 2).sum(axis=1)
+                w = np.exp(-d2 * inv2)
+                w /= w.sum()
+                rows.append(np.full(len(nb), s, dtype=np.int32))
+                cols.append(nb)
+                vals.append(w)
+            self._geo_kernel[key] = (np.concatenate(rows), np.concatenate(cols), np.concatenate(vals))
+        r_idx, c_idx, w_val = self._geo_kernel[key]
+        d = fields[:, self.first]
+        out = np.zeros_like(d)
+        for k in range(len(d)):
+            for ax in range(3):
+                out[k, :, ax] = np.bincount(r_idx, weights=d[k, c_idx, ax] * w_val, minlength=len(self.first))
+        out = .5 * (out + out[:, self.mirror] * [-1, 1, 1])
+        return out[:, self.index]
 
     def refine(self, weights, errors, female):
         # Local ridge regression. A channel can learn in its own anatomical
@@ -735,18 +781,18 @@ def load_profile(manifest, name="refinedSliders"):
 def _highpoly_body_masks(skin):
     x, y, _ = skin.base.T
     ax = np.abs(x)
-    torso = ramp((255 - ax) / 95)
+    torso = ramp((275 - ax) / 95)
     ring_dist = np.linalg.norm(skin.base[:, None] - skin.base[skin.ring], axis=2).min(1)
     collar_fade = ramp((ring_dist - 6) / 48)
     floor_fade = ramp(y / 35)
     return {
         "height": ramp((y - 20) / 80),
-        "neck": ramp((y - 1260) / 100) * ramp((190 - ax) / 95),
-        "shoulders": ramp((y - 1190) / 120) * bell(ax, 193, 125) * ramp((ax - 35) / 75),
-        "chest": torso * bell(y, 1295, 125) * ramp((1490 - y) / 65),
-        "abdomen": torso * bell(y, 1130, 145) * ramp((1420 - y) / 90),
-        "waist": torso * bell(y, 960, 145) * ramp((y - 710) / 110),
-        "legs": ramp((y - 15) / 105) * ramp((1100 - y) / 205),
+        "neck": ramp((y - 1260) / 100) * ramp((195 - ax) / 95),
+        "shoulders": ramp((y - 1180) / 120) * bell(ax, 215, 145) * ramp((ax - 35) / 75),
+        "chest": torso * bell(y, 1295, 130) * ramp((1490 - y) / 65),
+        "abdomen": torso * bell(y, 1130, 150) * ramp((1420 - y) / 90),
+        "waist": ramp((295 - ax) / 95) * bell(y, 955, 175) * ramp((y - 680) / 110),
+        "legs": ramp((y - 15) / 105) * ramp((1120 - y) / 210),
         "arms": ramp((y - 1190) / 110) * ramp((ax - 150) / 105) * ramp((800 - ax) / 135),
         "hands": ramp((ax - 585) / 110) * ramp((y - 1200) / 100),
         "feet": ramp((330 - y) / 215) * floor_fade,
@@ -940,6 +986,9 @@ def train_highpoly(model, rows):
                     s = s * b_ffade
                 else:
                     s = m.copy()
+                    if key.endswith(("Width", "XAxis", "Angle")):
+                        # Keep lateral width/angle sliders from introducing sharp Y/Z steps across the x=0 philtrum seam.
+                        s *= 0.15 + 0.85 * ramp(np.abs(skin.base[:, 0]) / 3.5)
                     s[skin.ring] = 0.0
                 sup.append(s)
                 lim.append(s * rad)
@@ -1007,7 +1056,7 @@ def train_highpoly(model, rows):
         prop_h = h.change + 0.8 * delta_h
         mag_h = np.maximum(1e-9, np.linalg.norm(prop_h, axis=2))
         prop_h *= np.minimum(1.0, h_lim / mag_h)[:, :, None]
-        prop_h = h.smooth(prop_h, 2)
+        prop_h = h.spatial_smooth(h.smooth(prop_h, 2), 2.2, hops=4)
         prop_h[:, h.ring] = 0
         sex_w_h = []
         for sx in (0, 1):
@@ -1064,7 +1113,7 @@ def train_highpoly(model, rows):
         prop_h = prev_h + 0.80 * delta_h
         mag_h = np.maximum(1e-9, np.linalg.norm(prop_h, axis=2))
         prop_h *= np.minimum(1.0, lim_h / mag_h)[:, :, None]
-        prop_h = h.smooth(prop_h, 1)
+        prop_h = h.spatial_smooth(h.smooth(prop_h, 1), 2.2, hops=4)
         prop_h[:, h.ring] = 0
         sex_w_h = []
         for sx in (0, 1):
@@ -1078,6 +1127,35 @@ def train_highpoly(model, rows):
                                  sex_weights=sex_w_h)
         h.local[0, h_cols] = updated_h
         h.local[1, h_cols] = updated_h
+
+    # Smooth inherited nostril-base / upper-philtrum high-frequency kinks in the
+    # total head slider field (including authored + refined base) so Sliders Clay
+    # renders smoothly under the nose without shadow pinches.
+    hx, hy, hz = h.base.T
+    nostril_zone = (ramp((12.0 - np.abs(hx)) / 5.0)
+                    * ramp((hy - 1580.0) / 6.0) * ramp((1602.0 - hy) / 6.0)
+                    * ramp((hz - 82.0) / 10.0))
+    all_h = list(range(len(h.change)))
+    total_h = h.endpoints(0)
+    smooth_total = h.spatial_smooth(total_h, 2.6, hops=4)
+    delta_nostril = (smooth_total - total_h) * (0.60 * nostril_zone)[None, :, None]
+    delta_nostril[:, h.ring] = 0
+    prop_n = h.local[0] + delta_nostril
+    fields_n_base = total_h - h.local[0]
+    fitted_n = evaluate(model, training)
+    weights_n = np.array([res[0] for res in fitted_n.values()])
+    sex_w_n = []
+    for sx in (0, 1):
+        idx_sx = np.where(female == sx)[0]
+        if len(idx_sx):
+            _, dh_cur, carry_cur = model.transported(sx)
+            full_h = (np.einsum("ij,jkl->ikl", weights_n[idx_sx, :nb], carry_cur)
+                      + np.einsum("ij,jkl->ikl", weights_n[idx_sx, nb:], dh_cur))
+            sex_w_n.append((sx, weights_n[idx_sx, nb:], full_h))
+    cleaned_h = _safe_update(h, model, all_h, (0, 1), prop_n, h.local[0].copy(), fields_n_base,
+                             sex_weights=sex_w_n)
+    h.local[0] = cleaned_h
+    h.local[1] = cleaned_h
 
     # Final female proportions polish (all 3 female targets are in training).
     fitted = evaluate(model, training)

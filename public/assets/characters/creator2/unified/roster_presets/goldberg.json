@@ -3,7 +3,7 @@
   "id": "goldberg",
   "name": "Goldberg",
   "sex": "male",
-  "skin": "#d09972",
+  "skin": "#ad7153",
   "eyeColor": "#617773",
   "hairColor": "#392d27",
   "headMorph": "goldberg_rigged_exact",
@@ -13,7 +13,7 @@
   "eyebrows": "",
   "eyeType": "eye_hooded",
   "facialHair": "goldberg_goatee",
-  "facialHairColor": "#524339",
+  "facialHairColor": "#42342c",
   "tattoos": [
     "goldberg_tribal"
   ],

@@ -42,23 +42,23 @@ OUTFITS = {
 }
 # Hair cards, complexion, hair and iris tints, definition, facial hair.
 LOOKS = {
-    "HHH": (["head_hair"], "cc8e69", "87653f", "54707e", 52, "Beard"),
+    "HHH": (["head_hair"], "cc8e69", "947247", "54707e", 52, "Beard"),
     "Shawn": ([1, 2], "d8a27f", "92734f", "4e7182", 25, "Stubble"),
     "Bigshow": ([], "d7a585", "38251f", "627369", -47, "Goatee"),
-    "Jericho": (["head_hair_middle", "head_hair_top", "head_hair_front", "head_hair_back"], "d49b75", "b59961", "587a8a", 23, ""),
-    "Christian": (["head_Material11"], "c89472", "b79a72", "556e79", 31, "Stubble"),
-    "Edge": (["head__Ahair1", "head__Bhair1"], "cc9578", "ab844e", "56818b", 18, "Beard"),
+    "Jericho": (["head_hair_middle", "head_hair_top", "head_hair_front", "head_hair_back"], "d49b75", "987f4e", "587a8a", 23, ""),
+    "Christian": (["head_Material11"], "c8936a", "8c7250", "556e79", 31, "Stubble"),
+    "Edge": (["head__Ahair1", "head__Bhair1"], "cc9578", "9c794a", "56818b", 18, "Beard"),
     "Matt": (["head_Material5", "head_Material1"], "cd9269", "352a26", "5c4832", 6, "Chin Strap"),
-    "Stephanie": (["head__hair", "head__hair8"], "ca9078", "553628", "4d675b", 0, ""),
-    "JBL": (["_hair"], "d99f7d", "60432b", "5c7581", -25, ""),
+    "Stephanie": (["head__hair", "head__hair8"], "ce977b", "725a46", "4d675b", 0, ""),
+    "JBL": (["_hair"], "d99f7d", "523924", "5c7581", -25, ""),
 }
 BEARD_COLORS = {
-    "HHH": "#543c28",
+    "HHH": "#664d33",
     "Shawn": "#6b533b",
     "Bigshow": "#261c17",
-    "Christian": "#947b5a",
-    "Edge": "#8c6d46",
-    "Matt": "#2a211d",
+    "Christian": "#7d6548",
+    "Edge": "#7d603c",
+    "Matt": "#3a2f2a",
 }
 # Rest-head distance from crown (m) at the center forehead hairline.
 HAIRLINE_TOP = {
@@ -73,16 +73,22 @@ HAIRLINE_TOP = {
 }
 
 
-def normalize_hair_tile(tile, target_p90=195.0):
-    """Normalize visible hair pixels per tile so runtime dyePixels() dyes every card evenly."""
-    out = tile.astype(float, copy=True)
-    vis = out[..., 3] >= 80
+def tile_p90(tile):
+    vis = tile[..., 3] >= 80
     if not vis.any():
-        vis = out[..., 3] > 0
-    if vis.any():
-        p90 = float(np.percentile(out[vis, :3].max(axis=1), 90))
-        if p90 > 4.0:
-            out[..., :3] = np.clip(out[..., :3] * (target_p90 / p90), 0.0, 255.0)
+        vis = tile[..., 3] > 0
+    if not vis.any():
+        return 0.0
+    return float(np.percentile(tile[vis, :3].max(axis=1), 90))
+
+
+def normalize_hair_tile(tile, target_p90=195.0, ref_p90=None):
+    """Normalize visible hair pixels while preserving darker root/back tiles relative to bright highlights."""
+    out = tile.astype(float, copy=True)
+    p90 = tile_p90(out)
+    if p90 > 4.0:
+        denom = max(p90, 0.72 * ref_p90) if ref_p90 is not None else p90
+        out[..., :3] = np.clip(out[..., :3] * (target_p90 / denom), 0.0, 255.0)
     return out
 
 
@@ -334,7 +340,12 @@ class Pilot:
             hair_vis = (hair > .5) & (dist < .016)
             lum_med = float(np.median(lum[hair_vis])) if hair_vis.any() else 90.
             detail = np.clip((lum-lum_med)*.18, -22., 22.)*(1-ramp(.004, .016, dist))
+            if self.key == "Jericho":
+                # Keep the forehead hairline softer so blond roots blend naturally into skin.
+                hair *= .68 + .32*(1-ramp(.015, .055, rz))
             tone = np.clip(198. + wave*.65 + detail, 145., 235.)
+            if self.key == "Jericho":
+                tone *= .84 + .16*(1-ramp(.015, .055, rz))
             hair_id = self.slug+"_hairline"
             file = f"hairlines/{hair_id}.png"
             paint(file, mask, tone[:, None], hair)
@@ -414,7 +425,8 @@ class Pilot:
         # The remaining quarter of the atlas holds tapered root-to-tip locks.
         texture = gear.front_hair_texture(512)[::2, :256].copy()
         texture[:, :, :3] = (texture[:, :, :3]*.72+37).clip(0, 255)
-        image[256:, 256:] = normalize_hair_tile(texture, 195.0)
+        root_p90 = 152.0 if self.key in ("JBL", "Christian", "Jericho") else 195.0
+        image[256:, 256:] = normalize_hair_tile(texture, root_p90)
         mesh.grid(points, np.stack([.75+.24*u, .505+.49*v], 2))
 
     def hair_mesh(self):
@@ -422,6 +434,7 @@ class Pilot:
         # one dyeable atlas. The skin layer fills the gaps between their roots.
         mesh = gear.Mesh()
         atlas_image = np.zeros((512, 512, 4))
+        ref_p90 = max((tile_p90(self.head[idx][3]) for idx in self.hair), default=0.0) if len(self.hair) > 1 else None
         for i, index in enumerate(self.hair):
             p, t, uv, image = self.head[index]
             q = p.copy()
@@ -449,14 +462,19 @@ class Pilot:
             col, row = tile*256
             ix = np.arange(256)
             image = image[(ix*image.shape[0]//256)[:, None], ix*image.shape[1]//256]
-            atlas_image[row:row+256, col:col+256] = normalize_hair_tile(image, 195.0)
+            if self.key == "JBL":
+                # JBL's source hair cards are semi-transparent (median alpha ~115);
+                # lift alpha so masked rendering retains dense combed strands.
+                image = image.astype(float, copy=True)
+                image[..., 3] = np.clip(image[..., 3] * 1.65, 0.0, 255.0)
+            atlas_image[row:row+256, col:col+256] = normalize_hair_tile(image, 195.0, ref_p90=ref_p90)
             mesh.add(q, (tile+uv.clip(.003, .997))*.5, t)
         if len(self.hair) < 4:
             self.swept_roots(mesh, atlas_image)
         q = mesh.arrays()[0]
         key = self.slug+"_hair"
         file = f"hair/{key}.glb"
-        cutoff = .22 if self.key == "JBL" else (.25 if self.key in ("Christian", "Jericho") else .32)
+        cutoff = .16 if self.key == "JBL" else (.25 if self.key in ("Christian", "Jericho") else .32)
         gear.write_glb(UNIFIED/file, key, mesh, self.to_rest(q, "head", key, .009), atlas_image, q, cutoff=cutoff)
         self.preset["hair"] = self.add("hairMeshes", key, "Hair", file, category="hair")
 
@@ -522,10 +540,16 @@ class Pilot:
             self.layer(mask, color, 1-ramp(1.052, 1.061, y), "Pants", "ring_attire")
             jacket = (y > .95) & (a < .748)
             color = np.zeros_like(p)
-            color[jacket] = sample(p[jacket], self.body, ["body_uwagi2", "body_Material11", "body_arm2"])[0][:, :3]
+            cloth_col, cloth_dist = sample(p[jacket], self.body, ["body_uwagi2", "body_Material11", "body_arm2"])
+            _, chest_dist = sample(p[jacket], self.body, ["body_chest2"])
+            color[jacket] = cloth_col[:, :3]
+            # Keep the open V-neck transparent wherever the bare chest mesh is
+            # closer than the jacket/bustier, independent of alignZ shifts.
+            chest_open = np.zeros(len(p))
+            chest_open[jacket] = 1.0 - ramp(-0.004, 0.004, chest_dist - cloth_dist)
+            chest_open *= (1.0 - ramp(0.085, 0.115, a)) * ramp(1.38, 1.41, y)
             alpha = ramp(.963, .977, y)*(1-ramp(.705, .712, a))
-            neckline = 1.419+.157*ramp(.002, .079, a)+.48*ramp(.078, .12, a)
-            alpha *= 1-ramp(neckline, neckline+.008, y)*ramp(.03, .085, z)
+            alpha *= 1.0 - chest_open
             alpha *= 1-ramp(1.556, 1.573, y)*(1-ramp(.065, .115, a))
             self.layer(mask, color.clip(12, 236), alpha, "Jacket", "ring_attire")
             self.gear_mesh("Boots", "feet", mask, p, ["body_boot"], (1, -.1, .17), .004)
