@@ -4153,6 +4153,17 @@ async function openQuery(q: UnifiedQuery, fallback: DeduplicatedRosterWrestler |
     if (!entry) flash(`${wanted.toUpperCase()} IS NOT ON THE ROSTER`, true);
     const wrestler = entry ? { key: entry.name.trim().toLowerCase(), name: entry.name, primary: entry } : fallback;
     if (!wrestler || !(await loadRosterWrestlerState(wrestler))) return;
+    // Compare the same dressed preset on the reference and the slider fit.
+    // Replace all geometric values together so they never stack on the morph.
+    if (q.preset && preset && !legacyRoster && state.unified && manifest && q.slidersOnly !== undefined) {
+      const fit = calibrationEntries.value.find((e) => e.id === preset.id);
+      if (fit && (!q.slidersOnly || fit.reconstruction)) {
+        const shape = calibrationState(fit, manifest, q.slidersOnly);
+        shape.sliders.muscleDefinition = state.unified.sliders.muscleDefinition;
+        const { sliderProfile, bodyMorph, headMorph, sliders } = shape;
+        Object.assign(state.unified, { sliderProfile, bodyMorph, headMorph, sliders });
+      }
+    }
     isRow = (item) => item.wrestlerId === wrestler.primary.id;
     found = Boolean(entry);
   }

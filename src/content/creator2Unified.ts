@@ -861,7 +861,8 @@ export function parseUnifiedQuery(search: string): UnifiedQuery | null {
     preset,
     roster,
     calibration,
-    ...(calibration && q.get("fit") === "sliders" ? { slidersOnly: true } : {}),
+    ...((calibration || preset) && (q.get("fit") === "sliders" || q.get("fit") === "reference")
+      ? { slidersOnly: q.get("fit") === "sliders" } : {}),
     legacy: on("legacy"),
     hair: text("hair"),
     hairline: text("hairline"),

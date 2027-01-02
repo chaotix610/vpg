@@ -213,7 +213,7 @@ def fit_registered_wrestler(model, problem, docs, key):
             raise ValueError(f"Expected {part.part}")
         delta = np.asarray(doc["deltas"]).reshape(-1, 3)[:len(part.base)]
         target.append(part.base + 1000 * delta)
-    solution = solve_registered(model, problem, np.vstack(target), key)
+    solution = solve_registered(model, problem, np.vstack(target), key, int(docs[0]["female"]))
     metrics = measure(model, solution)
     if metrics["flips"]:
         raise ValueError("Folded slider reconstruction")

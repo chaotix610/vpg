@@ -1,4 +1,4 @@
-"""Audit density and linear interpolation on the two fitted high-poly references.
+"""Audit density and linear interpolation on all fitted high-poly references.
 
 Run in headless Blender. The source is clothed and has cutouts. Comparing
 triangle counts alone would confuse clothing detail with anatomical resolution.
@@ -11,7 +11,8 @@ import numpy as np
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from sculpt_exact_body_and_head_blender import ANCHORS, REPO, UNIFIED, fit, make_tree
+from creator2_highpoly_targets import MODELS, TARGETS, check_sources
+from sculpt_exact_body_and_head_blender import UNIFIED, fit, make_tree
 
 
 def zones(centres):
@@ -24,12 +25,17 @@ def zones(centres):
     )
 
 
-def audit(slug, filename, rest, tris, zone):
-    meshes, _ = fit.load_glb_meshes(REPO / "public/assets/characters/models" / filename)
+def audit(slug, spec, rest, tris, zone):
+    meshes, _ = fit.load_glb_meshes(MODELS / spec.filename)
     shift = [0, -min(p[:, 1].min() for p, _ in meshes.values()), 0]
     skin = [(p, t) for name, (p, t) in meshes.items()
             if ("_body_" in name.lower() or "_head_neck" in name.lower())
             and not any(x in name.lower() for x in ("pocket", "_acce", "_elbow"))]
+    if spec.prefix:
+        # Use the same anatomical surface set as the joint solver. The
+        # trousers may be used for both the hip and lower limb sections.
+        groups, _ = spec.select(meshes)
+        skin = list({id(part): part for key, parts in groups.items() if key != "pads" for part in parts}.values())
     ref = make_tree(skin, shift)
     doc = json.loads((UNIFIED / f"morphs/body/{slug}_exact.json").read_text())
     fitted = rest + np.array(doc["deltas"]).reshape(-1, 3)
@@ -68,7 +74,8 @@ if __name__ == "__main__":
     meshes, _ = fit.load_glb_meshes(UNIFIED / "base_body.glb")
     pos, faces = meshes["UnifiedBody"]
     region = zones(pos[faces].mean(1))
-    results = {slug: audit(slug, file, pos, faces, region) for slug, (_, file) in ANCHORS.items()}
+    check_sources()
+    results = {slug: audit(slug, spec, pos, faces, region) for slug, spec in TARGETS.items()}
     Path(__file__).with_name("body_density_audit.json").write_text(json.dumps(results, indent=2) + "\n")
     for name, data in results.items():
         print(name, *data.items(), sep="\n")

@@ -17,14 +17,14 @@ async function expectFit(page: Page, id: string, morph: string, sex: "male" | "f
 test.describe("Creator 2 calibration roster", () => {
   test.setTimeout(90_000);
 
-  test("opens all ten neutral fits separately and returns to the dressed roster", async ({ page }) => {
+  test("opens all fifteen neutral fits separately and returns to the dressed roster", async ({ page }) => {
     await page.goto("./?preset=2010_Eve");
     await expect(stage(page)).toHaveAttribute("data-ready", "true", { timeout: 60_000 });
     expect((await current(page)).meshes).toContainEqual({ id: "eve_dress_2010", color: null });
     await page.getByRole("option", { name: /CALIBRATION/ }).click();
-    await expect(page.locator("[data-calibration-id]")).toHaveCount(10);
-    await expect(page.getByRole("option", { name: /HIGH POLY/ })).toHaveCount(2);
-    await expect(page.getByRole("option", { name: /ROSTER FIT/ })).toHaveCount(8);
+    await expect(page.locator("[data-calibration-id]")).toHaveCount(15);
+    await expect(page.getByRole("option", { name: /HIGH POLY/ })).toHaveCount(10);
+    await expect(page.getByRole("option", { name: /ROSTER FIT/ })).toHaveCount(5);
     await expectFit(page, "2010_Taker", "undertaker_exact", "male");
     expect((await current(page)).meshes).toEqual([]);
     const search = page.getByRole("searchbox", { name: "Search wrestlers" });
@@ -49,7 +49,7 @@ test.describe("Creator 2 calibration roster", () => {
     const reference = page.getByRole("button", { name: "REFERENCE", exact: true });
     await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 60_000 });
     await expect(only).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByRole("option", { name: /HOLDOUT/ })).toHaveCount(2);
+    await expect(page.getByRole("option", { name: /HOLDOUT/ })).toHaveCount(7);
     await expect(page.getByRole("option", { name: /TRAINING/ })).toHaveCount(8);
     const shawn = await current(page);
     expect(shawn).toMatchObject({ sliderProfile: "refined", bodyMorph: null, headMorph: null, sex: "male" });
@@ -95,8 +95,8 @@ test.describe("Creator 2 calibration roster", () => {
   });
 
   for (const [id, morph, sex] of [
-    ["2010_Edge", "edge_calibration", "male"],
-    ["2010_Stephanie", "stephanie_mcmahon_calibration", "female"],
+    ["2010_Edge", "edge_exact", "male"],
+    ["2010_Stephanie", "stephanie_mcmahon_exact", "female"],
   ] as const) {
     test(`sculpts the fitted ${id} head without replacing its body or losing the weld`, async ({ page }) => {
       const errors: string[] = [];

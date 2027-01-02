@@ -1,10 +1,9 @@
-"""Build an editable Creator 2 wrestler from the original unrigged Goldberg GLB.
+"""Rebake Goldberg’s wardrobe and skin after sculpt_exact_body_and_head_blender.py.
 
   /opt/blender/blender -b --factory-startup --python-exit-code 1 -P scripts/blender/build_goldberg.py
 
-Mesh numbers refer to this export's node names, not glTF array indices.
-All transforms are in glTF axes (Y up, +Z front). The 2.5-unit source has
-no height metadata. Use a 1.93 m standing frame including the boot soles.
+The rigged source is already in VPG rest space (metres, Y up, +Z front).
+The older unrigged goldberg_exact morph remains available to saved characters.
 """
 import json
 import struct
@@ -18,104 +17,16 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fit_exact_head_morph as fit
-import sculpt_exact_head_blender as head
-import sculpt_exact_body_and_head_blender as joint
-from fit_exact_head_morph import REPO, UNIFIED, smoothstep
+from creator2_highpoly_targets import MODELS, TARGETS
+from fit_exact_head_morph import UNIFIED, smoothstep
 import build_highpoly_accessories as gear
-from build_highpoly_accessories import FITS
 
-SOURCE = REPO / "scripts/blender/references/goldberg_unrigged.glb"
-SCALE = 1.93 / 2.5
-
-
-def source_meshes():
-    raw, _ = fit.load_glb_meshes(SOURCE)
-    parts = {}
-    for name, (points, tris) in raw.items():
-        i = int(name.split("_")[1])
-        p = (points + [0, 1.25, 0])*SCALE
-        x, y, z = p.T
-        # Straighten the relaxed arms and remove the outward splay of the
-        # shins. Use the same change of frame for skin, pads and the ink.
-        if i in (4, 5, 19, 20):
-            a = abs(x)
-            t = smoothstep(.21, .37, a)
-            y += t*np.interp(a, [.24, .40, .51, .62, .73], [0, .048, .07, .095, .113])
-            z -= t*np.interp(a, [.24, .39, .51, .62, .73], [0, .006, .013, .05, .092])
-            x += np.sign(x)*t*(a-.24)*.066
-        elif i in (9, 10, 21, 22, 23):
-            x -= np.sign(x)*np.clip((.93-y)*.086, 0, .069)
-        parts[i] = p, tris
-    return parts
+SLUG = "goldberg_rigged"
+SOURCE = MODELS / TARGETS[SLUG].filename
 
 
 def join(a, b):
     return np.vstack([a[0], b[0]]), np.vstack([a[1], b[1]+len(a[0])])
-
-
-def rest_frame(p):
-    """Map base skin and rig pivots together, retaining the open hand chains."""
-    x, y, z = p.T
-    ax = abs(x)
-    arm = smoothstep(.15, .31, ax)*smoothstep(1.19, 1.32, y)
-    leg = 1-smoothstep(.76, .95, y)
-    head_weight = smoothstep(1.46, 1.55, y)*(1-smoothstep(.12, .19, ax))
-    q = p.copy()
-    q[:, 1] = np.interp(y, [0, .092, .53, .94, 1.14, 1.406, 1.468, 1.545, 1.746],
-                        [0, .10, .545, 1.035, 1.255, 1.55, 1.63, 1.715, 1.93])
-    q[:, 0] = x*(1 + .19*(1-leg))
-    q[:, 2] = (z+.035)*(1+.21*(1-leg)) - .039
-    q[:, 2] += .05*head_weight
-    # The file lacks bare elbows and knees. Bridge the pad openings with
-    # the base's anatomy instead of collapsing the mesh onto the cut edges.
-    q[:, 0] += np.sign(x)*leg*(ax-.11)*.20*smoothstep(.1, .35, y)
-    q[:, 2] += leg*(z+.035)*.18*smoothstep(.10, .35, y)
-    hand = smoothstep(.55, .67, ax)
-    scale = 1.22 - .19*hand
-    reach = np.interp(ax, [.15, .203, .444, .678, .90], [.17, .23, .523, .754, .984])
-    arm_p = np.column_stack([np.sign(x)*reach, 1.55+(y-1.406)*scale, -.056+(z+.063)*scale])
-    q += arm[:, None]*(arm_p-q)
-    return q
-
-
-def fit_goldberg(parts):
-    bodies, rest = fit.load_glb_meshes(UNIFIED / "base_body.glb")
-    bp, bt = bodies["UnifiedBody"]
-    # The neck is part of Mesh_2. Cut below the chin for landmark detection
-    # but keep the complete surface for joint registration and UV transfer.
-    p, t = parts[2]
-    t = t[p[t, 1].min(1) > 1.668]
-    used, inverse = np.unique(t, return_inverse=True)
-    meshes = {"face": (p[used], inverse.reshape(-1, 3)), "eyes": join(parts[11], parts[12]),
-              "teeth": parts[14], "body_torso": parts[3], "body_boot": parts[23]}
-    r = head.sculpt_head_in_blender(SOURCE, "goldberg", "Goldberg", write=False, target_meshes=meshes)
-    groups = {"torso": [parts[3]], "hips": [parts[24]], "arms": [parts[4], parts[5]],
-              "legs": [parts[9], parts[10]], "neck": [parts[2]],
-              "pads": [parts[i] for i in (19, 20, 21, 22)]}
-    neutral = np.zeros(3)
-    anchors = dict(zip(rest, rest_frame(np.array(list(rest.values())))))
-    joints = joint.fitted_joints(rest, anchors, groups, neutral)
-    initial = rest_frame(bp)
-    initial[:, 1] -= initial[:, 1].min()
-    b, h, offset, quality, eye = joint.solve_joint("goldberg", r, (bp, bt), rest, joints, groups, neutral,
-                                                  complete_scalp=True, initial_body=initial)
-    # Smoothing at the floor can lift the soles by a few microns.
-    b[:, 1] -= b[:, 1].min() * (1 - smoothstep(.01, .08, b[:, 1]))
-    bones = {k: np.round(p-rest[k], 8).tolist() for k, p in joints.items()}
-    body = joint.export_morph("goldberg", "body", bp, b, bones)
-    hp = r["bh_raw"]
-    face = joint.export_morph("goldberg", "head", np.vstack([hp, r["be_raw"], r["bt_raw"]]),
-                              np.vstack([h, eye["balls"], r["bt_fitted"]+offset]),
-                              {k: bones[k] for k in ("Head", "neck_01")})
-    b, h = joint.verify_morphs(body, face, (bp, bt), (hp, r["bh_idx"]), quality)
-    quality["crownMm"] = round(float(h[:, 1].max()*1000), 2)
-    print(quality)
-    report = dict(character="goldberg", targetGlb=str(SOURCE.relative_to(REPO)), scale=SCALE,
-                  alignmentShiftMeters=[0, round(1.25*SCALE, 8), 0], projectionOffsetMeters=(-offset).round(8).tolist(),
-                  method="unrigged_welded_body_neck_head_bvh_laplacian", fitQuality=quality)
-    for doc in [body, face]:
-        (UNIFIED / f"morphs/{doc['target']}/goldberg_exact.json").write_text(json.dumps(doc, separators=(",", ":"))+"\n")
-    (FITS / "goldberg_head_delta_analysis.json").write_text(json.dumps(report, indent=2)+"\n")
 
 
 def read_pixels(path):
@@ -155,10 +66,11 @@ def material(path, name):
 
 
 def equipment(w, parts):
-    # Mesh_17 and 18 are closed fists. Rebuild the cuffs and finger openings
+    # The source gloves are closed fists. Rebuild the cuffs and finger openings
     # on the articulated hands so that each digit can still bend independently.
     gear.gloves(w, "goldberg_gloves")
-    for name, ids in [("elbow_pads", [19, 20]), ("knee_pads", [21, 22]), ("boots", [23])]:
+    for name, ids in [("elbow_pads", ["elbow_pad_l", "elbow_pad_r"]),
+                      ("knee_pads", ["knee_pad_l", "knee_pad_r"]), ("boots", ["boots"])]:
         source = [parts[i] for i in ids]
         vertices, faces = join(*source) if len(ids) == 2 else source[0]
         p, t, back = fit.weld_vertices(vertices, faces, tol=5)
@@ -172,7 +84,7 @@ def equipment(w, parts):
             v = abs(p[:, axis])
             region = (abs(skin[:, axis]) > v.min()+.008) & (abs(skin[:, axis]) < v.max()-.008)
             p = gear.enclose(p, t, w.tree["body"], skin[region], .007)
-        uvs, images = zip(*(material(SOURCE, f"Mesh_{i}") for i in ids))
+        uvs, images = zip(*(material(SOURCE, f"goldberg_{i}") for i in ids))
         uv = np.vstack([(entry+[j, 0])/[len(ids), 1] for j, entry in enumerate(uvs)])
         image = np.hstack(images)
         image[:, :, :3] = np.clip(1.85*image[:, :, :3], 0, 255)
@@ -204,11 +116,11 @@ def equipment(w, parts):
         gear.write_glb(UNIFIED / f"clothing_meshes/{key}.glb", key, mesh, rest, image, mesh.arrays()[0])
 
 
-def texels(w, part, *, rest=False):
+def texels(w, part, *, rest=False, surface=None):
     """Rasterize the fitted skin in its original UV layout."""
     uv, _ = material(UNIFIED / f"base_{part}.glb", "Unified"+part.title())
     grid = np.full((512, 512, 3), np.nan)
-    points = (w.base if rest else w.pos)[part]
+    points = (w.base if rest else w.pos)[part] if surface is None else surface
     for face in w.tris[part]:
         tri = uv[face]*512 - .5
         lo, hi = np.maximum(np.ceil(tri.min(0)), 0).astype(int), np.minimum(np.floor(tri.max(0)), 511).astype(int)
@@ -237,7 +149,7 @@ def sample(points, parts, key):
     normal = np.cross(u, v)
     normal /= np.maximum((normal*normal).sum(1, keepdims=True), 1e-20)
     s, t = (np.cross(d, v)*normal).sum(1), (np.cross(u, d)*normal).sum(1)
-    uv, im = material(SOURCE, f"Mesh_{key}")
+    uv, im = material(SOURCE, f"goldberg_{key}")
     coords = np.einsum("ij,ijk->ik", np.column_stack([1-s-t, s, t]), uv[face])
     size = np.array([im.shape[1], im.shape[0]])
     tex = np.clip(coords*size-.5, 0, size-1.001)
@@ -281,8 +193,11 @@ def collar_fade(w, points):
 def textures(w, parts):
     mask, p = texels(w, "head")
     x, y, z = p.T
+    # Express the facial masks relative to the new mouth centre. Texture
+    # sampling uses the original rig-space points throughout.
+    y = y - w.analysis["landmarkDeltasMm"]["mouth_center"]["targetMm"][1] / 1000 + 1.733
     x = abs(x)
-    color, dist = sample(p, parts, 2)
+    color, dist = sample(p, parts, "head")
     # Normalize to the base skin's palette before the editor applies its tint.
     cheeks = (x > .034) & (x < .055) & (y > 1.75) & (y < 1.78) & (z > .068)
     skin = np.array([196, 134, 109])
@@ -292,7 +207,7 @@ def textures(w, parts):
     # Blend the two samples there without mirroring the rest of the face.
     rim = (1-smoothstep(.018, .028, x))*(1-smoothstep(.009, .017, abs(y-1.77)))*smoothstep(.11, .13, z)
     at = rim > 0
-    opposite, _ = sample(p[at]*[-1, 1, 1], parts, 2)
+    opposite, _ = sample(p[at]*[-1, 1, 1], parts, "head")
     tint = np.maximum(.5*(color[at]+opposite*balance), .32*skin)
     color[at] += (tint-color[at])*rim[at, None]
     fade = smoothstep(1.59, 1.69, y)*(1-smoothstep(.012, .038, dist))
@@ -320,7 +235,7 @@ def textures(w, parts):
     # separate skin. Fade to the shared base on the arms and below the belt.
     base = read_pixels(UNIFIED/"textures/base_body_skin_ripped.png")[mask, :3]
     torso = (abs(x) < .28) & (y > 1.08)
-    chest, distance = sample(p[torso], parts, 3)
+    chest, distance = sample(p[torso], parts, "torso")
     reference = torso & (abs(x) > .08) & (abs(x) < .17) & (y > 1.26) & (y < 1.49) & (z > .035)
     # The baked source photos have different white balances. Transfer only
     # the chest detail relative to nearby bare skin, retaining the base tone.
@@ -332,13 +247,13 @@ def textures(w, parts):
     base = skin+(base-skin)*collar_fade(w, p)[:, None]
     paint("textures/goldberg_body.png", mask, base)
     arm = (x > .145) & (x < .47) & (y > 1.39)
-    ink, dist = sample(p[arm], parts, 4)
+    ink, dist = sample(p[arm], parts, "upperarm_l")
     tattoo = np.zeros(len(p))
     tattoo[arm] = (1-smoothstep(43, 99, ink[:, 0]))*(1-smoothstep(.006, .023, dist))
     paint("tattoos/goldberg_tribal.png", mask, [26, 35, 34], tattoo)
     # Follow the exported trunks' waist and leg openings around the pelvis.
     zone = (y > .87) & (y < 1.22)
-    tree = gear.tree_of(*parts[24])
+    tree = gear.tree_of(*parts["trunks"])
     coverage = np.zeros(len(p))
     coverage[zone] = 1-smoothstep(.004, .014, np.array([tree.find_nearest(v)[3] for v in p[zone]]))
     # Bridge the seam between the waistband and brief panels.
@@ -351,8 +266,13 @@ def textures(w, parts):
 
 
 if __name__ == "__main__":
-    parts = source_meshes()
+    wrestler = gear.Wrestler(SLUG)
+    raw, _ = fit.load_glb_meshes(SOURCE)
+    parts = {name.removeprefix("goldberg_"): (p + wrestler.ground, t) for name, (p, t) in raw.items()}
     if "--textures-only" not in sys.argv:
-        fit_goldberg(parts)
-        equipment(gear.Wrestler("goldberg"), parts)
-    textures(gear.Wrestler("goldberg"), parts)
+        equipment(wrestler, parts)
+    textures(wrestler, parts)
+    path = UNIFIED / "roster_presets/goldberg.json"
+    preset = json.loads(path.read_text())
+    preset["headMorph"] = preset["bodyMorph"] = SLUG + "_exact"
+    path.write_text(json.dumps(preset, indent=2) + "\n")

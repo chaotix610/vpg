@@ -1,4 +1,4 @@
-"""Fit the two Phase 2.5 anchors in their grounded, high-poly rest frames.
+"""Fit all registered high-poly targets in their grounded, high-poly rest frames.
 
 /opt/blender/blender -b --factory-startup --python-exit-code 1 \
     --python scripts/blender/sculpt_exact_body_and_head_blender.py
@@ -19,18 +19,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fit_exact_head_morph as fit
 import sculpt_exact_head_blender as head
 from fit_exact_head_morph import UNIFIED, REPO, smoothstep
-
-
-ANCHORS = {
-    "undertaker": ("Undertaker", "Undertaker-highpoly.glb"),
-    "jeff_hardy": ("Jeff Hardy", "jeff-hardy-highpoly.glb"),
-}
+from creator2_highpoly_targets import MODELS, TARGETS, check_sources, install_targets
 
 
 # Art direction on top of the scans, in metres. Their lid rims float 2-8 mm in
 # front of the eyeball, and their hooded look is painted on. HOOD lowers the
 # middle of the upper lid margin; SEAT is the lid thickness left over the eye.
-HOOD = {"undertaker": 0.0017, "jeff_hardy": 0.0021, "goldberg": 0.0007}
+HOOD = {"undertaker": 0.0017, "jeff_hardy": 0.0021, "goldberg_rigged": 0.0007}
 SEAT = 0.0009
 
 
@@ -132,7 +127,7 @@ def relax_flips(rest, posed, tris, normals, mirror, mobility):
     area = np.linalg.norm(n, axis=1)
     n /= area[:, None]
     out = posed.copy()
-    for step in range(180):
+    for step in range(600):
         a, b, c = out[tris].transpose(1, 0, 2)
         ratio = np.einsum("ij,ij->i", np.cross(b - a, c - a), n) / area
         bad = np.flatnonzero(ratio < 0.04)
@@ -222,7 +217,7 @@ def seat_eyes(slug, rim, eyes, *, hood=None):
     corner = np.sin(np.pi * u) ** .7
     upper = smoothstep(middle, middle + .0022, p[:, 1])
     goal = p.copy()
-    goal[:, 1] -= (HOOD[slug] if hood is None else hood) * corner * upper
+    goal[:, 1] -= (HOOD.get(slug, .001) if hood is None else hood) * corner * upper
     # Bring the margin down onto the cornea. The corners keep their place.
     rho2 = np.sum((goal[:, :2] - c[:2]) ** 2, axis=1)
     front = c[2] + np.sqrt(np.maximum((r + SEAT) ** 2 - rho2, 0))
@@ -254,6 +249,82 @@ def ring_hops(adj, seeds, limit):
         edge = {n for v in edge for n in adj[v] if hops[n] > step}
         hops[list(edge)] = step
     return hops
+
+
+def regularize_lids(base, measured, amount):
+    """Preserve an ordered outer lid where a socket cut pinches or is painted."""
+    result = measured.copy()
+    for side in (-1, 1):
+        keep = side*base[:, 0] > 0
+        points = base[keep]
+        raw = measured[keep]
+        scale = np.clip(np.ptp(raw, axis=0) / np.ptp(points, axis=0), [.85, .7, .8], [1.35, 1.2, 1.2])
+        clean = (points - points.mean(0))*scale + raw.mean(0)
+        result[keep] += amount*(clean-raw)
+    return result
+
+
+def clear_eyeballs(pos, columns, balls):
+    """Put the outside rim above the cornea, inside rim under it, after smoothing."""
+    for sign in (-1, 1):
+        ball = balls[balls[:, 0]*sign > 0]
+        c = (ball.max(0)+ball.min(0))*.5
+        r = np.linalg.norm(ball-c, axis=1).max()
+        for ring, gap in ((0, .00032), (2, -.00024)):
+            ids = columns[:, ring]
+            ids = ids[pos[ids, 0]*sign > 0]
+            v = pos[ids]-c
+            length = np.linalg.norm(v, axis=1)
+            change = (r+gap-length)*np.sign(gap)
+            pos[ids] += v*(np.sign(gap)*np.maximum(0, change)/length)[:, None]
+
+
+def fit_lip_surface(base, pos, mouth, result, offset, solve):
+    """Carry the lip folds over holes and recessed tooth cards in the SvR heads.
+
+    Nearest points on the back of the mouth can be several centimetres behind
+    the skin. Anchor the lip seam to the measured width and centre instead.
+    Continue its displacement to the surrounding cheek, nose tip and chin.
+    """
+    markers = result["analysis"]["landmarkDeltasMm"]
+    center = np.array(markers["mouth_center"]["targetMm"])/1000 + offset
+    # The landmark denotes the recessed seam. Measure the outer vermilion
+    # instead of pulling the whole muzzle back to the inner mouth wall.
+    front = result["th_al"] + offset
+    band = front[(abs(front[:, 0]) < .014) & (abs(front[:, 1] - center[1]) < .010), 2]
+    if len(band):
+        center[2] = np.percentile(band, 98) - .004
+    width = markers["mouth_corner_l"]["targetMm"][0]/1000
+    seam = base[mouth[:, 0]]
+    origin = np.array([0., seam[:, 1].mean(), seam[:, 2].max()])
+    shape = base - origin
+    x, y, z = shape.T
+    a = abs(x)
+    patch = (1 - smoothstep(.035, .061, a)) * smoothstep(-.052, -.030, y)
+    patch *= (1 - smoothstep(.029, .046, y)) * smoothstep(-.048, -.029, z)
+    # The lip tuck itself keeps its cross section, including the inner wall.
+    move = pos - base
+    local = center - origin + shape * [np.clip(width/seam[:, 0].max(), .88, 1.19)-1., 0., 0.]
+    core = (1 - smoothstep(.024, .038, a)) * (1 - smoothstep(.009, .019, abs(y)))
+    core *= smoothstep(-.03, -.018, z)
+    core[mouth] = 1
+    patch[mouth] = 1
+    # A short, open jaw can attract several rows beneath the lip to the
+    # very same cut edge. Recover chin height from the lower landmark and
+    # span the missing skin with the original cross-section.
+    chin = np.array(markers["chin_bot"]["targetMm"])/1000 + offset
+    chin_base = np.array(markers["chin_bot"]["baseMm"])/1000
+    under = (a < .020) & (base[:, 2] > .04) & (base[:, 1] > 1.51)
+    if pos[under, 1].min() - chin[1] > .010:
+        jaw = (1-smoothstep(.019, .058, a)) * smoothstep(.012, .055, base[:, 2])
+        jaw *= (1-smoothstep(-.024, -.010, y)) * smoothstep(1.488, 1.515, base[:, 1])
+        local += (chin - chin_base - local)*jaw[:, None]
+        core = np.maximum(core, jaw**3)
+        patch = np.maximum(patch, np.minimum(1., 2*jaw))
+    pins = 500*(1-patch)**7 + .0001
+    locked = 25*core
+    motion = solve(1., pins + locked, move*pins[:, None] + local*locked[:, None], x0=move)
+    return pos + (motion - move)*patch[:, None]
 
 
 def solve_joint(slug, result, body, rest, joints, groups, ground, *, complete_scalp=False, initial_body=None):
@@ -316,14 +387,24 @@ def solve_joint(slug, result, body, rest, joints, groups, ground, *, complete_sc
     border = face[(base[face, 1] < 1.615) & (base[face, 2] < .015)]
     face = np.setdiff1d(face, border)
     shin = .15 if "legs" in groups else .415
-    lower = .15 if "legs" in groups else (.57 if slug == "jeff_hardy" else .42)
+    lower = .15 if "legs" in groups else (.57 if slug in ("jeff_hardy", "matt_hardy") else .42)
+    if "legs" in groups:
+        # The reference ends at the boot shaft. Below that, preserve the
+        # anatomical leg rather than pulling the shins up to the cut edge.
+        shin = lower = max(.15, min(p[:, 1].min() for p, _ in groups["legs"]) - .01)
     body_ids = body_ids[(y[body_ids] > lower) & (x[body_ids] < 0.675)]
     body_ids = np.union1d(body_ids, np.r_[neck, border])
     # The reference trousers are loose. Only constrain hip/upper thigh volume,
     # leaving room for the separate garment and preserving the inner legs.
-    garment = (1 - smoothstep(0.77, 1.07, y)) if slug == "jeff_hardy" else np.zeros(len(base))
-    eyes = result["eye_targets"] + offset
-    eye_goal, eyeballs, eye_shift, eye_scale = seat_eyes(slug, eyes, result["be_fitted"] + offset)
+    garment = (1 - smoothstep(0.77, 1.07, y)) if slug in ("jeff_hardy", "matt_hardy") else np.zeros(len(base))
+    # Some models have painted socket boundaries, with no open edge loop.
+    # In that case use the fitted lid columns in the eye-card landmark frame.
+    scan_rim = result["eye_targets"] is not None
+    eyes = result["eye_targets"] + offset if scan_rim else seed[columns[:, 0]].copy()
+    rim = eyes
+    if slug in TARGETS and TARGETS[slug].prefix:
+        rim = regularize_lids(base[columns[:, 0]], eyes, .35 if scan_rim else .7)
+    eye_goal, eyeballs, eye_shift, eye_scale = seat_eyes(slug, rim, result["be_fitted"] + offset)
     # The scan's lid folds are too narrow for closest-point queries, which
     # crumpled the skin between rim and brow. Let the surface in gradually.
     lid_hops = ring_hops(adj, columns.ravel(), 6)
@@ -376,8 +457,11 @@ def solve_joint(slug, result, body, rest, joints, groups, ground, *, complete_sc
     pins[columns] = 1000
     motion = solve(1., pins, motion * pins[:, None], x0=motion)
     pos = fit.symmetrize_positions(base + motion, mirror)
+    if slug in TARGETS and TARGETS[slug].prefix and not complete_scalp:
+        pos = fit_lip_surface(base, pos, mouth, result, offset, solve)
+        pos = fit.symmetrize_positions(pos, mirror)
     if initial_body is not None:
-        # An unrigged scan has cut edges at the ends of the gear and deep
+        # A fitted body may have cut edges at the ends of the gear and deep
         # nasal cavities. Smooth the displacement there, retaining the
         # supplied seed anatomy, mouth, eyelids and articulated digits.
         nose = smoothstep(.052, .082, base[:, 2]) * (1-smoothstep(.015, .032, x))
@@ -393,6 +477,15 @@ def solve_joint(slug, result, body, rest, joints, groups, ground, *, complete_sc
         pos = fit.symmetrize_positions(pos, mirror)
     normals = fit.compute_vertex_normals(pos, tris)
     pos = relax_flips(base, pos, tris, normals, mirror, mobility)
+    if slug in TARGETS and TARGETS[slug].prefix:
+        for _ in range(12):
+            clear_eyeballs(pos, columns, eyeballs)
+            pos = relax_flips(base, pos, tris, normals, mirror, mobility)
+            seat = eye_seat(pos, columns, eyeballs)
+            if seat["lidOverEyeMm"][0] > .05 and seat["socketUnderEyeMm"][1] < -.025:
+                break
+        else:
+            raise ValueError(f"{slug}: failed to seat eyelids {seat}")
     print(f"{slug}: {len(base)} welded points, {len(collar)} shared collar points")
     skin = body_ids[garment[body_ids] == 0]
     loose = body_ids[garment[body_ids] > 0]
@@ -408,6 +501,8 @@ def solve_joint(slug, result, body, rest, joints, groups, ground, *, complete_sc
         "eyelidsFromScan": metrics(np.linalg.norm(pos[columns[:, 0]] - eyes, axis=1)),
         "eyeSeat": eye_seat(pos, columns, eyeballs),
     }
+    if not scan_rim:
+        quality["eyelidsFromFittedRim"] = quality.pop("eyelidsFromScan")
     if groups.get("pads"):
         # Keep the full score above. Where the source cuts away the skin
         # under equipment, the nearest hit often lies on a distant cut edge.
@@ -483,16 +578,24 @@ def verify_morphs(body_doc, head_doc, body, head_skin, quality):
     return b, h
 
 
-def fit_anchor(slug, label, filename):
-    path = REPO / "public/assets/characters/models" / filename
+def fit_anchor(slug, spec):
+    path = MODELS / spec.filename
     meshes, bones = fit.load_glb_meshes(path)
     base_meshes, rest = fit.load_glb_meshes(UNIFIED / "base_body.glb")
     bp, bt = base_meshes["UnifiedBody"]
     ground = np.array([0., -min(p[:, 1].min() for p, _ in meshes.values()), 0.])
-    groups = reference_groups(meshes)
+    groups, parts = spec.select(meshes) if spec.prefix else (reference_groups(meshes), None)
     joints = fitted_joints(rest, bones, groups, ground)
-    r = head.sculpt_head_in_blender(path, slug, label, write=False)
-    b, h, offset, quality, eye_fit = solve_joint(slug, r, (bp, bt), rest, joints, groups, ground)
+    r = head.sculpt_head_in_blender(path, slug, spec.label, write=False, target_meshes=parts)
+    initial = None
+    if spec.female:
+        female = json.loads((UNIFIED / "morphs/body/female_base.json").read_text())
+        origin = {k: p + np.array(female["boneHeadDeltas"].get(k, [0, 0, 0])) for k, p in rest.items()}
+        initial = body_seed(bp + np.array(female["deltas"]).reshape(-1, 3), origin, joints)
+    b, h, offset, quality, eye_fit = solve_joint(slug, r, (bp, bt), rest, joints, groups, ground,
+                                                 initial_body=initial, complete_scalp=spec.id == "goldberg")
+    if spec.prefix:
+        b[:, 1] -= b[:, 1].min() * (1 - smoothstep(.01, .08, b[:, 1]))
     hp, ht = r["bh_raw"], r["bh_idx"]
     eyes = eye_fit["balls"]
     teeth = r["bt_fitted"] + offset
@@ -500,10 +603,15 @@ def fit_anchor(slug, label, filename):
     body_doc = export_morph(slug, "body", bp, b, joint_delta)
     head_doc = export_morph(slug, "head", np.vstack([hp, r["be_raw"], r["bt_raw"]]),
                             np.vstack([h, eyes, teeth]), {k: joint_delta[k] for k in ("Head", "neck_01")})
+    if spec.female:
+        body_doc["female"] = head_doc["female"] = True
+        body_doc["breastHeads"] = {k: np.round(bones[k]+ground, 8).tolist() for k in ("breast_l", "breast_r")}
     b, h = verify_morphs(body_doc, head_doc, (bp, bt), (hp, ht), quality)
     hc = h[json.loads((UNIFIED / "manifest.json").read_text())["neckCollar"]["headVertexIndices"]]
     print(slug, quality, "crown", h[:, 1].max())
     analysis = r["analysis"]
+    if spec.prefix:
+        analysis["headToBodyProportions"]["target"]["torsoMesh"] = spec.torso_node(meshes)
     analysis["method"] = "welded_body_neck_head_bvh_laplacian"
     analysis["alignmentShiftMeters"] = np.round(ground, 8).tolist()
     analysis["projectionOffsetMeters"] = np.round(-offset, 8).tolist()
@@ -520,7 +628,7 @@ def fit_anchor(slug, label, filename):
     eye["leftCenterDeltaMm"] = np.round(translate(eye["leftCenterDeltaMm"]) + eye_fit["shift"] * 1000, 2).tolist()
     eye["scale"] = round(eye["scale"] * float(eye_fit["scale"]), 4)
     eye["seatShiftMm"] = np.round(eye_fit["shift"] * 1000, 2).tolist()
-    eye["upperLidHoodMm"] = HOOD[slug] * 1000
+    eye["upperLidHoodMm"] = HOOD.get(slug, .001) * 1000
     analysis["teethDeltaMm"] = translate(analysis["teethDeltaMm"])
     analysis["regionVertexStatsMm"] = head.region_deltas(hp, r["landmarks"], h - hp)
     chin = h[(abs(hp[:, 0]) < .020) & (hp[:, 2] > .04), 1].min()
@@ -533,13 +641,20 @@ def fit_anchor(slug, label, filename):
 
 
 def main():
-    fits = {slug: fit_anchor(slug, *spec) for slug, spec in ANCHORS.items()}
+    check_sources()
+    only = sys.argv[sys.argv.index("--only")+1].split(",") if "--only" in sys.argv else TARGETS
+    fits = {slug: fit_anchor(slug, TARGETS[slug]) for slug in only}
     for slug, (body_doc, head_doc, analysis) in fits.items():
         for doc in (body_doc, head_doc):
             path = UNIFIED / "morphs" / doc["target"] / (doc["id"] + ".json")
             path.write_text(json.dumps(doc, separators=(",", ":")) + "\n")
         path = Path(__file__).parent / "exact_head_fits" / f"{slug}_head_delta_analysis.json"
         path.write_text(json.dumps(analysis, indent=2) + "\n")
+
+    manifest_path = UNIFIED / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    install_targets(manifest, only)
+    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
 
 
 if __name__ == "__main__":

@@ -55,20 +55,20 @@ test.describe("Creator 2 roster presets", () => {
   for (const [id, face] of [
     ["2010_HHH", "triple_h"], ["2010_Shawn", "shawn_michaels"], ["2010_Bigshow", "big_show"],
     ["2010_Jericho", "chris_jericho"], ["2010_Christian", "christian"], ["2010_Edge", "edge"],
-    ["2010_Matt", "matt_hardy"], ["2009_JBL", "jbl"],
+    ["2010_Matt", "matt_hardy"], ["2009_JBL", "jbl"], ["2010_Stephanie", "stephanie_mcmahon"],
   ]) {
     test(`opens the dressed ${id} with editable sliders and no reference mesh`, async ({ page }) => {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       page.on("response", (response) => {
-        if (response.status() >= 400 || /_calibration\.json$/.test(response.url())) errors.push(response.url());
+        if (response.status() >= 400 || /_(calibration|exact)\.json$/.test(response.url())) errors.push(response.url());
       });
       await open(page, `?preset=${id}&view=texlit`);
       const row = page.locator(`[data-wrestler-id="${id}"]`);
       await expect(row).toHaveAttribute("aria-selected", "true");
       await expect(row).toContainText("UNIFIED");
       await expect(stage(page)).toHaveAttribute("data-wrestler", id);
-      await expect(stage(page)).toHaveAttribute("data-bones", "71");
+      await expect(stage(page)).toHaveAttribute("data-bones", id === "2010_Stephanie" ? "73" : "71");
       await expect(stage(page)).toHaveAttribute("data-collar-gap-mm", "0.0000");
       await expect(stage(page)).toHaveAttribute("data-ground-mm", "0.0000");
       const { unified } = await saved(page);
@@ -79,6 +79,23 @@ test.describe("Creator 2 roster presets", () => {
       expect(errors).toEqual([]);
     });
   }
+
+  test("compares the same dressed wrestler without stacking sliders on the reference", async ({ page }) => {
+    await open(page, "?preset=2010_HHH&fit=reference");
+    const reference = (await saved(page)).unified;
+    expect(reference).toMatchObject({ headMorph: "triple_h_exact", bodyMorph: "triple_h_exact", face: "triple_h" });
+    expect(Object.keys(reference.sliders).filter((key) => reference.sliders[key] !== 0)).toEqual(["muscleDefinition"]);
+    await open(page, "?preset=2010_HHH&fit=sliders");
+    const sliders = (await saved(page)).unified;
+    expect(sliders).toMatchObject({ headMorph: null, bodyMorph: null, face: reference.face,
+      hair: reference.hair, meshes: reference.meshes, layers: reference.layers });
+    expect(sliders.sliders.muscleDefinition).toBe(reference.sliders.muscleDefinition);
+    expect(sliders.sliders.height).not.toBe(0);
+    await open(page, "?preset=goldberg&fit=sliders");
+    expect((await saved(page)).unified).toMatchObject({
+      headMorph: null, bodyMorph: null, sliderProfile: "refined", face: "goldberg", bodySkin: "goldberg",
+    });
+  });
 
   test("selects, saves and reloads a standalone Goldberg without requesting SvR parts", async ({ page }) => {
     const errors: string[] = [];
@@ -96,7 +113,7 @@ test.describe("Creator 2 roster presets", () => {
     await expect(stage(page)).toHaveAttribute("data-ground-mm", "0.0000");
     const before = (await saved(page)).unified;
     expect(before).toMatchObject({ bodySkin: "goldberg", face: "goldberg", facialHair: "goldberg_goatee",
-      headMorph: "goldberg_exact", bodyMorph: "goldberg_exact", tattoos: ["goldberg_tribal"] });
+      headMorph: "goldberg_rigged_exact", bodyMorph: "goldberg_rigged_exact", tattoos: ["goldberg_tribal"] });
     await row.click();
     await page.getByRole("button", { name: /PROFILE & EXPORT/ }).click();
     const download = page.waitForEvent("download");

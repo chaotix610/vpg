@@ -1,9 +1,9 @@
-"""Fit the first eight Phase 3 wrestlers and bake interchangeable wardrobe parts.
+"""Fit the Phase 3 wrestlers and bake interchangeable wardrobe parts.
 
 OPENBLAS_NUM_THREADS=1 /opt/blender/blender -b --factory-startup --python-exit-code 1 \
     -P scripts/blender/build_creator2_phase3.py [-- --only 2010_HHH,2009_JBL]
 
-Use the game's local CC.asset bundles. All geometry here is in metres, Y up,
+Use registered high-poly GLBs, falling back to paired CC.asset bundles. All geometry here is in metres, Y up,
 +Z forward. The runtime receives 74 signed values and optional clothing, never
 the intermediate surface fits. Source primitive indices are zero-based.
 """
@@ -21,29 +21,36 @@ import fit_exact_head_morph as fit
 import fit_calibration_roster as roster
 from build_goldberg import read_pixels, texels, paint, material, atlas, collar_fade
 from calibrate_creator2_sliders import load_profile, Problem
+from creator2_highpoly_targets import MODELS, TARGETS
 from fit_wrestler_sliders import fit_registered_wrestler
 from fit_pilot_shapes import VPG2_METRES, ROSTER_R, load_glb_bytes, UNIFIED
 from fit_exact_head_morph import smoothstep as ramp
 
-# Face and body primitives used for surface registration. Leave open fingers,
-# decal cards and scalp hair out of the skin solve. Use light pressure on gear.
-EXTRA = [
-    ("Jericho", "chris_jericho", "Chris Jericho", "male", 6, [0, 1, 2, 4, 5, 6, 7], [2, 5, 7]),
-    ("Christian", "christian", "Christian", "male", 5, [1, 2, 3, 4, 6, 7, 8], [2, 4, 8]),
-    ("Matt", "matt_hardy", "Matt Hardy", "male", 6, [0, 1, 2, 4, 5], [2, 4, 5]),
-    ("JBL", "jbl", "JBL", "male", 5, [0, 1, 3, 4, 5, 6, 7], [6, 7], 2009),
-]
-SPECS = {s[0]: s for s in roster.REFERENCES + EXTRA}
+# The two paired SvR art sources use numeric CC.asset primitive indices.
+# High-poly assets use stable node names, independent of glTF array order.
+LEGACY = {s[0]: s for s in roster.REFERENCES if s[0] in ("Shawn", "Bigshow")}
+SOURCES = {spec.id.split("_", 1)[1]: (slug, spec) for slug, spec in TARGETS.items()
+           if spec.prefix and "_" in spec.id}
+# Garment, boots, knees, elbows, wrists and tattoos in each source.
+OUTFITS = {
+    "HHH": ("body_Pants", "body_shoe", "body_Knee", "body_elbow", "body_tape", ""),
+    "Jericho": ("body_pants", "body_shoes", "body_knee", "", "body_wrist", ""),
+    "Christian": ("body_Material17 body_Material16", "body_Material7", "", "body_Material5", "body_shorts2", "body_Material9"),
+    "Edge": ("body_leg_L1 body_leg1", "body_boot2", "", "body_Hiji3", "body_Hiji3", "body_Arm3"),
+    "Matt": ("body_Zubon_01", "body_Boot", "", "body_Arm_01", "body_Arm_03", ""),
+    "JBL": ("Material", "shoes", "hiza2", "", "", ""),
+}
 # Hair cards, complexion, hair and iris tints, definition, facial hair.
 LOOKS = {
-    "HHH": ([2], "cc8e69", "87653f", "54707e", 52, "Beard"),
+    "HHH": (["head_hair"], "cc8e69", "87653f", "54707e", 52, "Beard"),
     "Shawn": ([1, 2], "d8a27f", "92734f", "4e7182", 25, "Stubble"),
     "Bigshow": ([], "d7a585", "38251f", "627369", -47, "Goatee"),
-    "Jericho": ([0, 2, 4, 5], "d49b75", "b59961", "587a8a", 23, ""),
-    "Christian": ([3], "d7a27e", "b79a72", "556e79", 31, "Stubble"),
-    "Edge": ([2, 3], "d79f80", "ab844e", "56818b", 18, "Beard"),
-    "Matt": ([0, 1], "cd9269", "352a26", "5c4832", 6, "Chin Strap"),
-    "JBL": ([2], "d99f7d", "60432b", "5c7581", -25, ""),
+    "Jericho": (["head_hair_middle", "head_hair_top", "head_hair_front", "head_hair_back"], "d49b75", "b59961", "587a8a", 23, ""),
+    "Christian": (["head_Material11"], "d7a27e", "b79a72", "556e79", 31, "Stubble"),
+    "Edge": (["head__Ahair1", "head__Bhair1"], "d79f80", "ab844e", "56818b", 18, "Beard"),
+    "Matt": (["head_Material5", "head_Material1"], "cd9269", "352a26", "5c4832", 6, "Chin Strap"),
+    "Stephanie": (["head__hair", "head__hair8"], "dfad91", "553628", "4d675b", 0, ""),
+    "JBL": (["_hair"], "d99f7d", "60432b", "5c7581", -25, ""),
 }
 
 
@@ -59,12 +66,13 @@ def read_parts(path):
         at = v.get("byteOffset", 0)
         return data[at:at+v["byteLength"]]
 
-    meshes = list(fit.read_glb_meshes(raw)[0].values())
+    meshes = fit.read_glb_meshes(raw)[0]
+    scale = VPG2_METRES if path.suffix == ".js" else 1.
     prims = [pr for n in doc["nodes"] if "mesh" in n for pr in doc["meshes"][n["mesh"]]["primitives"]]
     result = []
     with tempfile.TemporaryDirectory() as folder:
         png = Path(folder) / "diffuse.png"
-        for (p, t), prim in zip(meshes, prims, strict=True):
+        for (p, t), prim in zip(meshes.values(), prims, strict=True):
             acc = doc["accessors"][prim["attributes"]["TEXCOORD_0"]]
             assert acc["componentType"] == 5126 and acc["count"] == len(p)
             uv = np.frombuffer(view(acc["bufferView"]), "<f4", len(p)*2, acc.get("byteOffset", 0)).reshape(-1, 2)
@@ -72,8 +80,8 @@ def read_parts(path):
             index = mat["pbrMetallicRoughness"]["baseColorTexture"]["index"]
             image = doc["images"][doc["textures"][index]["source"]]
             png.write_bytes(view(image["bufferView"]))
-            result.append((p*VPG2_METRES, t, uv.astype(float), read_pixels(png)))
-    return result
+            result.append((p*scale, t, uv.astype(float), read_pixels(png)))
+    return result if path.suffix == ".js" else dict(zip(meshes, result))
 
 
 def sample(points, parts, ids):
@@ -149,20 +157,22 @@ class Pilot:
     def __init__(self, key, manifest, model, problem):
         self.key = key
         self.manifest = manifest
-        spec = SPECS[key]
-        _, self.slug, self.name, _, self.face = spec[:5]
-        self.year = spec[7] if len(spec) > 7 else 2010
-        self.id = f"{self.year}_{key}"
-        self.hair, skin, hair, eyes, muscle, self.beard = LOOKS[key]
-        row = next((r for r in manifest["calibrationRoster"] if r["id"] == self.id), None)
-        if row:
-            docs = [json.loads((UNIFIED / f"morphs/{part}/{row['morph']}.json").read_text()) for part in ("body", "head")]
+        if key in SOURCES:
+            self.slug, source = SOURCES[key]
+            self.id, self.name, self.face = source.id, source.label, source.face
         else:
-            docs, _ = roster.fit_one(*spec)
+            _, self.slug, self.name, _, self.face = LEGACY[key][:5]
+            self.id = f"2010_{key}"
+        self.year = int(self.id.split("_")[0])
+        self.hair, skin, hair, eyes, muscle, self.beard = LOOKS[key]
+        row = next(r for r in manifest["calibrationRoster"] if r["id"] == self.id)
+        if key in SOURCES and row["morph"] != self.slug + "_exact":
+            raise ValueError(f"Run the high-poly solver before building {self.id}")
+        docs = [json.loads((UNIFIED / f"morphs/{part}/{row['morph']}.json").read_text()) for part in ("body", "head")]
         values, self.metrics, pose = fit_registered_wrestler(model, problem, docs, self.id)
-        if row and values != row["reconstruction"]["sliders"]:
+        if values != row["reconstruction"]["sliders"]:
             raise ValueError(f"Stale calibration for {self.id}")
-        self.preset = dict(version=1, id=self.id, name=self.name, sex="male", sliderProfile="refined",
+        self.preset = dict(version=1, id=self.id, name=self.name, sex=row["sex"], sliderProfile="refined",
                            skin="#"+skin, eyeColor="#"+eyes, hairColor="#"+hair, face=self.slug,
                            eyeType="eye_hooded", eyebrows="", tattoos=[], layers=[], meshes=[], sliders=dict(values, muscleDefinition=muscle))
         self.base, self.tris, self.pos, self.delta = {}, {}, {}, {}
@@ -170,9 +180,20 @@ class Pilot:
             k = skin.part
             self.base[k], self.tris[k] = skin.base / 1000, skin.tris
             self.pos[k], self.delta[k] = points, points-self.base[k]
-        self.head, self.body = [read_parts(ROSTER_R / f"{self.id}_{a}.js") for a in "HB"]
-        offset = np.array([0, min(p[:, 1].min() for p, *_ in self.body), self.metrics["alignZ"]/1000])
-        for p, *_ in self.head+self.body:
+        if key in SOURCES:
+            # Project in the registered target space. The same UV layout
+            # remains valid on the slider-only head and on later sculpt edits.
+            head_delta = np.array(docs[1]["deltas"]).reshape(-1, 3)
+            self.reference = self.base["head"] + head_delta[:len(self.base["head"])]
+            self.reference[:, 2] -= self.metrics["alignZ"]/1000
+            parts = read_parts(MODELS / source.filename)
+            self.head = self.body = {name.removeprefix(source.prefix): v for name, v in parts.items()}
+            all_parts = list(parts.values())
+        else:
+            self.head, self.body = [read_parts(ROSTER_R / f"{self.id}_{a}.js") for a in "HB"]
+            all_parts = self.head + self.body
+        offset = np.array([0, min(p[:, 1].min() for p, *_ in all_parts), self.metrics["alignZ"]/1000])
+        for p, *_ in all_parts:
             p -= offset
         self.tree = gear.tree_of(self.pos["head"], self.tris["head"])
         print(self.id, "mean mm", self.metrics["head"]["mean"], self.metrics["body"]["mean"], flush=True)
@@ -189,7 +210,8 @@ class Pilot:
         return key
 
     def face_layers(self):
-        mask, p = texels(self, "head")
+        surface = self.reference if self.key in SOURCES else self.pos["head"]
+        mask, p = texels(self, "head", surface=surface)
         x, y, z = p.T
         a = abs(x)
         crown = y.max()
@@ -198,15 +220,16 @@ class Pilot:
         # mouth cavity is never projected onto the skin above the upper lip.
         base_head = self.base["head"]
         lips = (abs(base_head[:, 1]-1.567)<.005) & (base_head[:, 2]>.065) & (abs(base_head[:, 0])<.021)
-        lip = self.pos["head"][lips, 1].mean()
+        lip = surface[lips, 1].mean()
         dy = y-lip
         mouth_y = {"HHH": 1.684, "Shawn": 1.676, "Bigshow": 1.677, "Jericho": 1.691,
-                   "Christian": 1.692, "Edge": 1.672, "Matt": 1.663, "JBL": 1.665}[self.key]
+                   "Christian": 1.692, "Edge": 1.672, "Matt": 1.663, "JBL": 1.665, "Stephanie": 1.679}[self.key]
         q = p.copy()
         mouth = (1-ramp(.023, .066, a))*ramp(.024, .058, z)
         q[:, 1] += (mouth_y-lip)*mouth*(1-ramp(.005, .069, abs(dy)))
         raw, dist = sample(q, self.head, [self.face])
-        base = read_pixels(UNIFIED / self.manifest["textures"]["headSkin"])[mask, :3]
+        texture = "headSkinFemale" if self.preset["sex"] == "female" else "headSkin"
+        base = read_pixels(UNIFIED / self.manifest["textures"][texture])[mask, :3]
         top = crown-y
         # Normalise each source by its cheek colour. Do not paint the scan's
         # mouth cavity or the missing backs of cut-open crania onto the nape.
@@ -218,9 +241,19 @@ class Pilot:
         # Leave the shared closed lips and nostril rims undisturbed. The
         # reference models have separate teeth cards and open mouth cuts.
         blend *= .87*(1-mouth*(1-ramp(.011, .027, abs(dy))))
-        if self.key == "Christian":
-            # This reference has a painted rectangle behind its teeth card.
-            blend *= 1-(1-ramp(.034, .050, a))*(1-ramp(.021, .034, abs(dy)))
+        if self.key in SOURCES:
+            # Use anatomical regions in neutral UV space. A source face can
+            # have an open mouth, painted socket, or an entire black chin cap.
+            _, rest = texels(self, "head", rest=True)
+            rx, ry = rest[:, :2].T
+            oral = np.hypot(rx/.042, (ry-1.566)/.023)
+            blend *= ramp(.80, 1.28, oral)
+            blend *= ramp(1.513, 1.541, ry)
+            if self.key == "Stephanie":
+                blend *= ramp(1.534, 1.559, ry)
+                blend *= .80
+            else:
+                blend *= .96
         nostril = (1-ramp(.014, .026, a))*(1-ramp(.007, .021, abs(dy-.037)))*ramp(.064, .083, z)
         blend *= 1-.72*nostril
         if self.hair:
@@ -240,7 +273,8 @@ class Pilot:
             wave = 3*np.sin(1050*x+230*z+2*np.sin(103*y))+10*noise
             hair = 1-ramp(line-.006, line+.005, top+noise*.0018)
             # Keep the ears skin-coloured even on short, swept-back styles.
-            _, rest = texels(self, "head", rest=True)
+            if self.key not in SOURCES:
+                _, rest = texels(self, "head", rest=True)
             ear = ramp(.065, .073, abs(rest[:, 0]))*(1-ramp(.036, .048, abs(rest[:, 1]-1.622)))
             ear *= 1-ramp(.013, .033, rest[:, 2])
             hair *= 1-ear
@@ -407,18 +441,30 @@ class Pilot:
         mask, p = texels(self, "body")
         x, y, z = p.T
         a = abs(x)
-        # Source primitive ids in the body GLB. A paired texture may cover
-        # both legs, or two separately unwrapped left and right panels.
-        leg, boots, knee, elbow, wrist, tattoo = {
-            "HHH": ([6], [9], [7], [1], [3], []),
-            "Shawn": ([6,8], [7], [], [], [4], [0,1]),
-            "Bigshow": ([0,6], [10,9], [8], [8], [], [1,5]),
-            "Jericho": ([4], [7], [5], [], [2], []),
-            "Christian": ([6,7], [8], [], [2], [4], [0]),
-            "Edge": ([4,5], [6], [], [2], [2], [1]),
-            "Matt": ([5], [4], [], [1], [2], []),
-            "JBL": ([3], [7], [6], [], [], []),
-        }[self.key]
+        if self.key == "Stephanie":
+            # Separate the two pieces of the suit. Keep the open neckline
+            # transparent so it always uses the selected complexion.
+            pants = y < 1.07
+            color = np.zeros_like(p)
+            color[pants] = sample(p[pants], self.body, ["body_leg2"])[0][:, :3]
+            self.layer(mask, color, 1-ramp(1.052, 1.061, y), "Pants", "ring_attire")
+            jacket = (y > .95) & (a < .748)
+            color = np.zeros_like(p)
+            color[jacket] = sample(p[jacket], self.body, ["body_uwagi2", "body_Material11", "body_arm2"])[0][:, :3]
+            alpha = ramp(.963, .977, y)*(1-ramp(.705, .712, a))
+            neckline = 1.419+.157*ramp(.002, .079, a)+.48*ramp(.078, .12, a)
+            alpha *= 1-ramp(neckline, neckline+.008, y)*ramp(.03, .085, z)
+            alpha *= 1-ramp(1.556, 1.573, y)*(1-ramp(.065, .115, a))
+            self.layer(mask, color.clip(12, 236), alpha, "Jacket", "ring_attire")
+            self.gear_mesh("Boots", "feet", mask, p, ["body_boot"], (1, -.1, .17), .004)
+            return
+        if self.key in OUTFITS:
+            leg, boots, knee, elbow, wrist, tattoo = [names.split() for names in OUTFITS[self.key]]
+        else:
+            leg, boots, knee, elbow, wrist, tattoo = {
+                "Shawn": ([6,8], [7], [], [], [4], [0,1]),
+                "Bigshow": ([0,6], [10,9], [8], [8], [], [1,5]),
+            }[self.key]
         waist = max(self.body[i][0][:,1].max() for i in leg)
         active = y < waist+.01
         color = np.zeros_like(p)
@@ -486,21 +532,20 @@ class Pilot:
 
 def main():
     only = sys.argv[sys.argv.index("--only")+1].split(",") if "--only" in sys.argv else []
-    valid = {f"{SPECS[k][7] if len(SPECS[k])>7 else 2010}_{k}" for k in LOOKS}
+    valid = {SOURCES[k][1].id if k in SOURCES else f"2010_{k}" for k in LOOKS}
     if set(only) - valid:
         raise ValueError(f"Unknown pilot ids: {sorted(set(only) - valid)}")
     md = UNIFIED / "manifest.json"
     manifest = json.loads(md.read_text())
     model = load_profile(manifest)
-    problem = Problem(model, 0)
+    problems = [Problem(model, sex) for sex in (0, 1)]
     report = Path(__file__).with_name("phase3_pilot_fits.json")
     metrics = json.loads(report.read_text()) if only and report.exists() else {}
     for key in LOOKS:
-        spec = SPECS[key]
-        year = spec[7] if len(spec)>7 else 2010
-        if only and f"{year}_{key}" not in only:
+        source = SOURCES[key][1] if key in SOURCES else None
+        if only and (source.id if source else f"2010_{key}") not in only:
             continue
-        pilot = Pilot(key, manifest, model, problem)
+        pilot = Pilot(key, manifest, model, problems[int(bool(source and source.female))])
         pilot.face_layers()
         pilot.body_layers()
         pilot.write()

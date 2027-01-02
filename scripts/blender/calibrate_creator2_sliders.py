@@ -12,13 +12,14 @@ from pathlib import Path
 
 import numpy as np
 
+from creator2_highpoly_targets import TARGETS, check_sources
 from build_creator2_slider_basis import UNIFIED, pack_int16, read_glb_data
 
 # The original nine solutions are also the benchmark for the published
 # profiles. Preserve that objective and use the robust pass on newer fits.
 PHASE_2_FITS = {"2010_Taker", "2010_Jeff", "2010_Bigshow", "2010_HHH", "2010_Shawn",
                 "2010_Benjamin", "2010_Eve", "2010_Stephanie", "2010_KellyKelly"}
-HOLDOUT = {"2010_Shawn", "2010_KellyKelly", "2010_Edge"}
+HOLDOUT = {"2010_Shawn", "2010_KellyKelly"} | {s.id for s in TARGETS.values() if s.id not in PHASE_2_FITS}
 PARTS = ("body", "head")
 REPORT = Path(__file__).with_name("slider_calibration.json")
 MANIFEST = UNIFIED / "manifest.json"
@@ -734,7 +735,11 @@ def run(check, retrain=False):
     manifest = json.loads(MANIFEST.read_text())
     model = Model(manifest)
     rows = manifest["calibrationRoster"]
-    assert len(rows) == len({r["id"] for r in rows}) == 10
+    check_sources()
+    assert len(rows) == len({r["id"] for r in rows})
+    assert {(r["id"], r["morph"]) for r in rows if r["source"] == "high-poly"} == {
+        (spec.id, slug + "_exact") for slug, spec in TARGETS.items()
+    }
     assert len(model.body.keys) == 27 and len(model.head.keys) == 47
     baseline = evaluate(model, rows)
     cut, n = len(model.body.base), len(model.body.change)
@@ -742,7 +747,7 @@ def run(check, retrain=False):
     if retrain:
         train(model, rows)
     else:
-        # The calibration set now includes Edge as an independent test. Reuse
+        # New high-poly candidates are independent tests. Reuse
         # the published basis and its original rig deltas for all older saves.
         model = load_profile(manifest)
     solutions = evaluate(model, rows)

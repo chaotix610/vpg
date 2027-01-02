@@ -1,4 +1,4 @@
-"""Fit eight lower-resolution SvR references alongside the two high-poly anchors.
+"""Rebuild the eight historical SvR pairs, preferring registered high-poly targets.
 
 Run with Blender in background mode, see docs/plans/hd-character-creator-2-unified-architecture.md.
 These are provisional surface targets, independent of the slider basis. Keep
@@ -14,6 +14,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fit_exact_head_morph as fit
 import sculpt_exact_body_and_head_blender as joint
+from creator2_highpoly_targets import install_targets
 from fit_exact_head_morph import UNIFIED, smoothstep
 from fit_pilot_shapes import load_glb_bytes, ROSTER_R, VPG2_METRES
 from sculpt_exact_head_blender import build_adj, make_lap_solver, order_loop, align_ring
@@ -368,6 +369,7 @@ def main():
         rows.append(dict(id=report["id"], label=name, morph=morph, sex=report["sex"], source="roster"))
         (output / f"{morph}_analysis.json").write_text(json.dumps(report, indent=2) + "\n")
     manifest["calibrationRoster"] = rows
+    install_targets(manifest)
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
 
 
