@@ -1,4 +1,5 @@
 import { shallowRef } from "vue";
+import { bundledArenas } from "virtual:game-data";
 import { resolveArenaPiece } from "./arenaPieces";
 import { resolveAsset } from "./assets";
 import { type PieceKind, defaultPiece, stageById } from "./stages";
@@ -60,19 +61,31 @@ export interface ArenaSummary {
   custom: boolean;
 }
 
-const modules = import.meta.glob("../../data/environments/arenas/*.json", {
-  eager: true,
-  import: "default",
-}) as Record<string, ArenaData & { $schema?: string }>;
-
-const byId = new Map<string, ArenaData>();
-for (const [path, { $schema: _schema, ...data }] of Object.entries(modules)) {
-  // The filename is the id, so a mismatched `id` field cannot hide an arena.
-  const id = path.split("/").pop()?.replace(/\.json$/i, "") ?? data.id;
-  byId.set(id, { ...data, id });
+function initialBundled(): Map<string, ArenaData> {
+  const out = new Map<string, ArenaData>();
+  for (const [id, raw] of Object.entries(bundledArenas)) {
+    const data = raw as unknown as ArenaData & { $schema?: string };
+    const { $schema: _schema, ...rest } = data;
+    out.set(id, { ...rest, id });
+  }
+  return out;
 }
 
+const byId = shallowRef<Map<string, ArenaData>>(initialBundled());
+
 const userArenas = shallowRef<readonly ArenaData[]>([]);
+
+/** Replaces the bundled arenas when the local dev server reads or saves game files. */
+export function publishBundledArenas(arenas: readonly ArenaData[]): void {
+  const next = new Map<string, ArenaData>();
+  for (const arena of arenas) next.set(arena.id, structuredClone(arena) as ArenaData);
+  byId.value = next;
+}
+
+/** Restores the build-time bundled arena list. For tests. */
+export function resetBundledArenas(): void {
+  byId.value = initialBundled();
+}
 
 /** Replaces the user arenas the menus list. Called by the save layer only. */
 export function publishUserArenas(arenas: readonly ArenaData[]): void {
@@ -80,11 +93,11 @@ export function publishUserArenas(arenas: readonly ArenaData[]): void {
 }
 
 export function isBundledArena(id: string): boolean {
-  return byId.has(id);
+  return byId.value.has(id);
 }
 
 export function bundledArenaIds(): string[] {
-  return [...byId.keys()];
+  return [...byId.value.keys()];
 }
 
 /**
@@ -94,19 +107,21 @@ export function bundledArenaIds(): string[] {
  * menus while still counting when an id needs to be unique.
  */
 export function availableArenas({ includeHidden = false }: { includeHidden?: boolean } = {}): ArenaSummary[] {
-  return [...byId.values(), ...userArenas.value]
+  const bundled = byId.value;
+  const customOnly = userArenas.value.filter((arena) => !bundled.has(arena.id));
+  return [...bundled.values(), ...customOnly]
     .filter((arena) => includeHidden || arena.hidden !== true)
     .map((arena) => ({
       id: arena.id,
       displayName: arena.displayName ?? arena.id,
       previewUrl: arena.previewImage ? resolveAsset(arena.previewImage) : null,
-      custom: !byId.has(arena.id),
+      custom: !bundled.has(arena.id),
     }))
     .sort((a, b) => a.displayName.localeCompare(b.displayName));
 }
 
 export function arenaById(id: string): ArenaData | null {
-  return userArenas.value.find((arena) => arena.id === id) ?? byId.get(id) ?? null;
+  return userArenas.value.find((arena) => arena.id === id) ?? byId.value.get(id) ?? null;
 }
 
 /** The piece fields an arena fills in, in the order they are loaded. */

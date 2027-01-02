@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import type { Plugin, ResolvedConfig } from "vite";
 
@@ -24,7 +24,7 @@ function listFiles(dir: string, recursive: boolean, sub = ""): string[] {
 }
 
 /** Index runtime files without importing their binary contents into the JS bundle. */
-export function assetManifest(): Plugin {
+export function assetManifest(options: { customImagesRoot?: string } = {}): Plugin {
   let config: ResolvedConfig;
   const abs = (dir: string) => path.resolve(config.publicDir, dir);
 
@@ -40,9 +40,20 @@ export function assetManifest(): Plugin {
       if (id === `\0${PUBLIC_ID}`) {
         // Character creator assets are indexed by their own lazy manifest.json,
         // so leave them out of the menu's eager asset list.
-        const paths = listFiles(abs("assets"), true)
-          .filter((file) => !isGlb(file) && !file.startsWith("characters/creator/"))
-          .map((file) => `assets/${file}`);
+        const pathSet = new Set(
+          listFiles(abs("assets"), true)
+            .filter((file) => !isGlb(file) && !file.startsWith("characters/creator/"))
+            .map((file) => `assets/${file}`),
+        );
+        if (options.customImagesRoot) {
+          const customDir = path.resolve(options.customImagesRoot, "public/assets/textures/custom");
+          if (existsSync(customDir)) {
+            for (const file of listFiles(customDir, false)) {
+              if (!isGlb(file)) pathSet.add(`assets/textures/custom/${file}`);
+            }
+          }
+        }
+        const paths = [...pathSet].sort();
         const models = listFiles(abs(ENV_DIR), true).filter(isGlb).map((file) => `${ENV_DIR}${file}`);
         return `export const paths = ${JSON.stringify(paths)};\nexport const models = ${JSON.stringify(models)};`;
       }
@@ -59,6 +70,7 @@ export function assetManifest(): Plugin {
         const relative = path.relative(abs("assets"), file);
         if (relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return;
         if (relative.startsWith(`characters${path.sep}creator${path.sep}`)) return;
+        if (relative.startsWith(`textures${path.sep}custom${path.sep}`)) return;
         for (const id of [MANIFEST_ID, PUBLIC_ID]) {
           const module = server.environments.client.moduleGraph.getModuleById(`\0${id}`);
           if (module) server.environments.client.moduleGraph.invalidateModule(module);

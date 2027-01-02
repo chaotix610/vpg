@@ -19,6 +19,8 @@ export const MAX_USER_ARENAS = 100;
 export interface ArenaRecovery {
   /** The saved arena being edited, or null while creating a new one. */
   editingId: string | null;
+  /** Whether the arena being edited came from the game or this browser. */
+  editingSource?: "game" | "browser" | null;
   draft: ArenaDraft;
 }
 
@@ -133,14 +135,24 @@ export async function deleteArena(id: string): Promise<void> {
 }
 
 export function readDraft(): ArenaRecovery | null {
-  const raw = recordsOf("drafts").find((r) => r.id === DRAFT)?.value as { editingId?: unknown; draft?: unknown } | null;
+  const raw = recordsOf("drafts").find((r) => r.id === DRAFT)?.value as {
+    editingId?: unknown;
+    editingSource?: unknown;
+    draft?: unknown;
+  } | null;
   const draft = parseDraft(structuredClone(raw?.draft));
   if (!draft) return null;
   const editingId = typeof raw?.editingId === "string" ? raw.editingId : null;
+  const editingSource = raw?.editingSource === "game" || raw?.editingSource === "browser" ? raw.editingSource : null;
+  if (editingSource === "game") {
+    const stillGame = editingId !== null && isBundledArena(editingId);
+    if (stillGame) draft.id = editingId;
+    return { editingId: stillGame ? editingId : null, ...(stillGame ? { editingSource: "game" as const } : {}), draft };
+  }
   // A draft for an arena that has since been deleted resumes as a new arena.
   const stillSaved = editingId !== null && !isBundledArena(editingId) && arenaById(editingId) !== null;
   if (stillSaved) draft.id = editingId;
-  return { editingId: stillSaved ? editingId : null, draft };
+  return { editingId: stillSaved ? editingId : null, ...(stillSaved && editingSource ? { editingSource } : {}), draft };
 }
 
 /** Best effort: a lost recovery copy must not interrupt editing. False when it was not stored. */

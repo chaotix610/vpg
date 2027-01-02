@@ -1,9 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { savedRecords } from "./saves";
+import { disableGameSaves, savedRecords } from "./saves";
 
 // Arena GLBs render through software GL in headless Chromium; a full arena
 // load takes several seconds, and these tests load several.
 test.describe.configure({ timeout: 120_000 });
+test.beforeEach(async ({ context }) => {
+  await disableGameSaves(context);
+});
 
 /** Collects page errors so a scene that "renders" while throwing still fails. */
 function trackErrors(page: Page): string[] {

@@ -1,4 +1,5 @@
 import { resolveAsset } from "@/content/assets";
+import { resolveProjectImageUrl } from "@/content/customImages";
 import { readImages } from "./imageStore";
 import { isUserImageRef, userImageId } from "./images";
 
@@ -28,8 +29,16 @@ export function textureValues(arena: { arenaTextures?: Record<string, string>; r
 export async function acquireImageUrls(values: Iterable<string>): Promise<ImageUrls> {
   const ids = [...new Set([...values].map(userImageId).filter((id): id is string => id !== null))];
   const warnings: string[] = [];
+  const projectUrls = new Map<string, string>();
+  const browserIds: string[] = [];
+  for (const id of ids) {
+    // Check the project's custom textures folder first, then the browser's image library.
+    const projectUrl = resolveProjectImageUrl(id);
+    if (projectUrl) projectUrls.set(id, projectUrl);
+    else browserIds.push(id);
+  }
   let blobs = new Map<string, Blob>();
-  const unread = ids.filter((id) => !live.has(id));
+  const unread = browserIds.filter((id) => !live.has(id));
   if (unread.length) {
     try {
       blobs = await readImages(unread);
@@ -39,7 +48,7 @@ export async function acquireImageUrls(values: Iterable<string>): Promise<ImageU
   }
   // Another holder may have created a URL while the bytes were read.
   const held: string[] = [];
-  for (const id of ids) {
+  for (const id of browserIds) {
     let entry = live.get(id);
     if (!entry) {
       const blob = blobs.get(id);
@@ -59,7 +68,10 @@ export async function acquireImageUrls(values: Iterable<string>): Promise<ImageU
     resolve(value) {
       if (!isUserImageRef(value)) return resolveAsset(value);
       const id = userImageId(value);
-      return id && held.includes(id) ? live.get(id)!.url : null;
+      if (!id) return null;
+      const projectUrl = projectUrls.get(id);
+      if (projectUrl) return projectUrl;
+      return held.includes(id) ? live.get(id)!.url : null;
     },
     release() {
       if (released) return;

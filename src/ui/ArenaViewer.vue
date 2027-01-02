@@ -122,6 +122,7 @@ import {
 import { playMenuCue } from "@/audio/menuAudio";
 import { ArenaScene, CAMERA_INPUTS, type CameraState } from "@/render/arena/ArenaScene";
 import { acquireImageUrls, textureValues } from "@/save/imageUrls";
+import { refreshGameSaves } from "@/save/gameSaves";
 import type { ControllerHintItem } from "@/ui/controllerIcons";
 import {
   ConfigBreadcrumbHeader,
@@ -207,6 +208,7 @@ export default defineComponent({
     });
     // A few updates a second is plenty to read, and keeps Vue out of the render loop.
     this.viewTimer = window.setInterval(this.pollView, 100);
+    void refreshGameSaves();
   },
 
   beforeUnmount() {

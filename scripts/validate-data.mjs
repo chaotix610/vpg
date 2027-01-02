@@ -28,11 +28,30 @@ for (const file of jsonFiles(schemaRoot)) {
   ajv.addSchema(schema, file);
 }
 
+const customImageRoot = path.join(assetRoot, "textures", "custom");
+const USER_IMAGE_REF = /^user-image:([a-f0-9]{64})$/;
+
+function hasCustomImage(id) {
+  return (
+    existsSync(path.join(customImageRoot, `${id}.png`)) ||
+    existsSync(path.join(customImageRoot, `${id}.jpg`)) ||
+    stagedAssets.has(`assets/textures/custom/${id}.png`) ||
+    stagedAssets.has(`assets/textures/custom/${id}.jpg`)
+  );
+}
+
 function checkAssets(value, file, errors) {
   if (typeof value === "string" && value.startsWith("assets/")) {
     const asset = path.resolve(root, "public", value);
     if (!asset.startsWith(assetRoot + path.sep) || (!existsSync(asset) && !stagedAssets.has(value))) {
       errors.push(`${file}: missing runtime asset ${value}`);
+    }
+  } else if (typeof value === "string" && value.startsWith("user-image:")) {
+    const match = USER_IMAGE_REF.exec(value);
+    if (!match) {
+      errors.push(`${file}: malformed user-image reference ${value}`);
+    } else if (!hasCustomImage(match[1])) {
+      errors.push(`${file}: missing custom image for ${value} (expected public/assets/textures/custom/${match[1]}.png or .jpg)`);
     }
   } else if (Array.isArray(value)) {
     value.forEach((child) => checkAssets(child, file, errors));
@@ -92,7 +111,9 @@ for (const stage of stageList) {
   }
 }
 for (const [file, arena] of domainFiles) {
-  if (!file.startsWith("data/environments/arenas/") || !arena.stage) continue;
+  if (!file.startsWith("data/environments/arenas/")) continue;
+  if (path.basename(file, ".json") !== arena.id) errors.push(`${file}: arena id must match its filename`);
+  if (!arena.stage) continue;
   const stage = stages.get(arena.stage);
   if (!stage) {
     errors.push(`${file}: unknown stage ${arena.stage}`);
@@ -104,6 +125,11 @@ for (const [file, arena] of domainFiles) {
     if (pieces.get(id)?.kind !== kind) errors.push(`${file}: unknown ${kind} part ${id}`);
     else if (!stage[list].includes(id)) errors.push(`${file}: ${kind} part ${id} does not fit stage ${arena.stage}`);
   }
+}
+
+for (const [file, character] of domainFiles) {
+  if (!file.startsWith("data/creator2/characters/")) continue;
+  if (path.basename(file, ".json") !== character.id) errors.push(`${file}: creator2 character id must match its filename`);
 }
 
 // Character Creator: every list must cover the values the renderer draws, and wrestlers must

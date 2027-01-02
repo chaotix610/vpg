@@ -1,5 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { savedRecords } from "./saves";
+import { disableGameSaves, savedRecords } from "./saves";
+
+test.beforeEach(async ({ context }) => {
+  await disableGameSaves(context);
+});
 
 const KEY = "vpg.creator2.mine";
 const stored = async (page: Page) => (await savedRecords(page, "creator2")).map((r) => r.value as { id: string; name: string });

@@ -27,7 +27,7 @@
           <span class="booth-pill booth-pill--name">{{ startSelected.displayName }}</span>
           <span class="booth-pill">{{ startSelected.id }}</span>
           <span class="booth-pill booth-pill--dim">
-            {{ startSelected.custom ? "CUSTOM" : "BUNDLED · CLONES ON EDIT" }}
+            {{ startSelected.custom ? "CUSTOM" : canSaveToGame ? "GAME · EDIT OR CLONE" : "BUNDLED · CLONES ON EDIT" }}
           </span>
         </template>
       </ConfigPreviewBooth>
@@ -41,7 +41,11 @@
 
       <aside class="start-rail" aria-label="Arenas">
         <p class="start__warning">
-          Bundled arenas are cloned before editing. Your arenas are saved in this browser.
+          {{
+            canSaveToGame
+              ? "Local dev server: Save to Game is available. Click a game arena to edit it, or Clone to make a copy."
+              : "Bundled arenas are cloned before editing. Your arenas are saved in this browser."
+          }}
         </p>
 
         <ul class="rows">
@@ -216,6 +220,12 @@
                     {{ fileLabel(t) }}
                   </option>
                   <!-- Any imported image fits any texture slot; folders only sort the bundled art. -->
+                  <option
+                    v-if="unlistedImageValue(slot)"
+                    :value="unlistedImageValue(slot)!"
+                  >
+                    Project image ({{ unlistedImageValue(slot)!.slice(11, 19) }}&hellip;)
+                  </option>
                   <optgroup v-if="library.length" label="Imported images">
                     <option v-for="image in library" :key="image.id" :value="imageRef(image.id)">
                       {{ image.name }} ({{ image.width }}&times;{{ image.height }})
@@ -291,6 +301,26 @@
         </fieldset>
 
         <footer class="panel__foot">
+          <div v-if="canSaveToGame" class="save-dest" role="group" aria-label="Save destination">
+            <button
+              type="button"
+              class="save-dest__btn"
+              :class="{ 'save-dest__btn--active': saveDestination === 'game' }"
+              :aria-pressed="saveDestination === 'game'"
+              @click="chooseSaveDestination('game')"
+            >
+              Save to Game
+            </button>
+            <button
+              type="button"
+              class="save-dest__btn"
+              :class="{ 'save-dest__btn--active': saveDestination === 'browser' }"
+              :aria-pressed="saveDestination === 'browser'"
+              @click="chooseSaveDestination('browser')"
+            >
+              Save to My Saves
+            </button>
+          </div>
           <label class="toggle cfg-field">
             <input v-model="autoPreview" type="checkbox" />
             <span>Live preview</span>
@@ -308,7 +338,7 @@
               {{ saving ? "Saving…" : "Save" }}
             </ConfigMenuBar>
             <ConfigMenuBar
-              v-if="!creating"
+              v-if="canDeleteCurrent"
               variant="category"
               danger
               :active="confirmingDelete"
@@ -327,6 +357,17 @@
           {{ warnings.join(" / ") }}
         </p>
       </aside>
+
+      <ChoiceDialog
+        v-if="choice"
+        :title="choice.title"
+        :message="choice.message"
+        :options="choice.options.map((o) => o.label)"
+        :cursor="choiceCursor"
+        @focus="choiceCursor = $event"
+        @choose="chooseChoice"
+        @cancel="cancelChoice"
+      />
 
       <ConfigControllerBar :hints="editControllerHints" />
     </ConfigScreenShell>
@@ -355,11 +396,22 @@ import {
 import { slotSections } from "@/content/textureSlots";
 import { type PieceKind, availableStages } from "@/content/stages";
 import type { ArenaPieceData } from "@/content/arenaPieces";
+import { validateArena } from "@/content/arenaValidation";
+import { projectImageIds } from "@/content/customImages";
+import type { SaveDestination } from "@/content/gameSavesEndpoint";
 import { ArenaScene, CAMERA_INPUTS } from "@/render/arena/ArenaScene";
 import { clearDraft, deleteArena, readDraft, saveArena, writeDraft } from "@/save/arenaStore";
+import {
+  effectiveSaveDestination,
+  gameSavesAvailable,
+  refreshGameSaves,
+  saveArenaToGame,
+  setSaveDestination,
+} from "@/save/gameSaves";
 import { imageLibrary, importImageFile, libraryIds, loadImageLibrary } from "@/save/imageStore";
-import { type LibraryImage, describeImage, userImageRef } from "@/save/images";
+import { type LibraryImage, describeImage, isUserImageRef, userImageId, userImageRef } from "@/save/images";
 import { acquireImageUrls, textureValues } from "@/save/imageUrls";
+import ChoiceDialog from "@/ui/ChoiceDialog.vue";
 import {
   type VirtualInput,
   isMenuDown,
@@ -467,10 +519,17 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+interface ArenaChoice {
+  title: string;
+  message: string;
+  options: { label: string; run?: () => void }[];
+}
+
 export default defineComponent({
   name: "ArenaEditor",
 
   components: {
+    ChoiceDialog,
     ConfigBreadcrumbHeader,
     ConfigControllerBar,
     ConfigMenuBar,
@@ -485,6 +544,10 @@ export default defineComponent({
       draft: null as ArenaDraft | null,
       /** The id being edited, or null while creating a new arena. */
       editingId: null as string | null,
+      /** Whether the arena being edited came from the game or this browser. */
+      editingSource: null as "game" | "browser" | null,
+      choice: null as ArenaChoice | null,
+      choiceCursor: 0,
       previews: availablePreviews(),
       stages: availableStages(),
       slotSections: slotSections(),
@@ -524,6 +587,18 @@ export default defineComponent({
       return this.editingId === null;
     },
 
+    canSaveToGame(): boolean {
+      return gameSavesAvailable.value;
+    },
+
+    saveDestination(): SaveDestination {
+      return effectiveSaveDestination.value;
+    },
+
+    canDeleteCurrent(): boolean {
+      return !this.creating && this.editingSource === "browser";
+    },
+
     /** The Back row sits after the arenas. */
     backIndex(): number {
       return this.arenas.length;
@@ -539,6 +614,8 @@ export default defineComponent({
 
     /** Ids that would collide with this draft's. */
     takenIds(): string[] {
+      if (this.saveDestination === "game") return [];
+      if (!this.creating && this.editingSource === "game") return [];
       const ids = existingIds();
       return this.creating ? ids : ids.filter((id) => id !== this.editingId);
     },
@@ -615,8 +692,8 @@ export default defineComponent({
       repeatDelay: 120,
       repeatInterval: 30,
     });
-    // Before the draft, so a recovered draft's imported images validate.
-    await loadImageLibrary();
+    // Before the draft, so a recovered draft's imported images and game arenas validate.
+    await Promise.all([loadImageLibrary(), refreshGameSaves()]);
     this.restoreDraft();
   },
 
@@ -651,6 +728,23 @@ export default defineComponent({
     },
 
     onMappedInput(input: VirtualInput, event?: Event) {
+      if (this.choice) {
+        event?.preventDefault();
+        const count = this.choice.options.length;
+        if (input === "up" || input === "left") {
+          this.choiceCursor = (this.choiceCursor - 1 + count) % count;
+          playMenuCue("move");
+        } else if (input === "down" || input === "right") {
+          this.choiceCursor = (this.choiceCursor + 1) % count;
+          playMenuCue("move");
+        } else if (input === "a") {
+          this.chooseChoice(this.choiceCursor);
+        } else if (input === "b") {
+          this.cancelChoice();
+        }
+        return;
+      }
+
       // While a field is being typed into, the keyboard belongs to it -
       // otherwise navigation would eat the characters. Only Back leaves.
       if (this.fieldEditing) {
@@ -899,11 +993,12 @@ export default defineComponent({
     },
 
     editArena(id: string) {
-      if (isBundledArena(id)) return this.startClone(id);
+      if (isBundledArena(id) && !this.canSaveToGame) return this.startClone(id);
       const arena = arenaById(id);
       if (!arena) return playMenuCue("deny");
       playMenuCue("select");
       this.editingId = id;
+      this.editingSource = isBundledArena(id) ? "game" : "browser";
       this.draft = draftFromArena(arena);
       this.setStatus("", false);
       this.beginEditing();
@@ -916,15 +1011,57 @@ export default defineComponent({
       playMenuCue("select");
       // Suggested rather than final - the id field is editable while creating,
       // and the save is blocked until it is both valid and free.
-      let suggested = `${id}_copy`;
-      let suffix = 2;
-      const taken = existingIds();
-      while (taken.includes(suggested)) suggested = `${id}_copy_${suffix++}`;
+      const suggested = this.nextFreeArenaId(id);
       this.editingId = null;
+      this.editingSource = null;
       this.draft = cloneArena(source, suggested, `${source.displayName} copy`);
       this.setStatus("", false);
       this.beginEditing();
       void this.openPreview();
+    },
+
+    nextFreeArenaId(baseId: string): string {
+      const taken = new Set(existingIds());
+      let suggested = `${baseId}_copy`;
+      let suffix = 2;
+      while (taken.has(suggested)) suggested = `${baseId}_copy_${suffix++}`;
+      return suggested;
+    },
+
+    chooseSaveDestination(dest: SaveDestination) {
+      if (this.saveDestination === dest) return;
+      setSaveDestination(dest);
+      playMenuCue("toggle");
+    },
+
+    askChoice(next: ArenaChoice) {
+      this.choiceCursor = 0;
+      this.choice = next;
+      playMenuCue("toggle");
+    },
+
+    chooseChoice(index: number) {
+      const option = this.choice?.options[index];
+      this.choice = null;
+      if (option?.run) option.run();
+      else playMenuCue("back");
+    },
+
+    cancelChoice() {
+      this.choice = null;
+      playMenuCue("back");
+    },
+
+    unlistedImageValue(slot: TextureSlot): string | null {
+      const value = this.textureValue(slot);
+      if (!isUserImageRef(value)) return null;
+      const id = userImageId(value);
+      if (!id || this.library.some((img) => img.id === id)) return null;
+      return value;
+    },
+
+    availableImageIds(): Set<string> {
+      return new Set([...libraryIds(), ...projectImageIds()]);
     },
 
     closeDraft() {
@@ -936,6 +1073,8 @@ export default defineComponent({
       this.scene = null;
       this.draft = null;
       this.editingId = null;
+      this.editingSource = null;
+      this.choice = null;
       this.previewReady = false;
       this.loading = false;
       this.confirmingDelete = false;
@@ -1118,6 +1257,61 @@ export default defineComponent({
       }
     },
 
+    async commitSaveToGame(targetId: string, targetDisplayName?: string) {
+      const draft = this.draft;
+      if (!draft || this.saving) return;
+      const nextDraft: ArenaDraft = {
+        ...draft,
+        id: targetId,
+        displayName: targetDisplayName ?? draft.displayName,
+      };
+      this.saving = true;
+      try {
+        const arena = draftToJson(nextDraft);
+        validateArena(arena, this.availableImageIds());
+        await saveArenaToGame(arena);
+        draft.id = arena.id;
+        draft.displayName = arena.displayName;
+        this.editingId = arena.id;
+        this.editingSource = "game";
+        this.persistDraft();
+        this.setStatus(`Saved “${arena.displayName}” to the game.`, false);
+        playMenuCue("confirm");
+      } catch (error) {
+        this.setStatus(message(error), true);
+        playMenuCue("deny");
+      } finally {
+        this.saving = false;
+      }
+    },
+
+    async commitSaveToBrowser(targetId: string, targetDisplayName?: string) {
+      const draft = this.draft;
+      if (!draft || this.saving) return;
+      const nextDraft: ArenaDraft = {
+        ...draft,
+        id: targetId,
+        displayName: targetDisplayName ?? draft.displayName,
+      };
+      this.saving = true;
+      try {
+        const arena = draftToJson(nextDraft);
+        const { created } = await saveArena(arena, this.availableImageIds());
+        draft.id = arena.id;
+        draft.displayName = arena.displayName;
+        this.editingId = arena.id;
+        this.editingSource = "browser";
+        this.persistDraft();
+        this.setStatus(`${created ? "Created" : "Saved"} “${arena.displayName || arena.id}” in this browser.`, false);
+        playMenuCue("confirm");
+      } catch (error) {
+        this.setStatus(message(error), true);
+        playMenuCue("deny");
+      } finally {
+        this.saving = false;
+      }
+    },
+
     async save() {
       const draft = this.draft;
       // A save blocked by a bad id is silent on screen, so it says so here.
@@ -1127,19 +1321,40 @@ export default defineComponent({
         return playMenuCue("deny");
       }
 
-      this.saving = true;
-      try {
-        const { created } = await saveArena(draftToJson(draft), libraryIds());
-        this.editingId = draft.id;
-        this.persistDraft();
-        this.setStatus(`${created ? "Created" : "Saved"} “${draft.displayName || draft.id}” in this browser.`, false);
-        playMenuCue("confirm");
-      } catch (error) {
-        this.setStatus(message(error), true);
-        playMenuCue("deny");
-      } finally {
-        this.saving = false;
+      if (this.saveDestination === "game") {
+        if (isBundledArena(draft.id)) {
+          const copyId = this.nextFreeArenaId(draft.id);
+          const copyName = `${draft.displayName || draft.id} copy`;
+          this.askChoice({
+            title: "OVERWRITE GAME ARENA",
+            message: `“${draft.displayName || draft.id}” (${draft.id}) already exists in the game. Replace it, or save as a copy?`,
+            options: [
+              { label: "REPLACE GAME ARENA", run: () => void this.commitSaveToGame(draft.id) },
+              { label: `SAVE AS COPY (${copyId})`, run: () => void this.commitSaveToGame(copyId, copyName) },
+              { label: "CANCEL" },
+            ],
+          });
+          return;
+        }
+        await this.commitSaveToGame(draft.id);
+        return;
       }
+
+      if (isBundledArena(draft.id)) {
+        const copyId = this.nextFreeArenaId(draft.id);
+        const copyName = `${draft.displayName || draft.id} copy`;
+        this.askChoice({
+          title: "SAVE COPY TO MY SAVES",
+          message: `“${draft.id}” is a game arena. Save your own copy as “${copyId}” in this browser?`,
+          options: [
+            { label: `SAVE AS COPY (${copyId})`, run: () => void this.commitSaveToBrowser(copyId, copyName) },
+            { label: "CANCEL" },
+          ],
+        });
+        return;
+      }
+
+      await this.commitSaveToBrowser(draft.id);
     },
 
     setStatus(text: string, bad: boolean) {
@@ -1150,7 +1365,11 @@ export default defineComponent({
     /** Parks the draft so a reload or hot update does not lose it. */
     persistDraft() {
       if (!this.draft) return;
-      void writeDraft({ editingId: this.editingId, draft: this.draft }).then((stored) => {
+      void writeDraft({
+        editingId: this.editingId,
+        ...(this.editingSource ? { editingSource: this.editingSource } : {}),
+        draft: this.draft,
+      }).then((stored) => {
         if (!stored) this.setStatus("Draft recovery is unavailable: browser storage refused the draft.", true);
       });
     },
@@ -1161,6 +1380,7 @@ export default defineComponent({
       if (!recovery) return;
       this.draft = recovery.draft;
       this.editingId = recovery.editingId;
+      this.editingSource = recovery.editingSource ?? (recovery.editingId ? "browser" : null);
       this.setStatus("Recovered your unfinished arena draft.", false);
       this.beginEditing();
       void this.openPreview();
@@ -1645,6 +1865,31 @@ fieldset.panel__body { border: 0; margin: 0; min-width: 0; }
 .tint__alpha:focus-visible {
   outline: 2px solid var(--vpg-cfg-accent-lime);
   outline-offset: 2px;
+}
+
+.save-dest {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.28rem;
+  margin-bottom: 0.35rem;
+}
+
+.save-dest__btn {
+  padding: 0.32rem 0.5rem;
+  background: var(--vpg-cfg-bar-idle);
+  color: var(--vpg-cfg-text);
+  border: 1px solid rgba(204, 168, 255, 0.45);
+  font-family: var(--vpg-font-pixel);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.save-dest__btn--active {
+  background: var(--vpg-cfg-bar-active);
+  color: var(--vpg-cfg-text-active);
+  border-color: var(--vpg-cfg-accent-lime);
 }
 
 .toggle {

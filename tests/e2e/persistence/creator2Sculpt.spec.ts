@@ -1,4 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
+import { disableGameSaves } from "./saves";
+
+test.beforeEach(async ({ context }) => {
+  await disableGameSaves(context);
+});
 
 const stage = (page: Page) => page.locator("canvas.stage-canvas");
 const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("vpg.creator2.current") ?? "null")?.unified);

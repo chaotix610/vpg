@@ -138,7 +138,7 @@
       ]
     },
     "material_texture_value": {
-      "description": "A bundled texture path, or null to keep/clear based on renderer-specific behavior. Arenas saved in a local save may instead name one of that save's imported images as user-image:<sha256>; bundled arena files may not.",
+      "description": "A bundled texture path, a custom image reference user-image:<sha256> backed by public/assets/textures/custom/<sha256>.png or .jpg (or browser storage for local saves), or null to keep/clear based on renderer-specific behavior.",
       "oneOf": [
         { "$ref": "#/$defs/asset_path" },
         { "type": "null" }

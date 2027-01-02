@@ -4,12 +4,22 @@ import vue from "@vitejs/plugin-vue";
 import { creatorParts } from "./tools/creator-parts.ts";
 import { creator2Parts } from "./tools/creator2-parts.ts";
 import { assetManifest } from "./tools/asset-manifest.ts";
+import { bundledGameData, gameSaves } from "./tools/game-saves.ts";
+
+const gameSavesRoot = process.env.VPG_GAME_SAVES_ROOT || undefined;
 
 export default defineConfig({
   // Relative base so the built viewer works from any sub-path (e.g. GitHub Pages).
   base: "./",
   publicDir: "public",
-  plugins: [vue(), assetManifest(), creatorParts(), creator2Parts()],
+  plugins: [
+    vue(),
+    assetManifest({ customImagesRoot: gameSavesRoot }),
+    bundledGameData({ root: gameSavesRoot }),
+    creatorParts(),
+    creator2Parts(),
+    gameSaves({ root: gameSavesRoot }),
+  ],
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),

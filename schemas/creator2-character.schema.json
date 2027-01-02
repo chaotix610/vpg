@@ -1,0 +1,279 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vpg-engine.local/schemas/creator2-character.schema.json",
+  "title": "VPG Engine — HD Character Creator 2 Wrestler",
+  "description": "Schema for a saved HD Character Creator 2 wrestler in data/creator2/characters/*.json.",
+  "type": "object",
+  "required": [
+    "$schema",
+    "id",
+    "name",
+    "body",
+    "head",
+    "skin",
+    "eyeColor",
+    "hairColor",
+    "inkOver",
+    "acc",
+    "height",
+    "bulk",
+    "bodyMorph",
+    "headMorph",
+    "unified"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,79}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 28
+    },
+    "body": {
+      "type": "object",
+      "required": ["src", "layers"],
+      "additionalProperties": false,
+      "properties": {
+        "src": { "type": "string", "minLength": 1 },
+        "size": { "type": "string", "enum": ["ms", "mm", "ml", "mx"] },
+        "jacket": { "type": "string" },
+        "jtex": { "type": "string" },
+        "jcolor": { "$ref": "#/$defs/nullable_string" },
+        "pants": { "type": "string" },
+        "ptex": { "type": "string" },
+        "pcolor": { "$ref": "#/$defs/nullable_string" },
+        "layers": { "$ref": "#/$defs/layer_map" }
+      }
+    },
+    "head": {
+      "type": "object",
+      "required": ["src", "layers"],
+      "additionalProperties": false,
+      "properties": {
+        "src": { "type": "string", "minLength": 1 },
+        "hair": { "type": "string" },
+        "special": { "type": "string" },
+        "layers": { "$ref": "#/$defs/layer_map" }
+      }
+    },
+    "skin": { "$ref": "#/$defs/nullable_string" },
+    "eyeColor": { "$ref": "#/$defs/nullable_string" },
+    "hairColor": { "type": "string" },
+    "inkOver": { "type": "boolean" },
+    "acc": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kit", "id", "color"],
+        "additionalProperties": false,
+        "properties": {
+          "kit": { "type": "string", "enum": ["09", "10"] },
+          "id": { "type": "string", "minLength": 1 },
+          "color": { "$ref": "#/$defs/nullable_string" }
+        }
+      }
+    },
+    "height": { "type": "number", "minimum": 0.8, "maximum": 1.2 },
+    "bulk": { "type": "number", "minimum": 0.8, "maximum": 1.2 },
+    "bodyMorph": {
+      "type": "object",
+      "required": [
+        "preset",
+        "shapeSrc",
+        "shapeAmount",
+        "shoulders",
+        "chest",
+        "abdomen",
+        "waist",
+        "hips",
+        "arms",
+        "legs",
+        "neck",
+        "feminine"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "preset": { "type": "string" },
+        "shapeSrc": { "$ref": "#/$defs/nullable_string" },
+        "shapeAmount": { "type": "number", "minimum": 0, "maximum": 1 },
+        "shoulders": { "type": "number", "minimum": -1, "maximum": 1 },
+        "chest": { "type": "number", "minimum": -1, "maximum": 1 },
+        "abdomen": { "type": "number", "minimum": -1, "maximum": 1 },
+        "waist": { "type": "number", "minimum": -1, "maximum": 1 },
+        "hips": { "type": "number", "minimum": -1, "maximum": 1 },
+        "arms": { "type": "number", "minimum": -1, "maximum": 1 },
+        "legs": { "type": "number", "minimum": -1, "maximum": 1 },
+        "neck": { "type": "number", "minimum": -1, "maximum": 1 },
+        "feminine": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "headMorph": {
+      "type": "object",
+      "required": [
+        "preset",
+        "shapeSrc",
+        "shapeAmount",
+        "size",
+        "width",
+        "length",
+        "jaw",
+        "chin",
+        "cheeks",
+        "brow",
+        "nose",
+        "cranium"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "preset": { "type": "string" },
+        "shapeSrc": { "$ref": "#/$defs/nullable_string" },
+        "shapeAmount": { "type": "number", "minimum": 0, "maximum": 1 },
+        "size": { "type": "number", "minimum": -1, "maximum": 1 },
+        "width": { "type": "number", "minimum": -1, "maximum": 1 },
+        "length": { "type": "number", "minimum": -1, "maximum": 1 },
+        "jaw": { "type": "number", "minimum": -1, "maximum": 1 },
+        "chin": { "type": "number", "minimum": -1, "maximum": 1 },
+        "cheeks": { "type": "number", "minimum": -1, "maximum": 1 },
+        "brow": { "type": "number", "minimum": -1, "maximum": 1 },
+        "nose": { "type": "number", "minimum": -1, "maximum": 1 },
+        "cranium": { "type": "number", "minimum": -1, "maximum": 1 }
+      }
+    },
+    "unified": {
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/unified_state" }
+      ]
+    }
+  },
+  "$defs": {
+    "nullable_string": {
+      "type": ["string", "null"]
+    },
+    "nullable_hex": {
+      "oneOf": [
+        { "type": "null" },
+        { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+      ]
+    },
+    "layer_map": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["id", "color"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "color": { "$ref": "#/$defs/nullable_string" }
+        }
+      }
+    },
+    "unified_pick": {
+      "type": "object",
+      "required": ["id", "color"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "color": { "$ref": "#/$defs/nullable_hex" }
+      }
+    },
+    "unified_state": {
+      "type": "object",
+      "required": [
+        "sex",
+        "bodyMorph",
+        "bodyAmount",
+        "headMorph",
+        "headAmount",
+        "hair",
+        "hairline",
+        "face",
+        "bodySkin",
+        "facialHair",
+        "tattoos",
+        "layers",
+        "meshes",
+        "sliders",
+        "asymmetry",
+        "frontHair",
+        "eyeType",
+        "eyelashes",
+        "eyelashesColor",
+        "eyebrows",
+        "eyebrowsColor",
+        "makeup",
+        "makeupColor",
+        "mouthColor",
+        "facialHairColor",
+        "facepaint",
+        "facepaintColor",
+        "hat",
+        "hatColor",
+        "entranceAttire",
+        "entranceProps",
+        "previewEntrance"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "sex": { "type": "string", "enum": ["male", "female"] },
+        "sliderProfile": { "type": "string", "enum": ["calibrated", "refined", "proportions", "highpoly"] },
+        "bodyMorph": { "$ref": "#/$defs/nullable_string" },
+        "bodyAmount": { "type": "number", "minimum": 0, "maximum": 1 },
+        "headMorph": { "$ref": "#/$defs/nullable_string" },
+        "headAmount": { "type": "number", "minimum": 0, "maximum": 1 },
+        "hair": { "type": "string" },
+        "hairline": { "type": "string" },
+        "face": { "type": "string" },
+        "bodySkin": { "type": "string" },
+        "facialHair": { "type": "string" },
+        "tattoos": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "layers": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/unified_pick" }
+        },
+        "meshes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/unified_pick" }
+        },
+        "sliders": {
+          "type": "object",
+          "additionalProperties": { "type": "number", "minimum": -100, "maximum": 100 }
+        },
+        "asymmetry": {
+          "type": "object",
+          "additionalProperties": { "type": "number", "minimum": -100, "maximum": 100 }
+        },
+        "frontHair": { "type": "string" },
+        "eyeType": { "type": "string" },
+        "eyelashes": { "type": "string" },
+        "eyelashesColor": { "$ref": "#/$defs/nullable_hex" },
+        "eyebrows": { "type": "string" },
+        "eyebrowsColor": { "$ref": "#/$defs/nullable_hex" },
+        "makeup": { "type": "string" },
+        "makeupColor": { "$ref": "#/$defs/nullable_hex" },
+        "mouthColor": { "$ref": "#/$defs/nullable_hex" },
+        "facialHairColor": { "$ref": "#/$defs/nullable_hex" },
+        "facepaint": { "type": "string" },
+        "facepaintColor": { "$ref": "#/$defs/nullable_hex" },
+        "hat": { "type": "string" },
+        "hatColor": { "$ref": "#/$defs/nullable_hex" },
+        "entranceAttire": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/unified_pick" }
+        },
+        "entranceProps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/unified_pick" }
+        },
+        "previewEntrance": { "type": "boolean" }
+      }
+    }
+  }
+}

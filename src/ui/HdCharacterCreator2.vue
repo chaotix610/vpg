@@ -222,7 +222,7 @@
           <span class="options-meta__name">{{ state.name || "NEW CHALLENGER" }}</span>
           <span class="options-meta__sub">
             {{ billingText }}
-            <span v-if="activeSavedId" class="bar-tag bar-tag--new">SAVED</span>
+            <span v-if="activeSaved" class="bar-tag bar-tag--new">{{ activeSaved.source === "game" ? "GAME" : "SAVED" }}</span>
           </span>
         </div>
 
@@ -466,8 +466,8 @@
           <ConfigMenuBar
             as="div"
             variant="value"
-            :active="!profileFocusBack && profileCursor === 0"
-            @mouseenter="profileFocusBack = false; profileCursor = 0"
+            :active="!profileFocusBack && currentProfileRowId === 'name'"
+            @mouseenter="focusProfileRow('name')"
           >
             <span class="game-bar__k">NAME</span>
             <span class="game-bar__v">
@@ -489,8 +489,8 @@
           <ConfigMenuBar
             as="div"
             variant="value"
-            :active="!profileFocusBack && profileCursor === 1"
-            @mouseenter="profileFocusBack = false; profileCursor = 1"
+            :active="!profileFocusBack && currentProfileRowId === 'height'"
+            @mouseenter="focusProfileRow('height')"
           >
             <span class="game-bar__k">HEIGHT</span>
             <span class="game-bar__v">
@@ -504,8 +504,8 @@
             v-if="!state.unified"
             as="div"
             variant="value"
-            :active="!profileFocusBack && profileCursor === 2"
-            @mouseenter="profileFocusBack = false; profileCursor = 2"
+            :active="!profileFocusBack && currentProfileRowId === 'width'"
+            @mouseenter="focusProfileRow('width')"
           >
             <span class="game-bar__k">WIDTH</span>
             <span class="game-bar__v">
@@ -516,19 +516,34 @@
           </ConfigMenuBar>
 
           <ConfigMenuBar
+            v-if="gameSavesAvailable"
             variant="value"
-            :active="!profileFocusBack && profileCursor === 3"
-            @mouseenter="profileFocusBack = false; profileCursor = 3"
-            @click="onSave"
+            :active="!profileFocusBack && currentProfileRowId === 'destination'"
+            @mouseenter="focusProfileRow('destination')"
+            @click="toggleSaveDestination"
           >
-            <span class="game-bar__k">SAVE WRESTLER</span>
-            <span class="game-bar__v"><span class="val-text">ROSTER + JSON</span></span>
+            <span class="game-bar__k">SAVE DESTINATION</span>
+            <span class="game-bar__v">
+              <button type="button" class="arrow-btn" aria-label="Switch save destination" @click.stop="toggleSaveDestination">&#9664;</button>
+              <span class="val-text">{{ effectiveSaveDestination === "game" ? "SAVE TO GAME" : "SAVE TO MY SAVES" }}</span>
+              <button type="button" class="arrow-btn" aria-label="Switch save destination" @click.stop="toggleSaveDestination">&#9654;</button>
+            </span>
           </ConfigMenuBar>
 
           <ConfigMenuBar
             variant="value"
-            :active="!profileFocusBack && profileCursor === 4"
-            @mouseenter="profileFocusBack = false; profileCursor = 4"
+            :active="!profileFocusBack && currentProfileRowId === 'save'"
+            @mouseenter="focusProfileRow('save')"
+            @click="onSave"
+          >
+            <span class="game-bar__k">SAVE WRESTLER</span>
+            <span class="game-bar__v"><span class="val-text">{{ effectiveSaveDestination === "game" ? "GAME + JSON" : "ROSTER + JSON" }}</span></span>
+          </ConfigMenuBar>
+
+          <ConfigMenuBar
+            variant="value"
+            :active="!profileFocusBack && currentProfileRowId === 'open'"
+            @mouseenter="focusProfileRow('open')"
             @click="triggerOpenFile"
           >
             <span class="game-bar__k">OPEN JSON FILE</span>
@@ -537,8 +552,8 @@
 
           <ConfigMenuBar
             variant="value"
-            :active="!profileFocusBack && profileCursor === 5"
-            @mouseenter="profileFocusBack = false; profileCursor = 5"
+            :active="!profileFocusBack && currentProfileRowId === 'randomize'"
+            @mouseenter="focusProfileRow('randomize')"
             @click="onRandomize"
           >
             <span class="game-bar__k">RANDOMIZE</span>
@@ -547,8 +562,8 @@
 
           <ConfigMenuBar
             variant="value"
-            :active="!profileFocusBack && profileCursor === 6"
-            @mouseenter="profileFocusBack = false; profileCursor = 6"
+            :active="!profileFocusBack && currentProfileRowId === 'picture'"
+            @mouseenter="focusProfileRow('picture')"
             @click="onCapturePng"
           >
             <span class="game-bar__k">TAKE PICTURE</span>
@@ -557,8 +572,8 @@
 
           <ConfigMenuBar
             variant="value"
-            :active="!profileFocusBack && profileCursor === 7"
-            @mouseenter="profileFocusBack = false; profileCursor = 7"
+            :active="!profileFocusBack && currentProfileRowId === 'export'"
+            @mouseenter="focusProfileRow('export')"
             @click="onExportGlb"
           >
             <span class="game-bar__k">EXPORT VPG RIG 2.0</span>
@@ -566,14 +581,14 @@
           </ConfigMenuBar>
 
           <ConfigMenuBar
-            v-if="activeSavedId"
+            v-if="canDeleteActiveSaved"
             variant="value"
             danger
-            :active="!profileFocusBack && profileCursor === 8"
-            @mouseenter="profileFocusBack = false; profileCursor = 8"
+            :active="!profileFocusBack && currentProfileRowId === 'delete'"
+            @mouseenter="focusProfileRow('delete')"
             @click="deleteCurrentSaved"
           >
-            <span class="game-bar__k">DELETE SAVED WRESTLER</span>
+            <span class="game-bar__k">{{ activeSaved?.source === "game" ? "DELETE GAME WRESTLER" : "DELETE SAVED WRESTLER" }}</span>
             <span class="game-bar__v"><span class="val-text">REMOVE</span></span>
           </ConfigMenuBar>
 
@@ -790,11 +805,23 @@ import { Creator2Stage, type Creator2StageStats } from "@/render/character/Creat
 import {
   freeCreator2Name,
   planCreator2Save,
+  readGameCreator2,
   readSavedCreator2,
   removeSavedCreator2,
   writeSavedCreator2,
+  type Creator2SaveSource,
   type SavedCreator2,
+  type SavedCreator2Ref,
 } from "@/save/creator2Saves";
+import {
+  deleteCreator2FromGame,
+  effectiveSaveDestination,
+  gameCreator2Records,
+  gameSavesAvailable,
+  refreshGameSaves,
+  saveCreator2ToGame,
+  setSaveDestination,
+} from "@/save/gameSaves";
 import { UNFINISHED_CREATOR2_KEY } from "@/save/imageStore";
 import { onPlayerData } from "@/save/playerData";
 import ChoiceDialog from "@/ui/ChoiceDialog.vue";
@@ -1032,8 +1059,37 @@ const sculptFocusBack = ref(false);
 
 const state = reactive<Creator2State>(newState());
 const savedList = shallowRef<SavedCreator2[]>([]);
-/** The saved wrestler being edited, or null for one that has not been saved. */
-const activeSavedId = ref<string | null>(null);
+/** The saved wrestler being edited (game or browser), or null for one that has not been saved. */
+const activeSaved = ref<SavedCreator2Ref | null>(null);
+const canDeleteActiveSaved = computed(
+  () => Boolean(activeSaved.value && (activeSaved.value.source === "browser" || gameSavesAvailable.value)),
+);
+type ProfileRowId = "name" | "height" | "width" | "destination" | "save" | "open" | "randomize" | "picture" | "export" | "delete";
+const profileRowIds = computed<ProfileRowId[]>(() => [
+  "name",
+  "height",
+  ...(!state.unified ? (["width"] as const) : []),
+  ...(gameSavesAvailable.value ? (["destination"] as const) : []),
+  "save",
+  "open",
+  "randomize",
+  "picture",
+  "export",
+  ...(canDeleteActiveSaved.value ? (["delete"] as const) : []),
+]);
+const currentProfileRowId = computed<ProfileRowId>(() => profileRowIds.value[profileCursor.value] ?? "name");
+watch(profileRowIds, (rows) => {
+  if (profileCursor.value >= rows.length) profileCursor.value = Math.max(0, rows.length - 1);
+});
+function focusProfileRow(id: ProfileRowId): void {
+  profileFocusBack.value = false;
+  const idx = profileRowIds.value.indexOf(id);
+  if (idx >= 0) profileCursor.value = idx;
+}
+function toggleSaveDestination(): void {
+  setSaveDestination(effectiveSaveDestination.value === "game" ? "browser" : "game");
+  playMenuCue("toggle");
+}
 /** A question over the screen. The last option is always the safe way out. */
 interface Choice {
   title: string;
@@ -1248,10 +1304,10 @@ const rosterMenuItems = computed<RosterMenuItem[]>(() => {
   savedList.value.forEach((entry) => {
     if (q && !entry.name.toLowerCase().includes(q)) return;
     out.push({
-      key: `saved:${entry.id}`,
+      key: `saved:${entry.source}:${entry.id}`,
       kind: "saved",
       label: entry.name.toUpperCase(),
-      badge: entry.state ? "SAVED" : "CAN'T OPEN",
+      badge: !entry.state ? "CAN'T OPEN" : entry.source === "game" ? "GAME" : "SAVED",
       badgeTone: entry.state ? "new" : "edited",
       saved: entry,
     });
@@ -1327,6 +1383,7 @@ function persistCurrent(): void {
 interface Unfinished {
   /** The saved wrestler being edited, or null. */
   id: string | null;
+  source?: Creator2SaveSource | null;
   state: Creator2State;
 }
 const unfinished = shallowRef<Unfinished | null>(null);
@@ -1352,7 +1409,11 @@ function parkUnfinished(snap: Creator2State): void {
     untouched = content;
     parked = false;
   } else if (content !== untouched) {
-    writeUnfinished({ id: activeSavedId.value, state: snap });
+    writeUnfinished({
+      id: activeSaved.value?.id ?? null,
+      source: activeSaved.value?.source ?? null,
+      state: snap,
+    });
     parked = true;
   } else if (parked) {
     writeUnfinished(null);
@@ -1365,14 +1426,17 @@ function readUnfinished(): void {
   try {
     const raw = JSON.parse(localStorage.getItem(UNFINISHED_CREATOR2_KEY) ?? "null") as Partial<Unfinished> | null;
     const open = raw && validateState(raw.state, catalog.value, unifiedManifest.value);
-    unfinished.value = open ? { id: typeof raw.id === "string" ? raw.id : null, state: open } : null;
+    const source = raw?.source === "game" || raw?.source === "browser" ? raw.source : null;
+    unfinished.value = open ? { id: typeof raw.id === "string" ? raw.id : null, source, state: open } : null;
   } catch {
     unfinished.value = null;
   }
 }
 
 function showUnfinished(work: Unfinished): void {
-  activeSavedId.value = savedList.value.some((e) => e.id === work.id) ? work.id : null;
+  const src: Creator2SaveSource = work.source ?? "browser";
+  const found = work.id ? savedList.value.find((e) => e.id === work.id && e.source === src) : undefined;
+  activeSaved.value = found ? { id: found.id, source: found.source } : null;
   applyStateObject(work.state);
   void rebuild(true);
 }
@@ -1424,7 +1488,7 @@ let queriedRow: string | null = null;
 /** Set up a roster wrestler, as a unified preset where one is installed. False if something else was shown first. */
 async function loadRosterWrestlerState(w: WrestlerChoice): Promise<boolean> {
   const { id } = w.primary;
-  activeSavedId.value = null;
+  activeSaved.value = null;
   // Unified wrestlers keep these too, to show where the unified assets are not installed
   const original: Creator2State = {
     ...newState(),
@@ -1460,14 +1524,14 @@ async function showRosterWrestler(w: WrestlerChoice): Promise<void> {
 }
 
 function loadUnifiedBase(sex: UnifiedSex): void {
-  activeSavedId.value = null;
+  activeSaved.value = null;
   const name = UNIFIED_BASES.find((b) => b.sex === sex)!.name;
   const u = newUnifiedBase(sex, unifiedManifest.value);
   applyStateObject({ ...newState(), name, unified: u });
 }
 
 function loadCalibrationFit(fit: CalibrationEntry): void {
-  activeSavedId.value = null;
+  activeSaved.value = null;
   const unified = calibrationState(fit, unifiedManifest.value!, slidersOnly.value);
   applyStateObject({
     ...newState(), name: fit.label, unified,
@@ -1535,12 +1599,12 @@ function hoverRoster(idx: number, fromMouse = true): void {
       void rebuild(true);
     } else if (item.kind === "roster" && item.roster) {
       const { id } = item.roster.primary;
-      const shown = !loadingWrestler && !activeSavedId.value && state.body.src === id && state.head.src === id;
+      const shown = !loadingWrestler && !activeSaved.value && state.body.src === id && state.head.src === id;
       if (!shown) void showRosterWrestler(item.roster);
     } else if (item.kind === "unfinished" && unfinished.value) {
       showUnfinished(unfinished.value);
     } else if (item.saved?.state) {
-      activeSavedId.value = item.saved.id;
+      activeSaved.value = { id: item.saved.id, source: item.saved.source };
       applyStateObject(item.saved.state);
       void rebuild(true);
     }
@@ -1565,14 +1629,14 @@ function activateRoster(idx: number): void {
     loadCalibrationFit(item.fit);
     void rebuild(true);
   } else if (item.kind === "create") {
-    activeSavedId.value = null;
+    activeSaved.value = null;
     applyStateObject(newState());
     void rebuild(true);
   } else if (item.kind === "unified" && item.sex) {
     loadUnifiedBase(item.sex);
     void rebuild(true);
   } else if (item.saved?.state) {
-    activeSavedId.value = item.saved.id;
+    activeSaved.value = { id: item.saved.id, source: item.saved.source };
     applyStateObject(item.saved.state);
     void rebuild(true);
   } else if (item.kind === "roster" && item.roster) {
@@ -3501,8 +3565,12 @@ function downloadBlob(data: BlobPart, filename: string, mime: string): void {
 
 function refreshSaved(): void {
   const cat = catalog.value;
-  if (cat) savedList.value = readSavedCreator2((raw) => validateState(raw, cat, unifiedManifest.value));
+  if (!cat) return;
+  const open = (raw: unknown) => validateState(raw, cat, unifiedManifest.value);
+  savedList.value = [...readSavedCreator2(open), ...readGameCreator2(gameCreator2Records.value, open)];
 }
+
+watch(gameCreator2Records, refreshSaved);
 
 function ask(next: Choice): void {
   choiceCursor.value = 0;
@@ -3524,13 +3592,14 @@ function cancelChoice(): void {
 
 let storing = false;
 
-async function storeWrestler(id: string | null, name = state.name): Promise<void> {
+async function storeWrestler(id: string | null, destination: Creator2SaveSource, name = state.name): Promise<void> {
   if (storing) return;
   storing = true;
   state.name = name;
   const snap = snapshotState();
   let problem = "";
-  const stored = await writeSavedCreator2(id, snap).catch((error: Error) => {
+  const writer = destination === "game" ? saveCreator2ToGame : writeSavedCreator2;
+  const stored = await writer(id, snap).catch((error: Error) => {
     problem = error.message;
     return null;
   });
@@ -3539,13 +3608,13 @@ async function storeWrestler(id: string | null, name = state.name): Promise<void
   if (stored) {
     // The player may have moved on while it was stored
     if (JSON.stringify(snapshotState()) === JSON.stringify(snap)) {
-      activeSavedId.value = stored;
+      activeSaved.value = { id: stored, source: destination };
       untouched = null;
       parkUnfinished(snap);
       writeUnfinished(null);
     }
     playMenuCue("confirm");
-    flash("SAVED TO ROSTER AND JSON");
+    flash(destination === "game" ? "SAVED TO GAME AND JSON" : "SAVED TO ROSTER AND JSON");
   } else {
     playMenuCue("deny");
     flash(`ONLY THE JSON FILE WAS SAVED. ${problem.toUpperCase()}`, true);
@@ -3553,39 +3622,73 @@ async function storeWrestler(id: string | null, name = state.name): Promise<void
 }
 
 function onSave(): void {
-  const plan = planCreator2Save(savedList.value, activeSavedId.value, state.name);
-  if (plan.kind === "new") return void storeWrestler(null);
-  if (plan.kind === "update") return void storeWrestler(plan.id);
+  const destination = effectiveSaveDestination.value;
+  const plan = planCreator2Save(savedList.value, activeSaved.value, state.name, destination);
+  if (plan.kind === "new") return void storeWrestler(null, destination);
+  if (plan.kind === "update") return void storeWrestler(plan.id, destination);
   const copyName = freeCreator2Name(savedList.value, state.name);
-  const copy = { label: `SAVE AS COPY: ${copyName.toUpperCase()}`, run: () => void storeWrestler(null, copyName) };
+  const copy = { label: `SAVE AS COPY: ${copyName.toUpperCase()}`, run: () => void storeWrestler(null, destination, copyName) };
   const cancel = { label: "CANCEL" };
   if (plan.kind === "renamed") {
     ask({
       title: "NAME CHANGED",
       message: `This wrestler is saved as “${plan.from}”. Rename it, or keep both?`,
-      options: [{ label: `RENAME TO ${state.name.toUpperCase()}`, run: () => void storeWrestler(plan.id) }, copy, cancel],
+      options: [{ label: `RENAME TO ${state.name.toUpperCase()}`, run: () => void storeWrestler(plan.id, destination) }, copy, cancel],
     });
-  } else {
+  } else if (plan.replaceable) {
+    const place = plan.source === "game" ? "game wrestler" : "saved wrestler";
     ask({
       title: "NAME ALREADY SAVED",
-      message: `You already have a saved wrestler called “${plan.name}”.`,
-      options: [copy, { label: "REPLACE THE SAVED ONE", run: () => void storeWrestler(plan.id) }, cancel],
+      message: `You already have a ${place} called “${plan.name}”.`,
+      options: [
+        copy,
+        {
+          label: plan.source === "game" ? "REPLACE THE GAME ONE" : "REPLACE THE SAVED ONE",
+          run: () => void storeWrestler(plan.id, destination),
+        },
+        cancel,
+      ],
+    });
+  } else {
+    const otherPlace = plan.source === "game" ? "game" : "browser saves";
+    const targetPlace = destination === "game" ? "GAME FILES" : "MY SAVES";
+    const targetId = activeSaved.value?.source === destination ? activeSaved.value.id : null;
+    ask({
+      title: "NAME ALREADY USED",
+      message: `“${plan.name}” already exists in ${otherPlace}. Save as a copy, or keep the name in ${targetPlace.toLowerCase()}?`,
+      options: [
+        copy,
+        { label: `SAVE IN ${targetPlace} AS ${state.name.toUpperCase()}`, run: () => void storeWrestler(targetId, destination) },
+        cancel,
+      ],
     });
   }
 }
 
-async function removeSaved(id: string): Promise<boolean> {
-  const removed = await removeSavedCreator2(id).then(() => true, () => false);
+async function removeSaved(ref: SavedCreator2Ref): Promise<boolean> {
+  const remover = ref.source === "game" ? deleteCreator2FromGame : removeSavedCreator2;
+  const removed = await remover(ref.id).then(() => true, () => false);
   playMenuCue(removed ? "back" : "deny");
-  flash(removed ? "REMOVED SAVED WRESTLER" : "THE BROWSER COULD NOT REMOVE IT", !removed);
+  flash(
+    removed
+      ? ref.source === "game"
+        ? "REMOVED GAME WRESTLER"
+        : "REMOVED SAVED WRESTLER"
+      : ref.source === "game"
+        ? "COULD NOT REMOVE GAME WRESTLER"
+        : "THE BROWSER COULD NOT REMOVE IT",
+    !removed,
+  );
   return removed;
 }
 
 async function deleteCurrentSaved(): Promise<void> {
-  const id = activeSavedId.value;
-  if (!id || !(await removeSaved(id))) return;
-  if (unfinished.value?.id === id) writeUnfinished(null);
-  activeSavedId.value = null;
+  const current = activeSaved.value;
+  if (!current || !(await removeSaved(current))) return;
+  if (unfinished.value?.id === current.id && (unfinished.value.source ?? "browser") === current.source) {
+    writeUnfinished(null);
+  }
+  activeSaved.value = null;
   screen.value = "roster";
 }
 
@@ -3617,20 +3720,23 @@ function askAboutUnfinished(): void {
 
 /** A save this version cannot show is never dropped: the player keeps it, downloads it or deletes it. */
 function askAboutUnreadable(entry: SavedCreator2): void {
+  const options: Choice["options"] = [
+    {
+      label: "DOWNLOAD ITS FILE",
+      run: () => {
+        downloadBlob(JSON.stringify(entry.raw, null, 2), `${slugifyName(entry.name)}.json`, "application/json");
+        playMenuCue("confirm");
+      },
+    },
+  ];
+  if (entry.source === "browser" || gameSavesAvailable.value) {
+    options.push({ label: "DELETE IT", run: () => void removeSaved({ id: entry.id, source: entry.source }) });
+  }
+  options.push({ label: "CANCEL" });
   ask({
     title: "CAN'T OPEN THIS WRESTLER",
     message: `“${entry.name}” uses parts or data this version does not have. It stays saved as it is.`,
-    options: [
-      {
-        label: "DOWNLOAD ITS FILE",
-        run: () => {
-          downloadBlob(JSON.stringify(entry.raw, null, 2), `${slugifyName(entry.name)}.json`, "application/json");
-          playMenuCue("confirm");
-        },
-      },
-      { label: "DELETE IT", run: () => void removeSaved(entry.id) },
-      { label: "CANCEL" },
-    ],
+    options,
   });
 }
 
@@ -3651,7 +3757,7 @@ async function onOpenFile(e: Event): Promise<void> {
       return;
     }
     applyStateObject(v);
-    activeSavedId.value = null;
+    activeSaved.value = null;
     playMenuCue("confirm");
     flash(`OPENED ${v.name.toUpperCase()}`);
     await rebuild(true);
@@ -3662,7 +3768,7 @@ async function onOpenFile(e: Event): Promise<void> {
 
 function onRandomize(): void {
   if (!catalog.value) return;
-  activeSavedId.value = null;
+  activeSaved.value = null;
   applyStateObject(randomizeState(catalog.value));
   playMenuCue("confirm");
   void rebuild(true);
@@ -3718,24 +3824,27 @@ function scrollActiveRosterIntoView(): void {
 }
 
 function activateProfileCursor(idx: number): void {
-  if (idx === 0) {
+  const row = profileRowIds.value[idx];
+  if (row === "name") {
     profileNameInput.value?.focus();
     profileNameInput.value?.select();
-  } else if (idx === 1) {
+  } else if (row === "height") {
     nudgeProportion("height", 0.02);
-  } else if (idx === 2) {
+  } else if (row === "width") {
     nudgeProportion("bulk", 0.02);
-  } else if (idx === 3) {
+  } else if (row === "destination") {
+    toggleSaveDestination();
+  } else if (row === "save") {
     onSave();
-  } else if (idx === 4) {
+  } else if (row === "open") {
     triggerOpenFile();
-  } else if (idx === 5) {
+  } else if (row === "randomize") {
     onRandomize();
-  } else if (idx === 6) {
+  } else if (row === "picture") {
     void onCapturePng();
-  } else if (idx === 7) {
+  } else if (row === "export") {
     void onExportGlb();
-  } else if (idx === 8 && activeSavedId.value) {
+  } else if (row === "delete" && canDeleteActiveSaved.value) {
     void deleteCurrentSaved();
   }
 }
@@ -3975,7 +4084,7 @@ function onVirtualInput(input: VirtualInput, repeat: boolean): void {
   }
 
   if (screen.value === "profile") {
-    const n = activeSavedId.value ? 9 : 8;
+    const n = profileRowIds.value.length;
     if (isUp) {
       ignoreHover.value = true;
       if (profileFocusBack.value) {
@@ -3984,8 +4093,7 @@ function onVirtualInput(input: VirtualInput, repeat: boolean): void {
       } else if (profileCursor.value === 0) {
         profileFocusBack.value = true;
       } else {
-        // Row 2 is WIDTH, which only SvR wrestlers have
-        profileCursor.value -= state.unified && profileCursor.value === 3 ? 2 : 1;
+        profileCursor.value -= 1;
       }
       playMenuCue("move");
       return;
@@ -3996,7 +4104,7 @@ function onVirtualInput(input: VirtualInput, repeat: boolean): void {
         profileFocusBack.value = false;
         profileCursor.value = 0;
       } else {
-        profileCursor.value = (profileCursor.value + (state.unified && profileCursor.value === 1 ? 2 : 1)) % n;
+        profileCursor.value = (profileCursor.value + 1) % n;
       }
       playMenuCue("move");
       return;
@@ -4010,8 +4118,10 @@ function onVirtualInput(input: VirtualInput, repeat: boolean): void {
         }
         return;
       }
-      if (profileCursor.value === 1) nudgeProportion("height", isRight ? 0.02 : -0.02);
-      else if (profileCursor.value === 2) nudgeProportion("bulk", isRight ? 0.02 : -0.02);
+      const row = currentProfileRowId.value;
+      if (row === "height") nudgeProportion("height", isRight ? 0.02 : -0.02);
+      else if (row === "width") nudgeProportion("bulk", isRight ? 0.02 : -0.02);
+      else if (row === "destination" && !repeat) toggleSaveDestination();
       else if (isRight) {
         profileFocusBack.value = true;
         playMenuCue("move");
@@ -4218,6 +4328,8 @@ onMounted(async () => {
       if (!disposed) kitsLoaded.value += 1;
     });
 
+    await refreshGameSaves();
+    if (disposed) return;
     refreshSaved();
     stopWatchingSaves = onPlayerData(refreshSaved, "creator2");
     readUnfinished();

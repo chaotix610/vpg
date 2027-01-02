@@ -72,15 +72,22 @@ function keepExistingIds(old: CreatorPartsSnapshot, draft: SaveRequest): void {
   }
 }
 
-async function fileInsideRepo(file: string, allowMissing = false): Promise<void> {
+export async function fileInsideRepo(file: string, allowMissing = false, allowedRoot?: string): Promise<void> {
   // Refuse symlinks on either an existing file or the directory used for a new upload.
   const directory = path.dirname(file);
-  if (await realpath(directory) !== directory) throw new Error("Creator catalog paths must stay in the repository.");
+  const actualDir = await realpath(directory);
+  if (actualDir !== directory) throw new Error("Catalog paths must stay in the repository.");
+  if (allowedRoot) {
+    const actualRoot = await realpath(allowedRoot);
+    if (actualDir !== actualRoot && !actualDir.startsWith(actualRoot + path.sep)) {
+      throw new Error("Catalog paths must stay in the repository.");
+    }
+  }
   const info = await lstat(file).catch((error: NodeJS.ErrnoException) => {
     if (allowMissing && error.code === "ENOENT") return null;
     throw error;
   });
-  if (info && !info.isFile()) throw new Error("Creator catalog files must be ordinary files.");
+  if (info && !info.isFile()) throw new Error("Catalog files must be ordinary files.");
 }
 
 async function validateUploads(draft: SaveRequest): Promise<Map<string, Buffer>> {
@@ -142,24 +149,55 @@ async function validateUploads(draft: SaveRequest): Promise<Map<string, Buffer>>
   return paths;
 }
 
-/** Stage every file first. Roll back committed renames if any write fails. */
-async function writeCatalog(files: Map<string, string | Buffer>, uploads: Set<string>): Promise<void> {
-  const pending: { file: string; temp: string; original: Buffer | null }[] = [];
+export interface AtomicWriteOptions {
+  /** Files permitted to be created if they do not exist yet. */
+  allowCreate?: ReadonlySet<string>;
+  /** Files that must not already exist on disk (throws 409 if present). */
+  mustNotExist?: ReadonlySet<string>;
+  /** Existing files to delete as part of the same atomic batch. */
+  deletes?: Iterable<string>;
+  /** Optional root directory that every touched path must remain inside. */
+  allowedRoot?: string;
+  /** Internal test hook invoked before each rename/delete in the commit phase. */
+  beforeCommit?: (file: string) => void;
+}
+
+/** Stage every file first. Roll back committed renames and deletes if any write fails. */
+export async function writeFilesAtomically(
+  files: ReadonlyMap<string, string | Buffer>,
+  options: AtomicWriteOptions = {},
+): Promise<void> {
+  const allowCreate = options.allowCreate ?? new Set<string>();
+  const mustNotExist = options.mustNotExist ?? new Set<string>();
+  const deleteList = [...(options.deletes ?? [])];
+  const pending: { file: string; temp: string | null; original: Buffer | null; remove?: boolean }[] = [];
   const applied: typeof pending = [];
   try {
     for (const [file, bytes] of files) {
-      await fileInsideRepo(file, uploads.has(file));
-      const original = uploads.has(file) ? null : await readFile(file);
-      if (uploads.has(file) && await lstat(file).then(() => true, (error: NodeJS.ErrnoException) => {
+      const canCreate = allowCreate.has(file) || mustNotExist.has(file);
+      await fileInsideRepo(file, canCreate, options.allowedRoot);
+      const exists = await lstat(file).then(() => true, (error: NodeJS.ErrnoException) => {
         if (error.code === "ENOENT") return false;
         throw error;
-      })) throw new RequestError(409, "An upload path is already in use.");
+      });
+      if (mustNotExist.has(file) && exists) throw new RequestError(409, "An upload path is already in use.");
+      const original = exists ? await readFile(file) : null;
       const temp = `${file}.${randomUUID()}.tmp`;
       pending.push({ file, temp, original });
       await writeFile(temp, bytes, { flag: "wx" });
     }
+    for (const file of deleteList) {
+      await fileInsideRepo(file, false, options.allowedRoot);
+      const original = await readFile(file);
+      pending.push({ file, temp: null, original, remove: true });
+    }
     for (const entry of pending) {
-      await rename(entry.temp, entry.file);
+      options.beforeCommit?.(entry.file);
+      if (entry.remove) {
+        await rm(entry.file);
+      } else if (entry.temp) {
+        await rename(entry.temp, entry.file);
+      }
       applied.push(entry);
     }
   } catch (error) {
@@ -172,8 +210,12 @@ async function writeCatalog(files: Map<string, string | Buffer>, uploads: Set<st
     }
     throw error;
   } finally {
-    await Promise.all(pending.map(({ temp }) => rm(temp, { force: true })));
+    await Promise.all(pending.filter((entry) => entry.temp).map(({ temp }) => rm(temp!, { force: true })));
   }
+}
+
+async function writeCatalog(files: Map<string, string | Buffer>, uploads: Set<string>): Promise<void> {
+  await writeFilesAtomically(files, { mustNotExist: uploads });
 }
 
 function formatList(list: PartListFile): string {

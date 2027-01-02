@@ -2,7 +2,7 @@
 
 > **Status** — Creator 2 offers 13 dressed presets and 15 neutral calibration pairs. All ten [high-poly targets](#high-poly-targets) have fitted head and body morphs and an editable slider reconstruction. Five provisional roster fits remain. The published slider profiles stay frozen for existing saves.
 >
-> **Next** — [Phase 3A, customizable attire](#phase-3a--customizable-attire-in-progress). Save steps S1 and S2 are built. Save to Game comes next, then the 2048 canvas, then Tights. **Taking over? Go to [Start here](#start-here).**
+> **Next** — [Phase 3A, customizable attire](#phase-3a--customizable-attire-in-progress). Save steps S1, S2 and S3 (Save to Game) are built. The 2048 body canvas and garment records come next, then Tights. **Taking over? Go to [Start here](#start-here).**
 >
 > **Unified Base Mesh:** Quaternius-derived watertight anatomy (`base_body.glb` 9,682 tris + `base_head.glb` 3,843 post-export skin verts / 3,656 welded, 7,174 total skin tris / 5,600 Island 0 face tris + separate 3D `UnifiedEyes` 420 verts & `UnifiedTeeth` 104 verts, open loops `[30, 32, 32, 48]`, `0` inverted normals; 71-bone Male / 73-bone Female VPG Rig 2.0, 5 individually skinned fingers/hand, `0.0000 mm` welded neck collar)
 
@@ -497,7 +497,7 @@ state/                         progress and unlocks, later
 | --- | --- | --- |
 | **S1** | Permanent wrestler ids, questions before replacing or renaming, and unreadable saves kept | Built |
 | **S2** | One browser database for wrestlers, arenas, drafts and images, existing saves moved across safely, an Image Library screen, and recovery of unfinished work. Part of 3A.0. | Built |
-| **S3** | Save to Game on the local dev server | Next |
+| **S3** | Save to Game on the local dev server | Built |
 | **S4** | `.vpg` packs and backups with a Save Data screen. Can follow Tights. | Planned |
 
 #### Build order
@@ -517,10 +517,10 @@ Review each step in the creator before starting the next. **Checkpoint 3A** recr
 
 #### Start here
 
-Written against `main` at `3ae40811`. **S1 and S2 are on `main`. Nothing below has been started.** Work in this order, and stop for the user's review after each item:
+**S1, S2 and S3 (Save to Game) are built.** Work in this order, and stop for the user's review after each item:
 
-1. **S3, Save to Game**
-2. **2048 body canvas and garment records** (the rest of 3A.0)
+1. ~~**S3, Save to Game**~~ *(Built — verified with 708 Vitest tests, 65 Playwright tests including temp-root zero-reload / restart / bundle round-trip, `validate:data`, `typecheck`, and `copyPublicDir: false` Vite bundle check.)*
+2. **2048 body canvas and garment records** (the rest of 3A.0) — **Next**
 3. **3A.1, Tights**
 
 Items marked *Proposed* are recommendations the user has not confirmed.

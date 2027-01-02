@@ -1,5 +1,10 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { disableGameSaves } from "./saves";
+
+test.beforeEach(async ({ context }) => {
+  await disableGameSaves(context);
+});
 
 const UNIFIED = "public/assets/characters/creator2/unified/";
 const stage = (page: Page) => page.locator("canvas.stage-canvas");

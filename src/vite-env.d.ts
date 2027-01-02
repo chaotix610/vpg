@@ -18,6 +18,13 @@ declare module "virtual:public-assets" {
   export const models: string[];
 }
 
+declare module "virtual:game-data" {
+  /** Bundled arenas from data/environments/arenas/*.json keyed by filename id. */
+  export const bundledArenas: Record<string, Record<string, unknown>>;
+  /** Bundled Creator 2 characters from data/creator2/characters/*.json keyed by filename id. */
+  export const bundledCreator2Characters: Record<string, unknown>;
+}
+
 interface ImportMetaEnv {
   /** Optional URL prefix to load assets from instead of the page's own origin. */
   readonly VITE_ASSET_BASE?: string;
